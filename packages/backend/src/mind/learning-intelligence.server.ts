@@ -11,9 +11,12 @@ import { MindService } from "../mind.service";
 function dedupeCandidates(candidates: CandidateDerivedObservation[]): CandidateDerivedObservation[] {
   const byIdentity = new Map<string, CandidateDerivedObservation>();
   for (const candidate of candidates) {
+    const dataKind = typeof candidate.data?.kind === "string" ? candidate.data.kind : "";
+    const discriminator = candidate.observationId || dataKind;
     const identity = [
       candidate.type,
       candidate.domain,
+      discriminator,
       candidate.learnerId,
       candidate.organizationId ?? "global",
       ...candidate.basedOnEvidenceIds.slice().sort(),

@@ -1,7 +1,14 @@
-import type { CefrLevel, DiagnosticTransferHighlight, PlacementSkill } from "@lurexa/types";
+import type {
+  CefrLevel,
+  DiagnosticTransferHighlight,
+  PlacementSkill,
+} from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
-import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
+import {
+  refreshLearnerIntelligence,
+  type RefreshRequestedDomain,
+} from "./core/learner-intelligence.server";
 import { A1_PRODUCTION_COURSE_ID, provisionA1ProductionCurriculum } from "./a1-production-curriculum.server";
 import { ensureA2ProductionCurriculumInFirestore } from "./a2-production-curriculum.server";
 import { ensureB1ProductionCurriculumInFirestore } from "./b1-production-curriculum.server";
@@ -25,6 +32,53 @@ export interface PlacementProbeItem {
   focusArea: string;
 }
 
+/**
+ * Browser-safe projection of a placement probe item.
+ * `correctAnswer` and `explanation` are strictly stripped server-side.
+ */
+export type ClientPlacementProbeItem = Omit<PlacementProbeItem, "correctAnswer" | "explanation">;
+
+export interface PlacementMicroProbeSubmission {
+  spokenTranscript?: string;
+  spokenDurationSeconds?: number;
+  writtenResponse?: string;
+  listeningCheckAnswer?: string;
+}
+
+export interface ClientPlacementMicroProbeConfig {
+  id: string;
+  speakingPrompt: string;
+  speakingTargetSeconds: number;
+  writingPrompt: string;
+  listeningAudioPrompt: string;
+  listeningQuestion: string;
+  listeningOptions: string[];
+}
+
+export interface PlacementSkillResult {
+  score: number | null;
+  maxScore: number;
+  percent: number | null;
+  level: CefrLevel | null;
+  untested: boolean;
+  provisional: boolean;
+  evidenceSource: "probe_items" | "micro_probe_spoken" | "micro_probe_written" | "untested";
+}
+
+export interface PlacementItemScoreResult {
+  itemId: string;
+  skill: PlacementSkill;
+  cefr: CefrLevel;
+  correct: boolean;
+  explanation: string;
+  focusArea: string;
+}
+
+export interface SkillItemEvidence {
+  cefr: CefrLevel;
+  correct: boolean;
+}
+
 export interface PlacementDiagnosticResult {
   estimatedLevel: CefrLevel;
   confidence: "low" | "medium" | "high";
@@ -33,13 +87,298 @@ export interface PlacementDiagnosticResult {
   recommendedLessonId: string;
   recommendedStartingPoint: string;
   overallScorePercent: number;
-  skillBreakdown: Record<PlacementSkill, { score: number; maxScore: number; level: CefrLevel }>;
+  skillBreakdown: Record<PlacementSkill, PlacementSkillResult>;
+  untestedSkills: PlacementSkill[];
+  microProbeCompleted: {
+    speaking: boolean;
+    writing: boolean;
+    listening: boolean;
+  };
   priorityReinforcements: string[];
   transferHighlights: DiagnosticTransferHighlight[];
   rationale: string;
 }
 
 const ORGANIZATION_ID = "lurexa-self-paced";
+
+/**
+ * Canonical Core intelligence domains covering every placement diagnostic dimension
+ * (including listening, reading, writing, grammar, vocabulary, pronunciation/phonetics,
+ * fluency/speaking, proficiency, goal, curriculum, and recommendation).
+ */
+const PLACEMENT_INTELLIGENCE_DOMAINS: RefreshRequestedDomain[] = [
+  "proficiency",
+  "goal",
+  "curriculum",
+  "listening",
+  "reading",
+  "writing",
+  "grammar",
+  "vocabulary",
+  "pronunciation",
+  "fluency",
+  "recommendation",
+];
+
+interface ServerPlacementMicroProbeSpec extends ClientPlacementMicroProbeConfig {
+  listeningCorrectAnswer: string;
+  listeningExplanation: string;
+  listeningFocusArea: string;
+}
+
+const SERVER_MICRO_PROBE_SPEC: ServerPlacementMicroProbeSpec = {
+  id: "micro-probe-v1",
+  speakingPrompt:
+    "In 20–30 seconds, introduce yourself in English: share your name, what you study or do, and one goal you want to achieve with English.",
+  speakingTargetSeconds: 30,
+  writingPrompt:
+    "Write 2–4 sentences describing a typical day or a personal/professional goal you are working toward this year.",
+  listeningAudioPrompt:
+    "Hi, I'm Sofia from Santo Domingo. I'm taking an evening English course because I want to collaborate more smoothly with international clients next quarter.",
+  listeningQuestion: "Why is Sofia taking an evening English course?",
+  listeningOptions: [
+    "To collaborate more smoothly with international clients",
+    "To prepare for a weekend vacation",
+    "Because her morning class was canceled",
+    "To apply for a culinary certificate",
+  ],
+  listeningCorrectAnswer: "To collaborate more smoothly with international clients",
+  listeningExplanation:
+    "Sofia states she is taking the evening English course to collaborate more smoothly with international clients next quarter.",
+  listeningFocusArea: "Listening for explicit speaker motivation in short spoken context",
+};
+
+const DISCOURSE_MARKERS = new Set([
+  "because",
+  "although",
+  "though",
+  "however",
+  "while",
+  "whereas",
+  "since",
+  "therefore",
+  "moreover",
+  "furthermore",
+  "despite",
+  "unless",
+  "whether",
+  "whenever",
+  "which",
+  "that",
+  "when",
+  "if",
+  "so",
+  "but",
+  "and",
+]);
+
+function hashSeed(seed: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function createSeededRng(seed: string): () => number {
+  let state = hashSeed(seed) || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Deterministic Fisher-Yates shuffle seeded by a string key (e.g. `${learnerId}:${itemId}`).
+ * Never mutates the source options array.
+ */
+export function deterministicShuffleOptions(options: readonly string[], seed: string): string[] {
+  const shuffled = [...options];
+  const nextRandom = createSeededRng(seed);
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRandom() * (i + 1));
+    const temp = shuffled[i]!;
+    shuffled[i] = shuffled[j]!;
+    shuffled[j] = temp;
+  }
+  return shuffled;
+}
+
+/**
+ * Strips `correctAnswer` and `explanation` before returning a placement item to the client
+ * and deterministically shuffles `options` per `(shuffleSeed, item.id)` so the correct
+ * answer is never predictably placed at `options[0]`.
+ */
+export function sanitizePlacementItemForClient(
+  item: PlacementProbeItem,
+  shuffleSeed: string
+): ClientPlacementProbeItem {
+  const seedKey = `${shuffleSeed}:${item.id}`;
+  return {
+    id: item.id,
+    cefr: item.cefr,
+    skill: item.skill,
+    title: item.title,
+    prompt: item.prompt,
+    ...(item.contextText !== undefined ? { contextText: item.contextText } : {}),
+    ...(item.audioPrompt !== undefined ? { audioPrompt: item.audioPrompt } : {}),
+    options: deterministicShuffleOptions(item.options, seedKey),
+    focusArea: item.focusArea,
+  };
+}
+
+/**
+ * Returns the optional 30-second speaking/writing/listening micro-probe config
+ * with answer keys stripped and listening options deterministically shuffled.
+ */
+export function getSanitizedMicroProbeForClient(shuffleSeed: string): ClientPlacementMicroProbeConfig {
+  return {
+    id: SERVER_MICRO_PROBE_SPEC.id,
+    speakingPrompt: SERVER_MICRO_PROBE_SPEC.speakingPrompt,
+    speakingTargetSeconds: SERVER_MICRO_PROBE_SPEC.speakingTargetSeconds,
+    writingPrompt: SERVER_MICRO_PROBE_SPEC.writingPrompt,
+    listeningAudioPrompt: SERVER_MICRO_PROBE_SPEC.listeningAudioPrompt,
+    listeningQuestion: SERVER_MICRO_PROBE_SPEC.listeningQuestion,
+    listeningOptions: deterministicShuffleOptions(
+      SERVER_MICRO_PROBE_SPEC.listeningOptions,
+      `${shuffleSeed}:${SERVER_MICRO_PROBE_SPEC.id}:listening`
+    ),
+  };
+}
+
+/**
+ * Psychometrically valid CEFR skill estimator without an artificial B2 cap.
+ * Returns `null` when a skill has zero direct evidence (untested), and reaches
+ * C1 / C2 when higher-band items are demonstrated with strong accuracy.
+ */
+export function calculateSkillLevel(items: readonly SkillItemEvidence[]): CefrLevel | null {
+  if (items.length === 0) return null;
+
+  const total = items.length;
+  const correct = items.filter((item) => item.correct).length;
+  const overallRatio = correct / total;
+
+  const bandStats = new Map<CefrLevel, { correct: number; total: number }>();
+  for (const item of items) {
+    const current = bandStats.get(item.cefr) ?? { correct: 0, total: 0 };
+    current.total += 1;
+    if (item.correct) current.correct += 1;
+    bandStats.set(item.cefr, current);
+  }
+
+  const c2 = bandStats.get("C2");
+  const c1 = bandStats.get("C1");
+  const b2 = bandStats.get("B2");
+  const b1 = bandStats.get("B1");
+  const a2 = bandStats.get("A2");
+
+  const bandAccuracy = (band: { correct: number; total: number } | undefined): number =>
+    band && band.total > 0 ? band.correct / band.total : 0;
+
+  if (c2 && bandAccuracy(c2) >= 0.75 && (!c1 || bandAccuracy(c1) >= 0.5) && overallRatio >= 0.85) {
+    return "C2";
+  }
+  if (
+    (c1 && bandAccuracy(c1) >= 0.5 && overallRatio >= 0.78) ||
+    (c2 && bandAccuracy(c2) >= 0.5 && overallRatio >= 0.78)
+  ) {
+    return "C1";
+  }
+  if (
+    (b2 && bandAccuracy(b2) >= 0.6 && overallRatio >= 0.7) ||
+    (c1 && overallRatio >= 0.65)
+  ) {
+    return "B2";
+  }
+  if (
+    (b1 && bandAccuracy(b1) >= 0.6 && overallRatio >= 0.55) ||
+    (b2 && overallRatio >= 0.5)
+  ) {
+    return "B1";
+  }
+  if (
+    (a2 && bandAccuracy(a2) >= 0.5 && overallRatio >= 0.5) ||
+    overallRatio >= 0.65
+  ) {
+    return "A2";
+  }
+  return "A1";
+}
+
+function evaluateMicroProbeProduction(
+  rawText: string | undefined,
+  mode: "speaking" | "writing"
+): { score: number; maxScore: number; percent: number; level: CefrLevel; wordCount: number } | null {
+  if (typeof rawText !== "string") return null;
+  const trimmed = rawText.trim();
+  const minChars = mode === "speaking" ? 15 : 20;
+  const minWords = mode === "speaking" ? 4 : 5;
+  if (trimmed.length < minChars) return null;
+
+  const words = trimmed.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) ?? [];
+  if (words.length < minWords) return null;
+
+  const normalizedWords = words.map((word) => word.toLowerCase());
+  const uniqueWords = new Set(normalizedWords);
+  const lexicalDiversity = uniqueWords.size / words.length;
+  const avgWordLength = normalizedWords.reduce((sum, word) => sum + word.length, 0) / words.length;
+  const sentenceSegments = trimmed
+    .split(/[.!?]+/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment.length > 0);
+  const sentenceCount = Math.max(1, sentenceSegments.length);
+  const discourseHits = normalizedWords.filter((word) => DISCOURSE_MARKERS.has(word)).length;
+  const advancedWordHits = normalizedWords.filter((word) => word.length >= 7).length;
+
+  // Transparent 0-10 provisional diagnostic rubric for a short 30s production probe
+  let score = 2; // Baseline for meaningful intelligible English response
+  if (words.length >= 12) score += 1;
+  if (words.length >= 24) score += 1;
+  if (words.length >= 40) score += 1;
+  if (lexicalDiversity >= 0.65 && avgWordLength >= 4.2) score += 1;
+  if (advancedWordHits >= 3) score += 1;
+  if (sentenceCount >= 2 || discourseHits >= 2) score += 1;
+  if (sentenceCount >= 3 && discourseHits >= 2) score += 1;
+  if (words.length >= 35 && advancedWordHits >= 5 && discourseHits >= 3) score += 1;
+
+  const boundedScore = Math.max(1, Math.min(10, score));
+  const percent = Math.round((boundedScore / 10) * 100);
+
+  // Conservative provisional CEFR estimate (capped at C1 for a 30s self-intro probe)
+  let level: CefrLevel = "A1";
+  if (boundedScore >= 9 && words.length >= 35) {
+    level = "C1";
+  } else if (boundedScore >= 7 && words.length >= 24) {
+    level = "B2";
+  } else if (boundedScore >= 5 && words.length >= 15) {
+    level = "B1";
+  } else if (boundedScore >= 3 && words.length >= 8) {
+    level = "A2";
+  }
+
+  return {
+    score: boundedScore,
+    maxScore: 10,
+    percent,
+    level,
+    wordCount: words.length,
+  };
+}
+
+function makeUntestedSkillResult(): PlacementSkillResult {
+  return {
+    score: null,
+    maxScore: 0,
+    percent: null,
+    level: null,
+    untested: true,
+    provisional: true,
+    evidenceSource: "untested",
+  };
+}
 
 // Comprehensive multi-skill item bank across CEFR A1 - C2 (60 items total)
 export const PLACEMENT_ITEM_BANK: PlacementProbeItem[] = [
@@ -842,30 +1181,339 @@ export const PLACEMENT_ITEM_BANK: PlacementProbeItem[] = [
   },
 ];
 
+/**
+ * Pure server-side placement scorer. Evaluates submitted responses strictly
+ * against `PLACEMENT_ITEM_BANK` and the optional micro-probe rubric.
+ * Never fabricates scores for untested skills and supports full A1-C2 range.
+ */
+export function evaluatePlacementResponses(input: {
+  answers: Record<string, string>;
+  microProbe?: PlacementMicroProbeSubmission;
+}): PlacementDiagnosticResult {
+  const answeredItems = PLACEMENT_ITEM_BANK.filter(
+    (item) => typeof input.answers[item.id] === "string" && input.answers[item.id]!.trim().length > 0
+  );
+
+  let correctTotal = 0;
+  let totalScoredItems = 0;
+
+  const skillEvidence: Record<PlacementSkill, SkillItemEvidence[]> = {
+    listening: [],
+    speaking: [],
+    reading: [],
+    writing: [],
+    vocabulary: [],
+    grammar: [],
+    phonetics: [],
+  };
+
+  const failedFocusAreas: string[] = [];
+  const bandTotals: Record<CefrLevel, { correct: number; total: number }> = {
+    PRE_A1: { correct: 0, total: 0 },
+    A1: { correct: 0, total: 0 },
+    A2: { correct: 0, total: 0 },
+    B1: { correct: 0, total: 0 },
+    B2: { correct: 0, total: 0 },
+    C1: { correct: 0, total: 0 },
+    C2: { correct: 0, total: 0 },
+  };
+
+  for (const item of answeredItems) {
+    const submitted = input.answers[item.id]?.trim().toLowerCase() ?? "";
+    const isCorrect = submitted === item.correctAnswer.toLowerCase();
+    totalScoredItems += 1;
+    bandTotals[item.cefr].total += 1;
+    skillEvidence[item.skill].push({ cefr: item.cefr, correct: isCorrect });
+    if (isCorrect) {
+      correctTotal += 1;
+      bandTotals[item.cefr].correct += 1;
+    } else {
+      failedFocusAreas.push(item.focusArea);
+    }
+  }
+
+  // Optional 30-second listening micro-check (evaluated strictly server-side)
+  let listeningMicroProbeCompleted = false;
+  const listeningMicroAnswer = input.microProbe?.listeningCheckAnswer?.trim();
+  if (listeningMicroAnswer) {
+    listeningMicroProbeCompleted = true;
+    const isCorrect =
+      listeningMicroAnswer.toLowerCase() === SERVER_MICRO_PROBE_SPEC.listeningCorrectAnswer.toLowerCase();
+    totalScoredItems += 1;
+    bandTotals.B1.total += 1;
+    skillEvidence.listening.push({ cefr: "B1", correct: isCorrect });
+    if (isCorrect) {
+      correctTotal += 1;
+      bandTotals.B1.correct += 1;
+    } else {
+      failedFocusAreas.push(SERVER_MICRO_PROBE_SPEC.listeningFocusArea);
+    }
+  }
+
+  // Optional 30-second speaking & writing micro-probes (NEVER fabricated when omitted)
+  const speakingEval = evaluateMicroProbeProduction(input.microProbe?.spokenTranscript, "speaking");
+  const writingEval = evaluateMicroProbeProduction(input.microProbe?.writtenResponse, "writing");
+
+  const overallScorePercent =
+    totalScoredItems > 0 ? Math.round((correctTotal / totalScoredItems) * 100) : 0;
+
+  const buildBankSkillResult = (skill: PlacementSkill): PlacementSkillResult => {
+    const entries = skillEvidence[skill];
+    if (entries.length === 0) {
+      return makeUntestedSkillResult();
+    }
+    const correct = entries.filter((entry) => entry.correct).length;
+    const maxScore = entries.length;
+    const percent = Math.round((correct / maxScore) * 100);
+    return {
+      score: correct,
+      maxScore,
+      percent,
+      level: calculateSkillLevel(entries),
+      untested: false,
+      provisional: maxScore < 2,
+      evidenceSource: "probe_items",
+    };
+  };
+
+  const skillBreakdown: Record<PlacementSkill, PlacementSkillResult> = {
+    listening: buildBankSkillResult("listening"),
+    speaking: speakingEval
+      ? {
+          score: speakingEval.score,
+          maxScore: speakingEval.maxScore,
+          percent: speakingEval.percent,
+          level: speakingEval.level,
+          untested: false,
+          provisional: true,
+          evidenceSource: "micro_probe_spoken",
+        }
+      : makeUntestedSkillResult(),
+    grammar: buildBankSkillResult("grammar"),
+    vocabulary: buildBankSkillResult("vocabulary"),
+    reading: buildBankSkillResult("reading"),
+    writing: writingEval
+      ? {
+          score: writingEval.score,
+          maxScore: writingEval.maxScore,
+          percent: writingEval.percent,
+          level: writingEval.level,
+          untested: false,
+          provisional: true,
+          evidenceSource: "micro_probe_written",
+        }
+      : makeUntestedSkillResult(),
+    phonetics: buildBankSkillResult("phonetics"),
+  };
+
+  const untestedSkills = (Object.entries(skillBreakdown) as [PlacementSkill, PlacementSkillResult][])
+    .filter(([, value]) => value.untested)
+    .map(([skill]) => skill);
+
+  // Overall CEFR determination across A1 - C2 based on band-aware evidence
+  const c2Ratio = bandTotals.C2.total > 0 ? bandTotals.C2.correct / bandTotals.C2.total : 0;
+  const c1Total = bandTotals.C1.total + bandTotals.C2.total;
+  const c1Correct = bandTotals.C1.correct + bandTotals.C2.correct;
+  const c1PlusRatio = c1Total > 0 ? c1Correct / c1Total : 0;
+  const b2Total = bandTotals.B2.total + bandTotals.C1.total + bandTotals.C2.total;
+  const b2Correct = bandTotals.B2.correct + bandTotals.C1.correct + bandTotals.C2.correct;
+  const b2PlusRatio = b2Total > 0 ? b2Correct / b2Total : 0;
+
+  let estimatedLevel: CefrLevel = "A1";
+  let recommendedCourseId = A1_PRODUCTION_COURSE_ID;
+  let recommendedLessonId = "a1-introduce-yourself";
+  let recommendedStartingPoint = "English A1 Foundations — Lesson 1 (Meet & Greet)";
+  let rationale =
+    "Recommended entry at A1 Foundations to build communicative confidence and clean pronunciation habits.";
+
+  if (bandTotals.C2.total > 0 && c2Ratio >= 0.75 && overallScorePercent >= 92) {
+    estimatedLevel = "C2";
+    recommendedCourseId = "english-c2-mastery";
+    recommendedLessonId = "c2-m1-lesson-1";
+    recommendedStartingPoint = "English C2 Native-Like Mastery — Module 1";
+    rationale =
+      "Exceptional mastery of pragmatic nuance, diplomatic ambiguity, and high-register precision. Recommended entry at sovereign C2 level.";
+  } else if (c1Total > 0 && c1PlusRatio >= 0.5 && overallScorePercent >= 82) {
+    estimatedLevel = "C1";
+    recommendedCourseId = "english-c1-advanced-fluency";
+    recommendedLessonId = "c1-m1-lesson-1";
+    recommendedStartingPoint = "English C1 Advanced & Academic Fluency — Module 1";
+    rationale =
+      "High command across discourse, nuance, and structural control. Recommended placement in advanced C1 modules.";
+  } else if (b2Total > 0 && b2PlusRatio >= 0.6 && overallScorePercent >= 74) {
+    estimatedLevel = "B2";
+    recommendedCourseId = "english-b2-fluency-communication";
+    recommendedLessonId = "b2-m1-lesson-1";
+    recommendedStartingPoint = "English B2 Fluency & Professional Communication — Module 1";
+    rationale =
+      "Strong mastery of complex syntax and connected speech. Recommended placement in upper-intermediate fluency practice.";
+  } else if ((bandTotals.B1.total > 0 || b2Total > 0) && overallScorePercent >= 62) {
+    estimatedLevel = "B1";
+    recommendedCourseId = "english-b1-independent-speaker";
+    recommendedLessonId = "b1-m1-lesson-1";
+    recommendedStartingPoint = "English B1 Intermediate Track — Module 1";
+    rationale =
+      "Solid foundational grammar and listening comprehension. Ready for independent communication and varied registers.";
+  } else if (overallScorePercent >= 50 && totalScoredItems > 0) {
+    estimatedLevel = "A2";
+    recommendedCourseId = "english-a2-everyday-conversations";
+    recommendedLessonId = "a2-make-a-plan";
+    recommendedStartingPoint = "English A2 Everyday Conversations — Module 1";
+    rationale =
+      "Demonstrated control of basic greetings and simple past forms. Ready for everyday conversational scenarios.";
+  }
+
+  const priorityReinforcements = Array.from(new Set(failedFocusAreas)).slice(0, 4);
+  if (priorityReinforcements.length === 0) {
+    priorityReinforcements.push("Spoken fluency refinement", "Connected speech & rhythm");
+  }
+
+  // Identify Dominican Spanish Transfer Highlights strictly from server-evaluated responses
+  const transferHighlights: DiagnosticTransferHighlight[] = [];
+  if (
+    answeredItems.some(
+      (i) => i.id === "a1-phon-01" && input.answers[i.id]?.trim().toLowerCase() !== i.correctAnswer.toLowerCase()
+    )
+  ) {
+    transferHighlights.push({
+      category: "s_cluster_epenthesis",
+      detectedPattern: "Initial /s/ consonant cluster epenthesis (e.g., 'estudent')",
+      expectedPattern: "Direct voiceless sibilant onset /stjuːdənt/",
+      confidenceScore: 0.88,
+      pedagogicalNote:
+        "Dominican Spanish speakers often add a prosthetic vowel before initial s-clusters. Targeted phonetics practice builds direct onset control.",
+      suggestedFocusModule: "DO-ENG-PRO-002",
+    });
+  }
+  if (
+    answeredItems.some(
+      (i) => i.id === "b1-phon-02" && input.answers[i.id]?.trim().toLowerCase() !== i.correctAnswer.toLowerCase()
+    )
+  ) {
+    transferHighlights.push({
+      category: "coda_weakening",
+      detectedPattern: "Syllable-final consonant coda weakening (e.g., dropping /t/, /s/, /d/)",
+      expectedPattern: "Clean release of final consonant clusters (e.g. /fɜːrst/)",
+      confidenceScore: 0.86,
+      pedagogicalNote:
+        "Dominican Spanish features widespread coda debuccalization. Targeted acoustic articulatory drills in Coach reinforce clean terminal consonants.",
+      suggestedFocusModule: "DO-ENG-PRO-004",
+    });
+  }
+  if (
+    answeredItems.some(
+      (i) => i.id === "b2-phon-01" && input.answers[i.id]?.trim().toLowerCase() !== i.correctAnswer.toLowerCase()
+    )
+  ) {
+    transferHighlights.push({
+      category: "interdental_stopping",
+      detectedPattern: "Interdental /θ/ and /ð/ replaced by dental stops /t/ or /d/",
+      expectedPattern: "Light interdental frication (/θɪŋk/ vs 'tink')",
+      confidenceScore: 0.84,
+      pedagogicalNote:
+        "Dominican Spanish lacks phonemic /θ/. Explicit interdental placement exercises ensure intelligibility in professional communications.",
+      suggestedFocusModule: "DO-ENG-PRO-008",
+    });
+  }
+  if (
+    answeredItems.some(
+      (i) => i.id === "a2-gram-01" && input.answers[i.id]?.trim().toLowerCase() !== i.correctAnswer.toLowerCase()
+    )
+  ) {
+    transferHighlights.push({
+      category: "third_person_inflection",
+      detectedPattern: "Irregular past tense simplification",
+      expectedPattern: "Irregular past forms (went, bought)",
+      confidenceScore: 0.82,
+      pedagogicalNote:
+        "Dominican Spanish learners benefit from deliberate retrieval practice with irregular past morphology in conversational narratives.",
+      suggestedFocusModule: "DO-ENG-PRO-006",
+    });
+  }
+
+  const confidence: "low" | "medium" | "high" =
+    totalScoredItems >= 10 ? "high" : totalScoredItems >= 5 ? "medium" : "low";
+  const isProvisional = confidence !== "high" || untestedSkills.length > 0;
+
+  return {
+    estimatedLevel,
+    confidence,
+    isProvisional,
+    recommendedCourseId,
+    recommendedLessonId,
+    recommendedStartingPoint,
+    overallScorePercent,
+    skillBreakdown,
+    untestedSkills,
+    microProbeCompleted: {
+      speaking: speakingEval !== null,
+      writing: writingEval !== null,
+      listening: listeningMicroProbeCompleted,
+    },
+    priorityReinforcements,
+    transferHighlights,
+    rationale,
+  };
+}
+
 export class PlacementAssessmentService {
   /**
    * Returns initial screening probe set representing balanced A1-A2 baseline competencies.
+   * Server-only; callers returning items to clients MUST run `sanitizePlacementItemForClient`.
    */
   static getInitialProbes(): PlacementProbeItem[] {
     return PLACEMENT_ITEM_BANK.filter((item) => item.cefr === "A1" || item.cefr === "A2");
   }
 
   /**
-   * Returns complete comprehensive item bank for exhaustive calibration.
+   * Returns client-sanitized initial probes with shuffled options and no answer keys.
+   */
+  static getInitialProbesForClient(shuffleSeed: string): ClientPlacementProbeItem[] {
+    return this.getInitialProbes().map((item) => sanitizePlacementItemForClient(item, shuffleSeed));
+  }
+
+  /**
+   * Returns complete comprehensive item bank for exhaustive server-side calibration.
    */
   static getAllProbes(): PlacementProbeItem[] {
     return [...PLACEMENT_ITEM_BANK];
   }
 
   /**
-   * Evaluates answers and determines the next adaptive probe items or completion.
+   * Returns client-sanitized comprehensive item bank with shuffled options and no answer keys.
+   */
+  static getAllProbesForClient(shuffleSeed: string): ClientPlacementProbeItem[] {
+    return this.getAllProbes().map((item) => sanitizePlacementItemForClient(item, shuffleSeed));
+  }
+
+  /**
+   * Evaluates a single placement item strictly server-side against `PLACEMENT_ITEM_BANK`.
+   */
+  static scorePlacementItem(itemId: string, submittedAnswer: string): PlacementItemScoreResult | null {
+    const item = PLACEMENT_ITEM_BANK.find((candidate) => candidate.id === itemId);
+    if (!item) return null;
+    const correct = submittedAnswer.trim().toLowerCase() === item.correctAnswer.toLowerCase();
+    return {
+      itemId: item.id,
+      skill: item.skill,
+      cefr: item.cefr,
+      correct,
+      explanation: item.explanation,
+      focusArea: item.focusArea,
+    };
+  }
+
+  /**
+   * Evaluates answers server-side and determines the next adaptive probe items or completion.
    */
   static getAdaptiveNextProbes(currentAnswers: Record<string, string>): {
     completed: boolean;
     nextItems: PlacementProbeItem[];
     currentPerformanceLevel: CefrLevel;
   } {
-    const answeredItems = PLACEMENT_ITEM_BANK.filter((item) => currentAnswers[item.id] !== undefined);
+    const answeredItems = PLACEMENT_ITEM_BANK.filter(
+      (item) => typeof currentAnswers[item.id] === "string" && currentAnswers[item.id]!.trim().length > 0
+    );
     if (answeredItems.length === 0) {
       return {
         completed: false,
@@ -884,7 +1532,7 @@ export class PlacementAssessmentService {
     const hasCItems = answeredItems.some((item) => item.cefr === "C1" || item.cefr === "C2");
 
     // If learner performed well on A1/A2 (>= 70%) and hasn't seen B1/B2, serve B1/B2 probe set
-    if (hasAItems && !hasBItems && accuracy >= 0.70) {
+    if (hasAItems && !hasBItems && accuracy >= 0.7) {
       const bItems = PLACEMENT_ITEM_BANK.filter((item) => item.cefr === "B1" || item.cefr === "B2");
       return {
         completed: false,
@@ -904,200 +1552,81 @@ export class PlacementAssessmentService {
     }
 
     // Sufficient diagnostic evidence collected
+    const currentPerformanceLevel: CefrLevel =
+      hasCItems && accuracy >= 0.92
+        ? "C2"
+        : hasCItems && accuracy >= 0.82
+        ? "C1"
+        : accuracy >= 0.78 && hasBItems
+        ? "B2"
+        : accuracy >= 0.65
+        ? hasBItems
+          ? "B1"
+          : "A2"
+        : "A1";
+
     return {
       completed: true,
       nextItems: [],
-      currentPerformanceLevel: accuracy >= 0.88 ? (hasCItems ? "C1" : "B2") : accuracy >= 0.65 ? (hasBItems ? "B1" : "A2") : "A1",
+      currentPerformanceLevel,
     };
   }
 
   /**
-   * Finalizes placement assessment, calculates multi-skill breakdown,
-   * updates the Learner Model via Core, and persists trusted evidence.
+   * Client-safe wrapper for `getAdaptiveNextProbes`: strips answer keys/explanations
+   * and deterministically shuffles options per `(shuffleSeed, item.id)`.
+   */
+  static getAdaptiveNextProbesForClient(
+    currentAnswers: Record<string, string>,
+    shuffleSeed: string
+  ): {
+    completed: boolean;
+    nextItems: ClientPlacementProbeItem[];
+    currentPerformanceLevel: CefrLevel;
+    microProbe?: ClientPlacementMicroProbeConfig;
+  } {
+    const result = this.getAdaptiveNextProbes(currentAnswers);
+    return {
+      completed: result.completed,
+      nextItems: result.nextItems.map((item) => sanitizePlacementItemForClient(item, shuffleSeed)),
+      currentPerformanceLevel: result.currentPerformanceLevel,
+      ...(result.completed ? { microProbe: getSanitizedMicroProbeForClient(shuffleSeed) } : {}),
+    };
+  }
+
+  /**
+   * Finalizes placement assessment strictly server-side, calculates multi-skill breakdown,
+   * consolidates persistence into canonical Core learner records (`learner-profiles/{uid}`),
+   * appends governed `assessment_result` learning evidence, and refreshes Learner Mind state.
    */
   static async finalizePlacement(input: {
     actorId: string;
     email: string | null;
     goal?: string;
+    dialect?: string;
     answers: Record<string, string>;
+    microProbe?: PlacementMicroProbeSubmission;
   }): Promise<PlacementDiagnosticResult> {
-    const answeredItems = PLACEMENT_ITEM_BANK.filter((item) => input.answers[item.id] !== undefined);
-    const totalAnswered = Math.max(1, answeredItems.length);
+    const diagnostic = evaluatePlacementResponses({
+      answers: input.answers,
+      microProbe: input.microProbe,
+    });
 
-    let correctTotal = 0;
-    const skillStats: Record<PlacementSkill, { correct: number; total: number }> = {
-      listening: { correct: 0, total: 0 },
-      speaking: { correct: 0, total: 0 },
-      reading: { correct: 0, total: 0 },
-      writing: { correct: 0, total: 0 },
-      vocabulary: { correct: 0, total: 0 },
-      grammar: { correct: 0, total: 0 },
-      phonetics: { correct: 0, total: 0 },
-    };
+    const {
+      estimatedLevel,
+      confidence,
+      isProvisional,
+      recommendedCourseId,
+      recommendedLessonId,
+      recommendedStartingPoint,
+      overallScorePercent,
+      skillBreakdown,
+      untestedSkills,
+      microProbeCompleted,
+      priorityReinforcements,
+      transferHighlights,
+    } = diagnostic;
 
-    const failedFocusAreas: string[] = [];
-
-    for (const item of answeredItems) {
-      const isCorrect = input.answers[item.id]?.trim().toLowerCase() === item.correctAnswer.toLowerCase();
-      skillStats[item.skill].total += 1;
-      if (isCorrect) {
-        correctTotal += 1;
-        skillStats[item.skill].correct += 1;
-      } else {
-        failedFocusAreas.push(item.focusArea);
-      }
-    }
-
-    // Default missing skills if not tested directly in screening probes
-    if (skillStats.speaking.total === 0) {
-      skillStats.speaking = { correct: skillStats.phonetics.correct || 1, total: skillStats.phonetics.total || 1 };
-    }
-    if (skillStats.writing.total === 0) {
-      skillStats.writing = { correct: skillStats.grammar.correct || 1, total: skillStats.grammar.total || 1 };
-    }
-
-    const overallScorePercent = Math.round((correctTotal / totalAnswered) * 100);
-
-    // Calculate level per skill
-    function calculateSkillLevel(correct: number, total: number): CefrLevel {
-      if (total === 0) return "A1";
-      const ratio = correct / total;
-      if (ratio >= 0.9) return "B2";
-      if (ratio >= 0.75) return "B1";
-      if (ratio >= 0.5) return "A2";
-      return "A1";
-    }
-
-    // Overall CEFR determination
-    let estimatedLevel: CefrLevel = "A1";
-    let recommendedCourseId = A1_PRODUCTION_COURSE_ID;
-    let recommendedLessonId = "a1-introduce-yourself";
-    let recommendedStartingPoint = "English A1 Foundations — Lesson 1 (Meet & Greet)";
-    let rationale = "Recommended entry at A1 Foundations to build communicative confidence and clean pronunciation habits.";
-
-    if (overallScorePercent >= 94 && answeredItems.some((i) => i.cefr === "C1")) {
-      estimatedLevel = "C2";
-      recommendedCourseId = "english-c2-mastery";
-      recommendedLessonId = "c2-m1-lesson-1";
-      recommendedStartingPoint = "English C2 Native-Like Mastery — Module 1";
-      rationale = "Exceptional mastery of pragmatic nuance, diplomatic ambiguity, and classical rhetoric. Recommended entry at sovereign C2 level.";
-    } else if (overallScorePercent >= 88 && answeredItems.some((i) => i.cefr === "C1")) {
-      estimatedLevel = "C1";
-      recommendedCourseId = "english-c1-advanced-fluency";
-      recommendedLessonId = "c1-m1-lesson-1";
-      recommendedStartingPoint = "English C1 Advanced & Academic Fluency — Module 1";
-      rationale = "High command across discourse, nuance, and structural control. Recommended placement in doctoral-level advanced modules.";
-    } else if (overallScorePercent >= 80 && answeredItems.some((i) => i.cefr === "B1" || i.cefr === "B2")) {
-      estimatedLevel = "B2";
-      recommendedCourseId = "english-b2-fluency-communication";
-      recommendedLessonId = "b2-m1-lesson-1";
-      recommendedStartingPoint = "English B2 Fluency & Professional Communication — Module 1";
-      rationale = "Strong mastery of complex syntax and connected speech. Recommended placement in upper-intermediate fluency practice.";
-    } else if (overallScorePercent >= 65 && answeredItems.some((i) => i.cefr === "B1")) {
-      estimatedLevel = "B1";
-      recommendedCourseId = "english-b1-independent-speaker";
-      recommendedLessonId = "b1-m1-lesson-1";
-      recommendedStartingPoint = "English B1 Intermediate Track — Module 1";
-      rationale = "Solid foundational grammar and listening comprehension. Ready for independent communication and varied registers.";
-    } else if (overallScorePercent >= 50) {
-      estimatedLevel = "A2";
-      recommendedCourseId = "english-a2-everyday-conversations";
-      recommendedLessonId = "a2-make-a-plan";
-      recommendedStartingPoint = "English A2 Everyday Conversations — Module 1";
-      rationale = "Demonstrated control of basic greetings and simple past forms. Ready for everyday conversational scenarios.";
-    }
-
-    const priorityReinforcements = Array.from(new Set(failedFocusAreas)).slice(0, 4);
-    if (priorityReinforcements.length === 0) {
-      priorityReinforcements.push("Spoken fluency refinement", "Connected speech & rhythm");
-    }
-
-    // Identify Dominican Spanish Transfer Highlights
-    const transferHighlights: DiagnosticTransferHighlight[] = [];
-    if (answeredItems.some((i) => i.id === "a1-phon-01" && input.answers[i.id]?.toLowerCase() !== i.correctAnswer.toLowerCase())) {
-      transferHighlights.push({
-        category: "s_cluster_epenthesis",
-        detectedPattern: "Initial /s/ consonant cluster epenthesis (e.g., 'estudent')",
-        expectedPattern: "Direct voiceless sibilant onset /stjuːdənt/",
-        confidenceScore: 0.88,
-        pedagogicalNote: "Dominican Spanish speakers often add a prosthetic vowel before initial s-clusters. Targeted phonetics practice builds direct onset control.",
-        suggestedFocusModule: "DO-ENG-PRO-002",
-      });
-    }
-    if (answeredItems.some((i) => i.id === "b1-phon-02" && input.answers[i.id]?.toLowerCase() !== i.correctAnswer.toLowerCase())) {
-      transferHighlights.push({
-        category: "coda_weakening",
-        detectedPattern: "Syllable-final consonant coda weakening (e.g., dropping /t/, /s/, /d/)",
-        expectedPattern: "Clean release of final consonant clusters (e.g. /fɜːrst/)",
-        confidenceScore: 0.86,
-        pedagogicalNote: "Dominican Spanish features widespread coda debuccalization. Targeted acoustic articulatory drills in Coach reinforce clean terminal consonants.",
-        suggestedFocusModule: "DO-ENG-PRO-004",
-      });
-    }
-    if (answeredItems.some((i) => i.id === "b2-phon-01" && input.answers[i.id]?.toLowerCase() !== i.correctAnswer.toLowerCase())) {
-      transferHighlights.push({
-        category: "interdental_stopping",
-        detectedPattern: "Interdental /θ/ and /ð/ replaced by dental stops /t/ or /d/",
-        expectedPattern: "Light interdental frication (/θɪŋk/ vs 'tink')",
-        confidenceScore: 0.84,
-        pedagogicalNote: "Dominican Spanish lacks phonemic /θ/. Explicit interdental placement exercises ensure intelligibility in professional communications.",
-        suggestedFocusModule: "DO-ENG-PRO-008",
-      });
-    }
-    if (answeredItems.some((i) => i.id === "a2-gram-01" && input.answers[i.id]?.toLowerCase() !== i.correctAnswer.toLowerCase())) {
-      transferHighlights.push({
-        category: "third_person_inflection",
-        detectedPattern: "Irregular past tense simplification",
-        expectedPattern: "Irregular past forms (went, bought)",
-        confidenceScore: 0.82,
-        pedagogicalNote: "Dominican Spanish learners benefit from deliberate retrieval practice with irregular past morphology in conversational narratives.",
-        suggestedFocusModule: "DO-ENG-PRO-006",
-      });
-    }
-
-    const skillBreakdown: Record<PlacementSkill, { score: number; maxScore: number; level: CefrLevel }> = {
-      listening: {
-        score: skillStats.listening.correct,
-        maxScore: skillStats.listening.total,
-        level: calculateSkillLevel(skillStats.listening.correct, skillStats.listening.total),
-      },
-      speaking: {
-        score: skillStats.speaking.correct,
-        maxScore: skillStats.speaking.total,
-        level: calculateSkillLevel(skillStats.speaking.correct, skillStats.speaking.total),
-      },
-      grammar: {
-        score: skillStats.grammar.correct,
-        maxScore: skillStats.grammar.total,
-        level: calculateSkillLevel(skillStats.grammar.correct, skillStats.grammar.total),
-      },
-      vocabulary: {
-        score: skillStats.vocabulary.correct,
-        maxScore: skillStats.vocabulary.total,
-        level: calculateSkillLevel(skillStats.vocabulary.correct, skillStats.vocabulary.total),
-      },
-      reading: {
-        score: skillStats.reading.correct,
-        maxScore: skillStats.reading.total,
-        level: calculateSkillLevel(skillStats.reading.correct, skillStats.reading.total),
-      },
-      writing: {
-        score: skillStats.writing.correct,
-        maxScore: skillStats.writing.total,
-        level: calculateSkillLevel(skillStats.writing.correct, skillStats.writing.total),
-      },
-      phonetics: {
-        score: skillStats.phonetics.correct,
-        maxScore: skillStats.phonetics.total,
-        level: calculateSkillLevel(skillStats.phonetics.correct, skillStats.phonetics.total),
-      },
-    };
-
-    const confidence: "low" | "medium" | "high" =
-      totalAnswered >= 10 ? "high" : totalAnswered >= 5 ? "medium" : "low";
-    const isProvisional = confidence !== "high";
-
-    // Save trusted placement evidence record into Core
     // Provision target curriculum if needed
     try {
       if (estimatedLevel === "A1") {
@@ -1121,12 +1650,67 @@ export class PlacementAssessmentService {
     const now = new Date().toISOString();
     const evidenceRepository = new FirestoreLearningEvidenceRepository();
     const placementEvidenceId = `placement-${input.actorId}-${Date.now()}`;
+    const goalEvidenceId = `placement-goal-${input.actorId}-${Date.now()}`;
+
+    const totalAnswered = Object.values(skillBreakdown).reduce(
+      (sum, entry) => sum + (entry.evidenceSource === "probe_items" ? entry.maxScore : 0),
+      0
+    );
 
     const organizationReference = db.collection("organizations").doc(ORGANIZATION_ID);
     const membershipReference = organizationReference.collection("members").doc(input.actorId);
-    const userMembershipReference = db.collection("user-memberships").doc(input.actorId).collection("organizations").doc(ORGANIZATION_ID);
+    const userMembershipReference = db
+      .collection("user-memberships")
+      .doc(input.actorId)
+      .collection("organizations")
+      .doc(ORGANIZATION_ID);
 
-    await Promise.all([
+    // Single canonical Core placement schema shared across canonical record and read-compatibility mirror
+    const canonicalPlacementRecord = {
+      completed: true,
+      estimatedLevel,
+      confidence,
+      isProvisional,
+      overallScorePercent,
+      skillBreakdown,
+      untestedSkills,
+      microProbeCompleted,
+      priorityReinforcements,
+      transferHighlights,
+      recommendedCourseId,
+      recommendedLessonId,
+      recommendedStartingPoint,
+      completedAt: now,
+    };
+
+    const canonicalOnboardingRecord = {
+      path: "adaptive-placement",
+      completedAt: now,
+      recommendation: `${estimatedLevel} Diagnostic Placement`,
+      recommendedCourseId,
+      confidence,
+    };
+
+    const canonicalProficiencyRecord = {
+      cefr: estimatedLevel,
+      confidence,
+      isProvisional,
+      overallScorePercent,
+      updatedAt: now,
+    };
+
+    const canonicalProfileUpdate = {
+      learnerId: input.actorId,
+      email: input.email,
+      ...(input.goal ? { goals: [input.goal], primaryGoal: input.goal } : {}),
+      ...(input.dialect ? { nativeDialect: input.dialect } : {}),
+      placement: canonicalPlacementRecord,
+      onboarding: canonicalOnboardingRecord,
+      proficiency: canonicalProficiencyRecord,
+      updatedAt: now,
+    };
+
+    const persistenceTasks: Promise<unknown>[] = [
       organizationReference.set(
         {
           id: ORGANIZATION_ID,
@@ -1158,70 +1742,16 @@ export class PlacementAssessmentService {
         },
         { merge: true }
       ),
+      // Authoritative Core learner profile record
+      db.collection("learner-profiles").doc(input.actorId).set(canonicalProfileUpdate, { merge: true }),
+      // Identical read-compatibility projection for legacy dashboard readers (`course-platform.server.ts`)
       db.collection("learners").doc(input.actorId).set(
         {
           learnerId: input.actorId,
           email: input.email,
-          placement: {
-            completed: true,
-            estimatedLevel,
-            confidence,
-            isProvisional,
-            overallScorePercent,
-            skillBreakdown,
-            priorityReinforcements,
-            transferHighlights,
-            recommendedCourseId,
-            recommendedLessonId,
-            completedAt: now,
-          },
-          onboarding: {
-            path: "adaptive-placement",
-            completedAt: now,
-            recommendation: `${estimatedLevel} Diagnostic Placement`,
-            recommendedCourseId,
-            confidence,
-          },
-          proficiency: {
-            cefr: estimatedLevel,
-            confidence,
-            overallScorePercent,
-            updatedAt: now,
-          },
-          updatedAt: now,
-        },
-        { merge: true }
-      ),
-      db.collection("learner-profiles").doc(input.actorId).set(
-        {
-          learnerId: input.actorId,
-          email: input.email,
-          ...(input.goal ? { goals: [input.goal] } : {}),
-          placement: {
-            estimatedLevel,
-            confidence,
-            isProvisional,
-            overallScorePercent,
-            skillBreakdown,
-            priorityReinforcements,
-            transferHighlights,
-            recommendedCourseId,
-            recommendedLessonId,
-            completedAt: now,
-          },
-          onboarding: {
-            path: "adaptive-placement",
-            completedAt: now,
-            recommendation: `${estimatedLevel} Diagnostic Placement`,
-            recommendedCourseId,
-            confidence,
-          },
-          proficiency: {
-            cefr: estimatedLevel,
-            confidence,
-            overallScorePercent,
-            updatedAt: now,
-          },
+          placement: canonicalPlacementRecord,
+          onboarding: canonicalOnboardingRecord,
+          proficiency: canonicalProficiencyRecord,
           updatedAt: now,
         },
         { merge: true }
@@ -1246,6 +1776,8 @@ export class PlacementAssessmentService {
           confidence,
           isProvisional,
           skillBreakdown,
+          untestedSkills,
+          microProbeCompleted,
           priorityReinforcements,
           transferHighlights,
           itemsAnsweredCount: totalAnswered,
@@ -1254,34 +1786,54 @@ export class PlacementAssessmentService {
         provenance: {
           method: "system_observed",
           actorId: input.actorId,
-          confidence: confidence === "high" ? 0.9 : 0.7,
+          confidence: confidence === "high" ? 0.9 : confidence === "medium" ? 0.7 : 0.45,
         },
       }),
-    ]);
+    ];
 
-    // Refresh Learner Model Mind intelligence
+    if (input.goal) {
+      persistenceTasks.push(
+        evidenceRepository.append({
+          contractVersion: "1",
+          id: goalEvidenceId,
+          learnerId: input.actorId,
+          organizationId: ORGANIZATION_ID,
+          source: {
+            product: "learn",
+            courseId: recommendedCourseId,
+            lessonId: recommendedLessonId,
+            activityId: "adaptive-placement-test",
+          },
+          type: "goal_update",
+          observedAt: now,
+          dataClassification: "sensitive",
+          payload: {
+            goal: input.goal,
+            ...(input.dialect ? { nativeDialect: input.dialect } : {}),
+            startingPath: "adaptive-placement",
+          },
+          provenance: {
+            method: "learner_reported",
+            actorId: input.actorId,
+            confidence: 1,
+          },
+        })
+      );
+    }
+
+    await Promise.all(persistenceTasks);
+
+    // Refresh Learner Model Mind intelligence across canonical multi-skill domains
     try {
       await refreshLearnerIntelligence({
         learnerId: input.actorId,
         organizationId: ORGANIZATION_ID,
-        requestedDomains: ["proficiency", "goal"],
+        requestedDomains: PLACEMENT_INTELLIGENCE_DOMAINS,
       });
     } catch (mindError) {
       console.warn("Learner intelligence refresh after placement encountered a minor warning.", mindError);
     }
 
-    return {
-      estimatedLevel,
-      confidence,
-      isProvisional,
-      recommendedCourseId,
-      recommendedLessonId,
-      recommendedStartingPoint,
-      overallScorePercent,
-      skillBreakdown,
-      priorityReinforcements,
-      transferHighlights,
-      rationale,
-    };
+    return diagnostic;
   }
 }
