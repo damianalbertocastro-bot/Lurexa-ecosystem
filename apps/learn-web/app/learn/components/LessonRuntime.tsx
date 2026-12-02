@@ -18,7 +18,25 @@ import {
   RecordedSpeakingActivity,
 } from "./AdvancedLearningCapabilities";
 import { InteractiveGrammarCard } from "./InteractiveGrammarCard";
+import {
+  InteractiveVocabularyBuilder,
+  type InteractiveVocabItem,
+  type VocabStage,
+} from "./InteractiveVocabularyBuilder";
 import { Button } from "@lurexa/ui/button";
+
+type ScaffoldMode = "high_support" | "guided" | "independent_transfer";
+
+type LearnerRuntimeAdaptation = {
+  cefrLevel: string | null;
+  primaryGoal: string | null;
+  dailyTimeBudgetMinutes: number | null;
+  isDominicanSpanish: boolean;
+  l1Label: string | null;
+  observedTransferFocus: string[];
+  adaptationMode: ScaffoldMode;
+  adaptationMessage: string | null;
+};
 
 type LessonPayload = {
   lesson: Lesson;
@@ -131,6 +149,10 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(null);
   const [incompleteTargetBlockId, setIncompleteTargetBlockId] = useState<string | null>(null);
   const [incompleteTargetTitle, setIncompleteTargetTitle] = useState<string | null>(null);
+  const [adaptation, setAdaptation] = useState<LearnerRuntimeAdaptation | null>(null);
+  const [firstAttemptMisses, setFirstAttemptMisses] = useState(0);
+  const [consecutiveHits, setConsecutiveHits] = useState(0);
+  const [scaffoldOverride, setScaffoldOverride] = useState<ScaffoldMode | null>(null);
 
   useEffect(() => {
     const unsubscribe = AuthService.onUserChanged(async (user) => {
@@ -142,9 +164,55 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
       openedAt.current = Date.now();
       try {
-        const response = await authenticatedFetch(
-          `/api/learning?courseId=${encodeURIComponent(courseId)}&lessonId=${encodeURIComponent(lessonId)}`
-        );
+        const [response, contextResponse] = await Promise.all([
+          authenticatedFetch(
+            `/api/learning?courseId=${encodeURIComponent(courseId)}&lessonId=${encodeURIComponent(lessonId)}`
+          ),
+          authenticatedFetch(
+            `/api/learner-context?learnerId=${encodeURIComponent(user.uid)}&domains=proficiency,goal,pronunciation,fluency,vocabulary,grammar&includeSummary=1`
+          ).catch(() => null),
+        ]);
+
+        if (contextResponse && contextResponse.ok) {
+          try {
+            const ctxBody = (await contextResponse.json()) as {
+              context?: {
+                proficiency?: { cefrLevel?: string };
+                goals?: string[];
+                adaptationGuidance?: Array<{ mode?: string; summary?: string }>;
+              };
+              summary?: {
+                activeGoals?: string[];
+                dailyTimeBudgetMinutes?: number | null;
+                l1Profile?: { isDominicanSpanish?: boolean; label?: string | null };
+                observedTransferFocus?: string[];
+                proficiencyEstimate?: { cefrLevel?: string | null };
+              };
+            };
+            const guidance = ctxBody.context?.adaptationGuidance?.[0];
+            const derivedMode: ScaffoldMode =
+              guidance?.mode === "zpd_high_scaffold" || guidance?.mode === "pronunciation_intelligibility_cue"
+                ? "high_support"
+                : guidance?.mode === "fade_scaffolds_transfer"
+                  ? "independent_transfer"
+                  : "guided";
+            setAdaptation({
+              cefrLevel: ctxBody.summary?.proficiencyEstimate?.cefrLevel ?? ctxBody.context?.proficiency?.cefrLevel ?? null,
+              primaryGoal: ctxBody.summary?.activeGoals?.[0] ?? ctxBody.context?.goals?.[0] ?? null,
+              dailyTimeBudgetMinutes: ctxBody.summary?.dailyTimeBudgetMinutes ?? null,
+              isDominicanSpanish: ctxBody.summary?.l1Profile?.isDominicanSpanish === true,
+              l1Label: ctxBody.summary?.l1Profile?.label ?? null,
+              observedTransferFocus: Array.isArray(ctxBody.summary?.observedTransferFocus)
+                ? ctxBody.summary.observedTransferFocus.slice(0, 3)
+                : [],
+              adaptationMode: derivedMode,
+              adaptationMessage: typeof guidance?.summary === "string" ? guidance.summary : null,
+            });
+          } catch {
+            // Non-fatal: continue lesson with default guided mode
+          }
+        }
+
         const body: unknown = await response.json();
         if (!response.ok) throw new Error(readError(body, "Unable to load this lesson."));
         const lessonPayload = body as LessonPayload;
@@ -328,6 +396,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           ? "Excellent! Your response is correct and saved to your learning evidence."
           : "Your attempt was saved. Review the clue and try again when you are ready.");
       setFeedback((current) => ({ ...current, [blockId]: { passed: result.attempt.passed, message, kind: "notice" } }));
+      if (result.attempt.passed) {
+        setConsecutiveHits((hits) => hits + 1);
+      } else {
+        setConsecutiveHits(0);
+        setFirstAttemptMisses((misses) => misses + 1);
+      }
       setPayload((current) =>
         current
           ? {
@@ -519,6 +593,66 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
     }
   }
 
+  const activeScaffoldMode: ScaffoldMode = useMemo(() => {
+    if (scaffoldOverride) return scaffoldOverride;
+    if (consecutiveHits >= 2) return "independent_transfer";
+    if (firstAttemptMisses >= 1) return "high_support";
+    return adaptation?.adaptationMode ?? "guided";
+  }, [adaptation?.adaptationMode, consecutiveHits, firstAttemptMisses, scaffoldOverride]);
+
+  const vocabInitialStage: VocabStage = useMemo(() => {
+    if (activeScaffoldMode === "independent_transfer") return "retrieve";
+    if (adaptation?.cefrLevel && ["B2", "C1", "C2"].includes(adaptation.cefrLevel)) return "recognize";
+    return "see";
+  }, [activeScaffoldMode, adaptation?.cefrLevel]);
+
+  const lessonVocabItems = useMemo<InteractiveVocabItem[]>(() => {
+    const items: InteractiveVocabItem[] = [];
+    for (const block of blocks) {
+      const rawVocab = block.data.vocabulary;
+      if (Array.isArray(rawVocab)) {
+        for (let idx = 0; idx < rawVocab.length; idx += 1) {
+          const entry = rawVocab[idx] as Record<string, unknown> | null;
+          if (!entry || typeof entry.term !== "string" || typeof entry.meaning !== "string") continue;
+          items.push({
+            id: `${block.id}-v-${idx}`,
+            term: entry.term,
+            meaning: entry.meaning,
+            contextSentence:
+              typeof entry.example === "string"
+                ? entry.example
+                : typeof entry.contextSentence === "string"
+                  ? entry.contextSentence
+                  : `Practice using "${entry.term}" in a clear English sentence.`,
+            ipaCue: typeof entry.ipa === "string" ? entry.ipa : `/${entry.term.toLowerCase()}/`,
+            dominicanTransferTip: typeof entry.transferTip === "string" ? entry.transferTip : undefined,
+            distractors: Array.isArray(entry.distractors)
+              ? entry.distractors.filter((d): d is string => typeof d === "string")
+              : ["To postpone a meeting", "A formal written report"],
+          });
+        }
+      }
+    }
+    if (items.length > 0) return items.slice(0, 4);
+
+    const titleWords = (payload?.lesson?.title ?? "").trim();
+    if (!titleWords) return [];
+    return [
+      {
+        id: `${lessonId}-core-term-1`,
+        term: titleWords.split(/[:–—-]/)[0]?.trim() || titleWords,
+        meaning: payload?.lesson?.summary?.trim() || `Core communication phrase for ${titleWords}`,
+        contextSentence: `In this lesson, we practice "${titleWords}" clearly and confidently.`,
+        ipaCue: "Focus on clear stressed syllables and steady phrasing.",
+        dominicanTransferTip:
+          "Pronounce syllable-final consonants (like -s, -t, -d) clearly without dropping them; keep your natural accent while maximizing intelligibility.",
+        distractors: ["An unrelated technical specification", "A silent written footnote"],
+      },
+    ];
+  }, [blocks, lessonId, payload?.lesson?.summary, payload?.lesson?.title]);
+
+  const isDominicanContext = adaptation?.isDominicanSpanish ?? true;
+
   if (loading) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center" role="status" aria-live="polite" aria-busy="true">
@@ -610,6 +744,85 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             </span>
           </div>
         </section>
+
+        {/* Adaptive Learner Context & Dynamic ZPD Scaffolding Bar */}
+        <section
+          aria-label="Adaptive Learning Support"
+          className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-xs sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 font-bold uppercase tracking-wider text-[var(--lx-primary)]">
+                Adaptive Mode:{" "}
+                {activeScaffoldMode === "high_support"
+                  ? "High Support (Scaffolds Active)"
+                  : activeScaffoldMode === "independent_transfer"
+                    ? "Independent Transfer (Scaffolds Faded)"
+                    : "Guided Practice"}
+              </span>
+              {adaptation?.cefrLevel ? (
+                <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[var(--lx-muted)]">
+                  CEFR {adaptation.cefrLevel}
+                </span>
+              ) : null}
+              {adaptation?.primaryGoal ? (
+                <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[var(--lx-muted)]">
+                  Goal: {adaptation.primaryGoal.replace(/_/g, " ")}
+                </span>
+              ) : null}
+              {adaptation?.dailyTimeBudgetMinutes ? (
+                <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[var(--lx-muted)]">
+                  {adaptation.dailyTimeBudgetMinutes} min/day
+                </span>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setScaffoldOverride((prev) =>
+                  (prev ?? activeScaffoldMode) === "high_support" ? "independent_transfer" : "high_support"
+                )
+              }
+            >
+              {activeScaffoldMode === "high_support" ? "Fade Hints" : "Show L1 & ZPD Hints"}
+            </Button>
+          </div>
+          {activeScaffoldMode === "high_support" ? (
+            <div className="mt-3 rounded-2xl border border-[var(--lx-warning)]/30 bg-[var(--lx-warning-surface)] p-3.5 text-xs leading-relaxed text-[var(--lx-ink)]">
+              <p className="font-bold">
+                {isDominicanContext
+                  ? "Dominican Spanish (es-DO) Intelligibility & Sentence Frame Scaffold:"
+                  : "Guided ZPD Support:"}
+              </p>
+              <p className="mt-1">
+                {adaptation?.adaptationMessage ??
+                  "Focus on subject + verb clarity and clear final consonants (-s, -ed, -t). Answer two items cleanly on your first try and Lurexa will automatically fade these hints."}
+              </p>
+              {adaptation?.observedTransferFocus.length ? (
+                <p className="mt-1 font-semibold text-[var(--lx-primary)]">
+                  Active focus: {adaptation.observedTransferFocus.join(" • ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        {/* Interactive 7-Stage Vocabulary Builder */}
+        {lessonVocabItems.length > 0 ? (
+          <InteractiveVocabularyBuilder
+            courseId={courseId}
+            lessonId={lessonId}
+            items={lessonVocabItems}
+            learnerGoal={adaptation?.primaryGoal}
+            isDominicanSpanish={isDominicanContext}
+            initialStage={vocabInitialStage}
+            onCompleted={(report) => {
+              handleCapabilityCompleted(`vocab-${lessonId}`, report.firstAttemptAccuracyPercent);
+            }}
+          />
+        ) : null}
 
         {inRetrievalMode ? (
           <section className="rounded-3xl border border-amber-200 bg-amber-50 p-6 sm:p-8">

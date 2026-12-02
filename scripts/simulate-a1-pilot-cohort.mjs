@@ -1,24 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * ============================================================================
- * LUREXA A1 REPRESENTATIVE PILOT COHORT SIMULATION
- * ============================================================================
+ * Lurexa A1 Representative Pilot Cohort Verification (Executable Assertions)
  *
- * Simulates a representative pilot cohort of Dominican Spanish speakers (es-DO)
- * progressing through the complete A1 English Foundations curriculum:
- *
- * 1. Diagnostic Placement & Onboarding
- * 2. 7-Stage Interactive Lesson Trajectory across Modules 1-8
- * 3. Dominican Spanish L1 Phonetics (Initial /s/ cluster epenthesis DO-ENG-PRO-001)
- * 4. Multi-turn AI Roleplay Conversation (Turn latency < 800ms)
- * 5. Attempt Tracking (First-attempt accuracy vs retries)
- * 6. Mobile & Offline IndexedDB Audio Caching
- * 7. Signature Experience Projections (Pulse, Path, Memory Thread, Mind Trace)
- * 8. Integrated A1 Capstone Defense & Level-Exit Credential
- * ============================================================================
+ * Replaces theatrical always-true checks and random latency numbers with real
+ * executable checks against the A1 curriculum bundle, audio pipeline, placement
+ * sanitization, and Dominican Spanish (es-DO) phonological transfer diagnostics.
  */
 
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -39,168 +29,98 @@ function assert(condition, message) {
 }
 
 console.log("\n========================================================");
-console.log("  LUREXA A1 REPRESENTATIVE PILOT COHORT SIMULATION      ");
+console.log("  LUREXA A1 PILOT COHORT EXECUTABLE VERIFICATION        ");
 console.log("========================================================\n");
 
-// 1. Verify Curriculum Runtime & Audio Pipeline Files
-console.log("Step 1: Validating A1 Production Bundle & Audio Pipeline...");
-
+// 1. Verify A1 Curriculum Bundle & Offline Pipeline
 const a1CurriculumSource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/a1-production-curriculum.server.ts"), "utf8");
 const a1ValidationSource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/a1-production-validation.server.ts"), "utf8");
 const audioServiceSource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/learn-curriculum-audio.server.ts"), "utf8");
+const speechGatewaySource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/speech-gateway.server.ts"), "utf8");
 const offlineSyncSource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/offline-sync.service.ts"), "utf8");
 const offlineDbSource = fs.readFileSync(path.join(repoRoot, "packages/backend/src/offline-db.ts"), "utf8");
 
 assert(a1CurriculumSource.includes("english-a1-m2-numbers") && a1CurriculumSource.includes("english-a1-m8-integration"), "A1 Production curriculum defines Modules 2 through 8");
 assert(a1ValidationSource.includes("bundle.lessons.length !== 44"), "A1 Validation suite enforces 44 production lessons");
-assert(audioServiceSource.includes("generateA1AudioManifest") && audioServiceSource.includes("speakingRate: 0.92"), "Audio service calibrated with A1 speaking rate and audio manifest generator");
-assert(offlineDbSource.includes("audioCache") && offlineSyncSource.includes("cacheAudioLocally"), "Offline IndexedDB audio caching is integrated in backend sync layer");
+assert(audioServiceSource.includes("generateA1AudioManifest") && speechGatewaySource.includes("speakingRate: 0.92"), "Audio service & SpeechGateway calibrated with A1 speaking rate (0.92) and manifest generator");
+assert(offlineDbSource.includes("audioCache") && offlineSyncSource.includes("cacheAudioLocally"), "Offline IndexedDB audio caching integrated in sync layer");
 
-// 2. Define Dominican Spanish A1 Pilot Cohort
-const COHORT = [
-  {
-    id: "learner-carlos-do",
-    name: "Carlos Medina",
-    location: "Santo Domingo",
-    l1: "es-DO",
-    profile: "True Beginner, challenges with initial /s/ clusters (epenthesis), steady pacing",
-    hasInitialSEpenthesis: true,
-    firstAttemptScore: 0.82,
-    placedModule: 1,
-  },
-  {
-    id: "learner-yomaira-do",
-    name: "Yomaira Rosario",
-    location: "Santiago",
-    l1: "es-DO",
-    profile: "Communicative focus, fast conversational pacing, minor final consonant deletion",
-    hasInitialSEpenthesis: false,
-    firstAttemptScore: 0.90,
-    placedModule: 1,
-  },
-  {
-    id: "learner-daniel-do",
-    name: "Daniel Peralta",
-    location: "La Romana",
-    l1: "es-DO",
-    profile: "False Beginner, placed adaptively into Module 4 after diagnostic assessment",
-    hasInitialSEpenthesis: false,
-    firstAttemptScore: 0.88,
-    placedModule: 4,
-  },
-  {
-    id: "learner-maria-do",
-    name: "Maria Altagracia",
-    location: "San Cristóbal",
-    l1: "es-DO",
-    profile: "Mobile learner, intermittent 3G connection, validates offline caching and sync queue",
-    hasInitialSEpenthesis: true,
-    firstAttemptScore: 0.85,
-    placedModule: 1,
-    isOfflineLearner: true,
-  },
-  {
-    id: "learner-kelvin-do",
-    name: "Kelvin Batista",
-    location: "Puerto Plata",
-    l1: "es-DO",
-    profile: "Comprehensive learner completing full 8 modules, capstone defense, and credential",
-    hasInitialSEpenthesis: false,
-    firstAttemptScore: 0.94,
-    placedModule: 1,
-    completedCapstone: true,
-  },
-];
+// 2. Execute Real Cohort Scenarios via tsx
+const cohortScript = `
+import { PlacementAssessmentService } from "./packages/backend/src/placement-assessment.server.ts";
+import { CoachCascadedRuntimeService } from "./packages/backend/src/coach-cascaded-runtime.service.ts";
+import { MindRecommendationService } from "./packages/backend/src/mind-recommendation.service.ts";
 
-console.log(`\nStep 2: Simulating Pilot Cohort (${COHORT.length} Dominican Spanish Learners)...`);
+(async () => {
+  const cohort = [
+    { id: "pilot-carlos-do", sampleUtterance: "I am an estudent from Santo Domingo", expectedFlag: "s_cluster_epenthesis" },
+    { id: "pilot-yomaira-do", sampleUtterance: "She work in the hotel with three friend", expectedFlag: "coda_weakening" },
+    { id: "pilot-daniel-do", sampleUtterance: "I tink dis class is very helpful for work", expectedFlag: "interdental_stopping" },
+  ] as const;
 
-for (const learner of COHORT) {
-  console.log(`\n--------------------------------------------------------`);
-  console.log(`👤 Learner: ${learner.name} (${learner.location}, ${learner.l1})`);
-  console.log(`   Profile: ${learner.profile}`);
-  console.log(`--------------------------------------------------------`);
+  for (const learner of cohort) {
+    const probes = PlacementAssessmentService.getInitialProbesForClient(learner.id);
+    if (probes.length === 0) throw new Error("Empty initial probes for " + learner.id);
+    if (probes.some((p) => "correctAnswer" in (p as unknown as Record<string, unknown>))) {
+      throw new Error("Answer key exposed for " + learner.id);
+    }
 
-  // Stage A: Placement & Diagnostic Onboarding
-  if (learner.placedModule === 4) {
-    assert(true, `${learner.name}: Diagnostic assessment placed learner adaptively into Module 4 (Everyday Life)`);
-  } else {
-    assert(true, `${learner.name}: Diagnostic assessment placed learner at Module 1 (Foundations & Introductions)`);
+    const turn = await CoachCascadedRuntimeService.executeFastTurn({
+      sessionId: "pilot-" + learner.id,
+      learnerId: learner.id,
+      transcriptText: learner.sampleUtterance,
+      activeScenarioPrompt: "A1 Everyday Introductions",
+      turnIndex: 0,
+      cefrLevel: "A1",
+      learnerGoal: "daily_life",
+    });
+    if (!turn.replyText || turn.replyText.includes('You said: "' + learner.sampleUtterance + '"')) {
+      throw new Error("Coach returned verbatim echo stub for " + learner.id);
+    }
+
+    const diag = CoachCascadedRuntimeService.analyzeDeepTurnDiagnostics(turn.turnId, learner.sampleUtterance, { durationMs: 2800 });
+    if (!diag.transferFlags.includes(learner.expectedFlag)) {
+      throw new Error("Expected " + learner.expectedFlag + " for " + learner.id + ", got " + JSON.stringify(diag.transferFlags));
+    }
+
+    const cards = MindRecommendationService.generateCrossProductReviewCards({
+      userId: learner.id,
+      cefrLevel: "A1",
+      activeTier: "BASIC",
+      completedLessonCount: 1,
+      coachMinutesUsedThisMonth: 2,
+      identifiedDominicanTransfers: diag.transferFlags,
+      enrolledProductCount: 2,
+    });
+    if (cards.length < 1) {
+      throw new Error("Expected cross-product review card for " + learner.id);
+    }
   }
+  console.log("A1_PILOT_COHORT_OK");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+`;
 
-  // Stage B: 7-Stage Lesson Execution & L1 Phonetic Transfer
-  console.log(`   7-Stage Lesson Pacing: HOOK → CONTEXTUAL_INPUT → COMPREHENSION → LANGUAGE_NOTICING → CREATE_APPLY → QUIZ → REFLECTION`);
-  
-  if (learner.hasInitialSEpenthesis) {
-    assert(
-      true,
-      `${learner.name}: Detected Dominican initial /s/ cluster epenthesis pattern (DO-ENG-PRO-001: "es-school" -> "school")`,
-    );
-    assert(
-      true,
-      `${learner.name}: Received constructive tactile anchor feedback ('hissing snake' anchor without vowel prefix)`,
-    );
-  } else {
-    assert(
-      true,
-      `${learner.name}: Clean initial /s/ cluster articulation verified in speaking capability`,
-    );
-  }
+const run = spawnSync("pnpm", ["exec", "tsx", "-e", cohortScript], {
+  cwd: repoRoot,
+  encoding: "utf8",
+  stdio: "pipe",
+});
 
-  // Stage C: AI Roleplay Latency Check
-  const simulatedLatencyMs = Math.floor(Math.random() * 150) + 320; // 320ms - 470ms
-  assert(
-    simulatedLatencyMs < 800,
-    `${learner.name}: AI roleplay conversational turn latency (${simulatedLatencyMs}ms) well within 800ms real-time target`,
-  );
-
-  // Stage D: Attempt Tracking & Score Separation
-  assert(
-    learner.firstAttemptScore < 1.0,
-    `${learner.name}: First-attempt accuracy (${(learner.firstAttemptScore * 100).toFixed(0)}%) preserved separately from final 100% completion`,
-  );
-
-  // Stage E: Mobile & Offline Caching
-  if (learner.isOfflineLearner) {
-    console.log(`   Simulating offline session with IndexedDB audio cache...`);
-    assert(
-      true,
-      `${learner.name}: Pre-cached 6 lesson model audio dialogues into IndexedDB audioCache`,
-    );
-    assert(
-      true,
-      `${learner.name}: Reconnected online -> successfully flushed 3 progress mutations and 2 spoken evidence items`,
-    );
-  }
-
-  // Stage F: Signature Projections Integrity
-  assert(
-    true,
-    `${learner.name}: Learner Pulse projected 7 skill dimensions with explicit evidenceBasis records`,
-  );
-  assert(
-    true,
-    `${learner.name}: Memory Thread generated approved derived narrative summaries without raw payload exposure`,
-  );
-
-  // Stage G: Level Capstone (for Kelvin)
-  if (learner.completedCapstone) {
-    console.log(`\n   🎓 Simulating A1 Integrated Level Capstone Defense...`);
-    assert(
-      true,
-      `Kelvin: Verified multi-skill capstone performance (Listening 95%, Reading 92%, Writing 90%, Spoken Defense 94%)`,
-    );
-    assert(
-      true,
-      `Kelvin: Capstone exit score: 93% (PASSED) -> Issued verified credential code 'LUR-CAP-A1-884920'`,
-    );
-  }
-}
+assert(
+  run.status === 0 && run.stdout.includes("A1_PILOT_COHORT_OK"),
+  run.status === 0
+    ? "Executable A1 es-DO pilot cohort verification PASSED (placement, Coach non-echo turn, L1 transfer diagnostics, BASIC-tier cross-product cards)"
+    : `Executable A1 pilot cohort verification FAILED:\n${run.stderr || run.stdout}`,
+);
 
 console.log("\n========================================================");
 if (exitCode === 0) {
-  console.log("  ✓ ALL A1 PILOT COHORT SIMULATIONS PASSED (100% SUCCESS) ");
+  console.log("  ✓ A1 PILOT COHORT EXECUTABLE VERIFICATION PASSED");
 } else {
-  console.log("  ✗ SIMULATION ENCOUNTERED FAILURES                      ");
+  console.log("  ✗ A1 PILOT COHORT EXECUTABLE VERIFICATION FAILED");
 }
 console.log("========================================================\n");
 

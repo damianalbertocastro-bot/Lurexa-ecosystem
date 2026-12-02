@@ -39,9 +39,7 @@ function InsightLoginForm() {
     try {
       const { user, isNewUser } = await AuthService.loginWithGoogle();
       if (isNewUser) {
-        // Seed institutional educator role in Core
         await UserService.updateUserProfile(user.uid, {
-          role: "admin",
           headline: "Institutional Lead · Lurexa Insight",
           primaryGoal: "institutional_analytics",
         });
@@ -69,7 +67,6 @@ function InsightLoginForm() {
         const user = await AuthService.register(email.trim(), password);
         await UserService.updateUserProfile(user.uid, {
           displayName: institutionName.trim() || undefined,
-          role: "admin",
           headline: "Institutional Lead · Lurexa Insight",
           primaryGoal: "institutional_analytics",
         });

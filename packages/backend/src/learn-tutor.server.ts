@@ -32,11 +32,41 @@ function stripUndefined<T>(value: T): T {
 function summarizeContext(context: Awaited<ReturnType<typeof getScopedLearnerContext>>["context"]): string {
   const lines: string[] = [];
   if (context.proficiency?.cefr) lines.push(`CEFR: ${context.proficiency.cefr}`);
+  const enriched = context as typeof context & {
+    proficiency?: { skillEstimates?: Record<string, { score?: number }> };
+    l1TransferPatterns?: Array<{ phonemeOrPattern?: string }>;
+    adaptationGuidance?: Array<{ mode?: string; summary?: string }>;
+  };
+  if (enriched.proficiency?.skillEstimates) {
+    const entries = Object.entries(enriched.proficiency.skillEstimates)
+      .filter(([, val]) => typeof val?.score === "number")
+      .sort((a, b) => (a[1].score ?? 0) - (b[1].score ?? 0));
+    if (entries.length) {
+      lines.push(
+        `Skill calibration (lowest first): ${entries
+          .slice(0, 4)
+          .map(([skill, val]) => `${skill}=${val.score}%`)
+          .join(", ")}`
+      );
+    }
+  }
   if (context.goals?.length) lines.push(`Goals: ${context.goals.slice(0, 3).join(", ")}`);
   if (context.activeTargets?.grammar?.length) lines.push(`Grammar targets: ${context.activeTargets.grammar.slice(0, 3).join(", ")}`);
   if (context.activeTargets?.vocabulary?.length) lines.push(`Vocabulary targets: ${context.activeTargets.vocabulary.slice(0, 3).join(", ")}`);
   if (context.activeTargets?.pronunciation?.length) lines.push(`Pronunciation targets: ${context.activeTargets.pronunciation.slice(0, 3).join(", ")}`);
   if (context.activeTargets?.fluency?.length) lines.push(`Fluency targets: ${context.activeTargets.fluency.slice(0, 3).join(", ")}`);
+  if (enriched.l1TransferPatterns?.length) {
+    const labels = enriched.l1TransferPatterns
+      .slice(0, 3)
+      .map((item) => item.phonemeOrPattern)
+      .filter((item): item is string => Boolean(item));
+    if (labels.length) {
+      lines.push(`L1 transfer intelligibility focus: ${labels.join(", ")}`);
+    }
+  }
+  if (enriched.adaptationGuidance?.[0]?.summary) {
+    lines.push(`Scaffolding guidance: ${enriched.adaptationGuidance[0].summary}`);
+  }
   if (context.recurringPatterns?.length) lines.push(`Recurring patterns: ${context.recurringPatterns.slice(0, 3).map((pattern) => pattern.summary).join(" | ")}`);
   if (context.recommendations?.length) lines.push(`Current next steps: ${context.recommendations.slice(0, 2).map((item) => item.label).join(" | ")}`);
   return lines.length ? lines.join("\n") : "No reliable learner-specific targets are currently available.";
@@ -88,78 +118,67 @@ function phaseInstruction(capability: AIRoleplayCapability, turnIndex: number): 
 
 function deterministicFallback(capability: AIRoleplayCapability, learnerMessage: string, turnIndex: number, transcript: LearnTutorTurn[]): string {
   const phase = scenarioPhase(capability, turnIndex);
-  if (phase === "close") return "Good work! Thank you for the conversation. See you in class next time!";
+  const scenarioTitle = capability.title || "this conversation";
+  const learnerGoal = capability.scenario.learnerGoal || "complete the conversation goal";
+  const isIntroScenario = /introduc|meet|greet|first day|name/i.test(
+    `${capability.title} ${capability.scenario.situation} ${capability.scenario.learnerGoal}`
+  );
+
+  if (phase === "close") {
+    return `Great work completing "${scenarioTitle}"! You communicated clearly and stayed on target. See you in the next activity!`;
+  }
 
   const raw = learnerMessage.trim();
   const normalized = raw.toLowerCase().replace(/[.!?,:;]+$/, "").trim();
   const prior = transcript.map((turn) => turn.text.toLowerCase()).join(" ");
   const combined = `${prior} ${normalized}`;
 
-  if (capability.cefr === "A1") {
-    // 1. Natural Communicative Recast for Spanish-to-English age transfer ("I have 20 years")
-    const ageMatch = normalized.match(/(?:i have|i got)\s+(\d+|twenty|twenty-one|twenty-two|twenty-three|twenty-four|twenty-five|thirty|eighteen|nineteen)\s*(?:years|years old)?/i);
-    if (ageMatch && ageMatch[1]) {
-      return `Oh, you are ${ageMatch[1]} years old! Nice to meet you. Are you excited for class today?`;
-    }
+  // Natural communicative recast for Spanish-to-English age transfer ("I have 20 years") across any scenario
+  const ageMatch = normalized.match(/(?:i have|i got)\s+(\d+|eighteen|nineteen|twenty|twenty-one|twenty-two|twenty-three|twenty-four|twenty-five|thirty)\s*(?:years|years old)?/i);
+  if (ageMatch?.[1]) {
+    return `Got it — you are ${ageMatch[1]} years old! Let's keep going with ${scenarioTitle}: what would you like to share next?`;
+  }
 
-    // 2. Greetings without name: "hello", "hi", "good morning", "good afternoon", "hey"
+  // Only use the A1 introductions dialogue tree when the active lesson scenario is actually an introductions scenario
+  if (capability.cefr === "A1" && isIntroScenario) {
     if (/^(hi|hello|hey|good morning|good afternoon|good evening|howdy)(?: there)?$/i.test(normalized)) {
-      return "Hello! Great to meet you. I'm Alex. What is your name?";
+      return "Hello! Great to meet you. What is your name?";
     }
-
-    // 3. Name introduction: "i am Damian", "i'm Damian", "my name is Damian", "im Damian", "call me Damian", "Damian"
-    const nameMatch = normalized.match(/(?:i am|i'm|my name is|im|name's|this is|call me|it is|it's|me llamo)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)/i)
-      || (turnIndex <= 2 && normalized.match(/^([a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,20})$/));
-    if (nameMatch && nameMatch[1]) {
+    const nameMatch =
+      normalized.match(/(?:i am|i'm|my name is|im|name's|this is|call me|it is|it's|me llamo)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)/i) ??
+      (turnIndex <= 2 ? normalized.match(/^([a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,20})$/) : null);
+    if (nameMatch?.[1]) {
       const rawName = nameMatch[1];
-      const ignoredWords = new Set(["fine", "good", "well", "yes", "no", "ok", "okay", "student", "teacher", "alex", "here", "from", "ready"]);
+      const ignoredWords = new Set(["fine", "good", "well", "yes", "no", "ok", "okay", "student", "teacher", "here", "from", "ready"]);
       if (!ignoredWords.has(rawName.toLowerCase())) {
         const capitalized = rawName.charAt(0).toUpperCase() + rawName.slice(1).toLowerCase();
-        return `Nice to meet you, ${capitalized}! I'm Alex. Where are you from?`;
+        return `Nice to meet you, ${capitalized}! Where are you from?`;
       }
     }
-
-    // 4. Origin & Location: Dominican Republic, Santo Domingo, Santiago, etc.
-    const originMatch = normalized.match(/(?:from|in|live in|come from)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+)/i)
-      || normalized.match(/(dominican republic|santo domingo|santiago|puerto rico|colombia|mexico|venezuela|new york|boston|miami|la romana|puerto plata|punta cana|dr|rd)/i);
-    if (originMatch) {
-      const place = originMatch[1] ? originMatch[1].trim() : originMatch[0].trim();
-      const capitalizedPlace = place.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-      return `Oh, you are from ${capitalizedPlace}! That's wonderful. Are you a student here?`;
+    const originMatch = normalized.match(/(?:from|in|live in|come from)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+)/i);
+    if (originMatch?.[1]) {
+      const place = originMatch[1].trim().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      return `Oh, you are from ${place}! That's wonderful. What brings you to English class today?`;
     }
-
-    // 5. Student / Study / Class / Occupation: "student", "study english", "taking class", "yes"
-    if (normalized.includes("student") || normalized.includes("study") || normalized.includes("studying") || normalized.includes("work") || normalized.includes("class") || /^yes(?: i am)?$/i.test(normalized)) {
-      if (turnIndex <= 3) {
-        return "Me too! English is so exciting to learn. What class are you taking today?";
-      }
-      return "That's great! It's so nice having you in our learning community.";
-    }
-
-    // 6. Reciprocal questions: "and you?", "what about you?", "what is your name?", "where are you from?"
-    if (normalized.includes("and you") || normalized.includes("what about you") || normalized.includes("your name") || normalized.includes("where are you from") || normalized.includes("how are you")) {
-      return "I'm Alex, and I'm from Santo Domingo too! I'm studying English. It's really nice talking with you!";
-    }
-
-    // 7. Politeness & Courtesies: "nice to meet you", "thank you", "thanks"
-    if (normalized.includes("nice to meet") || normalized.includes("pleasure") || normalized.includes("thank")) {
-      return "Nice to meet you too! Are you ready for class to begin?";
-    }
-
-    // 8. Phased conversational progression
-    if (phase === "transfer" || turnIndex >= 3) {
-      return "That's great! Ask me one question before our class begins!";
-    }
-
     if (phase === "establish" && !combined.includes("my name") && !combined.includes("i'm") && !combined.includes("i am")) {
       return "Nice to meet you! You can say, “I’m …” What is your name?";
     }
-
-    return "Nice! It's great to talk with you before class starts. Are you excited for English class today?";
   }
 
-  if (phase === "transfer") return "Good. Now use that information to complete the goal of this situation or ask me a relevant question.";
-  return "Thanks. Build on that answer with one relevant detail so we can continue the situation.";
+  // Curriculum-aware fallback across all A1-C2 scenarios
+  if (phase === "establish") {
+    return capability.cefr === "A1"
+      ? `Thanks for sharing! Let's work on ${scenarioTitle}. Can you add one short sentence about: ${learnerGoal}?`
+      : `Thanks for starting us off in ${scenarioTitle}. How would you move forward to ${learnerGoal}?`;
+  }
+  if (phase === "transfer") {
+    return capability.cefr === "A1"
+      ? `Nice job! Now ask me one short question to finish ${scenarioTitle}.`
+      : `Good progress. Now add a concrete detail or ask a natural follow-up question to wrap up ${scenarioTitle}.`;
+  }
+  return capability.cefr === "A1"
+    ? `Good sentence! Tell me one more simple detail for ${scenarioTitle}.`
+    : `Clear point. Build on that with one specific example or reason for ${scenarioTitle}.`;
 }
 
 export interface GeminiRoleplayTurnOutput {
