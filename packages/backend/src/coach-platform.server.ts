@@ -11,7 +11,7 @@ import type {
 } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { getScopedLearnerContext } from "./learner-context.server";
-import type { AuthenticatedActor } from "./course-platform.server";
+import type { AuthenticatedActor, SandboxedGuestTokenPayload } from "./course-platform.server";
 import { CoachA1Service } from "./coach-a1.service";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { LinguisticIntelligenceService } from "./linguistic-intelligence.service";
@@ -87,7 +87,169 @@ function generateCoachResponse(learnerText: string, cefr: string = "A1"): { repl
 
 import { devCoachSessionStore } from "./coach-session-state.server";
 
+interface PreviewSessionEntry {
+  session: CoachSession;
+  expiresAtMs: number;
+}
+
+const PREVIEW_SESSION_MAX_ENTRIES = 2_000;
+const previewCoachSessionStore = new Map<string, PreviewSessionEntry>();
+
+function prunePreviewSessions(nowMs: number): void {
+  for (const [sessionId, entry] of previewCoachSessionStore.entries()) {
+    if (entry.expiresAtMs <= nowMs) {
+      previewCoachSessionStore.delete(sessionId);
+    }
+  }
+  while (previewCoachSessionStore.size >= PREVIEW_SESSION_MAX_ENTRIES) {
+    const oldestKey = previewCoachSessionStore.keys().next().value;
+    if (oldestKey === undefined) break;
+    previewCoachSessionStore.delete(oldestKey);
+  }
+}
+
+function buildPreviewLearnerContext(preview: SandboxedGuestTokenPayload, now: string): CoachSessionStartResult["learnerContext"] {
+  return {
+    learnerId: preview.uid,
+    generatedAt: now,
+    proficiency: { cefr: "A1" },
+  };
+}
+
 export const CoachPlatformService = {
+  startPreviewSession(preview: SandboxedGuestTokenPayload): CoachSessionStartResult {
+    const nowMs = Date.now();
+    prunePreviewSessions(nowMs);
+
+    const now = new Date(nowMs).toISOString();
+    const learnerContext = buildPreviewLearnerContext(preview, now);
+    const sessionId = `coach_preview_${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+    const session: CoachSession = {
+      id: sessionId,
+      learnerId: preview.uid,
+      status: "active",
+      focus: { cefr: "A1" },
+      transcript: [{ sender: "coach", text: buildOpeningMessage(learnerContext), timestamp: now }],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    previewCoachSessionStore.set(session.id, {
+      session,
+      expiresAtMs: preview.exp * 1_000,
+    });
+
+    return { session, learnerContext };
+  },
+
+  resumePreviewSession(
+    preview: SandboxedGuestTokenPayload,
+    input: { sessionId: string },
+  ): CoachSessionStartResult {
+    const nowMs = Date.now();
+    prunePreviewSessions(nowMs);
+
+    const sessionId = input.sessionId.trim();
+    if (!sessionId) throw new Error("sessionId is required for resuming a Coach session.");
+    const entry = previewCoachSessionStore.get(sessionId);
+    if (!entry || entry.expiresAtMs <= nowMs) {
+      throw new Error("Coach session not found.");
+    }
+    if (entry.session.learnerId !== preview.uid) {
+      throw new Error("You do not have access to this Coach session.");
+    }
+    if (entry.session.status !== "active") {
+      throw new Error("This Coach session has already been completed.");
+    }
+
+    return {
+      session: entry.session,
+      learnerContext: buildPreviewLearnerContext(preview, new Date(nowMs).toISOString()),
+    };
+  },
+
+  sendPreviewTurn(
+    preview: SandboxedGuestTokenPayload,
+    input: { sessionId: string; message: string },
+  ): CoachTurnResult {
+    const nowMs = Date.now();
+    prunePreviewSessions(nowMs);
+
+    const message = input.message.trim();
+    if (!message) throw new Error("A message is required to continue the Coach conversation.");
+    if (message.length > 500) {
+      throw new Error("Preview messages are limited to 500 characters.");
+    }
+
+    const entry = previewCoachSessionStore.get(input.sessionId);
+    if (!entry || entry.expiresAtMs <= nowMs) {
+      throw new Error("Coach session not found.");
+    }
+    const { session } = entry;
+    if (session.learnerId !== preview.uid) {
+      throw new Error("You do not have access to this Coach session.");
+    }
+    if (session.status !== "active") {
+      throw new Error("This Coach session has already been completed.");
+    }
+
+    const learnerTurnCount = session.transcript.filter((turn) => turn.sender === "learner").length;
+    if (learnerTurnCount >= preview.maxTurns) {
+      throw new Error("Preview turn limit reached. Sign in to continue practicing with Lurexa Coach.");
+    }
+
+    const now = new Date(nowMs).toISOString();
+    const { reply, coachingCue, intelligibilityScore } = generateCoachResponse(message, "A1");
+    const updatedSession: CoachSession = {
+      ...session,
+      transcript: [
+        ...session.transcript,
+        { sender: "learner" as const, text: message, timestamp: now },
+        { sender: "coach" as const, text: reply, timestamp: new Date(nowMs + 200).toISOString() },
+      ],
+      updatedAt: now,
+    };
+
+    previewCoachSessionStore.set(session.id, {
+      session: updatedSession,
+      expiresAtMs: entry.expiresAtMs,
+    });
+
+    return { session: updatedSession, coachingCue, intelligibilityScore };
+  },
+
+  endPreviewSession(
+    preview: SandboxedGuestTokenPayload,
+    input: { sessionId: string },
+  ): { session: CoachSession } {
+    const nowMs = Date.now();
+    prunePreviewSessions(nowMs);
+
+    const sessionId = input.sessionId.trim();
+    if (!sessionId) throw new Error("sessionId is required for ending a Coach session.");
+    const entry = previewCoachSessionStore.get(sessionId);
+    if (!entry || entry.expiresAtMs <= nowMs) {
+      throw new Error("Coach session not found.");
+    }
+    if (entry.session.learnerId !== preview.uid) {
+      throw new Error("You do not have access to this Coach session.");
+    }
+    if (entry.session.status !== "active") {
+      throw new Error("This Coach session has already been completed.");
+    }
+
+    const completedAt = new Date(nowMs).toISOString();
+    const completedSession: CoachSession = {
+      ...entry.session,
+      status: "completed",
+      transcript: [],
+      completedAt,
+      updatedAt: completedAt,
+    };
+    previewCoachSessionStore.delete(sessionId);
+    return { session: completedSession };
+  },
+
   async startSession(actor: AuthenticatedActor): Promise<CoachSessionStartResult> {
     let scopedContext: CoachSessionStartResult["learnerContext"] = {
       learnerId: actor.uid,

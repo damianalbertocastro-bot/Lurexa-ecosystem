@@ -1,29 +1,61 @@
-import { getServerFirebaseAuth } from "@lurexa/backend/firebase-admin.server";
+import { mintSandboxedGuestToken } from "@lurexa/backend/course-platform.server";
+import {
+  checkRateLimit,
+  createRateLimitExceededResponse,
+  extractClientIp,
+  rateLimitHeaders,
+} from "@lurexa/backend/core/rate-limit.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(): Promise<Response> {
-  const guestUid = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  let customToken: string | null = null;
-  try {
-    const authAdmin = getServerFirebaseAuth();
-    customToken = await authAdmin.createCustomToken(guestUid, {
-      isGuest: true,
-      role: "learner",
-    });
-  } catch (error) {
-    console.warn("Could not create Firebase custom token for guest, using fallback bearer token", error);
+const GUEST_PREVIEW_TTL_SECONDS = 15 * 60; // 15 minutes
+const GUEST_PREVIEW_MAX_TURNS = 6;
+const GUEST_PREVIEW_RATE_LIMIT = {
+  namespace: "coach-guest-preview",
+  limit: 5,
+  windowMs: 15 * 60 * 1_000, // 5 requests per 15 minutes per IP
+};
+
+export async function POST(request: Request): Promise<Response> {
+  const clientIp = extractClientIp(request);
+  const limitDecision = checkRateLimit(GUEST_PREVIEW_RATE_LIMIT, `ip:${clientIp}`);
+  if (!limitDecision.allowed) {
+    return createRateLimitExceededResponse(
+      limitDecision,
+      "Too many guest preview requests. Please sign in or try again later.",
+    );
   }
+
+  const minted = await mintSandboxedGuestToken({
+    ttlSeconds: GUEST_PREVIEW_TTL_SECONDS,
+    maxTurns: GUEST_PREVIEW_MAX_TURNS,
+  });
 
   const guestSession = {
     isGuest: true,
-    uid: guestUid,
-    token: customToken ? undefined : guestUid,
+    uid: minted.payload.uid,
+    token: minted.token,
+    scope: minted.payload.scope,
     lessonsCompleted: 0,
     maxAllowedLessons: 1,
-    createdAt: new Date().toISOString(),
+    maxPreviewTurns: minted.payload.maxTurns,
+    expiresAt: minted.expiresAt,
+    createdAt: new Date(minted.payload.iat * 1_000).toISOString(),
   };
 
-  return Response.json({ customToken, guestSession });
+  return Response.json(
+    {
+      customToken: null,
+      previewToken: minted.token,
+      expiresAt: minted.expiresAt,
+      guestSession,
+    },
+    {
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+        ...rateLimitHeaders(limitDecision),
+      },
+    },
+  );
 }

@@ -8,7 +8,7 @@ import { resolveAuthorizedCapability } from "./capability-enforcement.server";
 
 type SpeechProvider = "standard" | "elevenlabs";
 
-interface SpeechRequest {
+export interface SpeechGatewayInput {
   product: "LEARN" | "COACH" | "TEACH" | "ADMIN" | "STUDIO" | "INSIGHT";
   capabilityId: string;
   text: string;
@@ -16,7 +16,11 @@ interface SpeechRequest {
   learnerId: string;
   organizationId: string;
   provider?: SpeechProvider;
+  locale?: string;
+  voice?: string;
 }
+
+type SpeechRequest = SpeechGatewayInput;
 
 function standardClient(): TextToSpeechClient | null {
   const raw = getRawServiceAccountJson();
@@ -47,7 +51,9 @@ export const SpeechGateway = {
       product: input.product,
       capability,
     });
-    const premiumVoiceAllowed = entitlements.capabilities.includes("premium_voice") && input.capabilityId === "coach.premium_voice";
+    const premiumVoiceAllowed =
+      entitlements.capabilities.includes("premium_voice")
+      && (input.capabilityId === "coach.premium_voice" || input.capabilityId === "learn.curriculum_audio");
     const provider: SpeechProvider = premiumVoiceAllowed ? "elevenlabs" : "standard";
 
     if (input.provider && input.provider !== provider) {
@@ -97,9 +103,11 @@ export const SpeechGateway = {
 
     const client = standardClient();
     if (!client) throw new Error("Standard speech provider is not configured for this runtime.");
+    const languageCode = input.locale?.trim() || "en-US";
+    const voiceName = input.voice?.trim() || process.env.LUREXA_LEARN_TTS_VOICE?.trim() || "en-US-Neural2-F";
     const [response] = await client.synthesizeSpeech({
       input: { text: input.text.trim() },
-      voice: { languageCode: "en-US", name: process.env.LUREXA_LEARN_TTS_VOICE?.trim() || "en-US-Neural2-F" },
+      voice: { languageCode, name: voiceName },
       audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
     });
     if (!response.audioContent) throw new Error("Standard speech provider returned no audio.");

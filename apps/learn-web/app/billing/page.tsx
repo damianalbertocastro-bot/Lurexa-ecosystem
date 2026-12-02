@@ -7,7 +7,13 @@ import { Button } from "@lurexa/ui/button";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { ProductMark } from "@lurexa/ui/ProductMark";
-import { DEFAULT_TIER_QUOTAS, LUREXA_PRICING_PLANS, type SubscriptionTier } from "@lurexa/types";
+import {
+  DEFAULT_TIER_QUOTAS,
+  EDUCATOR_COACH_FULL_BENEFIT,
+  LUREXA_PRICING_PLANS,
+  PLUS_PRODUCT_OFFERS,
+  type SubscriptionTier,
+} from "@lurexa/types";
 
 function BillingContent() {
   const searchParams = useSearchParams();
@@ -40,7 +46,7 @@ function BillingContent() {
       popular: true,
       description: "Dedicated single-product mastery with premium voice for the subscribed product.",
       highlights: [
-        "Learn Plus or Coach Plus",
+        "Learn Plus, Coach Plus, or Teach Plus (single product)",
         "120 voice practice minutes/mo",
         "Premium ElevenLabs voice for the subscribed product",
         "200 AI conversational turns/mo",
@@ -53,9 +59,10 @@ function BillingContent() {
       name: "Lurexa Ultra",
       monthlyPrice: LUREXA_PRICING_PLANS.ultra.priceMonthly,
       annualMonthlyPrice: LUREXA_PRICING_PLANS.ultra.annualPriceMonthly ?? LUREXA_PRICING_PLANS.ultra.priceMonthly,
-      description: "Full Learn + Coach with deeper cross-product adaptation and premium AI/speech.",
+      description: "Full Learn + Coach with ElevenLabs premium voice across all covered products and deeper cross-product adaptation.",
       highlights: [
         "Full Learn + Coach access",
+        "Premium ElevenLabs voice across all covered products",
         "300+ Coach voice minutes/mo with streaming audio",
         "Universal Learner Model: real-time Coach ↔ Learn error sync",
         "Unlimited offline module downloads & background sync",
@@ -184,6 +191,47 @@ function BillingContent() {
           })}
         </div>
 
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-xl font-extrabold text-[var(--color-brand-navy)]">
+              Plus single-product choices
+            </h2>
+            <p className="mt-1 text-xs text-[var(--lx-muted)]">
+              Each Plus subscription unlocks one chosen product under your existing Lurexa identity. Learn Plus and Coach Plus explicitly include ElevenLabs premium voice for the subscribed product.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {PLUS_PRODUCT_OFFERS.map((offer) => (
+              <Card
+                key={offer.product}
+                title={offer.name}
+                subtitle={offer.purpose}
+                className="border border-[var(--lx-border)]"
+                action={
+                  offer.includesElevenLabsForSubscribedProduct ? (
+                    <Badge variant="info">ElevenLabs Included</Badge>
+                  ) : undefined
+                }
+              >
+                <div className="space-y-3 pt-2 text-xs">
+                  <ul className="space-y-1.5 text-[var(--lx-ink)]">
+                    {offer.benefits.map((benefit) => (
+                      <li key={benefit.id} className="flex items-start gap-2">
+                        <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                        <span>{benefit.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="border-t border-[var(--lx-border)] pt-2 text-[11px] text-[var(--lx-muted)]">
+                    <span className="font-semibold">Not included: </span>
+                    {offer.notIncluded.join("; ")}
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+
         <Card
           title="Lurexa Business"
           subtitle="For small and medium organizations"
@@ -216,10 +264,14 @@ function BillingContent() {
           </div>
         </Card>
 
-        <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-8 shadow-sm">
-          <h2 className="text-xl font-extrabold text-[var(--color-brand-navy)]">Commercial boundary</h2>
-          <p className="mt-2 text-xs text-[var(--lx-muted)]">
-            Learn Plus and Coach Plus include premium ElevenLabs only for the subscribed product. Ultra currently covers Learn + Coach; future products are not automatically included.
+        <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-8 shadow-sm space-y-3">
+          <h2 className="text-xl font-extrabold text-[var(--color-brand-navy)]">Commercial boundary &amp; educator benefit</h2>
+          <p className="text-xs text-[var(--lx-muted)]">
+            Learn Plus and Coach Plus include premium ElevenLabs only for the subscribed product. Ultra currently covers Learn + Coach with ElevenLabs across all covered products; future products are not automatically included.
+          </p>
+          <p className="text-xs text-[var(--lx-muted)]">
+            <strong className="text-[var(--lx-ink)]">{EDUCATOR_COACH_FULL_BENEFIT.name} ({EDUCATOR_COACH_FULL_BENEFIT.capabilityId}):</strong>{" "}
+            {EDUCATOR_COACH_FULL_BENEFIT.summary}
           </p>
         </section>
       </div>

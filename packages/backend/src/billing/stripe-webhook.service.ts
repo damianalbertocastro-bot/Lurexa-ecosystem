@@ -157,10 +157,6 @@ export async function processStripeWebhook(payload: string, signature: string): 
 
   const database = getServerFirestore();
   const eventRef = database.collection("billing_webhook_events").doc(normalized.id);
-  const existing = await eventRef.get();
-  if (existing.exists && existing.data()?.status === "processed") {
-    return { duplicate: true, eventId: normalized.providerEventId, eventType: normalized.eventType, entitlementSynchronized: true };
-  }
 
   let subscription: CommercialSubscription | null = null;
   if (event.type.startsWith("customer.subscription.") || event.type === "checkout.session.completed") {
@@ -216,10 +212,12 @@ export async function processStripeWebhook(payload: string, signature: string): 
     updatedAt: new Date().toISOString(),
   });
 
-  let entitlementSynchronized = false;
-  await database.runTransaction(async (transaction) => {
-    const current = await transaction.get(eventRef);
-    if (current.exists && current.data()?.status === "processed") return;
+  const txResult = await database.runTransaction(async (transaction) => {
+    const existingEvent = await transaction.get(eventRef);
+    if (existingEvent.exists && (existingEvent.data()?.status === "processed" || !existingEvent.data()?.status)) {
+      return { duplicate: true, entitlementSynchronized: true };
+    }
+    let entitlementSynchronized = false;
 
     const subscriptionRef = subscription ? database.collection("billing_subscriptions").doc(subscription.id) : null;
     const subscriptionSnapshot = subscriptionRef ? await transaction.get(subscriptionRef) : null;
@@ -298,6 +296,7 @@ export async function processStripeWebhook(payload: string, signature: string): 
         // Compatibility projection only. Runtime authorization must move to billing_entitlements.
         transaction.set(database.collection("users").doc(subscription.userId), {
           subscriptionTier: subscription.tier,
+          subscribedProduct: subscription.product ?? null,
           subscriptionProduct: subscription.product ?? null,
           subscriptionSource: "core_billing",
           updatedAt: new Date().toISOString(),
@@ -328,12 +327,14 @@ export async function processStripeWebhook(payload: string, signature: string): 
       status: "processed",
       processedAt: new Date().toISOString(),
     }, { merge: true });
+
+    return { duplicate: false, entitlementSynchronized };
   });
 
   return {
-    duplicate: false,
+    duplicate: txResult.duplicate,
     eventId: normalized.providerEventId,
     eventType: normalized.eventType,
-    entitlementSynchronized,
+    entitlementSynchronized: txResult.entitlementSynchronized,
   };
 }

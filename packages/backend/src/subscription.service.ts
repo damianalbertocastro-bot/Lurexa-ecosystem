@@ -51,6 +51,7 @@ export const SubscriptionService = {
       streamingAudioEnabled: quotas.streamingAudioEnabled,
       universalLearnerModelSync: quotas.universalLearnerModelSync,
       cohortAnalyticsEnabled: quotas.cohortAnalyticsEnabled,
+      premiumVoiceProducts: quotas.premiumVoiceProducts,
     };
   },
 

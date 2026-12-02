@@ -7,9 +7,32 @@ import type {
   PlatformOrganizationStatusUpdate,
   StudentProgress,
 } from "@lurexa/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
 import { buildCanonicalOrganizationBillingRecord } from "../billing/legacy-billing-migration";
 import type { AdminBillingAccount, CanonicalOrganizationBillingRecord, CommercialInvoice, CommercialPayment, LegacyBillingMigrationResult } from "@lurexa/types";
+
+const FIRESTORE_DELETE_BATCH_LIMIT = 400;
+
+async function deleteQueryDocuments(
+  database: FirebaseFirestore.Firestore,
+  query: FirebaseFirestore.Query,
+): Promise<number> {
+  const snapshot = await query.get();
+  if (snapshot.empty) return 0;
+
+  let deleted = 0;
+  for (let index = 0; index < snapshot.docs.length; index += FIRESTORE_DELETE_BATCH_LIMIT) {
+    const batch = database.batch();
+    const slice = snapshot.docs.slice(index, index + FIRESTORE_DELETE_BATCH_LIMIT);
+    for (const doc of slice) {
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
+    deleted += slice.length;
+  }
+  return deleted;
+}
 
 function asOrganization(
   id: string,
@@ -271,60 +294,19 @@ export const PlatformAdminService = {
   },
 
   /**
-   * Bootstraps the platform superadmin account (damianalbertocastro@gmail.com).
-   * Creates or updates the Firebase Auth user, sets password, grants super_admin claim,
-   * and synchronizes with Firestore users collection.
+   * HTTP superadmin bootstrap is permanently disabled to prevent unauthenticated
+   * account takeover. Operators must use the authenticated CLI:
+   * `pnpm admin:grant-superadmin`.
    */
-  async bootstrapSuperadmin(email: string, password: string): Promise<{ success: boolean; uid: string; email: string }> {
-    const targetEmail = email.trim().toLowerCase();
-    const authorizedSuperadminEmail = "damianalbertocastro@gmail.com";
-
-    if (targetEmail !== authorizedSuperadminEmail) {
-      throw new Error("Only the designated platform superadmin account can be initialized through this endpoint.");
-    }
-    if (!password || password.length < 6) {
-      throw new Error("Password must be at least 6 characters long.");
-    }
-
-    const auth = getServerFirebaseAuth();
-    const database = getServerFirestore();
-    let uid: string;
-
-    try {
-      const existingUser = await auth.getUserByEmail(targetEmail);
-      uid = existingUser.uid;
-      await auth.updateUser(uid, {
-        password,
-        emailVerified: true,
-      });
-    } catch {
-      const newUser = await auth.createUser({
-        email: targetEmail,
-        password,
-        displayName: "Damian Castro",
-        emailVerified: true,
-      });
-      uid = newUser.uid;
-    }
-
-    // Set super_admin custom claim
-    await auth.setCustomUserClaims(uid, {
-      role: "super_admin",
-    });
-
-    // Synchronize Firestore user record
-    const timestamp = new Date().toISOString();
-    await database.collection("users").doc(uid).set(
-      {
-        email: targetEmail,
-        displayName: "Damian Castro (Superadmin)",
-        role: "super_admin",
-        updatedAt: timestamp,
-      },
-      { merge: true }
+  async bootstrapSuperadmin(
+    _email: string,
+    _password: string,
+  ): Promise<{ success: boolean; uid: string; email: string }> {
+    void _email;
+    void _password;
+    throw new Error(
+      "HTTP superadmin bootstrap is disabled. Use the authenticated CLI: pnpm admin:grant-superadmin",
     );
-
-    return { success: true, uid, email: targetEmail };
   },
 
   /**
@@ -408,47 +390,110 @@ export const PlatformAdminService = {
     const database = getServerFirestore();
     const auth = getServerFirebaseAuth();
 
+    const entityId = input.id.trim();
+    if (!entityId) {
+      throw new Error("Entity id is required.");
+    }
+
     if (input.type === "user") {
       try {
-        await auth.deleteUser(input.id);
+        await auth.deleteUser(entityId);
       } catch {
         // Ignore if user not in auth
       }
       await Promise.all([
-        database.collection("users").doc(input.id).delete(),
-        database.collection("learner-profiles").doc(input.id).delete(),
-        database.collection("educatorProfiles").doc(input.id).delete(),
-        database.collection("progress").doc(input.id).delete(),
+        database.collection("users").doc(entityId).delete(),
+        database.collection("learners").doc(entityId).delete(),
+        database.collection("learner-profiles").doc(entityId).delete(),
+        database.collection("educatorProfiles").doc(entityId).delete(),
+        deleteQueryDocuments(
+          database,
+          database.collection("progress").where("studentId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learning-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("spoken-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learner-insights").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("coach-sessions").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learn-tutor-sessions").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("retrieval-schedules").where("learnerId", "==", entityId),
+        ),
       ]);
-      return { success: true, type: "user", id: input.id };
+      return { success: true, type: "user", id: entityId };
     }
 
     if (input.type === "placement") {
-      // Reset placement test results so learner can retake diagnostic
-      await database.collection("placement").doc(input.id).delete();
-      await database.collection("learner-profiles").doc(input.id).set(
-        {
-          placement: { completed: false },
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
-      return { success: true, type: "placement", id: input.id };
+      // Reset placement test results across actual learner documents so learner can retake diagnostic
+      const timestamp = new Date().toISOString();
+      await Promise.all([
+        database.collection("learners").doc(entityId).set(
+          {
+            placement: FieldValue.delete(),
+            updatedAt: timestamp,
+          },
+          { merge: true },
+        ),
+        database.collection("learner-profiles").doc(entityId).set(
+          {
+            placement: { completed: false },
+            updatedAt: timestamp,
+          },
+          { merge: true },
+        ),
+      ]);
+      return { success: true, type: "placement", id: entityId };
     }
 
     if (input.type === "progress") {
-      await database.collection("progress").doc(input.id).delete();
-      return { success: true, type: "progress", id: input.id };
+      await Promise.all([
+        deleteQueryDocuments(
+          database,
+          database.collection("progress").where("studentId", "==", entityId),
+        ),
+        database.collection("progress").doc(entityId).delete(),
+      ]);
+      return { success: true, type: "progress", id: entityId };
     }
 
     if (input.type === "evidence") {
-      await database.collection("learningEvidence").doc(input.id).delete();
-      return { success: true, type: "evidence", id: input.id };
+      await Promise.all([
+        database.collection("learning-evidence").doc(entityId).delete(),
+        database.collection("spoken-evidence").doc(entityId).delete(),
+        deleteQueryDocuments(
+          database,
+          database.collection("learning-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("spoken-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learner-insights").where("learnerId", "==", entityId),
+        ),
+      ]);
+      return { success: true, type: "evidence", id: entityId };
     }
 
     if (input.type === "course") {
-      await database.collection("courses").doc(input.id).delete();
-      return { success: true, type: "course", id: input.id };
+      await database.collection("courses").doc(entityId).delete();
+      return { success: true, type: "course", id: entityId };
     }
 
     throw new Error(`Unsupported entity deletion type: ${input.type}`);

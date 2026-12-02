@@ -12,9 +12,10 @@ import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server"
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
 import { resolveRoleplayCapability } from "./learning-capability.server";
 import { AIGateway } from "./mind/ai-gateway.server";
+import { BusinessUsageService } from "./business-usage.server";
 
 const LEARN_TUTOR_PROMPT_VERSION = "learn-tutor-roleplay-v1";
-const DEFAULT_TUTOR_MODEL = process.env.LUREXA_LEARN_TUTOR_MODEL || "gemini-2.5-flash";
+const DEFAULT_TUTOR_MODEL = process.env.LUREXA_AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 const TUTOR_SESSION_COLLECTION = "learn-tutor-sessions";
 
 type ScenarioPhase = "establish" | "develop" | "transfer" | "close";
@@ -163,6 +164,7 @@ function deterministicFallback(capability: AIRoleplayCapability, learnerMessage:
 
 export interface GeminiRoleplayTurnOutput {
   provider?: "openrouter" | "gemini" | "deterministic_fallback";
+  model?: string;
   transcription?: string;
   partnerReply: string;
   audioFeedback?: {
@@ -170,6 +172,12 @@ export interface GeminiRoleplayTurnOutput {
     feedback?: string;
     detectedPatterns?: string[];
   };
+}
+
+function stripJsonCodeFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced?.[1]?.trim() || trimmed;
 }
 
 async function callRoleplayViaGateway(input: {
@@ -216,9 +224,13 @@ async function callRoleplayViaGateway(input: {
       actorId: input.learnerId,
       learnerId: input.learnerId,
       organizationId: input.organizationId,
+      cefr: input.capability.cefr,
       maxOutputTokens: 300,
     });
-    return { provider: result.provider, partnerReply: result.text };
+    if (result.provider === "deterministic_fallback") {
+      return null;
+    }
+    return { provider: result.provider, model: result.model, partnerReply: result.text };
   } catch (error) {
     console.error("Learn tutor AI Gateway request failed.", {
       error: error instanceof Error ? error.message : "unknown error",
@@ -306,6 +318,7 @@ async function recordRoleplayEvidence(input: {
   sessionId: string;
   capability: AIRoleplayCapability;
   provider: LearnTutorTurnResult["provider"];
+  modelId?: string;
   turnIndex: number;
   learnerTurnText: string;
 }): Promise<void> {
@@ -342,7 +355,9 @@ async function recordRoleplayEvidence(input: {
     provenance: {
       method: "ai_observed",
       actorId: input.actor.uid,
-      ...(input.provider === "gemini" ? { modelId: DEFAULT_TUTOR_MODEL, promptVersion: LEARN_TUTOR_PROMPT_VERSION } : {}),
+      ...(input.provider === "openrouter" || input.provider === "gemini"
+        ? { modelId: input.modelId || DEFAULT_TUTOR_MODEL, promptVersion: LEARN_TUTOR_PROMPT_VERSION }
+        : {}),
     },
   });
 
@@ -427,11 +442,15 @@ export const LearnTutorService = {
       actorId: actor.uid,
       learnerId: actor.uid,
       organizationId,
+      cefr: capability.cefr,
       maxOutputTokens: 120,
     }).catch(() => null);
 
-    const provider: LearnTutorTurnResult["provider"] = gatewayOpener?.provider ?? "deterministic_fallback";
-    const openingLine = gatewayOpener?.text ?? capability.scenario.openingLine;
+    const hasLiveOpener = Boolean(gatewayOpener && gatewayOpener.provider !== "deterministic_fallback");
+    const provider: LearnTutorTurnResult["provider"] = hasLiveOpener && gatewayOpener
+      ? gatewayOpener.provider
+      : "deterministic_fallback";
+    const openingLine = hasLiveOpener && gatewayOpener ? gatewayOpener.text : capability.scenario.openingLine;
     const openingTurn: LearnTutorTurn = {
       sender: "tutor",
       text: openingLine,
@@ -493,6 +512,16 @@ export const LearnTutorService = {
     const turnIndex = session.transcript.filter((turn) => turn.sender === "learner").length + 1;
 
 
+    if (audioBase64 && typeof request.audioDurationMs === "number" && request.audioDurationMs > 0) {
+      const voiceMinutes = Math.max(0.05, request.audioDurationMs / 60_000);
+      await BusinessUsageService.consumeIfBusiness({
+        learnerId: actor.uid,
+        organizationId,
+        voiceMinutes,
+        product: "LEARN",
+      });
+    }
+
     const geminiOutput = audioBase64
       ? await AIGateway.execute({
           capabilityId: "mind.speech_analysis",
@@ -507,15 +536,22 @@ export const LearnTutorService = {
           ].join("\n"),
           audioBase64,
           audioMimeType,
+          responseMimeType: "application/json",
+          cefr: capability.cefr,
           actorId: actor.uid,
           learnerId: actor.uid,
           organizationId,
           maxOutputTokens: 500,
         }).then((result) => {
+          if (result.provider === "deterministic_fallback") return null;
           try {
-            return { ...(JSON.parse(result.text) as GeminiRoleplayTurnOutput), provider: result.provider };
+            return {
+              ...(JSON.parse(stripJsonCodeFence(result.text)) as GeminiRoleplayTurnOutput),
+              provider: result.provider,
+              model: result.model,
+            };
           } catch {
-            return { provider: result.provider, partnerReply: result.text };
+            return { provider: result.provider, model: result.model, partnerReply: result.text };
           }
         }).catch(() => null)
       : await callRoleplayViaGateway({
@@ -559,6 +595,7 @@ export const LearnTutorService = {
       sessionId: savedSession.id,
       capability,
       provider,
+      modelId: geminiOutput?.model,
       turnIndex,
       learnerTurnText,
     });
@@ -594,10 +631,12 @@ export const LearnTutorService = {
     };
   },
   getDiagnosticStatus(): { configured: boolean; keyPreview: string | null } {
-    const key = process.env.GEMINI_API_KEY?.trim() || null;
+    const configured = Boolean(
+      process.env.OPENROUTER_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim(),
+    );
     return {
-      configured: Boolean(key),
-      keyPreview: key ? `${key.slice(0, 6)}...${key.slice(-4)}` : null,
+      configured,
+      keyPreview: null,
     };
   },
 };

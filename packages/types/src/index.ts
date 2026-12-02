@@ -26,3 +26,4 @@ export * from "./subscription";
 export * from "./placement";
 export * from "./storage";
 export * from "./capability-registry";
+export * from "./commercial-benefits";

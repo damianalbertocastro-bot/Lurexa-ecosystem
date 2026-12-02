@@ -10,7 +10,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const payload = await request.text();
     const result = await processStripeWebhook(payload, signature);
-    return Response.json(result, { status: result.duplicate ? 200 : 200 });
+    return Response.json(result, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to process billing event.";
     const status = message.includes("signature") || message.includes("timestamp") || message.includes("payload")

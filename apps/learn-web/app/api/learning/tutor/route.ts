@@ -1,13 +1,70 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { LearnTutorService } from "@lurexa/backend/learn-tutor.server";
+import {
+  buildRateLimitKey,
+  checkRateLimit,
+  createRateLimitExceededResponse,
+  rateLimitHeaders,
+} from "@lurexa/backend/core/rate-limit.server";
 import type { LearnTutorTurnRequest } from "@lurexa/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_AUDIO_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
+const MAX_AUDIO_BASE64_LENGTH = Math.ceil((MAX_AUDIO_FILE_BYTES * 4) / 3) + 4;
+const ALLOWED_AUDIO_MIME_TYPES = new Set<string>([
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/x-m4a",
+]);
+
+const TUTOR_POST_RATE_LIMIT = {
+  namespace: "learn-tutor-post",
+  limit: 30,
+  windowMs: 60_000,
+};
+
+const TUTOR_GET_RATE_LIMIT = {
+  namespace: "learn-tutor-get",
+  limit: 30,
+  windowMs: 60_000,
+};
+
+function normalizeAudioMimeType(rawMime: string | undefined | null): string {
+  if (!rawMime) return "";
+  return rawMime.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    const limitDecision = checkRateLimit(
+      TUTOR_POST_RATE_LIMIT,
+      buildRateLimitKey({ actorId: actor.uid, request }),
+    );
+    if (!limitDecision.allowed) {
+      return createRateLimitExceededResponse(
+        limitDecision,
+        "Too many tutor requests. Please wait a moment before continuing.",
+      );
+    }
+
+    const rawContentLength = request.headers.get("content-length");
+    if (rawContentLength !== null) {
+      const contentLength = Number.parseInt(rawContentLength, 10);
+      if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+        return Response.json(
+          { error: "Request payload exceeds the maximum allowed size of 10 MB." },
+          { status: 413, headers: rateLimitHeaders(limitDecision) },
+        );
+      }
+    }
+
     const contentType = request.headers.get("content-type") || "";
     let payload: Partial<LearnTutorTurnRequest> & { action?: string };
 
@@ -25,7 +82,22 @@ export async function POST(request: Request): Promise<Response> {
       let audioMimeType: string | undefined;
 
       if (audioFile instanceof File && audioFile.size > 0) {
-        audioMimeType = audioFile.type || "audio/webm";
+        if (audioFile.size > MAX_AUDIO_FILE_BYTES) {
+          return Response.json(
+            { error: "Audio recording exceeds the maximum allowed size of 8 MB." },
+            { status: 413, headers: rateLimitHeaders(limitDecision) },
+          );
+        }
+
+        const normalizedMime = normalizeAudioMimeType(audioFile.type);
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+          return Response.json(
+            { error: "Unsupported audio format." },
+            { status: 415, headers: rateLimitHeaders(limitDecision) },
+          );
+        }
+
+        audioMimeType = normalizedMime;
         const buffer = Buffer.from(await audioFile.arrayBuffer());
         audioBase64 = buffer.toString("base64");
       }
@@ -46,6 +118,23 @@ export async function POST(request: Request): Promise<Response> {
         throw new Error("Invalid tutor request.");
       }
       payload = body as Partial<LearnTutorTurnRequest> & { action?: string };
+
+      if (typeof payload.audioBase64 === "string" && payload.audioBase64.length > 0) {
+        if (payload.audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
+          return Response.json(
+            { error: "Audio recording exceeds the maximum allowed size of 8 MB." },
+            { status: 413, headers: rateLimitHeaders(limitDecision) },
+          );
+        }
+        const normalizedMime = normalizeAudioMimeType(payload.audioMimeType);
+        if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+          return Response.json(
+            { error: "Unsupported audio format." },
+            { status: 415, headers: rateLimitHeaders(limitDecision) },
+          );
+        }
+        payload.audioMimeType = normalizedMime;
+      }
     }
 
     if (
@@ -62,7 +151,8 @@ export async function POST(request: Request): Promise<Response> {
           courseId: payload.courseId,
           lessonId: payload.lessonId,
           activityId: payload.activityId,
-        })
+        }),
+        { headers: rateLimitHeaders(limitDecision) },
       );
     }
 
@@ -70,7 +160,10 @@ export async function POST(request: Request): Promise<Response> {
       throw new Error("Write or speak a response to continue the roleplay.");
     }
 
-    return Response.json(await LearnTutorService.respond(actor, payload as LearnTutorTurnRequest));
+    return Response.json(
+      await LearnTutorService.respond(actor, payload as LearnTutorTurnRequest),
+      { headers: rateLimitHeaders(limitDecision) },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to continue the tutor scenario.";
     const status = message === "Authentication is required." ? 401 : message.toLowerCase().includes("not found") ? 404 : 400;
@@ -78,6 +171,25 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-export async function GET(): Promise<Response> {
-  return Response.json(LearnTutorService.getDiagnosticStatus());
+export async function GET(request: Request): Promise<Response> {
+  try {
+    const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    const limitDecision = checkRateLimit(
+      TUTOR_GET_RATE_LIMIT,
+      buildRateLimitKey({ actorId: actor.uid, request }),
+    );
+    if (!limitDecision.allowed) {
+      return createRateLimitExceededResponse(limitDecision);
+    }
+    return Response.json(LearnTutorService.getDiagnosticStatus(), {
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+        ...rateLimitHeaders(limitDecision),
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Authentication is required.";
+    const status = message === "Authentication is required." ? 401 : 400;
+    return Response.json({ error: message }, { status });
+  }
 }

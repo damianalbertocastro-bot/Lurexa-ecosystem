@@ -14,18 +14,14 @@ export interface DiagnosticTierSwitcherProps {
 export function DiagnosticTierSwitcher({
   userId,
   currentTier = "basic",
-  organizationId,
   onTierChanged,
 }: DiagnosticTierSwitcherProps) {
   const [activeTier, setActiveTier] = useState<string>(String(currentTier).toLowerCase());
   const [updating, setUpdating] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Gated visibility per Lurexa Directive
-  const isDevelopment = process.env.NODE_ENV !== "production";
-  const isAlphaOrg = organizationId === "org_lurexa_alpha";
-
-  if (!isDevelopment && !isAlphaOrg) {
+  // Strictly development-only diagnostic tool; never enabled in production.
+  if (process.env.NODE_ENV === "production") {
     return null;
   }
 

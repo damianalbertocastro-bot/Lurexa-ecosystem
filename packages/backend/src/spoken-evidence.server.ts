@@ -6,6 +6,8 @@ import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.serv
 import { resolveRecordedSpeakingCapability } from "./learning-capability.server";
 import { isR2Configured, createR2PresignedUploadUrl, verifyR2ObjectExists } from "./r2-storage.server";
 import { AIGateway } from "./mind/ai-gateway.server";
+import { AIGuardrailsServerService } from "./mind/ai-guardrails.server";
+import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 const ALLOWED_AUDIO_TYPES = new Set([
@@ -114,6 +116,18 @@ export function evaluateSpokenAttempt(input: {
   };
 }
 
+function sanitizeLearnerTranscript(transcript?: string): string | undefined {
+  if (!transcript || !transcript.trim()) return undefined;
+  const check = AIGuardrailsServerService.validateInput(transcript, 500);
+  return check.allowed ? check.sanitizedInput : undefined;
+}
+
+function stripJsonCodeFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced?.[1]?.trim() || trimmed;
+}
+
 export async function evaluateSpokenAttemptWithGemini(input: {
   prompt: string;
   targetText?: string;
@@ -124,13 +138,29 @@ export async function evaluateSpokenAttemptWithGemini(input: {
   learnerId?: string;
   organizationId?: string;
 }): Promise<SpokenEvaluationResult> {
+  const safeTranscript = sanitizeLearnerTranscript(input.transcript);
   const fallbackResult = evaluateSpokenAttempt({
     prompt: input.prompt,
-    transcript: input.transcript,
+    transcript: safeTranscript,
     durationMs: input.durationMs,
   });
 
-  if (!input.audioBuffer || !input.learnerId || !input.organizationId) return fallbackResult;
+  if (!input.audioBuffer || !input.learnerId) return fallbackResult;
+
+  if (!input.organizationId) {
+    const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
+      actorId: input.learnerId,
+      usageType: "ai_turns",
+      unitsToConsume: 1,
+    });
+    if (!quota.allowed) {
+      throw new Error(quota.message || "AI usage quota exceeded.");
+    }
+    return fallbackResult;
+  }
+
+  const promptCheck = AIGuardrailsServerService.validateInput(input.prompt || "Spoken evidence evaluation", 500);
+  if (!promptCheck.allowed || !promptCheck.sanitizedInput) return fallbackResult;
 
   const result = await AIGateway.execute({
     capabilityId: "mind.speech_analysis",
@@ -144,21 +174,25 @@ export async function evaluateSpokenAttemptWithGemini(input: {
       "Scores must be integers from 40 to 98; passed is true when score >= 60.",
     ].join("\n"),
     input: [
-      'Target prompt: "' + input.prompt + '"',
+      'Target prompt: "' + promptCheck.sanitizedInput + '"',
       input.targetText ? 'Target text: "' + input.targetText + '"' : "",
       "Return JSON only.",
     ].filter(Boolean).join("\n"),
     audioBase64: input.audioBuffer.toString("base64"),
     audioMimeType: input.mimeType || "audio/webm",
+    responseMimeType: "application/json",
     actorId: input.learnerId,
     learnerId: input.learnerId,
     organizationId: input.organizationId,
     maxOutputTokens: 500,
   }).catch(() => null);
 
-  if (!result) return fallbackResult;
+  if (!result || result.provider === "deterministic_fallback") return fallbackResult;
+  const outputCheck = AIGuardrailsServerService.validateOutput(result.text);
+  if (outputCheck.flaggedCategories?.includes("SecretLeakageDetected")) return fallbackResult;
+
   try {
-    const parsed = JSON.parse(result.text) as {
+    const parsed = JSON.parse(stripJsonCodeFence(outputCheck.sanitizedOutput)) as {
       score?: number;
       intelligibilityScore?: number;
       passed?: boolean;
@@ -314,7 +348,7 @@ export const SpokenEvidenceService = {
 
     const evaluation = evaluateSpokenAttempt({
       prompt: capability.prompt || capability.targetText || "",
-      transcript: (input as unknown as { transcript?: string }).transcript,
+      transcript: sanitizeLearnerTranscript((input as unknown as { transcript?: string }).transcript),
       durationMs: input.durationMs,
     });
 
@@ -433,6 +467,8 @@ export const SpokenEvidenceService = {
       mimeType: normalizedContentType,
       transcript: input.transcript,
       durationMs: input.durationMs,
+      learnerId: input.actor.uid,
+      organizationId,
     });
 
     const observedAt = new Date().toISOString();
