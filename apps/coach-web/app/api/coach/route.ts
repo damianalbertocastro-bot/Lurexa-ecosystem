@@ -287,7 +287,7 @@ export async function POST(request: Request): Promise<Response> {
         : 400;
     operation.fail(error, {
       actorId,
-      result: status === 401 || status === 403 || status === 429 ? "denied" : "failure",
+      result: status === 401 || status === 403 ? "denied" : "failure",
       errorCode: `HTTP_${status}`,
       metadata: {
         action: requestedAction ?? "unknown",
