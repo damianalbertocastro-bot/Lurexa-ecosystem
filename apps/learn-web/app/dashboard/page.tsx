@@ -1,22 +1,35 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/Button";
 import { Card } from "@lurexa/ui/Card";
-import { Badge } from "@lurexa/ui/Badge";
 import { ProgressBar } from "@lurexa/ui/ProgressBar";
-import { AuthService, CourseService, UserService, type AuthenticatedUser } from "@lurexa/backend";
-import type { CefrLevel, Course, LearnerRecommendationAction, Lesson, NextLearningAction } from "@lurexa/types";
+import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
+import type {
+  AdaptiveLearningPathV1,
+  CefrLevel,
+  Course,
+  LearnerPulseProjectionV1,
+  LearnerRecommendationAction,
+  Lesson,
+  MemoryThreadV1,
+  MindTraceV1,
+  NextLearningAction,
+} from "@lurexa/types";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
+import { CoachPracticeCard } from "./components/CoachPracticeCard";
 import { DashboardGreetingHeader } from "./components/DashboardGreetingHeader";
 import { DashboardTourModal } from "./components/DashboardTourModal";
-import { VisualStreakTracker } from "./components/VisualStreakTracker";
 import { MilestoneAchievementsCard } from "./components/MilestoneAchievementsCard";
-import { CoachPracticeCard } from "./components/CoachPracticeCard";
 import { SignatureExperiencePanel } from "./components/SignatureExperiencePanel";
-import { UniversalLearnerModelCard } from "./components/UniversalLearnerModelCard";
 import { SpecializedTracksCard } from "./components/SpecializedTracksCard";
+import {
+  UniversalLearnerModelCard,
+  type LearnerContextDashboardPayload,
+} from "./components/UniversalLearnerModelCard";
+import { VisualStreakTracker } from "./components/VisualStreakTracker";
 
 interface LearnerCourseSummary {
   course: Course;
@@ -49,6 +62,41 @@ interface LearnerDashboardSummary {
   cefrLevel?: string;
 }
 
+interface GovernedIntelligenceState {
+  pulse: LearnerPulseProjectionV1 | null;
+  mindTrace: MindTraceV1 | null;
+  adaptivePath: AdaptiveLearningPathV1 | null;
+  memoryThread: MemoryThreadV1 | null;
+  learnerContext: LearnerContextDashboardPayload | null;
+}
+
+const EMPTY_INTELLIGENCE: GovernedIntelligenceState = {
+  pulse: null,
+  mindTrace: null,
+  adaptivePath: null,
+  memoryThread: null,
+  learnerContext: null,
+};
+
+const VALID_CEFR_LEVELS: readonly CefrLevel[] = [
+  "PRE_A1",
+  "A1",
+  "A2",
+  "B1",
+  "B2",
+  "C1",
+  "C2",
+];
+
+const LEARNER_CONTEXT_URL =
+  "/api/learner-context?domain=proficiency&domain=curriculum&domain=grammar&domain=vocabulary&domain=pronunciation&domain=fluency&domain=goal&domain=preference&domain=recommendation&includeSummary=1";
+
+function toValidCefr(value: string | null | undefined): CefrLevel | null {
+  return value && VALID_CEFR_LEVELS.includes(value as CefrLevel)
+    ? (value as CefrLevel)
+    : null;
+}
+
 function nextStepBadge(outcome: LearnerRecommendationAction["outcome"]): string {
   if (outcome === "continue") return "Continue";
   if (outcome === "retry") return "Retry";
@@ -63,6 +111,15 @@ function nextActionSource(action: NextLearningAction): string {
   return "Curriculum sequence";
 }
 
+async function fetchGovernedJson<T>(url: string, fallbackError: string): Promise<T> {
+  const response = await authenticatedFetch(url);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? fallbackError);
+  }
+  return (await response.json()) as T;
+}
+
 const TOUR_STORAGE_KEY = "lurexa_tour_seen";
 
 export default function StudentDashboardPage() {
@@ -71,94 +128,143 @@ export default function StudentDashboardPage() {
   const [courses, setCourses] = useState<LearnerCourseSummary[]>([]);
   const [gamification, setGamification] = useState<LearnerGamificationSummary | null>(null);
   const [placement, setPlacement] = useState<LearnerPlacementSummary | null>(null);
-  const [cefrLevel, setCefrLevel] = useState<string>("A1");
+  const [cefrLevel, setCefrLevel] = useState<CefrLevel | null>(null);
   const [nextAction, setNextAction] = useState<NextLearningAction | null>(null);
+  const [intelligence, setIntelligence] = useState<GovernedIntelligenceState>(EMPTY_INTELLIGENCE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [intelligenceError, setIntelligenceError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [isTourOpen, setIsTourOpen] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     const unsubscribe = AuthService.onUserChanged(async (user) => {
+      if (cancelled) return;
       setLoading(true);
       setError(null);
+      setIntelligenceError(null);
       setCurrentUser(user);
 
-      try {
-        if (user) {
-          const [dashboardResponse, adaptationResponse] = await Promise.all([
-            authenticatedFetch("/api/learning?studentDashboard=1"),
-            authenticatedFetch("/api/learning/adaptation"),
-          ]);
-          let dashboard: LearnerDashboardSummary | null = null;
-          if (dashboardResponse.ok) {
-            dashboard = (await dashboardResponse.json()) as LearnerDashboardSummary;
-          } else {
-            // Edge/Cloudflare Workers fallback
-            try {
-              const [fallbackCourses, userProfile] = await Promise.all([
-                CourseService.getCoursesByOrg("lurexa-self-paced"),
-                UserService.getUserProfile(user.uid),
-              ]);
-              dashboard = {
-                courses: fallbackCourses.map((course) => ({
-                  course,
-                  completedLessons: 0,
-                  totalLessons: course.moduleIds?.length ?? 0,
-                  progressPercent: 0,
-                  nextLesson: null,
-                })),
-                gamification: {
-                  streakDays: 0,
-                  totalPoints: 0,
-                  lastActivityAt: null,
-                },
-                nextStep: null,
-                placement: userProfile?.targetCefrLevel ? {
-                  completed: true,
-                  estimatedLevel: userProfile.targetCefrLevel,
-                } : null,
-                cefrLevel: userProfile?.targetCefrLevel ?? "A1",
-              };
-            } catch {
-              throw new Error("Unable to load dashboard.");
-            }
-          }
-          setCourses(dashboard.courses);
-          setGamification(dashboard.gamification);
-          setPlacement(dashboard.placement ?? null);
-          if (dashboard.cefrLevel) setCefrLevel(dashboard.cefrLevel);
-
-          if (adaptationResponse.ok) {
-            setNextAction((await adaptationResponse.json()) as NextLearningAction);
-          } else if (dashboard.nextStep) {
-            setNextAction({ kind: "mind_recommendation", recommendation: dashboard.nextStep });
-          }
-
-          try {
-            const hasSeenTour = localStorage.getItem(TOUR_STORAGE_KEY);
-            if (!hasSeenTour) {
-              setIsTourOpen(true);
-            }
-            const storedLevel = localStorage.getItem("lurexa_placement_level");
-            if (storedLevel && !dashboard.cefrLevel) {
-              setCefrLevel(storedLevel);
-            }
-          } catch {
-            // LocalStorage might be inaccessible in some sandbox contexts
-          }
-        } else {
-          setCourses([]);
-          setGamification(null);
-          setNextAction(null);
-        }
-      } catch (error: unknown) {
-        setError(error instanceof Error ? error.message : "Unable to load dashboard.");
-      } finally {
+      if (!user) {
+        setCourses([]);
+        setGamification(null);
+        setPlacement(null);
+        setCefrLevel(null);
+        setNextAction(null);
+        setIntelligence(EMPTY_INTELLIGENCE);
         setLoading(false);
+        return;
       }
+
+      const [
+        dashboardResult,
+        adaptationResult,
+        pulseResult,
+        traceResult,
+        pathResult,
+        threadResult,
+        contextResult,
+      ] = await Promise.allSettled([
+        fetchGovernedJson<LearnerDashboardSummary>(
+          "/api/learning?studentDashboard=1",
+          "Unable to load your learning dashboard.",
+        ),
+        fetchGovernedJson<NextLearningAction>(
+          "/api/learning/adaptation",
+          "Unable to load adaptive next step.",
+        ),
+        fetchGovernedJson<LearnerPulseProjectionV1>(
+          "/api/signature?projection=learner_pulse",
+          "Unable to load Learner Pulse.",
+        ),
+        fetchGovernedJson<MindTraceV1>(
+          "/api/signature?projection=mind_trace",
+          "Unable to load MindTrace.",
+        ),
+        fetchGovernedJson<AdaptiveLearningPathV1>(
+          "/api/signature?projection=adaptive_path",
+          "Unable to load Adaptive Learning Path.",
+        ),
+        fetchGovernedJson<MemoryThreadV1>(
+          "/api/signature?projection=memory_thread",
+          "Unable to load Memory Thread.",
+        ),
+        fetchGovernedJson<LearnerContextDashboardPayload>(
+          LEARNER_CONTEXT_URL,
+          "Unable to load Learner Context.",
+        ),
+      ]);
+
+      if (cancelled) return;
+
+      let resolvedDashboard: LearnerDashboardSummary | null = null;
+      if (dashboardResult.status === "fulfilled") {
+        resolvedDashboard = dashboardResult.value;
+        setCourses(resolvedDashboard.courses);
+        setGamification(resolvedDashboard.gamification);
+        setPlacement(resolvedDashboard.placement ?? null);
+      } else {
+        const reason = dashboardResult.reason;
+        setCourses([]);
+        setGamification(null);
+        setPlacement(null);
+        setError(reason instanceof Error ? reason.message : "Unable to load your learning dashboard.");
+      }
+
+      const nextIntelligence: GovernedIntelligenceState = {
+        pulse: pulseResult.status === "fulfilled" ? pulseResult.value : null,
+        mindTrace: traceResult.status === "fulfilled" ? traceResult.value : null,
+        adaptivePath: pathResult.status === "fulfilled" ? pathResult.value : null,
+        memoryThread: threadResult.status === "fulfilled" ? threadResult.value : null,
+        learnerContext: contextResult.status === "fulfilled" ? contextResult.value : null,
+      };
+      setIntelligence(nextIntelligence);
+
+      const projectionErrors = [pulseResult, traceResult, pathResult, contextResult].filter(
+        (result): result is PromiseRejectedResult => result.status === "rejected",
+      );
+      if (projectionErrors.length === 4) {
+        const firstReason = projectionErrors[0]?.reason;
+        setIntelligenceError(
+          firstReason instanceof Error ? firstReason.message : "Unable to sync Learner Model projections.",
+        );
+      } else {
+        setIntelligenceError(null);
+      }
+
+      const serverCefr =
+        toValidCefr(nextIntelligence.learnerContext?.context?.proficiency?.cefr)
+        ?? toValidCefr(nextIntelligence.learnerContext?.summary?.proficiencyEstimate?.cefr)
+        ?? toValidCefr(resolvedDashboard?.placement?.estimatedLevel)
+        ?? (resolvedDashboard?.placement?.completed ? toValidCefr(resolvedDashboard?.cefrLevel) : null);
+      setCefrLevel(serverCefr);
+
+      if (adaptationResult.status === "fulfilled") {
+        setNextAction(adaptationResult.value);
+      } else if (resolvedDashboard?.nextStep) {
+        setNextAction({ kind: "mind_recommendation", recommendation: resolvedDashboard.nextStep });
+      } else {
+        setNextAction(null);
+      }
+
+      try {
+        const hasSeenTour = localStorage.getItem(TOUR_STORAGE_KEY);
+        if (!hasSeenTour) {
+          setIsTourOpen(true);
+        }
+      } catch {
+        // LocalStorage might be inaccessible in some sandbox contexts
+      }
+
+      setLoading(false);
     });
-    return unsubscribe;
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [reloadKey]);
 
   const recommendation = nextAction?.recommendation ?? null;
@@ -175,12 +281,38 @@ export default function StudentDashboardPage() {
   );
   const hasCompletedCourse = courses.some((c) => c.progressPercent === 100);
 
+  const placementCompleted = Boolean(
+    placement?.completed
+    || intelligence.learnerContext?.summary?.placementCompleted
+    || intelligence.learnerContext?.context?.proficiency?.cefr,
+  );
+
+  const activityTimestamps = useMemo(() => {
+    const combined = new Set<string>();
+    for (const dateIso of intelligence.learnerContext?.summary?.practiceActivityDates ?? []) {
+      combined.add(dateIso);
+    }
+    for (const event of intelligence.memoryThread?.events ?? []) {
+      if (event.occurredAt) {
+        combined.add(event.occurredAt);
+      }
+    }
+    if (gamification?.lastActivityAt) {
+      combined.add(gamification.lastActivityAt);
+    }
+    return [...combined];
+  }, [intelligence.learnerContext, intelligence.memoryThread, gamification]);
+
   const handleStartFirstLesson = () => {
     if (courses.length > 0 && courses[0]?.nextLesson) {
       router.push(`/learn/${courses[0].course.id}/${courses[0].nextLesson.id}`);
     } else {
-      router.push("/onboarding");
+      router.push("/placement");
     }
+  };
+
+  const handleRetryDashboard = () => {
+    setReloadKey((current) => current + 1);
   };
 
   return (
@@ -195,15 +327,18 @@ export default function StudentDashboardPage() {
 
         {error ? (
           <div
-            className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900 shadow-sm"
+            className="rounded-3xl border border-[var(--lx-destructive)]/30 bg-[var(--lx-destructive-surface)] p-6 text-sm text-[var(--lx-ink)] shadow-sm"
             role="alert"
           >
-            <p className="font-bold">Your dashboard could not be loaded.</p>
-            <p className="mt-1 text-rose-700">{error}</p>
+            <p className="font-bold text-[var(--lx-destructive)]">
+              Your dashboard could not be loaded.
+            </p>
+            <p className="mt-1 text-[var(--lx-muted)]">{error}</p>
             <Button
+              type="button"
               className="mt-4"
               variant="secondary"
-              onClick={() => setReloadKey((current) => current + 1)}
+              onClick={handleRetryDashboard}
             >
               Try again
             </Button>
@@ -216,7 +351,7 @@ export default function StudentDashboardPage() {
           <main className="space-y-8 lg:col-span-2">
             {nextAction && recommendation && (
               <Card
-                className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-indigo-100/70"
+                className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"
                 title="Recommended next step"
                 subtitle={`${nextActionSource(nextAction)} · evidence-informed guidance`}
                 action={<Badge variant="info">{nextStepBadge(recommendation.outcome)}</Badge>}
@@ -231,13 +366,14 @@ export default function StudentDashboardPage() {
                     </p>
                   </div>
                   {recommendation.competencyIds?.length ? (
-                    <p className="text-xs font-semibold text-indigo-700">
+                    <p className="text-xs font-semibold text-[var(--lx-primary)]">
                       Focus: {recommendation.competencyIds.slice(0, 3).join(" · ")}
                     </p>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     {recommendationHref ? (
                       <Button
+                        type="button"
                         variant="primary"
                         onClick={() => router.push(recommendationHref)}
                       >
@@ -254,7 +390,17 @@ export default function StudentDashboardPage() {
               </Card>
             )}
 
-            <UniversalLearnerModelCard cefrLevel={(cefrLevel || placement?.estimatedLevel || "A1") as CefrLevel} />
+            <UniversalLearnerModelCard
+              pulse={intelligence.pulse}
+              mindTrace={intelligence.mindTrace}
+              adaptivePath={intelligence.adaptivePath}
+              learnerContext={intelligence.learnerContext}
+              cefrLevel={cefrLevel}
+              placementCompleted={placementCompleted}
+              loading={loading}
+              error={intelligenceError}
+              onRetry={handleRetryDashboard}
+            />
 
             <section className="space-y-4" aria-labelledby="enrolled-courses-heading">
               <div className="flex items-center justify-between">
@@ -273,10 +419,24 @@ export default function StudentDashboardPage() {
               </div>
 
               {loading ? (
-                <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center text-sm text-[var(--lx-muted)] shadow-sm">
-                  <p role="status" aria-live="polite" aria-busy="true">
-                    Loading your learning paths...
-                  </p>
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-busy="true"
+                  className="grid grid-cols-1 gap-6 sm:grid-cols-2"
+                >
+                  {[0, 1].map((slot) => (
+                    <div
+                      key={slot}
+                      className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm space-y-4"
+                    >
+                      <div className="h-5 w-44 animate-pulse rounded bg-[var(--lx-canvas)] motion-reduce:animate-none" />
+                      <div className="h-3 w-full animate-pulse rounded bg-[var(--lx-canvas)] motion-reduce:animate-none" />
+                      <div className="h-2 w-full animate-pulse rounded-full bg-[var(--lx-canvas)] motion-reduce:animate-none" />
+                      <div className="h-10 w-full animate-pulse rounded-xl bg-[var(--lx-canvas)] motion-reduce:animate-none" />
+                    </div>
+                  ))}
+                  <span className="sr-only">Loading your learning paths...</span>
                 </div>
               ) : courses.length === 0 ? (
                 <Card
@@ -287,10 +447,10 @@ export default function StudentDashboardPage() {
                     Take the 3-minute diagnostic placement to discover your starting CEFR level, or begin immediately with English A1 Foundations.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button variant="primary" onClick={() => router.push("/placement")}>
+                    <Button type="button" variant="primary" onClick={() => router.push("/placement")}>
                       🎯 Take 3-Min Placement Test
                     </Button>
-                    <Button variant="secondary" onClick={() => router.push("/onboarding")}>
+                    <Button type="button" variant="secondary" onClick={() => router.push("/onboarding")}>
                       Start A1 Foundations →
                     </Button>
                   </div>
@@ -306,7 +466,7 @@ export default function StudentDashboardPage() {
                       nextLesson,
                     }) => (
                       <Card
-                        className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 transition-all hover:shadow-xl hover:shadow-indigo-950/5 flex flex-col justify-between"
+                        className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)] transition-all hover:shadow-[var(--lx-card-hover-shadow)] flex flex-col justify-between"
                         key={course.id}
                         title={course.title}
                         subtitle={course.description}
@@ -330,6 +490,7 @@ export default function StudentDashboardPage() {
                           </div>
 
                           <Button
+                            type="button"
                             variant="primary"
                             className="w-full"
                             disabled={!nextLesson}
@@ -349,13 +510,17 @@ export default function StudentDashboardPage() {
             </section>
 
             <CoachPracticeCard />
-            <SpecializedTracksCard userCefrLevel={cefrLevel || placement?.estimatedLevel || "A1"} />
+            <SpecializedTracksCard userCefrLevel={cefrLevel ?? placement?.estimatedLevel ?? "A1"} />
           </main>
 
           <aside className="space-y-8 lg:col-span-1" aria-label="Learning momentum and rewards">
             <VisualStreakTracker
               streakDays={gamification?.streakDays ?? 0}
               lastActivityAt={gamification?.lastActivityAt}
+              activityTimestamps={activityTimestamps}
+              dailyTimeBudgetMinutes={intelligence.learnerContext?.summary?.dailyTimeBudgetMinutes ?? null}
+              loading={loading}
+              onStartPractice={handleStartFirstLesson}
             />
 
             <MilestoneAchievementsCard
@@ -366,18 +531,22 @@ export default function StudentDashboardPage() {
               onStartLesson={handleStartFirstLesson}
             />
 
-            {(placement?.completed || (typeof window !== "undefined" && localStorage.getItem("lurexa_placement_completed") === "true")) ? (
+            {placementCompleted ? (
               <Card
-                className="border-0 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 shadow-md"
+                className="border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)]/50 shadow-[var(--lx-card-shadow)]"
                 title="CEFR Standing Calibrated"
-                subtitle={`Level ${cefrLevel || placement?.estimatedLevel || "A1"} Confirmed`}
+                subtitle={`Level ${cefrLevel ?? placement?.estimatedLevel ?? "A1"} Confirmed`}
               >
-                <div className="space-y-2.5 pt-2 text-xs text-emerald-950 dark:text-emerald-200 font-medium">
-                  <p>Your curriculum pathway is optimized for <strong>{cefrLevel || placement?.estimatedLevel || "A1"}</strong>.</p>
+                <div className="space-y-2.5 pt-2 text-xs text-[var(--lx-ink)] font-medium">
+                  <p>
+                    Your curriculum pathway is calibrated for{" "}
+                    <strong>{cefrLevel ?? placement?.estimatedLevel ?? "A1"}</strong>.
+                  </p>
                   <Button
+                    type="button"
                     variant="secondary"
                     size="sm"
-                    className="w-full bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-white font-bold"
+                    className="w-full"
                     onClick={() => router.push("/placement")}
                   >
                     Recalibrate Diagnostics →
@@ -386,7 +555,7 @@ export default function StudentDashboardPage() {
               </Card>
             ) : (
               <Card
-                className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60"
+                className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"
                 title="Placement Diagnostic"
                 subtitle="Calibrate your CEFR proficiency level"
               >
@@ -395,6 +564,7 @@ export default function StudentDashboardPage() {
                     Take the adaptive multi-skill diagnostic to evaluate your listening, grammar, and pronunciation readiness across A1–C1.
                   </p>
                   <Button
+                    type="button"
                     variant="primary"
                     size="sm"
                     className="w-full"
@@ -407,16 +577,16 @@ export default function StudentDashboardPage() {
             )}
 
             <Card
-              className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60"
+              className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"
               title="Points & Rewards"
               subtitle="Earn 10 points per completed lesson"
             >
               <div className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <span className="text-3xl">⭐</span>
+                    <span className="text-3xl" aria-hidden="true">⭐</span>
                     <div>
-                      <p className="text-2xl font-black text-indigo-600">
+                      <p className="text-2xl font-black text-[var(--lx-primary)]">
                         {gamification?.totalPoints ?? 0}
                       </p>
                       <p className="text-xs font-semibold text-[var(--lx-muted)]">
@@ -425,6 +595,7 @@ export default function StudentDashboardPage() {
                     </div>
                   </div>
                   <Button
+                    type="button"
                     variant="secondary"
                     size="sm"
                     onClick={() => router.push("/dashboard/points")}
@@ -433,7 +604,7 @@ export default function StudentDashboardPage() {
                   </Button>
                 </div>
 
-                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-xs text-indigo-950">
+                <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 text-xs text-[var(--lx-ink)]">
                   <p className="font-bold">✦ Momentum Reward</p>
                   <p className="mt-1 text-[var(--lx-muted)] leading-relaxed">
                     Complete upcoming lessons to unlock badges and advance along your CEFR proficiency path.
@@ -452,3 +623,4 @@ export default function StudentDashboardPage() {
     </div>
   );
 }
+

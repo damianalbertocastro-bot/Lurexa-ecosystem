@@ -2,40 +2,127 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthService, UserService } from "@lurexa/backend";
+import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 
-type Goal = "daily_life" | "work" | "travel" | "study";
+type Goal = "work" | "daily_life" | "study" | "teaching";
 type StartingPoint = "beginner" | "placement";
-type Dialect = "es-DO" | "es-PR" | "es-MX" | "es-CO";
+type Dialect = "es-DO" | "es-419" | "es" | "other";
+type DailyTimeBudgetMinutes = 5 | 15 | 30;
 
 const onboardingIntentKey = "lurexa_onboarding_intent";
 
-const dialectOptions: Array<{ value: Dialect; label: string; description: string; flag: string }> = [
-  { value: "es-DO", label: "Dominican Republic", description: "Tailors phonetics to Caribbean rhythm, coda /s/ clarity, and rhotic pronunciation.", flag: "🇩🇴" },
-  { value: "es-PR", label: "Puerto Rico", description: "Adapts to Caribbean cadence, lateralization patterns, and syllable timing.", flag: "🇵🇷" },
-  { value: "es-MX", label: "Mexico", description: "Optimizes for continental vowel reduction, consonant retention, and /v/ vs /b/ clarity.", flag: "🇲🇽" },
-  { value: "es-CO", label: "Colombia", description: "Calibrated for clear consonant articulation, /z/ voicing, and intonation control.", flag: "🇨🇴" },
-];
-
 const goalOptions: Array<{ value: Goal; label: string; description: string; icon: string }> = [
-  { value: "daily_life", label: "Daily life", description: "Talk with people, manage everyday situations, and feel more independent.", icon: "💬" },
-  { value: "work", label: "Work & Career", description: "Communicate more confidently in professional and workplace situations.", icon: "💼" },
-  { value: "travel", label: "Travel & Culture", description: "Use English comfortably when you travel or meet international visitors.", icon: "✈️" },
-  { value: "study", label: "Academic & Exams", description: "Build an advanced foundation for classes, tests, or academic goals.", icon: "🎓" },
+  {
+    value: "work",
+    label: "Work & Career",
+    description: "Communicate clearly in meetings, client calls, interviews, and global workplace settings.",
+    icon: "💼",
+  },
+  {
+    value: "daily_life",
+    label: "Travel & Everyday Life",
+    description: "Navigate travel, daily conversations, and real-world situations with confidence.",
+    icon: "✈️",
+  },
+  {
+    value: "study",
+    label: "Academic & Exams",
+    description: "Build structured reading, writing, and speaking control for university or proficiency exams.",
+    icon: "🎓",
+  },
+  {
+    value: "teaching",
+    label: "Teaching & Professional English",
+    description: "Refine classroom English, pedagogical clarity, and high-register professional communication.",
+    icon: "🧑‍🏫",
+  },
 ];
 
-function readOnboardingIntent(value: string | null): { goal: Goal; startingPoint: StartingPoint; dialect: Dialect } | null {
+const dialectOptions: Array<{ value: Dialect; codeLabel: string; label: string; description: string; icon: string }> = [
+  {
+    value: "es-DO",
+    codeLabel: "es-DO",
+    label: "Dominican Spanish",
+    description: "Tailors phonetics to Caribbean rhythm, final consonant clarity, initial /s/ clusters, and natural transfer tips.",
+    icon: "🇩🇴",
+  },
+  {
+    value: "es-419",
+    codeLabel: "es-419",
+    label: "Caribbean / Latin American Spanish",
+    description: "Adapts vowel contrasts, consonant articulation, and false-cognate notes for regional Spanish speakers.",
+    icon: "🌎",
+  },
+  {
+    value: "es",
+    codeLabel: "es",
+    label: "General Spanish",
+    description: "Calibrated for Spanish-to-English grammar transfer, stress-timed rhythm, and pronunciation clarity.",
+    icon: "🗣️",
+  },
+  {
+    value: "other",
+    codeLabel: "other",
+    label: "Other L1 Background",
+    description: "Uses international English intelligibility benchmarks without Spanish-specific transfer assumptions.",
+    icon: "🌐",
+  },
+];
+
+const dailyBudgetOptions: Array<{
+  minutes: DailyTimeBudgetMinutes;
+  tierLabel: string;
+  headline: string;
+  description: string;
+  badge?: string;
+}> = [
+  {
+    minutes: 5,
+    tierLabel: "Quick",
+    headline: "5 min / day",
+    description: "Bite-sized daily retrieval and pronunciation check-ins to protect momentum.",
+  },
+  {
+    minutes: 15,
+    tierLabel: "Steady",
+    headline: "15 min / day",
+    description: "Balanced lesson progression with listening, speaking, and applied practice.",
+    badge: "Recommended",
+  },
+  {
+    minutes: 30,
+    tierLabel: "Intensive",
+    headline: "30 min / day",
+    description: "Accelerated CEFR growth with deeper roleplay, Coach speaking, and Create & Apply tasks.",
+  },
+];
+
+function readOnboardingIntent(
+  value: string | null
+): {
+  goal: Goal;
+  startingPoint: StartingPoint;
+  dialect: Dialect;
+  dailyTimeBudgetMinutes: DailyTimeBudgetMinutes;
+} | null {
   if (!value) return null;
   try {
     const parsed: unknown = JSON.parse(value);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
-    const candidate = parsed as { goal?: unknown; startingPoint?: unknown; dialect?: unknown };
-    const goal = goalOptions.find((option) => option.value === candidate.goal)?.value ?? "daily_life";
+    const candidate = parsed as {
+      goal?: unknown;
+      startingPoint?: unknown;
+      dialect?: unknown;
+      dailyTimeBudgetMinutes?: unknown;
+    };
+    const goal = goalOptions.find((option) => option.value === candidate.goal)?.value ?? "work";
     const dialect = dialectOptions.find((opt) => opt.value === candidate.dialect)?.value ?? "es-DO";
+    const dailyTimeBudgetMinutes =
+      dailyBudgetOptions.find((opt) => opt.minutes === candidate.dailyTimeBudgetMinutes)?.minutes ?? 15;
     const startingPoint = candidate.startingPoint === "placement" ? "placement" : "beginner";
-    return { goal, startingPoint, dialect };
+    return { goal, startingPoint, dialect, dailyTimeBudgetMinutes };
   } catch {
     return null;
   }
@@ -43,8 +130,9 @@ function readOnboardingIntent(value: string | null): { goal: Goal; startingPoint
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const [goal, setGoal] = useState<Goal>("work");
   const [dialect, setDialect] = useState<Dialect>("es-DO");
-  const [goal, setGoal] = useState<Goal>("daily_life");
+  const [dailyTimeBudgetMinutes, setDailyTimeBudgetMinutes] = useState<DailyTimeBudgetMinutes>(15);
   const [startingPoint, setStartingPoint] = useState<StartingPoint>("beginner");
   const [currentUser, setCurrentUser] = useState<unknown | null>(null);
   const [ready, setReady] = useState(false);
@@ -56,8 +144,9 @@ export default function OnboardingPage() {
       const intent = readOnboardingIntent(window.localStorage.getItem(onboardingIntentKey));
       if (intent) {
         setGoal(intent.goal);
-        setStartingPoint(intent.startingPoint);
         setDialect(intent.dialect);
+        setDailyTimeBudgetMinutes(intent.dailyTimeBudgetMinutes);
+        setStartingPoint(intent.startingPoint);
       }
       setCurrentUser(user);
       setReady(true);
@@ -68,82 +157,66 @@ export default function OnboardingPage() {
     setSubmitting(true);
     setError("");
     try {
-      // If learner chose Placement Test (L-PDA)
-      if (startingPoint === "placement") {
-        if (typeof window !== "undefined") {
-          localStorage.setItem(onboardingIntentKey, JSON.stringify({ goal, startingPoint, dialect }));
-        }
-        if (!currentUser) {
-          router.push(`/signup?returnUrl=${encodeURIComponent(`/placement?goal=${goal}&dialect=${dialect}&autostart=1`)}`);
-          return;
-        }
-        // If authenticated, route directly to the interactive placement assessment
-        window.localStorage.removeItem(onboardingIntentKey);
-        router.push(`/placement?goal=${goal}&dialect=${dialect}&autostart=1`);
-        return;
-      }
+      const intentPayload = {
+        goal,
+        dialect,
+        dailyTimeBudgetMinutes,
+        startingPoint,
+      };
 
-      // If learner chose beginner A1 Foundations
       if (!currentUser) {
         if (typeof window !== "undefined") {
-          localStorage.setItem(onboardingIntentKey, JSON.stringify({ goal, startingPoint, dialect }));
+          window.localStorage.setItem(onboardingIntentKey, JSON.stringify(intentPayload));
         }
-        router.push("/signup");
+        const returnUrl =
+          startingPoint === "placement"
+            ? `/placement?goal=${goal}&dialect=${dialect}&budget=${dailyTimeBudgetMinutes}&autostart=1`
+            : "/onboarding";
+        router.push(`/signup?returnUrl=${encodeURIComponent(returnUrl)}`);
         return;
       }
 
-      let courseId = "english-a1-foundations";
-      let lessonId = "a1-introduce-yourself";
-      let startingLevel = "A1";
+      // Persist Day-1 Goal, L1 Profile, and Daily Time Budget strictly server-side under Core
+      const response = await authenticatedFetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          goal,
+          dialect,
+          dailyTimeBudgetMinutes,
+          mode: startingPoint,
+        }),
+      });
 
-      try {
-        const response = await authenticatedFetch("/api/onboarding", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ goal, dialect }),
-        });
-        const contentType = response.headers.get("content-type") ?? "";
-        if (contentType.includes("application/json")) {
-          const payload = (await response.json()) as {
+      const contentType = response.headers.get("content-type") ?? "";
+      const payload = contentType.includes("application/json")
+        ? ((await response.json()) as {
             courseId?: string;
             lessonId?: string;
             recommendation?: { level: "A1" | "A2" };
             error?: string;
-          };
-          if (payload.courseId && payload.lessonId) {
-            courseId = payload.courseId;
-            lessonId = payload.lessonId;
-            startingLevel = payload.recommendation?.level ?? "A1";
-          }
-        }
-      } catch (networkError) {
-        console.warn("Server onboarding endpoint constrained on edge; proceeding with client-side course hydration.", networkError);
-      }
+          })
+        : {};
 
-      // Client-side Firestore / profile persistence fallback
-      const user = currentUser as { uid?: string } | null;
-      if (user?.uid) {
-        try {
-          await UserService.updateUserProfile(user.uid, {
-            primaryGoal: goal,
-            nativeLanguage: "es",
-            targetCefrLevel: startingLevel as "A1" | "A2",
-          });
-        } catch {
-          // offline/resilient fallback
-        }
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to save your personalized onboarding profile.");
       }
 
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(onboardingIntentKey);
       }
+
+      if (startingPoint === "placement") {
+        router.push(`/placement?goal=${goal}&dialect=${dialect}&budget=${dailyTimeBudgetMinutes}&autostart=1`);
+        return;
+      }
+
+      const courseId = payload.courseId ?? "english-a1-foundations";
+      const lessonId = payload.lessonId ?? "a1-introduce-yourself";
+      const startingLevel = payload.recommendation?.level ?? "A1";
       router.replace(`/learn/${courseId}/${lessonId}?startingLevel=${startingLevel}`);
     } catch (cause) {
-      console.warn("Falling back to direct client-side lesson transition:", cause);
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem(onboardingIntentKey);
-      }
-      router.replace(`/learn/english-a1-foundations/a1-introduce-yourself?startingLevel=A1`);
+      setError(cause instanceof Error ? cause.message : "Unable to launch your learning path. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -165,54 +238,19 @@ export default function OnboardingPage() {
       <section className="mx-auto max-w-3xl">
         <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-indigo-700">
           <span>🚀</span>
-          YOUR STARTING POINT
+          DAY-1 PERSONALIZATION
         </div>
         <h1 className="mt-4 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
-          Personalize your learning path.
+          What do you want English to help you do?
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--lx-muted)]">
-          Lurexa adapts phonetics, vocabulary transfer, and speaking coaching to your native Spanish variety and personal goals.
+          Lurexa Core &amp; Mind calibrate your dashboard, examples, pronunciation guidance, and daily pacing around your goal, L1 background, and schedule from Day 1.
         </p>
 
-        {/* 1. Spanish Variety Profile Selection */}
+        {/* 1. Primary Learning Goal */}
         <div className="mt-10 space-y-3">
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--lx-ink)]">
-            1. What Spanish variety do you speak?
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {dialectOptions.map((opt) => (
-              <label
-                key={opt.value}
-                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
-                  dialect === opt.value
-                    ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
-                    : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
-                }`}
-              >
-                <input
-                  className="sr-only"
-                  type="radio"
-                  name="dialect"
-                  value={opt.value}
-                  checked={dialect === opt.value}
-                  onChange={() => setDialect(opt.value)}
-                />
-                <div className="flex items-center gap-2.5">
-                  <span className="text-2xl">{opt.flag}</span>
-                  <span className="font-bold text-[var(--lx-ink)]">{opt.label}</span>
-                </div>
-                <span className="mt-2 block text-xs leading-5 text-[var(--lx-muted)]">
-                  {opt.description}
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* 2. English Goal Selection */}
-        <div className="mt-10 space-y-3">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--lx-ink)]">
-            2. What do you want English to help you do?
+            1. What is your primary learning goal?
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {goalOptions.map((option) => (
@@ -244,10 +282,94 @@ export default function OnboardingPage() {
           </div>
         </div>
 
-        {/* 3. Starting Path Selection (A1 vs L-PDA Placement Assessment) */}
+        {/* 2. L1 Linguistic Background / Dialect */}
+        <div className="mt-10 space-y-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--lx-ink)]">
+            2. What is your L1 linguistic background / dialect?
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {dialectOptions.map((opt) => (
+              <label
+                key={opt.value}
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                  dialect === opt.value
+                    ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
+                    : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="dialect"
+                  value={opt.value}
+                  checked={dialect === opt.value}
+                  onChange={() => setDialect(opt.value)}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-2xl">{opt.icon}</span>
+                    <span className="font-bold text-[var(--lx-ink)]">{opt.label}</span>
+                  </div>
+                  <span className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
+                    {opt.codeLabel}
+                  </span>
+                </div>
+                <span className="mt-2 block text-xs leading-5 text-[var(--lx-muted)]">
+                  {opt.description}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Daily Time Budget */}
+        <div className="mt-10 space-y-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--lx-ink)]">
+            3. How much time can you practice each day?
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {dailyBudgetOptions.map((opt) => (
+              <label
+                key={opt.minutes}
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                  dailyTimeBudgetMinutes === opt.minutes
+                    ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
+                    : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="daily-time-budget"
+                  value={opt.minutes}
+                  checked={dailyTimeBudgetMinutes === opt.minutes}
+                  onChange={() => setDailyTimeBudgetMinutes(opt.minutes)}
+                />
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-[var(--lx-ink)]">{opt.headline}</span>
+                    <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      {opt.tierLabel}
+                    </span>
+                  </div>
+                  {opt.badge ? (
+                    <span className="mt-1 inline-block text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      ✦ {opt.badge}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="mt-2 block text-xs leading-5 text-[var(--lx-muted)]">
+                  {opt.description}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* 4. Starting Path Selection (L-PDA Placement vs A1 Foundations) */}
         <div className="mt-10 space-y-4">
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--lx-ink)]">
-            3. Where should we start?
+            4. Where should we start?
           </h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -277,11 +399,11 @@ export default function OnboardingPage() {
                   I know some English
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--lx-muted)]">
-                  Take our comprehensive <strong>Placement & Diagnostic Assessment (L-PDA)</strong> across 7 English skills (Listening, Speaking, Reading, Writing, Vocabulary, Grammar, Phonetics).
+                  Take our adaptive <strong>Placement &amp; Diagnostic Assessment (L-PDA)</strong> across A1–C2 with an optional 30-second speaking &amp; writing micro-probe.
                 </p>
                 <div className="mt-4 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)] space-y-1">
                   <p className="font-bold text-[var(--lx-ink)]">✦ Multi-Skill Calibration (A1–C2)</p>
-                  <p>Includes live audio probes, acoustic speech analysis, and Dominican Spanish L1 transfer markers.</p>
+                  <p>Respects prior knowledge and places you directly into your optimal level.</p>
                 </div>
               </div>
             </label>
@@ -316,25 +438,25 @@ export default function OnboardingPage() {
                 </p>
                 <div className="mt-4 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)] space-y-1">
                   <p className="font-bold text-[var(--lx-ink)]">✦ Lesson 1: Real Introductions</p>
-                  <p>Step-by-step interactive exercises without skipping prerequisite vocabulary.</p>
+                  <p>Step-by-step interactive exercises paced to your {dailyTimeBudgetMinutes}-minute daily plan.</p>
                 </div>
               </div>
             </label>
           </div>
         </div>
 
-        {error && (
-          <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">
+        {error ? (
+          <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800" role="alert">
             {error}
           </div>
-        )}
+        ) : null}
 
         {/* Action Panel */}
         <div className="mt-10 rounded-3xl border border-white/10 bg-slate-950 bg-gradient-to-br from-slate-950 via-[var(--lx-primary-deep,var(--lx-primary))] to-[var(--lx-primary)] p-7 text-white shadow-xl sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
             <div>
               <p className="text-xs font-black uppercase tracking-wider text-cyan-300">
-                {startingPoint === "placement" ? "🎯 Diagnostic Placement" : "🌱 Foundations Starting Point"}
+                {startingPoint === "placement" ? "🎯 Diagnostic Placement" : "🌱 Foundations Starting Point"} · {dailyTimeBudgetMinutes} min/day
               </p>
               <h3 className="mt-1 text-xl font-black">
                 {startingPoint === "placement"
@@ -343,8 +465,8 @@ export default function OnboardingPage() {
               </h3>
               <p className="mt-1 text-xs text-indigo-100 max-w-lg leading-relaxed">
                 {startingPoint === "placement"
-                  ? "Evaluates your listening, phonetics, and grammar in 5–8 minutes to unlock your calibrated course and custom learner model."
-                  : "Jump straight into your first structured lesson and start earning momentum rewards."}
+                  ? "Saves your Day-1 goal, L1 profile, and daily budget to Lurexa Core, then adapts across A1–C2 to calibrate your Learner Model."
+                  : "Saves your personalized Day-1 profile to Lurexa Core and opens your first structured lesson."}
               </p>
             </div>
 
@@ -356,9 +478,9 @@ export default function OnboardingPage() {
               className="whitespace-nowrap rounded-2xl px-7 py-4 text-sm font-black shadow-lg transition hover:brightness-110"
             >
               {submitting
-                ? "Launching…"
+                ? "Saving & Launching…"
                 : startingPoint === "placement"
-                ? "Start Placement Test (L-PDA) →"
+                ? "Start Placement Test (L-PDA)"
                 : "Start my A1 lesson"}
             </Button>
           </div>
