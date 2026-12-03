@@ -41,6 +41,47 @@ export type CreateProductBridgeInput = {
   singleUse?: boolean;
 };
 
+const SAFE_BRIDGE_ID_PATTERN = /^[A-Za-z0-9_-]{4,128}$/;
+
+function assertSafeBridgeId(bridgeId: string): string {
+  const trimmed = bridgeId.trim();
+  if (!SAFE_BRIDGE_ID_PATTERN.test(trimmed)) {
+    throw new Error("Invalid Product Bridge identifier.");
+  }
+  return trimmed;
+}
+
+export function validateProductBridgeDestinationRef(destinationRef: string): string {
+  const trimmed = destinationRef.trim();
+  if (!trimmed) throw new Error("destinationRef is required.");
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
+    return trimmed;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Product Bridge destinationRef must be an approved Lurexa path or URL.");
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  const isLurexaDomain =
+    parsed.protocol === "https:"
+    && (hostname === "lurexa.org" || hostname.endsWith(".lurexa.org"));
+  const isWorkersPreview =
+    parsed.protocol === "https:"
+    && hostname.endsWith(".workers.dev")
+    && hostname.startsWith("lurexa-");
+  const isLocalDev =
+    process.env.NODE_ENV !== "production"
+    && (parsed.protocol === "http:" || parsed.protocol === "https:")
+    && (hostname === "localhost" || hostname === "127.0.0.1");
+
+  if (!isLurexaDomain && !isWorkersPreview && !isLocalDev) {
+    throw new Error("Product Bridge destinationRef must target an approved Lurexa origin.");
+  }
+  return parsed.toString();
+}
+
 function assertNonEmpty(label: string, value: string): void {
   if (!value.trim()) throw new Error(`${label} is required.`);
 }
@@ -65,11 +106,12 @@ function normalizeTtl(value?: number): number {
 const devBridgeStore = new Map<string, PersistedBridge>();
 
 function getSharedBridgePath(bridgeId: string): string {
+  const safeId = assertSafeBridgeId(bridgeId);
   const dir = path.join(os.tmpdir(), "lurexa-product-bridges");
   if (!fs.existsSync(dir)) {
     try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignore */ }
   }
-  return path.join(dir, `${bridgeId}.json`);
+  return path.join(dir, `${safeId}.json`);
 }
 
 function saveDevBridge(bridge: PersistedBridge): void {
@@ -80,13 +122,14 @@ function saveDevBridge(bridge: PersistedBridge): void {
 }
 
 function getDevBridge(bridgeId: string): PersistedBridge | undefined {
-  const mem = devBridgeStore.get(bridgeId);
+  const safeId = assertSafeBridgeId(bridgeId);
+  const mem = devBridgeStore.get(safeId);
   if (mem) return mem;
   try {
-    const file = getSharedBridgePath(bridgeId);
+    const file = getSharedBridgePath(safeId);
     if (fs.existsSync(file)) {
       const data = JSON.parse(fs.readFileSync(file, "utf-8")) as PersistedBridge;
-      devBridgeStore.set(bridgeId, data);
+      devBridgeStore.set(safeId, data);
       return data;
     }
   } catch { /* ignore */ }
@@ -95,7 +138,7 @@ function getDevBridge(bridgeId: string): PersistedBridge | undefined {
 
 export async function createProductBridge(input: CreateProductBridgeInput): Promise<ProductBridgeV1> {
   assertNonEmpty("actorId", input.actorId);
-  assertNonEmpty("destinationRef", input.destinationRef);
+  const safeDestinationRef = validateProductBridgeDestinationRef(input.destinationRef);
   assertAllowedHandoff(input);
 
   if (input.learnerId && input.learnerId !== input.actorId) {
@@ -113,7 +156,7 @@ export async function createProductBridge(input: CreateProductBridgeInput): Prom
     source: input.source,
     destination: input.destination,
     purpose: input.purpose,
-    destinationRef: input.destinationRef,
+    destinationRef: safeDestinationRef,
     ...(input.contextRef ? { contextRef: input.contextRef } : {}),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
@@ -152,13 +195,13 @@ export async function resolveProductBridge(input: {
   destination: SignatureExperienceConsumer;
 }): Promise<ProductBridgeResolutionV1> {
   assertNonEmpty("actorId", input.actorId);
-  assertNonEmpty("bridgeId", input.bridgeId);
+  const safeBridgeId = assertSafeBridgeId(input.bridgeId);
 
   const startedAt = Date.now();
 
   try {
     const database = getServerFirestore();
-    const reference = database.collection(COLLECTION).doc(input.bridgeId);
+    const reference = database.collection(COLLECTION).doc(safeBridgeId);
 
     const result = await database.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(reference);
@@ -191,7 +234,7 @@ export async function resolveProductBridge(input: {
           bridgeId: bridge.bridgeId,
           resolvedAt,
           destination: bridge.destination,
-          destinationRef: bridge.destinationRef,
+          destinationRef: validateProductBridgeDestinationRef(bridge.destinationRef),
           ...(bridge.contextRef ? { authorizedContextRef: bridge.contextRef } : {}),
           limitations: [
             "The bridge carries opaque references only; learner context must be re-authorized by the destination capability.",
@@ -220,7 +263,7 @@ export async function resolveProductBridge(input: {
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
     if (msg.includes("credentials") || msg.includes("default credentials")) {
-      const bridge = getDevBridge(input.bridgeId);
+      const bridge = getDevBridge(safeBridgeId);
       if (bridge) {
         if (bridge.contractVersion !== VERSION) throw new Error("Unsupported Product Bridge contract version.");
         if (bridge.actorId !== input.actorId) throw new Error("You are not authorized to use this Product Bridge.");
@@ -239,7 +282,7 @@ export async function resolveProductBridge(input: {
           bridgeId: bridge.bridgeId,
           resolvedAt,
           destination: bridge.destination,
-          destinationRef: bridge.destinationRef,
+          destinationRef: validateProductBridgeDestinationRef(bridge.destinationRef),
           ...(bridge.contextRef ? { authorizedContextRef: bridge.contextRef } : {}),
           limitations: [
             "The bridge carries opaque references only; learner context must be re-authorized by the destination capability.",
@@ -249,7 +292,7 @@ export async function resolveProductBridge(input: {
       }
       return {
         contractVersion: VERSION,
-        bridgeId: input.bridgeId,
+        bridgeId: safeBridgeId,
         resolvedAt: new Date().toISOString(),
         destination: input.destination,
         destinationRef: "/practice",

@@ -1,0 +1,122 @@
+/**
+ * Shared HTTP security headers builder for all Lurexa Next.js 16 applications.
+ * Written as plain ESM (.mjs) so both next.config.ts and next.config.mjs/.js
+ * can import it directly without TypeScript compilation overhead.
+ */
+
+/**
+ * @typedef {Object} LurexaSecurityHeaderOptions
+ * @property {boolean} [allowMicrophone]
+ * @property {boolean} [allowGeminiLiveWs]
+ * @property {boolean} [allowStripe]
+ */
+
+/**
+ * @param {LurexaSecurityHeaderOptions} [options]
+ * @returns {Array<{ key: string; value: string }>}
+ */
+export function buildLurexaSecurityHeaderList(options = {}) {
+  const {
+    allowMicrophone = false,
+    allowGeminiLiveWs = false,
+    allowStripe = false,
+  } = options;
+
+  const permissionsPolicy = [
+    "camera=()",
+    "geolocation=()",
+    "payment=()",
+    "usb=()",
+    allowMicrophone ? "microphone=(self)" : "microphone=()",
+  ].join(", ");
+
+  const scriptSrc = [
+    "'self'",
+    "'unsafe-inline'",
+    "https://apis.google.com",
+    "https://accounts.google.com",
+    ...(allowStripe ? ["https://js.stripe.com"] : []),
+  ].join(" ");
+
+  const connectSrc = [
+    "'self'",
+    "https://*.lurexa.org",
+    "https://*.workers.dev",
+    "https://*.googleapis.com",
+    "https://*.firebaseio.com",
+    "https://*.firebaseapp.com",
+    "https://identitytoolkit.googleapis.com",
+    "https://securetoken.googleapis.com",
+    "https://firestore.googleapis.com",
+    "https://*.r2.dev",
+    "https://*.cloudflarestorage.com",
+    ...(allowGeminiLiveWs ? ["wss://generativelanguage.googleapis.com"] : []),
+    ...(allowStripe ? ["https://api.stripe.com"] : []),
+  ].join(" ");
+
+  const frameSrc = [
+    "'self'",
+    "https://*.firebaseapp.com",
+    "https://accounts.google.com",
+    ...(allowStripe ? ["https://js.stripe.com", "https://checkout.stripe.com"] : []),
+  ].join(" ");
+
+  const formAction = allowStripe ? "'self' https://checkout.stripe.com" : "'self'";
+
+  const csp = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    `form-action ${formAction}`,
+    "img-src 'self' data: blob: https://*.googleusercontent.com https://*.lurexa.org https://*.r2.dev https://*.firebasestorage.app",
+    "media-src 'self' data: blob: https://*.lurexa.org https://*.r2.dev https://*.firebasestorage.app",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `script-src ${scriptSrc}`,
+    `connect-src ${connectSrc}`,
+    `frame-src ${frameSrc}`,
+    "worker-src 'self' blob:",
+  ].join("; ");
+
+  return [
+    {
+      key: "Strict-Transport-Security",
+      value: "max-age=63072000; includeSubDomains; preload",
+    },
+    {
+      key: "X-Content-Type-Options",
+      value: "nosniff",
+    },
+    {
+      key: "X-Frame-Options",
+      value: "DENY",
+    },
+    {
+      key: "Referrer-Policy",
+      value: "strict-origin-when-cross-origin",
+    },
+    {
+      key: "Permissions-Policy",
+      value: permissionsPolicy,
+    },
+    {
+      key: "Content-Security-Policy",
+      value: csp,
+    },
+  ];
+}
+
+/**
+ * Returns a Next.js `headers()` route rule list applying Lurexa security headers globally.
+ * @param {LurexaSecurityHeaderOptions} [options]
+ * @returns {Array<{ source: string; headers: Array<{ key: string; value: string }> }>}
+ */
+export function createLurexaSecurityHeaders(options = {}) {
+  return [
+    {
+      source: "/(.*)",
+      headers: buildLurexaSecurityHeaderList(options),
+    },
+  ];
+}

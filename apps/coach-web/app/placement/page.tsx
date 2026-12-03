@@ -98,6 +98,8 @@ export default function CoachPlacementPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const activeTranscriptRef = useRef<string>("");
+  const recordingStartedAtRef = useRef<number>(0);
+  const [durationsMs, setDurationsMs] = useState<number[]>([]);
 
   const { playClick, playSuccess, playAchievement } = useSoundEffects();
 
@@ -105,6 +107,13 @@ export default function CoachPlacementPage() {
 
   useEffect(() => {
     return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // cleanup safe
+        }
+      }
       streamRef.current?.getTracks().forEach((t) => t.stop());
       try {
         recognitionRef.current?.stop();
@@ -114,13 +123,36 @@ export default function CoachPlacementPage() {
     };
   }, []);
 
+  const pickSupportedAudioMimeType = (): string | undefined => {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return undefined;
+    }
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
+  };
+
   const startRecording = async () => {
     setError(null);
     playClick();
     activeTranscriptRef.current = "";
     chunksRef.current = [];
 
-    // Initialize speech recognition if supported
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Audio recording is not supported in this browser. Please use a modern browser with microphone access enabled.");
+      return;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError("Microphone permission is required for oral placement. Please allow microphone access in your browser settings and try again.");
+      return;
+    }
+
+    streamRef.current = stream;
+
+    // Initialize speech recognition only after microphone permission succeeds
     if (typeof window !== "undefined") {
       const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognitionClass) {
@@ -154,24 +186,32 @@ export default function CoachPlacementPage() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
+      const preferredMimeType = pickSupportedAudioMimeType();
+      const recorder = preferredMimeType
+        ? new MediaRecorder(stream, { mimeType: preferredMimeType })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
+      recordingStartedAtRef.current = Date.now();
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const resolvedMime = recorder.mimeType || preferredMimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: resolvedMime });
+        const elapsedMs = Math.max(250, Date.now() - recordingStartedAtRef.current);
         setRecordedBlobs((prev) => {
           const next = [...prev];
           next[currentStep] = blob;
           return next;
         });
-        const currentCapturedTranscript =
-          activeTranscriptRef.current.trim() || currentPrompt.sampleExpected;
+        setDurationsMs((prev) => {
+          const next = [...prev];
+          next[currentStep] = elapsedMs;
+          return next;
+        });
+        const currentCapturedTranscript = activeTranscriptRef.current.trim();
         setTranscripts((prev) => {
           const next = [...prev];
           next[currentStep] = currentCapturedTranscript;
@@ -183,21 +223,13 @@ export default function CoachPlacementPage() {
       recorder.start();
       setIsRecording(true);
     } catch {
-      // Fallback simulation for headless/unsupported test environments
-      setIsRecording(true);
-      setTimeout(() => {
-        setIsRecording(false);
-        setRecordedBlobs((prev) => {
-          const next = [...prev];
-          next[currentStep] = new Blob(["mock-audio"], { type: "audio/webm" });
-          return next;
-        });
-        setTranscripts((prev) => {
-          const next = [...prev];
-          next[currentStep] = currentPrompt.sampleExpected;
-          return next;
-        });
-      }, 2500);
+      stream.getTracks().forEach((t) => t.stop());
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // safe
+      }
+      setError("Could not start audio recording on this device. Please check your microphone and try again.");
     }
   };
 
@@ -219,14 +251,20 @@ export default function CoachPlacementPage() {
   const finishDiagnostic = useCallback(
     async (overrideTranscripts?: string[]) => {
       const activeTranscripts = overrideTranscripts || transcripts;
+      const hasAnyCapturedResponse = activeTranscripts.some((t) => typeof t === "string" && t.trim().length > 0)
+        || recordedBlobs.some((b) => b && b.size > 0);
+      if (!hasAnyCapturedResponse) {
+        setError("Please record at least one spoken response before completing oral placement.");
+        return;
+      }
 
-      // Build tasks payload
+      // Build tasks payload with honest captured transcripts and measured durations (never fabricate sample answers)
       const tasks = DIAGNOSTIC_PROMPTS.map((prompt, idx) => ({
         taskIndex: idx,
         targetLevel: prompt.level,
         prompt: prompt.prompt,
-        transcript: activeTranscripts[idx] || prompt.sampleExpected,
-        durationMs: 4000,
+        transcript: (activeTranscripts[idx] ?? "").trim(),
+        durationMs: durationsMs[idx] ?? 0,
       }));
 
       // If user is not signed in, save progress and redirect to Log in / Sign up page
@@ -279,7 +317,7 @@ export default function CoachPlacementPage() {
         setAnalyzing(false);
       }
     },
-    [transcripts, router, playAchievement]
+    [transcripts, recordedBlobs, durationsMs, router, playAchievement]
   );
 
   useEffect(() => {

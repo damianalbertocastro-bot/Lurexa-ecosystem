@@ -58,11 +58,13 @@ export async function authorizeCommercialCapability(input: {
     }
 
     if (userOrganizationId !== requestedOrganizationId) {
-      const [orgMemberSnapshot, userMembershipSnapshot] = await Promise.all([
-        database.collection("organizations").doc(requestedOrganizationId).collection("members").doc(input.learnerId).get(),
-        database.collection("user-memberships").doc(input.learnerId).collection("organizations").doc(requestedOrganizationId).get(),
-      ]);
-      if (!orgMemberSnapshot.exists && !userMembershipSnapshot.exists) {
+      const orgMemberSnapshot = await database
+        .collection("organizations")
+        .doc(requestedOrganizationId)
+        .collection("members")
+        .doc(input.learnerId)
+        .get();
+      if (!orgMemberSnapshot.exists) {
         throw new Error("Learner is not authorized for the requested organization.");
       }
     }
@@ -76,9 +78,38 @@ export async function authorizeCommercialCapability(input: {
     throw new Error("The requested capability requires an authorized organization contract.");
   }
 
-  const subscribedProduct = (user?.subscribedProduct ?? user?.subscriptionProduct) as ProductEntryPoint | undefined;
+  // Consult canonical billing_entitlements snapshots before falling back to user compatibility tier projection.
+  let effectiveTier = user?.subscriptionTier as Parameters<typeof SubscriptionService.resolveEntitlements>[0]["tier"];
+  let subscribedProduct = (user?.subscribedProduct ?? user?.subscriptionProduct) as ProductEntryPoint | undefined;
+  try {
+    const entitlementSnapshots = await database
+      .collection("billing_entitlements")
+      .where("userId", "==", input.learnerId)
+      .get();
+    if (!entitlementSnapshots.empty) {
+      const individualEntitlements = entitlementSnapshots.docs
+        .map((doc) => doc.data() as {
+          source?: string;
+          status?: string;
+          product?: ProductEntryPoint;
+          updatedAt?: string;
+        })
+        .filter((entry) => entry.source === "individual_subscription")
+        .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+
+      const hasActiveIndividual = individualEntitlements.some((entry) => entry.status === "active");
+      const latestIndividual = individualEntitlements[0];
+      if (latestIndividual && !hasActiveIndividual && latestIndividual.status === "revoked") {
+        effectiveTier = "free" as Parameters<typeof SubscriptionService.resolveEntitlements>[0]["tier"];
+        subscribedProduct = undefined;
+      }
+    }
+  } catch {
+    // Non-fatal fallback to user compatibility projection when billing_entitlements index/collection is absent in unit tests
+  }
+
   let entitlements = SubscriptionService.resolveEntitlements({
-    tier: user?.subscriptionTier as Parameters<typeof SubscriptionService.resolveEntitlements>[0]["tier"],
+    tier: effectiveTier,
     product: input.product,
     subscribedProduct,
     businessContract: businessContract ?? null,

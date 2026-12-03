@@ -113,43 +113,70 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const courseId = typeof body.courseId === "string" ? body.courseId.trim() : undefined;
+    const courseId = typeof body.courseId === "string" && body.courseId.trim() ? body.courseId.trim() : undefined;
     if (courseId && (courseId.includes("/") || courseId.includes(".."))) {
       return Response.json(
         { error: "Invalid course identifier." },
         { status: 400, headers: rateLimitHeaders(limitDecision) },
       );
     }
-    const lessonId = typeof body.lessonId === "string" ? body.lessonId : undefined;
-    const activityId = typeof body.activityId === "string" ? body.activityId : undefined;
+    const lessonId = typeof body.lessonId === "string" && body.lessonId.trim() ? body.lessonId.trim().slice(0, 128) : undefined;
+    const activityId = typeof body.activityId === "string" && body.activityId.trim() ? body.activityId.trim().slice(0, 128) : undefined;
+    const competencyId = typeof body.competencyId === "string" && body.competencyId.trim() ? body.competencyId.trim().slice(0, 128) : undefined;
+
+    const parsedObservedAt =
+      typeof body.observedAt === "string" && Number.isFinite(Date.parse(body.observedAt))
+        ? new Date(Date.parse(body.observedAt)).toISOString()
+        : new Date().toISOString();
 
     const database = getServerFirestore();
-    const courseSnapshot = courseId
-      ? await database.collection("courses").doc(courseId).get()
-      : null;
-    const organizationId = courseSnapshot?.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) {
-      return Response.json(
-        { error: "Course organization is unavailable." },
-        { status: 400, headers: rateLimitHeaders(limitDecision) },
-      );
+    let organizationId: string | undefined;
+
+    if (courseId) {
+      const courseSnapshot = await database.collection("courses").doc(courseId).get();
+      const courseOrgId = courseSnapshot.data()?.orgId;
+      if (typeof courseOrgId !== "string" || !courseOrgId) {
+        return Response.json(
+          { error: "Course organization is unavailable." },
+          { status: 400, headers: rateLimitHeaders(limitDecision) },
+        );
+      }
+
+      // Verify authenticated actor belongs to the course's organization before accepting evidence
+      const [orgMemberSnapshot, userMembershipSnapshot] = await Promise.all([
+        database.collection("organizations").doc(courseOrgId).collection("members").doc(actor.uid).get(),
+        database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(courseOrgId).get(),
+      ]);
+      if (!orgMemberSnapshot.exists && !userMembershipSnapshot.exists) {
+        return Response.json(
+          { error: "You do not have access to this course organization." },
+          { status: 403, headers: rateLimitHeaders(limitDecision) },
+        );
+      }
+      organizationId = courseOrgId;
+    } else {
+      // Learner-scoped offline deltas / preference updates without a courseId
+      const userSnap = await database.collection("users").doc(actor.uid).get();
+      const userOrgId = typeof userSnap.data()?.organizationId === "string" && userSnap.data()?.organizationId.trim()
+        ? userSnap.data()!.organizationId.trim()
+        : undefined;
+      organizationId = userOrgId || "lurexa-self-paced";
     }
 
-    // Verify authenticated actor belongs to the course's organization before accepting evidence
-    const [orgMemberSnapshot, userMembershipSnapshot] = await Promise.all([
-      database.collection("organizations").doc(organizationId).collection("members").doc(actor.uid).get(),
-      database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationId).get(),
-    ]);
-    if (!orgMemberSnapshot.exists && !userMembershipSnapshot.exists) {
-      return Response.json(
-        { error: "You do not have access to this course organization." },
-        { status: 403, headers: rateLimitHeaders(limitDecision) },
-      );
-    }
+    const basePayload =
+      typeof body.payload === "object" && body.payload !== null && !Array.isArray(body.payload)
+        ? (body.payload as Record<string, unknown>)
+        : {};
+    const enrichedPayload = competencyId
+      ? { ...basePayload, competencyId }
+      : basePayload;
+
+    // Namespace offline evidence ID by actor UID to avoid cross-learner collisions and existence oracles
+    const scopedEvidenceId = `${actor.uid.slice(0, 12)}_${body.id}`.slice(0, 128);
 
     const evidence = {
       contractVersion: "1" as const,
-      id: body.id,
+      id: scopedEvidenceId,
       learnerId: actor.uid,
       organizationId,
       source: {
@@ -159,9 +186,9 @@ export async function POST(request: Request): Promise<Response> {
         ...(activityId ? { activityId } : {}),
       },
       type: body.type as LearningEvidenceType,
-      observedAt: typeof body.observedAt === "string" ? body.observedAt : new Date().toISOString(),
+      observedAt: parsedObservedAt,
       dataClassification: "sensitive" as const,
-      payload: typeof body.payload === "object" && body.payload !== null ? body.payload : {},
+      payload: enrichedPayload,
       provenance: {
         method: "learner_reported" as const,
         actorId: actor.uid,
@@ -170,12 +197,17 @@ export async function POST(request: Request): Promise<Response> {
 
     await new FirestoreLearningEvidenceRepository().append(evidence);
     return Response.json(
-      { success: true, id: body.id },
+      { success: true, id: scopedEvidenceId },
       { headers: rateLimitHeaders(limitDecision) },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to synchronize offline evidence.";
-    const status = message === "Authentication is required." ? 401 : 400;
-    return Response.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message === "Authentication is required.") {
+      return Response.json({ error: "Authentication is required." }, { status: 401 });
+    }
+    if (message.includes("already exists with different content")) {
+      return Response.json({ error: "Conflicting offline evidence record." }, { status: 409 });
+    }
+    return Response.json({ error: "Unable to synchronize offline evidence." }, { status: 400 });
   }
 }

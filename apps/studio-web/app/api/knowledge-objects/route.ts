@@ -8,8 +8,13 @@ import {
 } from "@lurexa/backend/core/rate-limit.server";
 
 const STUDIO_COLLECTION = "studio-knowledge-objects";
-const ALLOWED_AUTHOR_ROLES = new Set(["author", "teacher", "admin", "super_admin", "owner"]);
+const PLATFORM_AUTHOR_ROLES = new Set(["super_admin", "admin", "author", "curriculum_author"]);
+const ORG_AUTHOR_ROLES = new Set(["owner", "admin", "teacher"]);
+const ORG_PUBLISHER_ROLES = new Set(["owner", "admin"]);
 const ALLOWED_STATUSES = new Set(["draft", "in_review", "published"]);
+const ALLOWED_SCOPES = new Set(["organization", "platform_global"]);
+
+export type StudioVisibilityScope = "organization" | "platform_global";
 
 export interface GovernedKnowledgeObjectRecord {
   id: string;
@@ -20,9 +25,16 @@ export interface GovernedKnowledgeObjectRecord {
   competencyIds: string[];
   version: string;
   status: "draft" | "in_review" | "published";
+  visibilityScope: StudioVisibilityScope;
+  organizationId: string | null;
   authorUid: string;
   updatedAt: string;
   createdAt: string;
+}
+
+interface StudioAuthorAccessContext {
+  isPlatformAuthor: boolean;
+  orgRoles: Map<string, string>;
 }
 
 function incrementMinorVersion(current?: string): string {
@@ -32,19 +44,45 @@ function incrementMinorVersion(current?: string): string {
   return `${match[1]}.${Number(match[2]) + 1}.0`;
 }
 
-async function assertStudioAuthorAccess(uid: string): Promise<boolean> {
-  const database = getServerFirestore();
-  const userSnap = await database.collection("users").doc(uid).get();
-  const role = typeof userSnap.data()?.role === "string" ? userSnap.data()?.role : "";
-  if (ALLOWED_AUTHOR_ROLES.has(role)) return true;
+function isSafeDocSegment(value: string): boolean {
+  return value.length > 0 && value.length <= 128 && !value.includes("/") && !value.includes("..");
+}
 
-  const memberships = await database.collection("user-memberships").doc(uid).collection("organizations").get();
-  for (const doc of memberships.docs) {
-    const memberSnap = await database.collection("organizations").doc(doc.id).collection("members").doc(uid).get();
-    const memberRole = typeof memberSnap.data()?.role === "string" ? memberSnap.data()?.role : "";
-    if (memberSnap.exists && ALLOWED_AUTHOR_ROLES.has(memberRole)) return true;
+async function resolveStudioAuthorAccess(actor: { uid: string; role?: string | null }): Promise<StudioAuthorAccessContext> {
+  const database = getServerFirestore();
+  let isPlatformAuthor = actor.role === "super_admin";
+
+  if (!isPlatformAuthor) {
+    const userSnap = await database.collection("users").doc(actor.uid).get();
+    const userRole = typeof userSnap.data()?.role === "string" ? userSnap.data()?.role : "";
+    if (PLATFORM_AUTHOR_ROLES.has(userRole)) {
+      isPlatformAuthor = true;
+    }
   }
-  return false;
+
+  const orgRoles = new Map<string, string>();
+  const memberships = await database.collection("user-memberships").doc(actor.uid).collection("organizations").get();
+  await Promise.all(
+    memberships.docs.map(async (doc) => {
+      if (!isSafeDocSegment(doc.id)) return;
+      const memberSnap = await database
+        .collection("organizations")
+        .doc(doc.id)
+        .collection("members")
+        .doc(actor.uid)
+        .get();
+      const memberRole = typeof memberSnap.data()?.role === "string" ? memberSnap.data()?.role : "";
+      if (memberSnap.exists && ORG_AUTHOR_ROLES.has(memberRole)) {
+        orgRoles.set(doc.id, memberRole);
+      }
+    }),
+  );
+
+  return { isPlatformAuthor, orgRoles };
+}
+
+function hasAnyStudioAccess(access: StudioAuthorAccessContext): boolean {
+  return access.isPlatformAuthor || access.orgRoles.size > 0;
 }
 
 export async function GET(request: Request) {
@@ -58,20 +96,76 @@ export async function GET(request: Request) {
       return createRateLimitExceededResponse(limit, "Too many catalog requests. Please wait.");
     }
 
-    const authorized = await assertStudioAuthorAccess(actor.uid);
-    if (!authorized) {
+    const access = await resolveStudioAuthorAccess(actor);
+    if (!hasAnyStudioAccess(access)) {
       return Response.json(
         { error: "Lurexa Studio authoring access requires an authorized educator, author, or admin role." },
         { status: 403, headers: rateLimitHeaders(limit) },
       );
     }
 
+    const url = new URL(request.url);
+    const requestedOrgId = url.searchParams.get("organizationId")?.trim() || null;
+    const requestedScope = url.searchParams.get("scope")?.trim() || null;
+
+    if (requestedOrgId && !isSafeDocSegment(requestedOrgId)) {
+      return Response.json({ error: "Invalid organization identifier." }, { status: 400, headers: rateLimitHeaders(limit) });
+    }
+    if (requestedOrgId && !access.isPlatformAuthor && !access.orgRoles.has(requestedOrgId)) {
+      return Response.json(
+        { error: "You are not authorized to access Knowledge Objects for this organization." },
+        { status: 403, headers: rateLimitHeaders(limit) },
+      );
+    }
+
     const database = getServerFirestore();
-    const snapshot = await database.collection(STUDIO_COLLECTION).orderBy("updatedAt", "desc").limit(100).get();
-    const objects = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as GovernedKnowledgeObjectRecord);
+    const collected = new Map<string, GovernedKnowledgeObjectRecord>();
+
+    const includePlatformGlobal = requestedScope !== "organization" && !requestedOrgId;
+    if (includePlatformGlobal) {
+      const globalSnap = await database
+        .collection(STUDIO_COLLECTION)
+        .where("visibilityScope", "==", "platform_global")
+        .limit(100)
+        .get();
+      for (const doc of globalSnap.docs) {
+        collected.set(doc.id, { id: doc.id, ...doc.data() } as GovernedKnowledgeObjectRecord);
+      }
+    }
+
+    if (requestedScope !== "platform_global") {
+      const targetOrgIds = requestedOrgId
+        ? [requestedOrgId]
+        : Array.from(access.orgRoles.keys()).slice(0, 10);
+
+      await Promise.all(
+        targetOrgIds.map(async (orgId) => {
+          const orgSnap = await database
+            .collection(STUDIO_COLLECTION)
+            .where("organizationId", "==", orgId)
+            .limit(100)
+            .get();
+          for (const doc of orgSnap.docs) {
+            collected.set(doc.id, { id: doc.id, ...doc.data() } as GovernedKnowledgeObjectRecord);
+          }
+        }),
+      );
+    }
+
+    const objects = Array.from(collected.values())
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))
+      .slice(0, 100);
 
     return Response.json(
-      { objects, governedSource: "core_firestore", count: objects.length },
+      {
+        objects,
+        governedSource: "core_firestore",
+        count: objects.length,
+        capabilities: {
+          canAuthorPlatformGlobal: access.isPlatformAuthor,
+          authorizedOrganizationIds: Array.from(access.orgRoles.keys()),
+        },
+      },
       {
         status: 200,
         headers: {
@@ -81,9 +175,11 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to load Knowledge Objects.";
-    const status = message === "Authentication is required." ? 401 : 400;
-    return Response.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message === "Authentication is required.") {
+      return Response.json({ error: "Authentication is required." }, { status: 401 });
+    }
+    return Response.json({ error: "Unable to load Knowledge Objects." }, { status: 500 });
   }
 }
 
@@ -98,8 +194,8 @@ export async function POST(request: Request) {
       return createRateLimitExceededResponse(limit, "Too many authoring requests. Please wait.");
     }
 
-    const authorized = await assertStudioAuthorAccess(actor.uid);
-    if (!authorized) {
+    const access = await resolveStudioAuthorAccess(actor);
+    if (!hasAnyStudioAccess(access)) {
       return Response.json(
         { error: "Lurexa Studio authoring access requires an authorized educator, author, or admin role." },
         { status: 403, headers: rateLimitHeaders(limit) },
@@ -113,7 +209,12 @@ export async function POST(request: Request) {
       typeof body.pedagogicalObjective === "string" ? body.pedagogicalObjective.trim().slice(0, 600) : "";
     const cefrLevel = typeof body.cefrLevel === "string" ? body.cefrLevel.trim().toUpperCase() : "A1";
     const domain = typeof body.domain === "string" ? body.domain.trim().toLowerCase().slice(0, 64) : "vocabulary";
-    const status = typeof body.status === "string" && ALLOWED_STATUSES.has(body.status) ? body.status : "draft";
+    const requestedStatus = typeof body.status === "string" && ALLOWED_STATUSES.has(body.status) ? body.status : "draft";
+    const requestedScope: StudioVisibilityScope =
+      typeof body.visibilityScope === "string" && ALLOWED_SCOPES.has(body.visibilityScope)
+        ? (body.visibilityScope as StudioVisibilityScope)
+        : "organization";
+    const rawOrganizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
     const competencyIds = Array.isArray(body.competencyIds)
       ? body.competencyIds.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0, 20)
       : [];
@@ -128,12 +229,89 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid Knowledge Object ID." }, { status: 400, headers: rateLimitHeaders(limit) });
     }
 
+    let resolvedOrganizationId: string | null = null;
+    if (requestedScope === "platform_global") {
+      if (!access.isPlatformAuthor) {
+        return Response.json(
+          { error: "Platform-global Knowledge Objects require a Lurexa platform author or superadmin role." },
+          { status: 403, headers: rateLimitHeaders(limit) },
+        );
+      }
+      resolvedOrganizationId = null;
+    } else {
+      const fallbackOrgId = access.orgRoles.size === 1 ? Array.from(access.orgRoles.keys())[0]! : "";
+      const targetOrgId = rawOrganizationId || fallbackOrgId;
+      if (!targetOrgId || !isSafeDocSegment(targetOrgId)) {
+        return Response.json(
+          { error: "A valid organizationId is required for organization-scoped Knowledge Objects." },
+          { status: 400, headers: rateLimitHeaders(limit) },
+        );
+      }
+      if (!access.isPlatformAuthor && !access.orgRoles.has(targetOrgId)) {
+        return Response.json(
+          { error: "You are not authorized to author Knowledge Objects for this organization." },
+          { status: 403, headers: rateLimitHeaders(limit) },
+        );
+      }
+      resolvedOrganizationId = targetOrgId;
+    }
+
+    const resolvedStatus = requestedStatus as GovernedKnowledgeObjectRecord["status"];
+    if (resolvedStatus === "published") {
+      const orgRole = resolvedOrganizationId ? access.orgRoles.get(resolvedOrganizationId) : undefined;
+      const canPublish =
+        requestedScope === "platform_global"
+          ? access.isPlatformAuthor
+          : access.isPlatformAuthor || (orgRole !== undefined && ORG_PUBLISHER_ROLES.has(orgRole));
+      if (!canPublish) {
+        return Response.json(
+          { error: "Publishing requires an organization owner/admin or platform author role. Submit as draft or in_review instead." },
+          { status: 403, headers: rateLimitHeaders(limit) },
+        );
+      }
+    }
+
     const database = getServerFirestore();
     const docId = rawId || `ko_${Date.now()}_${actor.uid.slice(0, 8)}`;
     const ref = database.collection(STUDIO_COLLECTION).doc(docId);
     const existing = await ref.get();
-    const now = new Date().toISOString();
 
+    if (existing.exists) {
+      const existingData = existing.data() as Partial<GovernedKnowledgeObjectRecord> | undefined;
+      const existingScope: StudioVisibilityScope =
+        existingData?.visibilityScope === "platform_global" ? "platform_global" : "organization";
+      const existingOrgId = typeof existingData?.organizationId === "string" ? existingData.organizationId : null;
+      const existingAuthorUid = typeof existingData?.authorUid === "string" ? existingData.authorUid : null;
+
+      if (existingScope === "platform_global") {
+        if (!access.isPlatformAuthor) {
+          return Response.json(
+            { error: "You are not authorized to modify a platform-global Knowledge Object." },
+            { status: 403, headers: rateLimitHeaders(limit) },
+          );
+        }
+      } else {
+        if (existingOrgId !== resolvedOrganizationId && !access.isPlatformAuthor) {
+          return Response.json(
+            { error: "You cannot overwrite a Knowledge Object belonging to another organization." },
+            { status: 403, headers: rateLimitHeaders(limit) },
+          );
+        }
+        const orgRole = existingOrgId ? access.orgRoles.get(existingOrgId) : undefined;
+        const canEditExisting =
+          access.isPlatformAuthor
+          || existingAuthorUid === actor.uid
+          || (orgRole !== undefined && ORG_PUBLISHER_ROLES.has(orgRole));
+        if (!canEditExisting) {
+          return Response.json(
+            { error: "Only the original author, an organization owner/admin, or a platform author may update this Knowledge Object." },
+            { status: 403, headers: rateLimitHeaders(limit) },
+          );
+        }
+      }
+    }
+
+    const now = new Date().toISOString();
     const record: GovernedKnowledgeObjectRecord = {
       id: docId,
       name,
@@ -144,10 +322,15 @@ export async function POST(request: Request) {
       version: existing.exists
         ? incrementMinorVersion(typeof existing.data()?.version === "string" ? existing.data()?.version : undefined)
         : "1.0.0",
-      status: status as GovernedKnowledgeObjectRecord["status"],
-      authorUid: actor.uid,
+      status: resolvedStatus,
+      visibilityScope: requestedScope,
+      organizationId: resolvedOrganizationId,
+      authorUid:
+        existing.exists && typeof existing.data()?.authorUid === "string"
+          ? (existing.data()?.authorUid as string)
+          : actor.uid,
       createdAt:
-        existing.exists && typeof existing.data()?.createdAt === "string" ? existing.data()?.createdAt : now,
+        existing.exists && typeof existing.data()?.createdAt === "string" ? (existing.data()?.createdAt as string) : now,
       updatedAt: now,
     };
 
@@ -157,8 +340,10 @@ export async function POST(request: Request) {
       { status: existing.exists ? 200 : 201, headers: rateLimitHeaders(limit) },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to save Knowledge Object.";
-    const status = message === "Authentication is required." ? 401 : 400;
-    return Response.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message === "Authentication is required.") {
+      return Response.json({ error: "Authentication is required." }, { status: 401 });
+    }
+    return Response.json({ error: "Unable to save Knowledge Object." }, { status: 500 });
   }
 }

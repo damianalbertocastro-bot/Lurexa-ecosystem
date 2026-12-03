@@ -3,8 +3,7 @@ import React from "react";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import { TeacherGuidanceBanner } from "./components/TeacherGuidanceBanner";
-import { OfflineIndicator } from "@lurexa/ui/OfflineIndicator";
-import { PwaOfflineSyncProvider } from "@lurexa/ui/PwaOfflineSyncProvider";
+import { LearnPwaSyncProvider } from "./components/LearnPwaSyncProvider";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
@@ -55,14 +54,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="antialiased bg-slate-50 text-slate-900 overflow-x-hidden w-full max-w-full">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
-          <PwaOfflineSyncProvider>
+          <LearnPwaSyncProvider>
             <ToastProvider>
               {children}
               <TeacherGuidanceBanner />
-              <OfflineIndicator />
               <EcosystemSupportWidget />
             </ToastProvider>
-          </PwaOfflineSyncProvider>
+          </LearnPwaSyncProvider>
         </I18nProvider>
       </body>
     </html>
