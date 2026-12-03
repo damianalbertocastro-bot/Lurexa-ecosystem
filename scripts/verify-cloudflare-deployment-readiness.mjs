@@ -22,7 +22,10 @@ const SURFACES = [
 const FORBIDDEN_SECRETS_IN_VARS = [
   "FIREBASE_SERVICE_ACCOUNT_JSON",
   "GEMINI_API_KEY",
+  "OPENROUTER_API_KEY",
   "ELEVENLABS_API_KEY",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
   "SESSION_SECRET",
   "PRIVATE_KEY",
   "CLIENT_SECRET",
@@ -75,10 +78,13 @@ for (const surface of SURFACES) {
     pass(`${surface.workerName}: custom domain '${surface.domain}' configured`);
   }
 
-  // 6. No raw secrets in [vars]
+  // 6. No raw secrets in [vars] or NEXT_PUBLIC_* variables
   for (const forbidden of FORBIDDEN_SECRETS_IN_VARS) {
     if (content.includes(`${forbidden} =`) || content.includes(`${forbidden}=`)) {
       fail(`${surface.dir}/wrangler.toml contains forbidden private secret '${forbidden}' in [vars]`);
+    }
+    if (new RegExp(`NEXT_PUBLIC_[A-Z0-9_]*${forbidden}\\s*=`).test(content)) {
+      fail(`${surface.dir}/wrangler.toml exposes forbidden private secret '${forbidden}' via NEXT_PUBLIC_* variable`);
     }
   }
 

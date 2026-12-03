@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
+import { getRawServiceAccountJson, getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
 import { parseLearningCapability, readLearningCapability } from "./learning-capability-validation";
@@ -26,6 +26,411 @@ type TeacherRole = "owner" | "admin" | "teacher";
 export interface AuthenticatedActor {
   uid: string;
   email: string | null;
+}
+
+export interface SandboxedGuestTokenPayload {
+  uid: string;
+  scope: "coach_preview";
+  iat: number;
+  exp: number;
+  maxTurns: number;
+}
+
+const GOOGLE_SECURETOKEN_JWKS_URL =
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const SANDBOXED_PREVIEW_PREFIX = "lurexa_preview";
+const DEFAULT_PREVIEW_TTL_SECONDS = 15 * 60;
+const DEFAULT_PREVIEW_MAX_TURNS = 6;
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+interface CachedFirebaseJwks {
+  keys: Map<string, CryptoKey>;
+  fetchedAtMs: number;
+  expiresAtMs: number;
+}
+
+let cachedFirebaseJwks: CachedFirebaseJwks | null = null;
+let ephemeralPreviewSecret: Uint8Array<ArrayBuffer> | null = null;
+let cachedPreviewHmacKey: { fingerprint: string; key: CryptoKey } | null = null;
+
+function utf8ToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const encoded = new TextEncoder().encode(value);
+  const buffer = new ArrayBuffer(encoded.byteLength);
+  const view = new Uint8Array(buffer);
+  view.set(encoded);
+  return view;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) {
+    binary += String.fromCharCode(bytes[index]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
+  if (!input || !BASE64URL_PATTERN.test(input)) {
+    throw new Error("Invalid base64url encoding.");
+  }
+  const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (input.length % 4)) % 4);
+  const binary = atob(padded);
+  const buffer = new ArrayBuffer(binary.length);
+  const bytes = new Uint8Array(buffer);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function decodeBase64UrlJson<T>(segment: string): T {
+  const bytes = base64UrlToBytes(segment);
+  const text = new TextDecoder().decode(bytes);
+  return JSON.parse(text) as T;
+}
+
+function resolveFirebaseProjectId(): string {
+  const rawServiceAccount = getRawServiceAccountJson();
+  if (rawServiceAccount) {
+    try {
+      const parsed = JSON.parse(rawServiceAccount) as { project_id?: unknown };
+      if (typeof parsed.project_id === "string" && parsed.project_id.trim()) {
+        return parsed.project_id.trim();
+      }
+    } catch {
+      // Fall through to discrete project ID environment variables
+    }
+  }
+  return (
+    process.env.FIREBASE_PROJECT_ID?.trim()
+    || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()
+    || process.env.GCLOUD_PROJECT?.trim()
+    || "lurexa-app"
+  );
+}
+
+function parseMaxAgeSeconds(cacheControl: string | null): number {
+  if (!cacheControl) return 300;
+  const match = cacheControl.match(/max-age\s*=\s*(\d+)/i);
+  if (!match || !match[1]) return 300;
+  const parsed = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 300;
+  return Math.max(60, Math.min(parsed, 86_400));
+}
+
+async function loadFirebaseJwks(forceRefresh: boolean = false): Promise<Map<string, CryptoKey>> {
+  const nowMs = Date.now();
+  if (!forceRefresh && cachedFirebaseJwks && cachedFirebaseJwks.expiresAtMs > nowMs) {
+    return cachedFirebaseJwks.keys;
+  }
+
+  const response = await fetch(GOOGLE_SECURETOKEN_JWKS_URL, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`Unable to fetch Firebase public JWK set (HTTP ${response.status}).`);
+  }
+
+  const body = (await response.json()) as { keys?: Array<JsonWebKey & { kid?: string }> };
+  if (!Array.isArray(body.keys) || body.keys.length === 0) {
+    throw new Error("Firebase public JWK set did not contain signing keys.");
+  }
+
+  const importedKeys = new Map<string, CryptoKey>();
+  for (const jwk of body.keys) {
+    if (jwk.kty !== "RSA" || typeof jwk.kid !== "string" || !jwk.kid) continue;
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    importedKeys.set(jwk.kid, cryptoKey);
+  }
+
+  if (importedKeys.size === 0) {
+    throw new Error("Firebase public JWK set contained no usable RSA keys.");
+  }
+
+  const maxAgeSeconds = parseMaxAgeSeconds(response.headers.get("cache-control"));
+  cachedFirebaseJwks = {
+    keys: importedKeys,
+    fetchedAtMs: nowMs,
+    expiresAtMs: nowMs + maxAgeSeconds * 1_000,
+  };
+  return importedKeys;
+}
+
+function isEdgeAdminCompatibilityError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return (
+    message.includes("unenv")
+    || message.includes("https.request")
+    || message.includes("not implemented")
+    || message.includes("not extensible")
+    || message.includes("default credentials")
+  );
+}
+
+/**
+ * Cryptographically verifies a Firebase ID token (RS256) against Google's
+ * SecureToken JWKS endpoint using WebCrypto. Never decodes unverified tokens.
+ */
+async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<AuthenticatedActor> {
+  const parts = rawToken.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    throw new Error("Authentication is required.");
+  }
+  const [headerSegment, payloadSegment, signatureSegment] = parts;
+
+  let header: { alg?: unknown; kid?: unknown };
+  let payload: {
+    aud?: unknown;
+    iss?: unknown;
+    exp?: unknown;
+    iat?: unknown;
+    auth_time?: unknown;
+    sub?: unknown;
+    user_id?: unknown;
+    email?: unknown;
+  };
+  try {
+    header = decodeBase64UrlJson<{ alg?: unknown; kid?: unknown }>(headerSegment);
+    payload = decodeBase64UrlJson<typeof payload>(payloadSegment);
+  } catch {
+    throw new Error("Authentication is required.");
+  }
+
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid.trim()) {
+    throw new Error("Authentication is required.");
+  }
+
+  const projectId = resolveFirebaseProjectId();
+  const expectedIssuer = `https://securetoken.google.com/${projectId}`;
+  const nowSeconds = Math.floor(Date.now() / 1_000);
+
+  if (
+    payload.aud !== projectId
+    || payload.iss !== expectedIssuer
+    || typeof payload.exp !== "number"
+    || !Number.isFinite(payload.exp)
+    || payload.exp <= nowSeconds
+    || typeof payload.iat !== "number"
+    || !Number.isFinite(payload.iat)
+    || payload.iat > nowSeconds + 300
+    || typeof payload.sub !== "string"
+    || payload.sub.trim().length === 0
+    || payload.sub.length > 128
+  ) {
+    throw new Error("Authentication is required.");
+  }
+
+  if (payload.auth_time !== undefined) {
+    if (
+      typeof payload.auth_time !== "number"
+      || !Number.isFinite(payload.auth_time)
+      || payload.auth_time > nowSeconds + 300
+    ) {
+      throw new Error("Authentication is required.");
+    }
+  }
+
+  if (payload.user_id !== undefined && payload.user_id !== payload.sub) {
+    throw new Error("Authentication is required.");
+  }
+
+  let keys = await loadFirebaseJwks(false);
+  let publicKey = keys.get(header.kid);
+  if (!publicKey && (!cachedFirebaseJwks || Date.now() - cachedFirebaseJwks.fetchedAtMs > 60_000)) {
+    keys = await loadFirebaseJwks(true);
+    publicKey = keys.get(header.kid);
+  }
+  if (!publicKey) {
+    throw new Error("Authentication is required.");
+  }
+
+  let signatureBytes: Uint8Array<ArrayBuffer>;
+  try {
+    signatureBytes = base64UrlToBytes(signatureSegment);
+  } catch {
+    throw new Error("Authentication is required.");
+  }
+
+  const signingInput = utf8ToBytes(`${headerSegment}.${payloadSegment}`);
+  const signatureValid = await globalThis.crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    publicKey,
+    signatureBytes,
+    signingInput,
+  );
+  if (!signatureValid) {
+    throw new Error("Authentication is required.");
+  }
+
+  return {
+    uid: payload.sub,
+    email: typeof payload.email === "string" ? payload.email : null,
+  };
+}
+
+async function getSandboxedPreviewHmacKey(): Promise<CryptoKey> {
+  const configuredMaterial =
+    getRawServiceAccountJson()
+    || process.env.FIREBASE_PRIVATE_KEY?.trim()
+    || null;
+
+  let rawMaterial: Uint8Array<ArrayBuffer>;
+  let fingerprint: string;
+
+  if (configuredMaterial) {
+    fingerprint = `env:${configuredMaterial.length}:${configuredMaterial.slice(0, 16)}`;
+    rawMaterial = utf8ToBytes(`lurexa:coach-preview-hmac-v1:${configuredMaterial}`);
+  } else {
+    if (!ephemeralPreviewSecret) {
+      const buffer = new ArrayBuffer(32);
+      const randomBytes = new Uint8Array(buffer);
+      globalThis.crypto.getRandomValues(randomBytes);
+      ephemeralPreviewSecret = randomBytes;
+    }
+    fingerprint = "ephemeral";
+    const prefix = utf8ToBytes("lurexa:coach-preview-hmac-v1:");
+    const combinedBuffer = new ArrayBuffer(prefix.byteLength + ephemeralPreviewSecret.byteLength);
+    const combined = new Uint8Array(combinedBuffer);
+    combined.set(prefix, 0);
+    combined.set(ephemeralPreviewSecret, prefix.byteLength);
+    rawMaterial = combined;
+  }
+
+  if (cachedPreviewHmacKey && cachedPreviewHmacKey.fingerprint === fingerprint) {
+    return cachedPreviewHmacKey.key;
+  }
+
+  const derivedKeyMaterial = await globalThis.crypto.subtle.digest("SHA-256", rawMaterial);
+  const key = await globalThis.crypto.subtle.importKey(
+    "raw",
+    derivedKeyMaterial,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+  cachedPreviewHmacKey = { fingerprint, key };
+  return key;
+}
+
+/**
+ * Mints a short-lived HMAC-SHA256 signed sandboxed preview token exclusively
+ * for anonymous Lurexa Coach preview sessions. This token is NEVER accepted
+ * by `CoursePlatformService.authenticate` and grants zero Firebase/Firestore access.
+ */
+export async function mintSandboxedGuestToken(options?: {
+  ttlSeconds?: number;
+  maxTurns?: number;
+}): Promise<{ token: string; payload: SandboxedGuestTokenPayload; expiresAt: string }> {
+  const ttlSeconds = Math.max(60, Math.min(Math.floor(options?.ttlSeconds ?? DEFAULT_PREVIEW_TTL_SECONDS), 3_600));
+  const maxTurns = Math.max(1, Math.min(Math.floor(options?.maxTurns ?? DEFAULT_PREVIEW_MAX_TURNS), 12));
+
+  const randomBuffer = new ArrayBuffer(12);
+  const randomBytes = new Uint8Array(randomBuffer);
+  globalThis.crypto.getRandomValues(randomBytes);
+  const randomId = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  const iat = Math.floor(Date.now() / 1_000);
+  const exp = iat + ttlSeconds;
+  const payload: SandboxedGuestTokenPayload = {
+    uid: `preview_${randomId}`,
+    scope: "coach_preview",
+    iat,
+    exp,
+    maxTurns,
+  };
+
+  const payloadSegment = bytesToBase64Url(utf8ToBytes(JSON.stringify(payload)));
+  const signingInput = `${SANDBOXED_PREVIEW_PREFIX}.${payloadSegment}`;
+  const hmacKey = await getSandboxedPreviewHmacKey();
+  const signatureBuffer = await globalThis.crypto.subtle.sign(
+    "HMAC",
+    hmacKey,
+    utf8ToBytes(signingInput),
+  );
+  const signatureSegment = bytesToBase64Url(new Uint8Array(signatureBuffer));
+
+  return {
+    token: `${signingInput}.${signatureSegment}`,
+    payload,
+    expiresAt: new Date(exp * 1_000).toISOString(),
+  };
+}
+
+/**
+ * Verifies an HMAC-SHA256 signed Coach preview token (`lurexa_preview.<payload>.<sig>`).
+ * Returns null if the token is missing, malformed, tampered, or expired.
+ */
+export async function verifySandboxedGuestToken(
+  authorizationOrToken: string | null,
+): Promise<SandboxedGuestTokenPayload | null> {
+  if (!authorizationOrToken) return null;
+  const rawToken = authorizationOrToken.startsWith("Bearer ")
+    ? authorizationOrToken.slice(7).trim()
+    : authorizationOrToken.trim();
+
+  const parts = rawToken.split(".");
+  if (parts.length !== 3 || parts[0] !== SANDBOXED_PREVIEW_PREFIX || !parts[1] || !parts[2]) {
+    return null;
+  }
+
+  const [, payloadSegment, signatureSegment] = parts;
+  let signatureBytes: Uint8Array<ArrayBuffer>;
+  try {
+    signatureBytes = base64UrlToBytes(signatureSegment);
+  } catch {
+    return null;
+  }
+
+  const hmacKey = await getSandboxedPreviewHmacKey();
+  const validSignature = await globalThis.crypto.subtle.verify(
+    "HMAC",
+    hmacKey,
+    signatureBytes,
+    utf8ToBytes(`${SANDBOXED_PREVIEW_PREFIX}.${payloadSegment}`),
+  );
+  if (!validSignature) {
+    return null;
+  }
+
+  let payload: Partial<SandboxedGuestTokenPayload>;
+  try {
+    payload = decodeBase64UrlJson<Partial<SandboxedGuestTokenPayload>>(payloadSegment);
+  } catch {
+    return null;
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1_000);
+  if (
+    payload.scope !== "coach_preview"
+    || typeof payload.uid !== "string"
+    || !payload.uid.startsWith("preview_")
+    || typeof payload.iat !== "number"
+    || !Number.isFinite(payload.iat)
+    || payload.iat > nowSeconds + 60
+    || typeof payload.exp !== "number"
+    || !Number.isFinite(payload.exp)
+    || payload.exp <= nowSeconds
+    || typeof payload.maxTurns !== "number"
+    || !Number.isInteger(payload.maxTurns)
+    || payload.maxTurns < 1
+  ) {
+    return null;
+  }
+
+  return {
+    uid: payload.uid,
+    scope: "coach_preview",
+    iat: payload.iat,
+    exp: payload.exp,
+    maxTurns: payload.maxTurns,
+  };
 }
 
 export interface LearnerCourseSummary {
@@ -327,39 +732,23 @@ export const CoursePlatformService = {
   },
   async authenticate(authorization: string | null): Promise<AuthenticatedActor> {
     if (!authorization?.startsWith("Bearer ")) throw new Error("Authentication is required.");
-    const rawToken = authorization.slice(7);
-    if (rawToken.startsWith("guest_") || rawToken.startsWith("guest-")) {
-      return { uid: rawToken, email: "guest@lurexa.demo" };
+    const rawToken = authorization.slice(7).trim();
+    if (
+      !rawToken
+      || rawToken.startsWith("guest_")
+      || rawToken.startsWith("guest-")
+      || rawToken.startsWith(`${SANDBOXED_PREVIEW_PREFIX}.`)
+    ) {
+      throw new Error("Authentication is required.");
     }
     try {
       const token = await getServerFirebaseAuth().verifyIdToken(rawToken);
       return { uid: token.uid, email: token.email ?? null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (
-        message.includes("default credentials") ||
-        message.includes("credentials") ||
-        message.includes("not found") ||
-        message.includes("not implemented") ||
-        message.includes("unenv") ||
-        message.includes("https.request")
-      ) {
-        try {
-          const parts = rawToken.split(".");
-          if (parts.length === 3) {
-            const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf-8")) as {
-              user_id?: string;
-              sub?: string;
-              email?: string;
-            };
-            const uid = payload.user_id || payload.sub;
-            if (uid) return { uid, email: payload.email ?? null };
-          }
-        } catch {
-          // fallback to throw original error
-        }
+      if (isEdgeAdminCompatibilityError(error)) {
+        return verifyFirebaseIdTokenWithWebCrypto(rawToken);
       }
-      throw error;
+      throw new Error("Authentication is required.");
     }
   },
 

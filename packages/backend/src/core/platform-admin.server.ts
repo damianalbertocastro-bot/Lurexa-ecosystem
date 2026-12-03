@@ -7,7 +7,32 @@ import type {
   PlatformOrganizationStatusUpdate,
   StudentProgress,
 } from "@lurexa/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
+import { buildCanonicalOrganizationBillingRecord } from "../billing/legacy-billing-migration";
+import type { AdminBillingAccount, CanonicalOrganizationBillingRecord, CommercialInvoice, CommercialPayment, LegacyBillingMigrationResult } from "@lurexa/types";
+
+const FIRESTORE_DELETE_BATCH_LIMIT = 400;
+
+async function deleteQueryDocuments(
+  database: FirebaseFirestore.Firestore,
+  query: FirebaseFirestore.Query,
+): Promise<number> {
+  const snapshot = await query.get();
+  if (snapshot.empty) return 0;
+
+  let deleted = 0;
+  for (let index = 0; index < snapshot.docs.length; index += FIRESTORE_DELETE_BATCH_LIMIT) {
+    const batch = database.batch();
+    const slice = snapshot.docs.slice(index, index + FIRESTORE_DELETE_BATCH_LIMIT);
+    for (const doc of slice) {
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
+    deleted += slice.length;
+  }
+  return deleted;
+}
 
 function asOrganization(
   id: string,
@@ -148,145 +173,140 @@ export const PlatformAdminService = {
 
   async getInstitutionalBillingAccounts(
     authorization: string | null,
-  ): Promise<import("@lurexa/types").InstitutionalBillingAccount[]> {
+  ): Promise<AdminBillingAccount[]> {
     await requireSuperAdmin(authorization);
     const database = getServerFirestore();
     const organizationsSnapshot = await database.collection("organizations").get();
 
-    const accounts = await Promise.all(
-      organizationsSnapshot.docs.map(async (doc) => {
-        const data = doc.data();
-        const membersSnapshot = await database
-          .collection("organizations")
-          .doc(doc.id)
-          .collection("members")
-          .where("role", "==", "student")
-          .get();
+    const accounts = await Promise.all(organizationsSnapshot.docs.map(async (doc): Promise<AdminBillingAccount | null> => {
+      const data = doc.data();
+      const canonical = data.billing as CanonicalOrganizationBillingRecord | undefined;
+      const projection = canonical ?? buildCanonicalOrganizationBillingRecord(doc.id, data);
+      const membersSnapshot = await database
+        .collection("organizations").doc(doc.id).collection("members")
+        .where("role", "==", "student").get();
+      const usedSeats = membersSnapshot.size;
 
-        const usedSeats = membersSnapshot.size;
-        const allocatedSeats = typeof data.allocatedSeats === "number" ? data.allocatedSeats : Math.max(usedSeats, 25);
-        const planTier: import("@lurexa/types").InstitutionalPlanTier =
-          data.plan === "enterprise"
-            ? "enterprise"
-            : data.plan === "campus"
-            ? "campus_pro"
-            : data.plan === "standard"
-            ? "standard_institutional"
-            : "free_community";
+      if (!projection) return null;
+      const invoicesSnapshot = await database.collection("billing_invoices")
+        .where("customerId", "==", projection.customerId).get();
+      const paymentsSnapshot = await database.collection("billing_payments")
+        .where("customerId", "==", projection.customerId).get();
 
-        const pricePerSeat = planTier === "enterprise" ? 12 : planTier === "campus_pro" ? 8 : planTier === "standard_institutional" ? 5 : 0;
-        const createdAt = typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString();
+      const account: AdminBillingAccount = {
+        customerId: projection.customerId,
+        organizationId: doc.id,
+        organizationName: data.name || "Unnamed Institution",
+        contactEmail: data.contactEmail || "",
+        commercialModel: projection.commercialModel,
+        institutionalProfile: projection.institutionalProfile,
+        status: projection.status,
+        billingInterval: projection.billingInterval,
+        currentPeriodStart: projection.currentPeriodStart,
+        currentPeriodEnd: projection.currentPeriodEnd,
+        seatAllowance: projection.seatAllowance,
+        usedSeats,
+        productAccess: projection.productAccess,
+        capabilities: projection.capabilities,
+        businessContract: projection.businessContract,
+        invoices: invoicesSnapshot.docs.map((invoice) => invoice.data() as unknown as CommercialInvoice),
+        payments: paymentsSnapshot.docs.map((payment) => payment.data() as unknown as CommercialPayment),
+        providerCustomerId: projection.providerCustomerId,
+        providerSubscriptionId: projection.providerSubscriptionId,
+        migratedFromLegacy: Boolean(projection.migratedFrom),
+      };
+      return account;
+    }));
 
-        return {
+    return accounts.filter((account): account is AdminBillingAccount => account !== null);
+  },
+
+  async migrateLegacyBillingAccounts(
+    authorization: string | null,
+  ): Promise<LegacyBillingMigrationResult> {
+    await requireSuperAdmin(authorization);
+    const database = getServerFirestore();
+    const organizationsSnapshot = await database.collection("organizations").get();
+    const result: LegacyBillingMigrationResult = { migrated: 0, alreadyCanonical: 0, skipped: 0, failures: [] };
+
+    for (const doc of organizationsSnapshot.docs) {
+      const data = doc.data();
+      if (data.billing?.schemaVersion === 1) {
+        result.alreadyCanonical += 1;
+        continue;
+      }
+      const record = buildCanonicalOrganizationBillingRecord(doc.id, data);
+      if (!record) {
+        result.skipped += 1;
+        continue;
+      }
+      try {
+        await doc.ref.set({
+          billing: record,
+          billingMigration: {
+            status: "migrated",
+            migratedAt: record.migratedFrom?.migratedAt,
+            source: "legacy_organization_fields",
+          },
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+        result.migrated += 1;
+      } catch (error) {
+        result.failures.push({
           organizationId: doc.id,
-          organizationName: data.name || "Unnamed Institution",
-          planTier,
-          allocatedSeats,
-          usedSeats,
-          pricePerSeatMonthlyUsd: pricePerSeat,
-          billingInterval: "annual" as const,
-          currentPeriodStart: createdAt,
-          nextRenewalDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
-          status: (data.status === "suspended" ? "past_due" : "active") as "active" | "past_due" | "canceled" | "trial",
-          contactEmail: data.contactEmail || `billing@${doc.id.toLowerCase().replace(/[^a-z0-9]/g, "")}.edu`,
-          paymentMethodLast4: "4242",
-          paymentMethodBrand: "Visa",
-          invoices: [
-            {
-              id: `inv_${doc.id}_1`,
-              invoiceNumber: `LX-INV-2026-${doc.id.slice(0, 4).toUpperCase()}`,
-              amountUsd: allocatedSeats * pricePerSeat * 12,
-              status: "paid" as const,
-              issuedAt: createdAt,
-              paidAt: createdAt,
-              dueDate: createdAt,
-              seatsCount: allocatedSeats,
-            },
-          ],
-        };
-      }),
-    );
-
-    return accounts;
+          reason: error instanceof Error ? error.message : "Unknown migration failure",
+        });
+      }
+    }
+    return result;
   },
 
   async updateInstitutionalBillingSeats(
     authorization: string | null,
-    input: { organizationId: string; allocatedSeats: number; planTier: import("@lurexa/types").InstitutionalPlanTier },
-  ): Promise<import("@lurexa/types").InstitutionalBillingAccount> {
+    input: { organizationId: string; allocatedSeats: number },
+  ): Promise<AdminBillingAccount> {
     await requireSuperAdmin(authorization);
+    if (!Number.isInteger(input.allocatedSeats) || input.allocatedSeats < 0) {
+      throw new Error("Seat allowance must be a non-negative integer.");
+    }
     const database = getServerFirestore();
     const docRef = database.collection("organizations").doc(input.organizationId);
     const snapshot = await docRef.get();
     if (!snapshot.exists) throw new Error("Organization not found.");
 
-    await docRef.update({
-      allocatedSeats: input.allocatedSeats,
-      planTier: input.planTier,
-      updatedAt: new Date().toISOString(),
-    });
+    const data = snapshot.data()!;
+    const current = (data.billing as CanonicalOrganizationBillingRecord | undefined)
+      ?? buildCanonicalOrganizationBillingRecord(input.organizationId, data);
+    if (!current) throw new Error("Organization has no migratable canonical billing record.");
 
-    const updatedList = await this.getInstitutionalBillingAccounts(authorization);
-    const account = updatedList.find((a) => a.organizationId === input.organizationId);
+    const next: CanonicalOrganizationBillingRecord = {
+      ...current,
+      seatAllowance: input.allocatedSeats,
+      businessContract: current.businessContract
+        ? { ...current.businessContract, learnerOrSeatAllowance: input.allocatedSeats }
+        : undefined,
+    };
+    await docRef.set({ billing: next, updatedAt: new Date().toISOString() }, { merge: true });
+    const updated = await this.getInstitutionalBillingAccounts(authorization);
+    const account = updated.find((entry) => entry.organizationId === input.organizationId);
     if (!account) throw new Error("Unable to retrieve updated billing account.");
     return account;
   },
 
   /**
-   * Bootstraps the platform superadmin account (damianalbertocastro@gmail.com).
-   * Creates or updates the Firebase Auth user, sets password, grants super_admin claim,
-   * and synchronizes with Firestore users collection.
+   * HTTP superadmin bootstrap is permanently disabled to prevent unauthenticated
+   * account takeover. Operators must use the authenticated CLI:
+   * `pnpm admin:grant-superadmin`.
    */
-  async bootstrapSuperadmin(email: string, password: string): Promise<{ success: boolean; uid: string; email: string }> {
-    const targetEmail = email.trim().toLowerCase();
-    const authorizedSuperadminEmail = "damianalbertocastro@gmail.com";
-
-    if (targetEmail !== authorizedSuperadminEmail) {
-      throw new Error("Only the designated platform superadmin account can be initialized through this endpoint.");
-    }
-    if (!password || password.length < 6) {
-      throw new Error("Password must be at least 6 characters long.");
-    }
-
-    const auth = getServerFirebaseAuth();
-    const database = getServerFirestore();
-    let uid: string;
-
-    try {
-      const existingUser = await auth.getUserByEmail(targetEmail);
-      uid = existingUser.uid;
-      await auth.updateUser(uid, {
-        password,
-        emailVerified: true,
-      });
-    } catch {
-      const newUser = await auth.createUser({
-        email: targetEmail,
-        password,
-        displayName: "Damian Castro",
-        emailVerified: true,
-      });
-      uid = newUser.uid;
-    }
-
-    // Set super_admin custom claim
-    await auth.setCustomUserClaims(uid, {
-      role: "super_admin",
-    });
-
-    // Synchronize Firestore user record
-    const timestamp = new Date().toISOString();
-    await database.collection("users").doc(uid).set(
-      {
-        email: targetEmail,
-        displayName: "Damian Castro (Superadmin)",
-        role: "super_admin",
-        updatedAt: timestamp,
-      },
-      { merge: true }
+  async bootstrapSuperadmin(
+    _email: string,
+    _password: string,
+  ): Promise<{ success: boolean; uid: string; email: string }> {
+    void _email;
+    void _password;
+    throw new Error(
+      "HTTP superadmin bootstrap is disabled. Use the authenticated CLI: pnpm admin:grant-superadmin",
     );
-
-    return { success: true, uid, email: targetEmail };
   },
 
   /**
@@ -370,47 +390,110 @@ export const PlatformAdminService = {
     const database = getServerFirestore();
     const auth = getServerFirebaseAuth();
 
+    const entityId = input.id.trim();
+    if (!entityId) {
+      throw new Error("Entity id is required.");
+    }
+
     if (input.type === "user") {
       try {
-        await auth.deleteUser(input.id);
+        await auth.deleteUser(entityId);
       } catch {
         // Ignore if user not in auth
       }
       await Promise.all([
-        database.collection("users").doc(input.id).delete(),
-        database.collection("learner-profiles").doc(input.id).delete(),
-        database.collection("educatorProfiles").doc(input.id).delete(),
-        database.collection("progress").doc(input.id).delete(),
+        database.collection("users").doc(entityId).delete(),
+        database.collection("learners").doc(entityId).delete(),
+        database.collection("learner-profiles").doc(entityId).delete(),
+        database.collection("educatorProfiles").doc(entityId).delete(),
+        deleteQueryDocuments(
+          database,
+          database.collection("progress").where("studentId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learning-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("spoken-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learner-insights").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("coach-sessions").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learn-tutor-sessions").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("retrieval-schedules").where("learnerId", "==", entityId),
+        ),
       ]);
-      return { success: true, type: "user", id: input.id };
+      return { success: true, type: "user", id: entityId };
     }
 
     if (input.type === "placement") {
-      // Reset placement test results so learner can retake diagnostic
-      await database.collection("placement").doc(input.id).delete();
-      await database.collection("learner-profiles").doc(input.id).set(
-        {
-          placement: { completed: false },
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
-      return { success: true, type: "placement", id: input.id };
+      // Reset placement test results across actual learner documents so learner can retake diagnostic
+      const timestamp = new Date().toISOString();
+      await Promise.all([
+        database.collection("learners").doc(entityId).set(
+          {
+            placement: FieldValue.delete(),
+            updatedAt: timestamp,
+          },
+          { merge: true },
+        ),
+        database.collection("learner-profiles").doc(entityId).set(
+          {
+            placement: { completed: false },
+            updatedAt: timestamp,
+          },
+          { merge: true },
+        ),
+      ]);
+      return { success: true, type: "placement", id: entityId };
     }
 
     if (input.type === "progress") {
-      await database.collection("progress").doc(input.id).delete();
-      return { success: true, type: "progress", id: input.id };
+      await Promise.all([
+        deleteQueryDocuments(
+          database,
+          database.collection("progress").where("studentId", "==", entityId),
+        ),
+        database.collection("progress").doc(entityId).delete(),
+      ]);
+      return { success: true, type: "progress", id: entityId };
     }
 
     if (input.type === "evidence") {
-      await database.collection("learningEvidence").doc(input.id).delete();
-      return { success: true, type: "evidence", id: input.id };
+      await Promise.all([
+        database.collection("learning-evidence").doc(entityId).delete(),
+        database.collection("spoken-evidence").doc(entityId).delete(),
+        deleteQueryDocuments(
+          database,
+          database.collection("learning-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("spoken-evidence").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("learner-insights").where("learnerId", "==", entityId),
+        ),
+      ]);
+      return { success: true, type: "evidence", id: entityId };
     }
 
     if (input.type === "course") {
-      await database.collection("courses").doc(input.id).delete();
-      return { success: true, type: "course", id: input.id };
+      await database.collection("courses").doc(entityId).delete();
+      return { success: true, type: "course", id: entityId };
     }
 
     throw new Error(`Unsupported entity deletion type: ${input.type}`);

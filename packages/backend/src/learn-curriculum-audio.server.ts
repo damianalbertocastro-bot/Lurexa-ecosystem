@@ -1,15 +1,32 @@
-import { TextToSpeechClient } from "@google-cloud/text-to-speech";
-
 import type { AuthenticatedActor } from "./course-platform.server";
-import { getRawServiceAccountJson } from "./firebase-admin.server";
+import { getServerFirestore } from "./firebase-admin.server";
+import { SpeechGateway } from "./speech-gateway.server";
 import { resolveLearningCapability } from "./learning-capability.server";
 import { buildA1ProductionCurriculum } from "./a1-production-curriculum.server";
 import { TelemetryService } from "./telemetry.service";
 
 const DEFAULT_LANGUAGE_CODE = "en-US";
 const DEFAULT_VOICE = "en-US-Neural2-F";
+export const MAX_SYNTHESIS_TEXT_LENGTH = 500;
 
-type GoogleServiceAccount = { project_id?: unknown; client_email?: unknown; private_key?: unknown };
+export const ALLOWED_AUDIO_LOCALES: ReadonlySet<string> = new Set([
+  "en-US",
+  "en-GB",
+  "es-DO",
+  "es-US",
+  "es-ES",
+]);
+
+export const ALLOWED_AUDIO_VOICES: ReadonlySet<string> = new Set([
+  "en-US-Neural2-F",
+  "en-US-Neural2-D",
+  "en-US-Neural2-C",
+  "en-US-Neural2-J",
+  "en-GB-Neural2-A",
+  "en-GB-Neural2-B",
+  "es-US-Neural2-A",
+  "es-US-Neural2-B",
+]);
 
 export type CurriculumAudioErrorCode =
   | "AUDIO_PROVIDER_UNCONFIGURED"
@@ -18,7 +35,6 @@ export type CurriculumAudioErrorCode =
 
 export class CurriculumAudioProviderError extends Error {
   readonly code: CurriculumAudioErrorCode;
-
   constructor(code: CurriculumAudioErrorCode, message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = "CurriculumAudioProviderError";
@@ -37,40 +53,8 @@ export interface AudioManifestItem {
   locale: string;
 }
 
-function createTextToSpeechClient(): TextToSpeechClient | null {
-  const serialized = getRawServiceAccountJson();
-  if (!serialized) return null;
-  let serviceAccount: GoogleServiceAccount;
-  try {
-    serviceAccount = JSON.parse(serialized) as GoogleServiceAccount;
-  } catch {
-    return null;
-  }
-  if (
-    typeof serviceAccount.project_id !== "string" ||
-    typeof serviceAccount.client_email !== "string" ||
-    typeof serviceAccount.private_key !== "string"
-  ) {
-    return null;
-  }
-  return new TextToSpeechClient({
-    projectId: serviceAccount.project_id,
-    credentials: {
-      client_email: serviceAccount.client_email,
-      private_key: serviceAccount.private_key.replace(/\\n/g, "\n"),
-    },
-  });
-}
-
-function toArrayBuffer(audioContent: Uint8Array | string): ArrayBuffer {
-  const bytes = typeof audioContent === "string" ? Buffer.from(audioContent, "base64") : Buffer.from(audioContent);
-  const result = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) result[i] = bytes[i];
-  return result.buffer;
-}
-
 /**
- * Creates a minimal valid synthetic audio buffer for local development and
+ * Creates a minimal audible synthetic audio buffer for local development and
  * automated tests only. Production-like runtimes must surface provider
  * failures instead of pretending real curriculum audio was generated.
  */
@@ -94,11 +78,65 @@ function createSyntheticAudioBuffer(durationSeconds = 2): ArrayBuffer {
   view.setUint32(36, 0x64617461, false);
   view.setUint32(40, numSamples * 2, true);
 
+  const freq1 = 523.25;
+  const freq2 = 659.25;
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const decay = Math.exp(-2.2 * t);
+    const sample = Math.sin(2 * Math.PI * freq1 * t) * 0.35 + Math.sin(2 * Math.PI * freq2 * t) * 0.25;
+    const intSample = Math.max(-32768, Math.min(32767, Math.floor(sample * decay * 32767)));
+    view.setInt16(44 + i * 2, intSample, true);
+  }
+
   return buffer;
 }
 
 function canUseSyntheticAudio(): boolean {
   return process.env.NODE_ENV !== "production";
+}
+
+function isAuthorizationOrQuotaError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const message = error.message.toLowerCase();
+  return (
+    message.includes("authenticated")
+    || message.includes("not authorized")
+    || message.includes("not an authorized")
+    || message.includes("cannot act on behalf")
+    || message.includes("identity not found")
+    || message.includes("not included in the resolved entitlement")
+    || message.includes("quota exceeded")
+    || message.includes("allowance exceeded")
+    || message.includes("does not grant access")
+    || message.includes("not permitted")
+  );
+}
+
+function validateSynthesisOptions(input: {
+  text: string;
+  locale?: string;
+  voice?: string;
+}): { text: string; locale: string; voice: string } {
+  const clean = input.text.trim();
+  if (!clean || clean.length > MAX_SYNTHESIS_TEXT_LENGTH) {
+    throw new Error(`Audio synthesis text must be between 1 and ${MAX_SYNTHESIS_TEXT_LENGTH} characters.`);
+  }
+
+  const locale = input.locale?.trim() || DEFAULT_LANGUAGE_CODE;
+  if (!ALLOWED_AUDIO_LOCALES.has(locale)) {
+    throw new Error("Unsupported audio locale.");
+  }
+
+  const voice = input.voice?.trim() || DEFAULT_VOICE;
+  if (!ALLOWED_AUDIO_VOICES.has(voice)) {
+    throw new Error("Unsupported audio voice.");
+  }
+
+  if (input.voice?.trim() && input.locale?.trim() && !voice.startsWith(`${locale}-`)) {
+    throw new Error("Requested audio voice does not match the selected locale.");
+  }
+
+  return { text: clean, locale, voice };
 }
 
 export const LearnCurriculumAudioService = {
@@ -137,56 +175,45 @@ export const LearnCurriculumAudioService = {
       },
     });
 
-    const ttsClient = createTextToSpeechClient();
-    if (!ttsClient) {
-      const error = new CurriculumAudioProviderError(
+    const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
+    const organizationId = courseSnapshot.data()?.orgId;
+    if (typeof organizationId !== "string" || !organizationId) {
+      throw new CurriculumAudioProviderError(
         "AUDIO_PROVIDER_UNCONFIGURED",
-        "Curriculum audio provider is not configured for this runtime.",
+        "Curriculum audio organization is unavailable.",
       );
-
-      if (!canUseSyntheticAudio()) {
-        operation.fail(error, { errorCode: error.code });
-        throw error;
-      }
-
-      const estimatedSeconds = Math.max(2, Math.ceil(audioInput.length / 15));
-      operation.complete({
-        level: "warning",
-        result: "skipped",
-        message: "Synthetic curriculum audio used in a non-production runtime.",
-        metadata: { syntheticFallback: true },
-      });
-      return { bytes: createSyntheticAudioBuffer(estimatedSeconds), contentType: "audio/wav" };
     }
 
     try {
-      const [response] = await ttsClient.synthesizeSpeech({
-        input: { text: audioInput },
-        voice: {
-          languageCode: DEFAULT_LANGUAGE_CODE,
-          name: process.env.LUREXA_LEARN_TTS_VOICE?.trim() || DEFAULT_VOICE,
-        },
-        audioConfig: { audioEncoding: "MP3", speakingRate: 0.92, pitch: 0.0 },
+      const result = await SpeechGateway.synthesize({
+        product: "LEARN",
+        capabilityId: "learn.curriculum_audio",
+        text: audioInput,
+        actorId: input.actor.uid,
+        learnerId: input.actor.uid,
+        organizationId,
       });
-
-      if (!response.audioContent) {
-        throw new CurriculumAudioProviderError(
-          "AUDIO_PROVIDER_EMPTY_RESPONSE",
-          "Curriculum audio provider returned an empty response.",
-        );
-      }
 
       operation.complete({
         result: "success",
-        metadata: { voice: process.env.LUREXA_LEARN_TTS_VOICE?.trim() || DEFAULT_VOICE },
+        metadata: { provider: result.provider },
       });
-      return { bytes: toArrayBuffer(response.audioContent), contentType: "audio/mpeg" };
+      return { bytes: result.bytes, contentType: result.contentType };
     } catch (error) {
+      if (isAuthorizationOrQuotaError(error)) {
+        operation.fail(error);
+        throw error;
+      }
+
       const providerError =
         error instanceof CurriculumAudioProviderError
           ? error
           : new CurriculumAudioProviderError(
-              "AUDIO_PROVIDER_FAILED",
+              error instanceof Error && error.message.toLowerCase().includes("not configured")
+                ? "AUDIO_PROVIDER_UNCONFIGURED"
+                : error instanceof Error && error.message.toLowerCase().includes("no audio")
+                  ? "AUDIO_PROVIDER_EMPTY_RESPONSE"
+                  : "AUDIO_PROVIDER_FAILED",
               "Curriculum audio provider request failed.",
               { cause: error },
             );
@@ -197,6 +224,114 @@ export const LearnCurriculumAudioService = {
       }
 
       const estimatedSeconds = Math.max(2, Math.ceil(audioInput.length / 15));
+      operation.complete({
+        level: "warning",
+        result: "skipped",
+        message: "Synthetic curriculum audio used after a provider failure in a non-production runtime.",
+        errorCode: providerError.code,
+        metadata: { syntheticFallback: true },
+      });
+      return { bytes: createSyntheticAudioBuffer(estimatedSeconds), contentType: "audio/wav" };
+    }
+  },
+
+  /**
+   * Authenticated grammar and vocabulary text synthesis routed strictly through
+   * the Core-authorized SpeechGateway with bounded length and voice/locale allowlists.
+   */
+  async synthesizeText(input: {
+    actor: AuthenticatedActor;
+    text: string;
+    locale?: string;
+    voice?: string;
+    organizationId?: string;
+  }): Promise<{ bytes: ArrayBuffer; contentType: string }> {
+    if (!input.actor?.uid) {
+      throw new Error("Authentication is required.");
+    }
+
+    const validated = validateSynthesisOptions({
+      text: input.text,
+      locale: input.locale,
+      voice: input.voice,
+    });
+
+    const database = getServerFirestore();
+    const userSnapshot = await database.collection("users").doc(input.actor.uid).get();
+    const rawUserOrgId = userSnapshot.exists ? userSnapshot.data()?.organizationId : undefined;
+    const userOrgId = typeof rawUserOrgId === "string" && rawUserOrgId.trim() ? rawUserOrgId.trim() : undefined;
+    const requestedOrgId = input.organizationId?.trim();
+
+    let organizationId = userOrgId || "individual";
+    if (requestedOrgId && requestedOrgId !== "individual") {
+      if (requestedOrgId === userOrgId) {
+        organizationId = requestedOrgId;
+      } else if (!requestedOrgId.includes("/") && !requestedOrgId.includes("..")) {
+        const [orgMemberSnapshot, userMembershipSnapshot] = await Promise.all([
+          database.collection("organizations").doc(requestedOrgId).collection("members").doc(input.actor.uid).get(),
+          database.collection("user-memberships").doc(input.actor.uid).collection("organizations").doc(requestedOrgId).get(),
+        ]);
+        if (orgMemberSnapshot.exists || userMembershipSnapshot.exists) {
+          organizationId = requestedOrgId;
+        }
+      }
+    }
+
+    const operation = TelemetryService.beginOperation({
+      service: "learn-curriculum-audio",
+      product: "learn",
+      surface: "learner-web",
+      operation: "synthesize_text_audio",
+      provider: "google-cloud-text-to-speech",
+      metadata: {
+        locale: validated.locale,
+        voice: validated.voice,
+        textLength: validated.text.length,
+      },
+    });
+
+    try {
+      const result = await SpeechGateway.synthesize({
+        product: "LEARN",
+        capabilityId: "learn.curriculum_audio",
+        text: validated.text,
+        actorId: input.actor.uid,
+        learnerId: input.actor.uid,
+        organizationId,
+        locale: validated.locale,
+        voice: validated.voice,
+      });
+
+      operation.complete({
+        result: "success",
+        metadata: { provider: result.provider, locale: validated.locale, voice: validated.voice },
+      });
+      return { bytes: result.bytes, contentType: result.contentType };
+    } catch (error) {
+      if (isAuthorizationOrQuotaError(error)) {
+        operation.fail(error);
+        throw error;
+      }
+
+      const providerError =
+        error instanceof CurriculumAudioProviderError
+          ? error
+          : new CurriculumAudioProviderError(
+              error instanceof Error && error.message.toLowerCase().includes("not configured")
+                ? "AUDIO_PROVIDER_UNCONFIGURED"
+                : error instanceof Error && error.message.toLowerCase().includes("no audio")
+                  ? "AUDIO_PROVIDER_EMPTY_RESPONSE"
+                  : "AUDIO_PROVIDER_FAILED",
+              "Curriculum audio provider request failed.",
+              { cause: error },
+            );
+
+      if (!canUseSyntheticAudio()) {
+        operation.fail(providerError, { errorCode: providerError.code });
+        throw providerError;
+      }
+
+      const estimatedSeconds = Math.max(2, Math.ceil(validated.text.length / 15));
       operation.complete({
         level: "warning",
         result: "skipped",

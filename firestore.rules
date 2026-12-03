@@ -13,8 +13,32 @@ service cloud.firestore {
     function isInvitationOwner(invitation) { return isAuthenticated() && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
     function isInvitationRecipient(invitation) { return isInvitationOwner(invitation) && invitation.usedAt == null && invitation.expiresAtMillis > request.time.toMillis(); }
     function ownsTeachRecord(data) { return isAuthenticated() && data.userId == request.auth.uid; }
+    function privilegedUserFields() {
+      return [
+        "role",
+        "subscriptionTier",
+        "subscribedProduct",
+        "subscriptionProduct",
+        "subscriptionSource",
+        "unlockedModules",
+        "organizationId",
+        "status",
+        "trialUsageLimits",
+        "activeEntitlements",
+        "billingCustomerId",
+        "stripeCustomerId",
+        "educatorQualificationStatus"
+      ];
+    }
 
-    match /users/{userId} { allow read, write: if isUser(userId); }
+    match /users/{userId} {
+      allow read: if isUser(userId);
+      allow create: if isUser(userId)
+        && !request.resource.data.keys().hasAny(privilegedUserFields());
+      allow update: if isUser(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields());
+      allow delete: if false;
+    }
     match /organizations/{orgId} {
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
       allow get: if isOrganizationMember(orgId) || resource.data.ownerId == request.auth.uid;

@@ -96,7 +96,7 @@ export class AIGuardrailsServerService {
     }
 
     // Check for accidental secret or environment variable leakage
-    if (/AIZA[0-9A-Za-z-_]{35}/.test(sanitized) || /sk-[0-9A-Za-z]{32,}/.test(sanitized)) {
+    if (/AIza[0-9A-Za-z_-]{35}/.test(sanitized) || /sk-(?:or-v1-)?[0-9A-Za-z_-]{24,}/.test(sanitized)) {
       sanitized = "[Redacted: sensitive token detected in output]";
       flaggedCategories.push("SecretLeakageDetected");
     }
