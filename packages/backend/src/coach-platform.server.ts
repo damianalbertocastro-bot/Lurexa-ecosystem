@@ -19,6 +19,7 @@ import { refreshLearnerIntelligence } from "./core/learner-intelligence.server";
 import { CoachCascadedRuntimeService } from "./coach-cascaded-runtime.service";
 import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 import { BusinessUsageService } from "./business-usage.server";
+import { AIGateway } from "./mind/ai-gateway.server";
 
 export interface CoachTurnResult {
   session: CoachSession;
@@ -480,19 +481,47 @@ export const CoachPlatformService = {
       }
     }
 
-    // 1. Stage 1: Fast Turn loop (<800ms)
+    // 1. Stage 1: Fast Turn loop via Core-authorized OpenRouter-primary Mind AIGateway
+    const focusGoal = session.focus?.goals?.[0];
+    const focusScenario =
+      session.focus?.recommendedActions?.[0]?.label ||
+      focusGoal ||
+      (session.focus?.cefr ? `${session.focus.cefr} interactive speaking practice` : "Interactive English speaking practice");
     const fastTurn = await CoachCascadedRuntimeService.executeFastTurn({
       sessionId: session.id,
       learnerId: actor.uid,
       transcriptText: message,
-      activeScenarioPrompt: "A1 speaking practice",
+      activeScenarioPrompt: focusScenario,
       turnIndex: session.transcript.length,
+      cefrLevel: session.focus?.cefr,
+      learnerGoal: focusGoal,
+      transferFocus: session.focus?.pronunciationTargets,
+      recentTurns: session.transcript.slice(-6).map((turn) => ({
+        sender: turn.sender === "learner" ? "learner" : "coach",
+        text: turn.text,
+      })),
+      aiExecutor: async ({ systemInstruction, prompt }) => {
+        const result = await AIGateway.execute({
+          capabilityId: "coach.cascaded_turn",
+          product: "COACH",
+          task: "coach_cascaded_turn",
+          systemInstruction,
+          input: prompt,
+          maxOutputTokens: 220,
+          actorId: actor.uid,
+          learnerId: actor.uid,
+          organizationId: "individual",
+          cefr: session.focus?.cefr,
+        });
+        return result.provider === "deterministic_fallback" ? null : result.text;
+      },
     });
 
-    // 2. Stage 2: Deep Turn Acoustic & Phonemic Alignment
+    // 2. Stage 2: Deep Turn Intelligibility & Dominican Transfer Diagnostics (honest transcript/duration grounded)
     const deepDiagnostic = CoachCascadedRuntimeService.analyzeDeepTurnDiagnostics(
       fastTurn.turnId,
-      message
+      message,
+      { durationMs: input.audioDurationMs ?? Math.round(voiceMinutes * 60_000) }
     );
 
     const now = new Date().toISOString();

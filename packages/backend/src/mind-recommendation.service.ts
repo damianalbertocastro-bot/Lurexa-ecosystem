@@ -138,10 +138,16 @@ export class MindRecommendationService {
   }
 
   /**
-   * Synthesizes cross-product spaced retrieval review cards for Ultra tier subscribers.
-   * Transforms Coach spoken phonetic & grammatical observations into personalized Learn review cards.
+   * Synthesizes cross-product spaced retrieval review cards from Coach observations into Learn.
+   * Available across ALL subscription tiers (AGENTS.md: tiers may pace volume/minutes, never
+   * deliberately weaken pedagogy or break Learner Model continuity).
    */
-  public static generateCrossProductReviewCards(context: LearnerMindStateContext): {
+  public static generateCrossProductReviewCards(
+    context: LearnerMindStateContext & {
+      observedUtterances?: Array<{ prompt?: string; targetPhrase: string; phoneticTarget?: string; reason?: string }>;
+      weakCompetencies?: string[];
+    }
+  ): {
     cardId: string;
     sourceProduct: "coach";
     targetProduct: "learn";
@@ -150,11 +156,6 @@ export class MindRecommendationService {
     phoneticTarget?: string;
     explanation: string;
   }[] {
-    // Only available for Ultra subscribers with Universal Learner Model sync.
-    if (context.activeTier !== "ULTRA") {
-      return [];
-    }
-
     const reviewCards: {
       cardId: string;
       sourceProduct: "coach";
@@ -165,31 +166,97 @@ export class MindRecommendationService {
       explanation: string;
     }[] = [];
 
-    if (context.identifiedDominicanTransfers.includes("s_cluster_epenthesis")) {
+    // 1. Priority: Dynamic cards directly grounded in actual observed Coach utterances
+    if (Array.isArray(context.observedUtterances)) {
+      for (let i = 0; i < context.observedUtterances.length; i += 1) {
+        const obs = context.observedUtterances[i];
+        if (!obs?.targetPhrase?.trim()) continue;
+        const cleanPhrase = obs.targetPhrase.trim();
+        reviewCards.push({
+          cardId: `rc_coach_obs_${context.userId}_${i + 1}`,
+          sourceProduct: "coach",
+          targetProduct: "learn",
+          prompt: obs.prompt?.trim() || `Practice saying naturally: "${cleanPhrase}"`,
+          answer: cleanPhrase,
+          phoneticTarget: obs.phoneticTarget?.trim() || "Keep steady word stress and clear final consonants.",
+          explanation: obs.reason?.trim() || "Generated directly from your recent Lurexa Coach speaking evidence.",
+        });
+      }
+    }
+
+    // 2. Targeted phonological transfer drills matched to observed Dominican Spanish (es-DO) / L1 patterns
+    const transferDrills: Record<
+      DominicanTransferCategory,
+      { prompt: string; answer: string; phoneticTarget: string; explanation: string }
+    > = {
+      s_cluster_epenthesis: {
+        prompt: `(${context.cefrLevel}) Start directly on /s/: "Speak clearly about your schedule."`,
+        answer: "Speak clearly about your schedule. [spiːk ˈklɪrli əˈbaʊt jʊr ˈskɛdʒuːl]",
+        phoneticTarget: "Begin /sp-/ and /sk-/ smoothly with airflow — avoid adding an initial 'e-' vowel.",
+        explanation: "Synchronized from Coach evidence where initial /s/-cluster epenthesis was observed.",
+      },
+      coda_weakening: {
+        prompt: `(${context.cefrLevel}) Hold final consonants clearly: "These projects last five minutes."`,
+        answer: "These projects last five minutes. [ðiːz ˈprɑːdʒɛkts læst faɪv ˈmɪnɪts]",
+        phoneticTarget: "Articulate syllable-final /s/, /t/, and /z/ clearly to preserve tense and plurals.",
+        explanation: "Synchronized from Coach evidence where syllable-final consonant weakening was observed.",
+      },
+      interdental_stopping: {
+        prompt: `(${context.cefrLevel}) Contrast /θ/ and /ð/: "I think this path works well."`,
+        answer: "I think this path works well. [aɪ θɪŋk ðɪs pæθ wɜːrks wɛl]",
+        phoneticTarget: "Keep light airflow across the tongue tip for 'th' (maximizing intelligibility while keeping your natural voice).",
+        explanation: "Synchronized from Coach evidence targeting interdental fricative clarity.",
+      },
+      liquid_neutralization: {
+        prompt: `(${context.cefrLevel}) Contrast /l/ and /r/: "Please review the clear report."`,
+        answer: "Please review the clear report. [pliːz rɪˈvjuː ðə klɪr rɪˈpɔːrt]",
+        phoneticTarget: "Keep tongue-tip contact for /l/ and bunched/retroflex release for /r/.",
+        explanation: "Synchronized from Coach evidence targeting /l/ vs /r/ intelligibility.",
+      },
+      vowel_duration_gap: {
+        prompt: `(${context.cefrLevel}) Contrast tense /iː/ vs lax /ɪ/: "Leave the live stream open."`,
+        answer: "Leave the live stream open. [liːv ðə lɪv striːm ˈoʊpən]",
+        phoneticTarget: "Distinguish tense /iː/ ('leave') from shorter lax /ɪ/ ('live').",
+        explanation: "Synchronized from Coach evidence targeting vowel length and quality clarity.",
+      },
+      third_person_inflection: {
+        prompt: `(${context.cefrLevel}) Release final 3rd-person -s: "She works and speaks with clients daily."`,
+        answer: "She works and speaks with clients daily. [ʃi wɜːrks ænd spiːks wɪð ˈklaɪənts ˈdeɪli]",
+        phoneticTarget: "Articulate 3rd-person singular -s cleanly so tense and agreement stay clear.",
+        explanation: "Synchronized from Coach evidence targeting 3rd-person inflection clarity.",
+      },
+    };
+
+    for (const pattern of context.identifiedDominicanTransfers) {
+      const drill = transferDrills[pattern];
+      if (!drill) continue;
       reviewCards.push({
-        cardId: `rc_coach_sync_${context.userId}_s_cluster`,
+        cardId: `rc_coach_sync_${context.userId}_${pattern}`,
         sourceProduct: "coach",
         targetProduct: "learn",
-        prompt: "Say the word: 'student'",
-        answer: "student [ˈstjuːdnt]",
-        phoneticTarget: "Start directly with the sibilant /s/ without an introductory 'e' sound.",
-        explanation: "Synchronized from your recent Coach speaking session where initial /s/-cluster epenthesis was observed.",
+        ...drill,
       });
     }
 
-    if (context.identifiedDominicanTransfers.includes("coda_weakening")) {
-      reviewCards.push({
-        cardId: `rc_coach_sync_${context.userId}_coda_weakening`,
-        sourceProduct: "coach",
-        targetProduct: "learn",
-        prompt: "Say the sentence: 'These students speak English.'",
-        answer: "These students speak English. [ðiːz ˈstjuːdnts spiːk ˈɪŋɡlɪʃ]",
-        phoneticTarget: "Articulate the final /s/ in 'these' and 'students'.",
-        explanation: "Synchronized from your recent Coach speaking session where final consonant weakening was detected.",
-      });
+    // 3. Competency-backed review cards when specific weak competencies exist
+    if (Array.isArray(context.weakCompetencies)) {
+      for (const comp of context.weakCompetencies.slice(0, 2)) {
+        const label = comp.replace(/[_-]+/g, " ").trim();
+        if (!label) continue;
+        reviewCards.push({
+          cardId: `rc_coach_comp_${context.userId}_${comp.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+          sourceProduct: "coach",
+          targetProduct: "learn",
+          prompt: `Use a short ${context.cefrLevel} sentence demonstrating: ${label}`,
+          answer: `Target focus: ${label}`,
+          explanation: "Bridged from your single Learner Model competency targets across Coach and Learn.",
+        });
+      }
     }
 
-    return reviewCards;
+    // Pacing limit by tier (volume only — EVERY tier receives pedagogical continuity)
+    const maxCards = context.activeTier === "BASIC" ? 3 : context.activeTier === "PLUS" ? 6 : 12;
+    return reviewCards.slice(0, maxCards);
   }
 
   /**

@@ -39,9 +39,7 @@ function StudioLoginForm() {
     try {
       const { user, isNewUser } = await AuthService.loginWithGoogle();
       if (isNewUser) {
-        // Seed author/educator role in Core
         await UserService.updateUserProfile(user.uid, {
-          role: "author",
           headline: "Curriculum Architect · Lurexa Studio",
           primaryGoal: "curriculum_design",
         });
@@ -69,7 +67,6 @@ function StudioLoginForm() {
         const user = await AuthService.register(email.trim(), password);
         await UserService.updateUserProfile(user.uid, {
           displayName: fullName.trim() || undefined,
-          role: "author",
           headline: "Curriculum Architect · Lurexa Studio",
           primaryGoal: "curriculum_design",
         });
