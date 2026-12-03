@@ -133,7 +133,7 @@ export default function OnboardingPage() {
   const [goal, setGoal] = useState<Goal>("work");
   const [dialect, setDialect] = useState<Dialect>("es-DO");
   const [dailyTimeBudgetMinutes, setDailyTimeBudgetMinutes] = useState<DailyTimeBudgetMinutes>(15);
-  const [startingPoint, setStartingPoint] = useState<StartingPoint>("placement");
+  const [startingPoint, setStartingPoint] = useState<StartingPoint>("beginner");
   const [currentUser, setCurrentUser] = useState<unknown | null>(null);
   const [ready, setReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -241,7 +241,7 @@ export default function OnboardingPage() {
           DAY-1 PERSONALIZATION
         </div>
         <h1 className="mt-4 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
-          Personalize your learning path.
+          What do you want English to help you do?
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--lx-muted)]">
           Lurexa Core &amp; Mind calibrate your dashboard, examples, pronunciation guidance, and daily pacing around your goal, L1 background, and schedule from Day 1.
@@ -480,8 +480,8 @@ export default function OnboardingPage() {
               {submitting
                 ? "Saving & Launching…"
                 : startingPoint === "placement"
-                ? "Start Placement Test (L-PDA) →"
-                : "Start my A1 lesson →"}
+                ? "Start Placement Test (L-PDA)"
+                : "Start my A1 lesson"}
             </Button>
           </div>
         </div>
