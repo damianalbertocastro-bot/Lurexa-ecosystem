@@ -21,7 +21,8 @@ function slugify(value: string) {
 
 function safeHref(currentRelativePath: string, rawHref: string) {
   const resolved = resolveCanonicalMarkdownHref(currentRelativePath, rawHref.trim());
-  if (resolved.startsWith("#") || resolved.startsWith("/") || /^https?:\/\//i.test(resolved) || /^mailto:/i.test(resolved)) {
+  const isSafeRelative = resolved.startsWith("/") && !resolved.startsWith("//");
+  if (resolved.startsWith("#") || isSafeRelative || /^https?:\/\//i.test(resolved) || /^mailto:/i.test(resolved)) {
     return escapeHtml(resolved);
   }
   return "#";
@@ -43,7 +44,7 @@ function inlineMarkdown(value: string, currentRelativePath: string) {
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label: string, href: string) => {
     const target = safeHref(currentRelativePath, href);
     const external = /^https?:\/\//i.test(target);
-    return `<a href="${target}"${external ? ' target="_blank" rel="noreferrer"' : ""}>${label}</a>`;
+    return `<a href="${target}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>${label}</a>`;
   });
   text = text
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")

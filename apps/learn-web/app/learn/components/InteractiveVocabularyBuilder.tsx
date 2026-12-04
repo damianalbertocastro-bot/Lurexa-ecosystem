@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
@@ -115,25 +115,62 @@ export function InteractiveVocabularyBuilder({
     [recordedStageIds],
   );
 
+  const audioCacheRef = useRef<Map<string, string>>(new Map());
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const cache = audioCacheRef.current;
+    return () => {
+      if (activeAudioRef.current) {
+        activeAudioRef.current.pause();
+        activeAudioRef.current = null;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      for (const objectUrl of cache.values()) {
+        URL.revokeObjectURL(objectUrl);
+      }
+      cache.clear();
+    };
+  }, []);
+
   const playAudio = useCallback(async (text: string) => {
     setAudioLoading(true);
     setAudioNotice(null);
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
+      activeAudioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    const cacheKey = text.trim().toLowerCase();
     try {
-      const response = await authenticatedFetch("/api/learning/audio", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, locale: "en-US" }),
-      });
-      if (response.ok) {
-        const data = (await response.json()) as { audioContent?: string; mimeType?: string };
-        if (typeof data.audioContent === "string" && data.audioContent.length > 0) {
-          const audio = new Audio(`data:${data.mimeType || "audio/mp3"};base64,${data.audioContent}`);
-          await audio.play();
-          setAudioNotice("Played studio pronunciation audio.");
-          return;
+      let objectUrl = audioCacheRef.current.get(cacheKey);
+      if (!objectUrl) {
+        const response = await authenticatedFetch("/api/learning/audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, locale: "en-US" }),
+        });
+        const contentType = response.headers.get("content-type") ?? "";
+        if (!response.ok || !contentType.startsWith("audio/")) {
+          throw new Error("Fallback to browser speech synthesis.");
         }
+        const blob = await response.blob();
+        if (blob.size === 0) {
+          throw new Error("Fallback to browser speech synthesis.");
+        }
+        objectUrl = URL.createObjectURL(blob);
+        audioCacheRef.current.set(cacheKey, objectUrl);
       }
-      throw new Error("Fallback to browser speech synthesis.");
+
+      const audio = new Audio(objectUrl);
+      activeAudioRef.current = audio;
+      await audio.play();
+      setAudioNotice("Played studio pronunciation audio.");
     } catch {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();

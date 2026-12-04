@@ -118,12 +118,19 @@ export const EcosystemService = {
   // Lurexa API: Issue institutional API Key
   async generateAPIKey(orgId: string, rateLimit = 1000): Promise<{ keyId: string; rawKey: string }> {
     const keyId = doc(collection(db, "api_keys")).id;
-    const rawKey = `lurexa_live_${Math.random().toString(36).substring(2)}${Date.now()}`;
+    const randomBytes = new Uint8Array(24);
+    globalThis.crypto.getRandomValues(randomBytes);
+    const randomHex = Array.from(randomBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const rawKey = `lurexa_live_${randomHex}`;
+
+    const encoded = new TextEncoder().encode(rawKey);
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", encoded);
+    const apiKeyHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 
     const record: InstitutionalAPIKey = {
       keyId,
       orgId,
-      apiKeyHash: rawKey, // In production, store SHA-256 hash
+      apiKeyHash,
       rateLimitPerMin: rateLimit,
       status: "active",
       createdAt: new Date().toISOString(),

@@ -1,6 +1,6 @@
 import type { ProductBridgePurpose, SignatureExperienceConsumer } from "@lurexa/types";
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
-import { createProductBridge, resolveProductBridge } from "@lurexa/backend/product-bridge.server";
+import { createProductBridge, resolveProductBridge, validateProductBridgeDestinationRef } from "@lurexa/backend/product-bridge.server";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
 export const runtime = "nodejs";
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 type CreateBody = { destination?: SignatureExperienceConsumer; purpose?: ProductBridgePurpose; destinationRef?: string; contextRef?: string };
 type ResolveBody = { bridgeId?: string; destination?: SignatureExperienceConsumer };
 
-function qualifyDestinationRef(destination: SignatureExperienceConsumer, destinationRef: string): string {
+function qualifyDestinationRef(destination: SignatureExperienceConsumer, rawDestinationRef: string): string {
+  const destinationRef = validateProductBridgeDestinationRef(rawDestinationRef);
   if (/^https?:\/\//i.test(destinationRef)) return destinationRef;
   if (destination === "learn" || destination === "teach" || destination === "coach") {
     return getEcosystemUrl(destination, destinationRef);

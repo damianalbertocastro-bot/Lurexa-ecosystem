@@ -1,5 +1,8 @@
+import { createLurexaSecurityHeaders } from "@lurexa/config/security-headers";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   images: {
     unoptimized: true,
   },
@@ -12,6 +15,9 @@ const nextConfig = {
     "@lurexa/backend",
     "@lurexa/sdk",
   ],
+  async headers() {
+    return createLurexaSecurityHeaders({ allowStripe: true });
+  },
 };
 
 export default nextConfig;
