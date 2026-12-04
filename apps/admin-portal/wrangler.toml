@@ -12,9 +12,21 @@ command = "opennextjs-cloudflare build"
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[r2_buckets]]
+binding = "NEXT_INC_CACHE_R2_BUCKET"
+bucket_name = "lurexa-next-inc-cache"
+preview_bucket_name = "lurexa-next-inc-cache-preview"
+
 [vars]
 ENVIRONMENT = "production"
 NEXT_PUBLIC_APP_ENV = "production"
+LUREXA_ENABLE_R2_CACHE = "true"
+NEXT_INC_CACHE_R2_PREFIX = "admin"
 
 # Firebase Client Configuration
 NEXT_PUBLIC_FIREBASE_API_KEY = "AIzaSyCSmgwnKVgVjyuywl2IpbZ_YAJH56pBkB0"

@@ -216,6 +216,12 @@ jobs:
       - name: Verify Cloudflare readiness
         run: pnpm verify:cloudflare
 
+      - name: Provision Cloudflare R2 Cache Buckets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/provision-cloudflare-bindings.mjs
+
       - name: Deploy Lurexa Learn Preview
         if: needs.changes.outputs.learn_web == 'true'
         env:
@@ -351,6 +357,12 @@ jobs:
 
       - name: Verify Cloudflare readiness
         run: pnpm verify:cloudflare
+
+      - name: Provision Cloudflare R2 Cache Buckets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/provision-cloudflare-bindings.mjs
 
       - name: Deploy Ecosystem Web Production
         if: |

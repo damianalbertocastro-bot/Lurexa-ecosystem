@@ -101,6 +101,22 @@ for (const surface of SURFACES) {
     pass(`${surface.workerName}: public/_headers verified`);
   }
 
+  // 7b. Native Cloudflare Rate Limiter & R2 Incremental Cache bindings
+  if (!content.includes("[[ratelimits]]") || !content.includes('name = "RATE_LIMITER"')) {
+    fail(`${surface.dir}/wrangler.toml is missing native [[ratelimits]] RATE_LIMITER binding`);
+  } else {
+    pass(`${surface.workerName}: native Cloudflare RATE_LIMITER binding verified`);
+  }
+
+  const isStaticSurface = surface.dir === "apps/web" || surface.dir === "apps/docs";
+  if (!isStaticSurface) {
+    if (!content.includes("[[r2_buckets]]") || !content.includes('binding = "NEXT_INC_CACHE_R2_BUCKET"')) {
+      fail(`${surface.dir}/wrangler.toml is missing NEXT_INC_CACHE_R2_BUCKET R2 cache binding`);
+    } else {
+      pass(`${surface.workerName}: R2 incremental cache binding verified`);
+    }
+  }
+
   // 8. Scripts in package.json
   const pkgPath = path.join(root, surface.dir, "package.json");
   if (fs.existsSync(pkgPath)) {

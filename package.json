@@ -90,6 +90,8 @@
     "secrets:cloudflare:preview": "node scripts/cloudflare-secret-provisioner.mjs --env preview --check",
     "secrets:cloudflare:preview:dry-run": "node scripts/cloudflare-secret-provisioner.mjs --env preview --dry-run",
     "secrets:cloudflare:preview:deploy": "node scripts/cloudflare-secret-provisioner.mjs --env preview --deploy",
+    "provision:cloudflare:bindings": "node scripts/provision-cloudflare-bindings.mjs",
+    "provision:cloudflare:bindings:dry-run": "node scripts/provision-cloudflare-bindings.mjs --dry-run",
     "verify:phase15-20": "node scripts/verify-phase15-20.mjs",
     "verify:legacy-billing-migration": "node scripts/verify-legacy-billing-migration.mjs",
     "verify:stripe-provider": "node scripts/verify-stripe-provider.mjs",
