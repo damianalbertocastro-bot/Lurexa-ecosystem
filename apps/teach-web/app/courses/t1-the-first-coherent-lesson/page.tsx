@@ -1,13 +1,14 @@
+import Link from "next/link";
 import React from "react";
 import { TeachShell } from "../../components/TeachShell";
 
 export default function T1CoherentLessonPage() {
   return (
     <TeachShell active="Learn">
-      <main className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8">
-        <a href="/courses" className="text-sm font-extrabold text-[var(--lx-secondary)]">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8">
+        <Link href="/courses" className="text-sm font-extrabold text-[var(--lx-secondary)]">
           ← Back to learning
-        </a>
+        </Link>
         <section className="mt-6 grid gap-7 lg:grid-cols-[1fr_.38fr]">
           <div className="rounded-[30px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 sm:p-9 shadow-sm">
             <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">
@@ -51,12 +52,12 @@ export default function T1CoherentLessonPage() {
             <p className="mt-3 text-sm leading-6 text-indigo-100">
               Submit your 5-stage lesson plan artifact and 3-point reflective rationale.
             </p>
-            <a
+            <Link
               href="/courses/t1-the-first-coherent-lesson/capstone"
               className="mt-7 block text-center min-h-12 w-full rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[var(--color-brand-navy)] hover:bg-indigo-50 transition"
             >
               Start Capstone Defense &amp; Classroom Simulation →
-            </a>
+            </Link>
           </aside>
         </section>
 
@@ -125,12 +126,12 @@ export default function T1CoherentLessonPage() {
               <p className="mt-2 text-sm text-[var(--lx-muted)]">
                 Exchange micro-teaching feedback and lesson structure ideas in the community circle.
               </p>
-              <a
+              <Link
                 href="/community"
                 className="mt-4 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]"
               >
                 Join T1 Educator Circle →
-              </a>
+              </Link>
             </article>
           </aside>
         </section>

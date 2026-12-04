@@ -75,9 +75,14 @@ export function LanguageSelector({
     [setLocale, onLocaleChange, shouldRefresh],
   );
 
-  // Tactical segmented pill toggle matching the exact design specification
+  // Tactical segmented pill toggle supporting all active ecosystem locales (ES, EN, FR)
   if (variant === "segmented") {
-    const isEs = locale === "es";
+    const segmentedLocales: Array<{ code: SupportedLocale; short: string; label: string }> = [
+      { code: "es", short: "ES", label: "Español" },
+      { code: "en", short: "EN", label: "English" },
+      { code: "fr", short: "FR", label: "Français" },
+    ];
+    const currentIndex = Math.max(0, segmentedLocales.findIndex((item) => item.code === locale));
     return (
       <div
         ref={containerRef}
@@ -86,64 +91,48 @@ export function LanguageSelector({
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault();
-            handleSelect("es");
+            const prev = segmentedLocales[(currentIndex - 1 + segmentedLocales.length) % segmentedLocales.length];
+            if (prev) handleSelect(prev.code);
           } else if (e.key === "ArrowRight") {
             e.preventDefault();
-            handleSelect("en");
+            const next = segmentedLocales[(currentIndex + 1) % segmentedLocales.length];
+            if (next) handleSelect(next.code);
           }
         }}
         className={`relative inline-flex items-center rounded-2xl p-1 transition-all duration-200 select-none ${
           inverse
             ? "bg-white/15 border border-white/20 backdrop-blur-md shadow-xs"
-            : "bg-[#eef2f6] dark:bg-slate-800/90 border border-slate-200/60 dark:border-slate-700/60 shadow-xs"
+            : "bg-[var(--lx-canvas)] border border-[var(--lx-border)] shadow-xs"
         } ${className}`}
         {...props}
       >
-        {/* ES Button */}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={isEs}
-          aria-label="Español"
-          tabIndex={isEs ? 0 : -1}
-          onClick={() => handleSelect("es")}
-          className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
-            compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
-          } ${
-            isEs
-              ? inverse
-                ? "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
-                : "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
-              : inverse
-                ? "bg-transparent text-white/60 hover:text-white font-bold"
-                : "bg-transparent text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-bold"
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1`}
-        >
-          ES
-        </button>
-
-        {/* EN Button */}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!isEs}
-          aria-label="English"
-          tabIndex={!isEs ? 0 : -1}
-          onClick={() => handleSelect("en")}
-          className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
-            compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
-          } ${
-            !isEs
-              ? inverse
-                ? "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
-                : "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
-              : inverse
-                ? "bg-transparent text-white/60 hover:text-white font-bold"
-                : "bg-transparent text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-bold"
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1`}
-        >
-          EN
-        </button>
+        {segmentedLocales.map((item) => {
+          const isSelected = locale === item.code;
+          return (
+            <button
+              key={item.code}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              aria-label={item.label}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => handleSelect(item.code)}
+              className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
+                compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
+              } ${
+                isSelected
+                  ? inverse
+                    ? "bg-white text-[var(--color-brand-navy)] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
+                    : "bg-[var(--lx-surface)] text-[var(--lx-ink)] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
+                  : inverse
+                    ? "bg-transparent text-white/70 hover:text-white font-bold"
+                    : "bg-transparent text-[var(--lx-muted)] hover:text-[var(--lx-ink)] font-bold"
+              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-1`}
+            >
+              {item.short}
+            </button>
+          );
+        })}
       </div>
     );
   }

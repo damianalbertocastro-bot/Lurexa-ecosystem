@@ -352,7 +352,7 @@ export default function CoachPlacementPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] py-10 px-5 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] py-10 px-5 sm:px-8">
       <div className="mx-auto max-w-2xl">
         <header className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-8">
           <Link href="/">

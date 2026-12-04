@@ -120,7 +120,7 @@ export default function A1CapstonePage() {
     return unsubscribe;
   }, []);
 
-  if (loading) return <main className="mx-auto max-w-5xl px-6 py-16 text-[var(--lx-muted)]">Loading your A1 project…</main>;
+  if (loading) return <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-6 py-16 text-[var(--lx-muted)]">Loading your A1 project…</main>;
   if (error || !payload) return <main className="mx-auto max-w-3xl px-6 py-16"><div className="rounded-3xl bg-rose-50 p-6 text-rose-900">{error ?? "Capstone unavailable."}</div></main>;
 
   const { definition, result } = payload;

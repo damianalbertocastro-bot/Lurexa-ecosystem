@@ -58,10 +58,12 @@ function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (
     return () => clearTimeout(timer);
   }, [duration, handleDismiss]);
 
+  const isUrgent = message.variant === "error";
+
   return (
     <div
-      role="alert"
-      aria-live="assertive"
+      role={isUrgent ? "alert" : "status"}
+      aria-live={isUrgent ? "assertive" : "polite"}
       className={`${exiting ? "animate-slide-out-right" : "animate-slide-in-right"} pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border ${style.border} ${style.bg} p-4 shadow-[0_16px_40px_rgba(0,0,0,.1)]`}
     >
       <span className={`mt-0.5 grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-xs font-black ${style.iconColor}`}>

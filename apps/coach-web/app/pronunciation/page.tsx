@@ -11,7 +11,7 @@ const principles = [
 export default function PronunciationPage() {
   return (
     <CoachShell active="Pronunciation">
-      <main className="mx-auto max-w-[1260px] px-5 py-14 sm:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1260px] px-5 py-14 sm:px-8">
         <p className="text-[11px] font-black tracking-[.18em] text-[var(--lx-primary)]">PRONUNCIATION &amp; INTELLIGIBILITY</p>
         <h1 className="mt-4 max-w-4xl text-4xl font-black tracking-[-.055em] sm:text-6xl">
           Train the parts of speech that change understanding, rhythm, and confidence.

@@ -164,10 +164,11 @@ export function InsightShell({
                 </div>
                 <button
                   type="button"
+                  aria-label="Close navigation menu"
                   onClick={() => setSidebarOpen(false)}
                   className="rounded-lg p-1.5 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  ✕
+                  <span aria-hidden="true">✕</span>
                 </button>
               </div>
               <nav className="mt-4 flex flex-col gap-1.5">

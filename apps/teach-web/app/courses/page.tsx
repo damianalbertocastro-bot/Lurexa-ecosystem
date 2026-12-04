@@ -1,5 +1,5 @@
 "use client";
-
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TeachService } from "@lurexa/backend";
 import type { EducatorProfile, TeachCourse, TeachEnrollment } from "@lurexa/types";
@@ -81,7 +81,7 @@ export default function CoursesPage() {
   return (
     <TeachShell active="Learn">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           <section className="grid gap-7 lg:grid-cols-[1fr_.8fr] lg:items-end">
             <div>
               <p className="text-[11px] font-extrabold tracking-[.18em] text-[var(--lx-primary)]">PROFESSIONAL LEARNING</p>
@@ -121,7 +121,7 @@ export default function CoursesPage() {
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-bold text-[var(--lx-muted)]">{course.modules.length} modules</span>
                       {enrollment ? (
-                        <a href={`/courses/${course.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-surface)] px-4 text-sm font-extrabold text-[var(--lx-primary)]">Continue →</a>
+                        <Link href={`/courses/${course.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-surface)] px-4 text-sm font-extrabold text-[var(--lx-primary)]">Continue →</Link>
                       ) : (
                         <Button disabled={busyCourse === course.id} onClick={() => enroll(course.id)} className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-60">{busyCourse === course.id ? "Enrolling…" : "Enroll"}</Button>
                       )}
@@ -140,13 +140,13 @@ export default function CoursesPage() {
                 <h2 className="mt-3 text-3xl font-black tracking-[-.045em] text-white">Your profile should decide what comes next.</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-indigo-100">English level, goals, completed learning, verified evidence, and professional interests become inputs for Lurexa Mind recommendations.</p>
               </div>
-              <a
+              <Link
                 href="/growth"
                 className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 text-sm font-extrabold text-black !text-black shadow-md transition hover:bg-slate-100"
                 style={{ color: "#000000" }}
               >
                 View my growth map →
-              </a>
+              </Link>
             </div>
           </section>
         </main>

@@ -17,7 +17,7 @@ export default function TrackDetailPage() {
 
   if (!track) {
     return (
-      <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-16 text-center text-[var(--lx-ink)]">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-16 text-center text-[var(--lx-ink)]">
         <div className="mx-auto max-w-md space-y-4">
           <h1 className="text-2xl font-bold">Track not found</h1>
           <p className="text-sm text-[var(--lx-muted)]">

@@ -96,7 +96,7 @@ export default function LearnerModelInspectorPage() {
       </header>
 
       {/* Main Body */}
-      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
         {/* Banner Section */}
         <section className="mb-10 rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] p-8 text-white shadow-xl sm:p-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
