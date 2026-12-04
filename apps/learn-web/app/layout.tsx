@@ -7,6 +7,7 @@ import { LearnPwaSyncProvider } from "./components/LearnPwaSyncProvider";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-hidden w-full max-w-full">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="learn-web" />
           <LearnPwaSyncProvider>
             <ToastProvider>
               {children}

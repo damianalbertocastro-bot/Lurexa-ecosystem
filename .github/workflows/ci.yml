@@ -1,4 +1,4 @@
-name: CI (Phase 0 Lock)
+name: CI (Phase 0 Lock & Full Ecosystem Parity)
 
 on:
   push:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   foundation:
-    name: Foundation Contracts
+    name: Foundation Contracts & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,6 +29,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Run Unit Test Suite
+        run: pnpm test:unit
       - name: Verify Repository Hygiene
         run: pnpm verify:repository-hygiene
       - name: Verify Brand System
@@ -51,10 +53,10 @@ jobs:
         run: node scripts/verify-coach-product.mjs
       - name: Verify Design Tokens
         run: pnpm verify:tokens
+      - name: Verify WCAG Accessibility Checks
+        run: pnpm verify:a11y-wcag
       - name: Verify Superadmin Bootstrap Safety
         run: pnpm verify:superadmin-bootstrap
-      - name: Verify Vercel Release Contract
-        run: pnpm verify:vercel-release
       - name: Verify Legacy Billing Migration
         run: pnpm verify:legacy-billing-migration
       - name: Verify Stripe Provider
@@ -63,15 +65,10 @@ jobs:
         run: pnpm verify:commercial-billing-hardening
       - name: Verify Stripe Production Configuration Contract
         run: pnpm verify:stripe-production-config
-      - name: Verify Stripe Webhook Signature Guards
+      - name: Verify Stripe Webhook Signature Guards (Unconditional)
         env:
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_TEST_WEBHOOK_SECRET }}
-        run: |
-          if [ -z "$STRIPE_WEBHOOK_SECRET" ]; then
-            echo "Stripe webhook signature integration test skipped: STRIPE_TEST_WEBHOOK_SECRET is not configured."
-          else
-            pnpm --filter @lurexa/backend test:stripe-webhook-signature
-          fi
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_TEST_WEBHOOK_SECRET || 'whsec_ci_deterministic_test_secret_0001' }}
+        run: pnpm --filter @lurexa/backend test:stripe-webhook-signature
       - name: Run Stripe Test-Mode Lifecycle
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
@@ -88,7 +85,7 @@ jobs:
         run: pnpm verify:phase15-20
 
   architecture:
-    name: Architecture & Intelligence
+    name: Architecture, Intelligence & Simulations
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -126,6 +123,10 @@ jobs:
         run: node scripts/verify-educator-governance.mjs
       - name: Verify Educator Growth Integration
         run: node scripts/verify-educator-growth-integration.mjs
+      - name: Simulate Complete Learner Lifecycle
+        run: pnpm simulate:lifecycle
+      - name: Simulate A1 Pilot Cohort
+        run: pnpm simulate:a1-pilot
 
   curriculum:
     name: Curriculum Quality
@@ -148,6 +149,42 @@ jobs:
         run: pnpm verify:curriculum-portfolio
       - name: Verify Full Curriculum Runner
         run: pnpm verify:curriculum-runner
+
+  web-apps-matrix:
+    name: Web App Parity (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - web
+          - docs
+          - learn-web
+          - "@lurexa/coach-web"
+          - "@lurexa/teach-web"
+          - admin-portal
+          - "@lurexa/insight-web"
+          - "@lurexa/studio-web"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.3.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint ${{ matrix.app }}
+        run: pnpm --filter "${{ matrix.app }}" lint
+      - name: Typecheck ${{ matrix.app }}
+        run: pnpm --filter "${{ matrix.app }}" check-types
+      - name: Build ${{ matrix.app }}
+        run: pnpm --filter "${{ matrix.app }}" build:next
 
   security-integration:
     name: Security & Integration
@@ -231,7 +268,7 @@ jobs:
   verify:
     name: Verify Foundation & Build
     if: always()
-    needs: [foundation, architecture, curriculum, security-integration, browser, phase0]
+    needs: [foundation, architecture, curriculum, web-apps-matrix, security-integration, browser, phase0]
     runs-on: ubuntu-latest
     steps:
       - name: Require every reliability gate
@@ -240,7 +277,8 @@ jobs:
           test "${{ needs.foundation.result }}" = "success"
           test "${{ needs.architecture.result }}" = "success"
           test "${{ needs.curriculum.result }}" = "success"
+          test "${{ needs.web-apps-matrix.result }}" = "success"
           test "${{ needs.security-integration.result }}" = "success"
           test "${{ needs.browser.result }}" = "success"
           test "${{ needs.phase0.result }}" = "success"
-          echo "All Lurexa foundation, architecture, curriculum, security, browser, and build gates passed."
+          echo "All Lurexa foundation, architecture, curriculum, 8-app web parity, security, browser, and build gates passed."

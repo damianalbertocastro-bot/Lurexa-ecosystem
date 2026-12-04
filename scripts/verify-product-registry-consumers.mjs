@@ -155,8 +155,8 @@ if (!failures.some((item) => item.includes("RelatedExperience") || item.includes
 }
 
 const mobileDeployment = deployment.deployments.find((item) => item.id === "mobile");
-if (!mobileDeployment || mobileDeployment.product !== "Lurexa Learn" || mobileDeployment.status !== "non-vercel") {
-  fail("Mobile must remain a non-Vercel Lurexa Learn surface until an explicit product decision changes it");
+if (!mobileDeployment || mobileDeployment.product !== "Lurexa Learn" || mobileDeployment.status !== "non-worker" || mobileDeployment.cloudflareWorker !== null) {
+  fail("Mobile must remain a non-worker Lurexa Learn surface until an explicit product decision changes it");
 } else {
   pass("mobile remains a Lurexa Learn surface rather than a parallel product");
 }
