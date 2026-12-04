@@ -110,7 +110,12 @@ for (const name of deploymentLayerNames) {
 }
 if (!failures.some((item) => item.includes("Shared layer") || item.includes("shared layer"))) pass("deployment shared layers match the typed registry");
 
-const webPage = read("apps/web/app/page.tsx");
+const webPage = [
+  read("apps/web/app/page.tsx"),
+  fs.existsSync(path.join(root, "apps/web/app/components/HomeClient.tsx"))
+    ? read("apps/web/app/components/HomeClient.tsx")
+    : "",
+].join("\n");
 const orderMatch = webPage.match(/const productOrder = \[([^\]]+)\] satisfies LurexaProductId\[\]/s);
 if (!orderMatch) {
   fail("Ecosystem landing productOrder is missing or no longer typed with LurexaProductId[]");
