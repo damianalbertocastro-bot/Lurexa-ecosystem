@@ -2,7 +2,7 @@ import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { LearnTutorService } from "@lurexa/backend/learn-tutor.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -43,7 +43,7 @@ function normalizeAudioMimeType(rawMime: string | undefined | null): string {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limitDecision = checkRateLimit(
+    const limitDecision = await checkDistributedRateLimit(
       TUTOR_POST_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
@@ -174,7 +174,7 @@ export async function POST(request: Request): Promise<Response> {
 export async function GET(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limitDecision = checkRateLimit(
+    const limitDecision = await checkDistributedRateLimit(
       TUTOR_GET_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request }),
     );

@@ -1,0 +1,40 @@
+{
+  "name": "Lurexa Docs",
+  "short_name": "Lurexa Docs",
+  "description": "Canonical architecture, product, curriculum, and engineering documentation.",
+  "start_url": "/en",
+  "display": "standalone",
+  "background_color": "#0a1c55",
+  "theme_color": "#4741be",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

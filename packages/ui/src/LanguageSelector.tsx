@@ -5,6 +5,8 @@ import {
   useLocale,
   useTranslation,
   SUPPORTED_LOCALES,
+  extractLocaleFromPathname,
+  localizePathname,
   type SupportedLocale,
   type LocaleInfo,
 } from "@lurexa/i18n";
@@ -64,12 +66,21 @@ export function LanguageSelector({
   const handleSelect = useCallback(
     (code: SupportedLocale) => {
       setIsOpen(false);
-      setLocale(code, { refresh: shouldRefresh });
+      const hasLocalizedPrefix =
+        typeof window !== "undefined" && extractLocaleFromPathname(window.location.pathname) !== null;
+      setLocale(code, { refresh: hasLocalizedPrefix ? false : shouldRefresh });
       if (onLocaleChange) {
         onLocaleChange(code);
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("lurexa-locale-change", { detail: { locale: code } }));
+        if (hasLocalizedPrefix) {
+          const nextPath = localizePathname(code, window.location.pathname);
+          const nextUrl = `${nextPath}${window.location.search}${window.location.hash}`;
+          if (nextPath !== window.location.pathname) {
+            window.location.assign(nextUrl);
+          }
+        }
       }
     },
     [setLocale, onLocaleChange, shouldRefresh],

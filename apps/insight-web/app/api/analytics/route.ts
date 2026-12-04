@@ -2,7 +2,7 @@ import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -28,7 +28,7 @@ export interface LiveInstitutionalAnalyticsPayload {
 export async function GET(request: Request) {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limit = checkRateLimit(
+    const limit = await checkDistributedRateLimit(
       { namespace: "insight-analytics", limit: 30, windowMs: 60_000 },
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
