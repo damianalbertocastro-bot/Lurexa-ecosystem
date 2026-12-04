@@ -88,7 +88,20 @@ for (const surface of SURFACES) {
     }
   }
 
-  // 7. Scripts in package.json
+  // 7. Retired Vercel config guard & Cloudflare _headers asset check
+  if (fs.existsSync(path.join(root, surface.dir, "vercel.json"))) {
+    fail(`${surface.dir}/vercel.json must remain retired now that Cloudflare Workers is the canonical hosting target`);
+  } else {
+    pass(`${surface.workerName}: retired vercel.json remains absent`);
+  }
+
+  if (!fs.existsSync(path.join(root, surface.dir, "public/_headers"))) {
+    fail(`${surface.dir}/public/_headers is missing edge security/cache headers`);
+  } else {
+    pass(`${surface.workerName}: public/_headers verified`);
+  }
+
+  // 8. Scripts in package.json
   const pkgPath = path.join(root, surface.dir, "package.json");
   if (fs.existsSync(pkgPath)) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));

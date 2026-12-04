@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { DocsRelatedExperiences } from "./components/DocsRelatedExperiences";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { buildLocaleAlternates, DEFAULT_LOCALE } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <I18nProvider initialLocale={DEFAULT_LOCALE}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="docs" />
           {children}
           <DocsRelatedExperiences />
           <EcosystemSupportWidget />

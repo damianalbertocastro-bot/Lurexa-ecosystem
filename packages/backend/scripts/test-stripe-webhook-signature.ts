@@ -20,18 +20,25 @@ function signatureFor(timestamp: number, body: string, signatures = 1) {
   return [`t=${timestamp}`, ...Array.from({ length: signatures }, () => `v1=${digest}`)].join(",");
 }
 
-const now = Math.floor(Date.now() / 1000);
-const valid = await stripeBillingProvider.verifyWebhook(payload, signatureFor(now, payload, 2));
-assert.equal(valid.eventId, "evt_lurexa_signature_test");
+async function main() {
+  const now = Math.floor(Date.now() / 1000);
+  const valid = await stripeBillingProvider.verifyWebhook(payload, signatureFor(now, payload, 2));
+  assert.equal(valid.eventId, "evt_lurexa_signature_test");
 
-await assert.rejects(
-  stripeBillingProvider.verifyWebhook(payload, signatureFor(now - 301, payload)),
-  /timestamp is outside the allowed tolerance/,
-);
+  await assert.rejects(
+    stripeBillingProvider.verifyWebhook(payload, signatureFor(now - 301, payload)),
+    /timestamp is outside the allowed tolerance/,
+  );
 
-await assert.rejects(
-  stripeBillingProvider.verifyWebhook(payload, signatureFor(now, payload).replace(/v1=[^,]+/, "v1=00")),
-  /Invalid Stripe webhook signature/,
-);
+  await assert.rejects(
+    stripeBillingProvider.verifyWebhook(payload, signatureFor(now, payload).replace(/v1=[^,]+/, "v1=00")),
+    /Invalid Stripe webhook signature/,
+  );
 
-console.log("Stripe webhook signature checks passed: valid/multiple-signature, stale-timestamp, invalid-signature.");
+  console.log("Stripe webhook signature checks passed: valid/multiple-signature, stale-timestamp, invalid-signature.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

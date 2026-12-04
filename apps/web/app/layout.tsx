@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { buildLocaleAlternates, DEFAULT_LOCALE } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -63,6 +64,7 @@ export default function RootLayout({
       <body>
         <I18nProvider initialLocale={DEFAULT_LOCALE}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="web" />
           {children}
           <EcosystemSupportWidget />
         </I18nProvider>
