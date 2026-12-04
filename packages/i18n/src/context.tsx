@@ -62,6 +62,13 @@ export function I18nProvider({
     }
   }, [initialLocale]);
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("lang", locale);
+      document.documentElement.setAttribute("dir", getLocaleInfo(locale).dir);
+    }
+  }, [locale]);
+
   const setLocale = useCallback(
     (nextLocale: SupportedLocale, options?: { refresh?: boolean }) => {
       if (!isSupportedLocale(nextLocale)) return;

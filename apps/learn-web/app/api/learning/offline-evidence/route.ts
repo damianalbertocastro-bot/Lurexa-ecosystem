@@ -4,7 +4,7 @@ import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "@lurexa/backend/learner-firestore.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -36,7 +36,7 @@ const OFFLINE_EVIDENCE_RATE_LIMIT = {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limitDecision = checkRateLimit(
+    const limitDecision = await checkDistributedRateLimit(
       OFFLINE_EVIDENCE_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request }),
     );

@@ -13,6 +13,7 @@
     "./TouchAudioPlayer": "./src/TouchAudioPlayer.tsx",
     "./LanguageSelector": "./src/LanguageSelector.tsx",
     "./GoogleSignInButton": "./src/GoogleSignInButton.tsx",
+    "./audio-codec": "./src/audio-codec.ts",
     "./brand-mark-size": "./src/brand-mark-size.ts",
     "./useConfetti": "./src/useConfetti.ts",
     "./usePresignedAudioRecorder": "./src/usePresignedAudioRecorder.ts",

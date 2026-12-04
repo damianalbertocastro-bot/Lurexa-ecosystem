@@ -2,7 +2,7 @@ import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -88,7 +88,7 @@ function hasAnyStudioAccess(access: StudioAuthorAccessContext): boolean {
 export async function GET(request: Request) {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limit = checkRateLimit(
+    const limit = await checkDistributedRateLimit(
       { namespace: "studio-knowledge-objects-read", limit: 60, windowMs: 60_000 },
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
@@ -186,7 +186,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limit = checkRateLimit(
+    const limit = await checkDistributedRateLimit(
       { namespace: "studio-knowledge-objects-write", limit: 30, windowMs: 60_000 },
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
