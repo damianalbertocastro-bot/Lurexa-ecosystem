@@ -9,13 +9,13 @@ export const dynamic = "force-dynamic";
 type CreateBody = { destination?: SignatureExperienceConsumer; purpose?: ProductBridgePurpose; destinationRef?: string; contextRef?: string };
 type ResolveBody = { bridgeId?: string; destination?: SignatureExperienceConsumer };
 
-function qualifyDestinationRef(destination: SignatureExperienceConsumer, destinationRef: string): string {
-  const safeRef = validateProductBridgeDestinationRef(destinationRef);
-  if (/^https?:\/\//i.test(safeRef)) return safeRef;
+function qualifyDestinationRef(destination: SignatureExperienceConsumer, rawDestinationRef: string): string {
+  const destinationRef = validateProductBridgeDestinationRef(rawDestinationRef);
+  if (/^https?:\/\//i.test(destinationRef)) return destinationRef;
   if (destination === "learn" || destination === "teach" || destination === "coach") {
-    return getEcosystemUrl(destination, safeRef);
+    return getEcosystemUrl(destination, destinationRef);
   }
-  return safeRef;
+  return destinationRef;
 }
 
 export async function POST(request: Request): Promise<Response> {
