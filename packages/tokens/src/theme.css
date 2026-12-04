@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --color-background-primary: #ffffff;
   --color-background-secondary: #f4f7ff;
   --color-text-primary: #0a1c55;
@@ -83,6 +84,7 @@
 
 [data-theme="dark"],
 .dark {
+  color-scheme: dark;
   --color-background-primary: #0a1128;
   --color-background-secondary: #0f1938;
   --color-text-primary: #f0f4ff;
@@ -239,6 +241,49 @@
   animation: lx-float 3s ease-in-out infinite;
 }
 
+@keyframes lx-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes lx-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes lx-toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.animate-slide-in-right {
+  animation: lx-slide-in-right 0.35s ease-out both;
+}
+
+.animate-slide-out-right {
+  animation: lx-slide-out-right 0.25s ease-in both;
+}
+
+.animate-toast-progress {
+  animation: lx-toast-progress linear both;
+}
+
 /* ── Accessibility: Reduced Motion Compliance (WCAG 2.1 AA) ── */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -253,7 +298,10 @@
   .animate-spring-pop,
   .animate-pulse-glow,
   .animate-shimmer,
-  .animate-float {
+  .animate-float,
+  .animate-slide-in-right,
+  .animate-slide-out-right,
+  .animate-toast-progress {
     animation: none !important;
   }
 }

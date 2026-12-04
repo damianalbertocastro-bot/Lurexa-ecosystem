@@ -139,7 +139,7 @@ export default function CoachDashboardPage() {
 
   return (
     <CoachShell active="Dashboard">
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 space-y-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-5 py-8 sm:px-8 space-y-8">
         {/* Guest Demo Banner */}
         {isGuest && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/50 p-4 text-xs font-semibold text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-fade-slide-up">

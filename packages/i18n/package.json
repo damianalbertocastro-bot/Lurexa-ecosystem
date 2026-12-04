@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@lurexa/eslint-config": "workspace:*",
-    "@lurexa/types": "workspace:*",
     "@lurexa/typescript-config": "workspace:*",
     "@types/node": "^24.13.3",
     "@types/react": "19.2.18",

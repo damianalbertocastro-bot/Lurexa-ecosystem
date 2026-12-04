@@ -28,7 +28,7 @@ export default function GrowthPlanPage() {
     return () => { cancelled = true; };
   }, [user]);
 
-  return <TeachShell active="Growth Plan"><TeachPrivate><main className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
+  return <TeachShell active="Growth Plan"><TeachPrivate><main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
     <section className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--lx-primary)] to-[var(--lx-secondary)] p-7 text-white shadow-xl sm:p-10">
       <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-200">MIND-GUIDED PROFESSIONAL GROWTH</p>
       <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl">Your development path is yours—not your students&apos; profile.</h1>

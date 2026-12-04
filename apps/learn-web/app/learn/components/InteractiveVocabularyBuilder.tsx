@@ -282,16 +282,16 @@ export function InteractiveVocabularyBuilder({
   if (finished) {
     const accuracy = firstAttemptTotal > 0 ? Math.round((firstAttemptPassed / firstAttemptTotal) * 100) : 100;
     return (
-      <section className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-sm sm:p-8">
+      <section className="rounded-3xl border border-[var(--lx-success)]/35 bg-[var(--lx-success-surface)] p-6 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
+          <span className="rounded-full bg-[var(--lx-surface)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-success)]">
             7-Stage Vocabulary Complete
           </span>
-          <span className="text-xs font-semibold text-emerald-900">
+          <span className="text-xs font-semibold text-[var(--lx-ink)]">
             First-attempt recall: {accuracy}% {hintsUsed > 0 ? `• ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"} used` : "• Unassisted"}
           </span>
         </div>
-        <h3 className="mt-3 text-xl font-bold text-slate-950">
+        <h3 className="mt-3 text-xl font-bold text-[var(--lx-ink)]">
           {safeItems.length} target {safeItems.length === 1 ? "word" : "words"} locked into spaced retrieval
         </h3>
         <p className="mt-2 text-sm text-[var(--lx-muted)]">
@@ -376,7 +376,7 @@ export function InteractiveVocabularyBuilder({
                 Hear in Context
               </Button>
             </div>
-            {audioNotice ? <p className="mt-2 text-xs text-[var(--lx-muted)]">{audioNotice}</p> : null}
+            {audioNotice ? <p role="status" aria-live="polite" className="mt-2 text-xs text-[var(--lx-muted)]">{audioNotice}</p> : null}
           </div>
           <Button type="button" onClick={advanceStage}>
             Next: Recognize in Context →

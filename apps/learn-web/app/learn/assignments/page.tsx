@@ -76,7 +76,7 @@ export default function StudentAssignmentsPage() {
   const completedItems = items.filter((item) => item.submission && item.submission.status !== "pending");
 
   return (
-    <main className="min-h-screen bg-[var(--learn-canvas)] pb-16">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16">
       {/* Header */}
       <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface)] py-8">
         <div className="mx-auto max-w-5xl px-5 sm:px-8">

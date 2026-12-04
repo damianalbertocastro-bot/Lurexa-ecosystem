@@ -80,7 +80,7 @@ function BillingContent() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-10">
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--lx-border)] pb-6">
           <div className="flex items-center gap-4">
@@ -96,8 +96,11 @@ function BillingContent() {
               </p>
             </div>
           </div>
-          <Link href="/dashboard">
-            <Button variant="secondary" size="sm">← Back to Dashboard</Button>
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-sm font-bold text-[var(--lx-ink)] shadow-sm transition hover:border-[var(--lx-secondary)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+          >
+            ← Back to Dashboard
           </Link>
         </header>
 

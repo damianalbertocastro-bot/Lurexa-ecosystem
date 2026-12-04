@@ -83,6 +83,7 @@ export function I18nProvider({
           // ignore
         }
         document.documentElement.setAttribute("lang", nextLocale);
+        document.documentElement.setAttribute("dir", getLocaleInfo(nextLocale).dir);
       }
 
       if (options?.refresh && typeof window !== "undefined") {

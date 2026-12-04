@@ -13,8 +13,17 @@
     "./TouchAudioPlayer": "./src/TouchAudioPlayer.tsx",
     "./LanguageSelector": "./src/LanguageSelector.tsx",
     "./GoogleSignInButton": "./src/GoogleSignInButton.tsx",
+    "./brand-mark-size": "./src/brand-mark-size.ts",
+    "./useConfetti": "./src/useConfetti.ts",
+    "./usePresignedAudioRecorder": "./src/usePresignedAudioRecorder.ts",
+    "./useRealtimeAudioStream": "./src/useRealtimeAudioStream.ts",
+    "./useSoundEffects": "./src/useSoundEffects.ts",
+    "./useSpeechAudio": "./src/useSpeechAudio.ts",
+    "./useStreamingVoice": "./src/useStreamingVoice.ts",
     "./navigation": "./src/navigation/index.ts",
-    "./navigation/*": "./src/navigation/*.ts*",
+    "./navigation/registry": "./src/navigation/registry.ts",
+    "./navigation/types": "./src/navigation/types.ts",
+    "./navigation/*": "./src/navigation/*.tsx",
     "./*": "./src/*.tsx"
   },
   "scripts": {

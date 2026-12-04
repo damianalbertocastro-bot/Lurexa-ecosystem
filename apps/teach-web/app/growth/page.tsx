@@ -188,7 +188,7 @@ function GrowthContent() {
   return (
     <TeachShell active="Growth">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           {/* Header & Product Boundary Banner */}
           <section className="grid gap-7 lg:grid-cols-[1fr_.75fr] lg:items-end">
             <div>
@@ -445,7 +445,7 @@ function GrowthContent() {
                   <p className="text-xs font-bold text-[var(--lx-muted)]">
                     Submissions are logged into your persistent educator record and evaluated against standard rubrics.
                   </p>
-                  <Button
+                  <Button type="submit"
                     disabled={busy || title.trim().length < 5 || description.trim().length < 20}
                     className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-6 text-sm font-extrabold text-white disabled:opacity-50 hover:bg-[var(--lx-primary)] transition"
                   >

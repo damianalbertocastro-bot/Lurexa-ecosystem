@@ -83,7 +83,7 @@ export default function TeachReviewPage() {
     }
   };
 
-  return <TeachShell active="Dashboard"><TeachPrivate><main className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
+  return <TeachShell active="Dashboard"><TeachPrivate><main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
     <section className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white sm:p-10">
       <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">TRUSTED CORE WORKFLOW</p>
       <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-5xl">Professional evidence review</h1>

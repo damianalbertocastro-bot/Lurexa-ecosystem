@@ -105,7 +105,7 @@ export default function Home() {
   };
 
   return (
-    <main className={styles.page}>
+    <main id="main-content" tabIndex={-1} className={styles.page}>
       {/* Sticky Top Ecosystem Navbar */}
       <header className={styles.navWrapper}>
         <nav className={styles.nav} aria-label="Lurexa ecosystem navigation">

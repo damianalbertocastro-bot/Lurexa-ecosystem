@@ -75,7 +75,7 @@ export default function AdminToolsPage() {
   const router = useRouter();
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       {/* Top Header */}
       <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">

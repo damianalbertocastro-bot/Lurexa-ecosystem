@@ -1,17 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import localFont from "next/font/local";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
 
+const geistSans = localFont({ src: "./fonts/GeistVF.woff", variable: "--font-geist-sans", display: "swap" });
+const geistMono = localFont({ src: "./fonts/GeistMonoVF.woff", variable: "--font-geist-mono", display: "swap" });
+
 export const viewport: Viewport = {
   themeColor: "#0a1c55",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -39,7 +41,7 @@ export default async function RootLayout({
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale}>
+    <html lang={locale} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body>
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />

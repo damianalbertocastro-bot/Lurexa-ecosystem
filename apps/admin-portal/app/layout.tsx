@@ -9,14 +9,17 @@ import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
 
-const inter = localFont({ src: "./fonts/InterVariable.woff2", display: "swap", weight: "100 900" });
+const inter = localFont({
+  src: "./fonts/InterVariable.woff2",
+  display: "swap",
+  weight: "100 900",
+  variable: "--font-inter",
+});
 
 export const viewport: Viewport = {
   themeColor: "#070c1d",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -37,7 +40,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} className={`${inter.className} h-full antialiased`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" className={`${inter.className} ${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

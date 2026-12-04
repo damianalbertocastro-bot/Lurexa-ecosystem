@@ -683,7 +683,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   const isLessonCompleted = Boolean(progress?.completed || retrievalCompleted);
 
   return (
-    <main className="min-h-screen bg-[var(--learn-canvas)] pb-16">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16">
       {/* Sticky Top Header & Progress */}
       <header className="sticky top-0 z-30 border-b border-[var(--lx-border)]/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-8">

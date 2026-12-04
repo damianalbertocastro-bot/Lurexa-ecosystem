@@ -22,7 +22,7 @@ export default async function CanonicalDocumentPage({ params }: { params: Promis
   if (!doc) notFound();
   const sectionHref = `/${doc.section.toLowerCase()}`;
 
-  return <DocsShell active={doc.section}><main className="mx-auto max-w-[1480px] px-5 py-9 sm:px-8 sm:py-12">
+  return <DocsShell active={doc.section}><main id="main-content" tabIndex={-1} className="mx-auto max-w-[1480px] px-5 py-9 sm:px-8 sm:py-12">
     <div className="grid gap-8 xl:grid-cols-[240px_minmax(0,1fr)_260px]">
       <aside className="hidden xl:block"><div className="sticky top-28 rounded-[24px] border border-[var(--lx-surface)] bg-white p-5 shadow-[0_10px_28px_rgba(32,52,128,.05)]"><p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-muted)]">CANONICAL SOURCE</p><p className="mt-3 break-words text-xs font-bold leading-5 text-[var(--lx-muted)]">{doc.relativePath}</p><Link href={sectionHref} className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">← {doc.section}</Link><Link href="/search" className="mt-1 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-primary)]">Search Docs →</Link></div></aside>
 
