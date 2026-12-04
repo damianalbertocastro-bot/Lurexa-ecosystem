@@ -212,11 +212,20 @@ export function createRateLimitExceededResponse(
   );
 }
 
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
+
+function resolveCloudflareRuntimeEnv(): Record<string, unknown> | undefined {
+  const ctx = (globalThis as Record<symbol, { env?: Record<string, unknown> } | undefined>)[
+    CLOUDFLARE_CONTEXT_SYMBOL
+  ];
+  return ctx?.env;
+}
+
 /**
  * Evaluates a distributed rate limit using, in priority order:
- * 1. Explicit/runtime Cloudflare Workers Rate Limiter binding (`RATE_LIMITER`)
+ * 1. Explicit or auto-discovered Cloudflare Workers Rate Limiter binding (`RATE_LIMITER`)
  * 2. Upstash Redis REST pipeline (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`)
- * 3. Cloudflare KV sliding-window bucket (`RATE_LIMIT_KV`)
+ * 3. Explicit or auto-discovered Cloudflare KV sliding-window bucket (`RATE_LIMIT_KV`)
  * 4. Bounded isolate-local sliding-window fallback (`checkRateLimit`)
  */
 export async function checkDistributedRateLimit(
@@ -228,11 +237,26 @@ export async function checkDistributedRateLimit(
   const limit = Math.max(1, Math.floor(config.limit));
   const windowMs = Math.max(1_000, Math.floor(config.windowMs));
   const compositeKey = `${config.namespace}:${subjectKey}`;
+  const cfEnv = resolveCloudflareRuntimeEnv();
+
+  const cloudflareLimiter =
+    options.cloudflareLimiter ??
+    (cfEnv?.RATE_LIMITER && typeof (cfEnv.RATE_LIMITER as CloudflareRateLimiterBinding).limit === "function"
+      ? (cfEnv.RATE_LIMITER as CloudflareRateLimiterBinding)
+      : undefined);
+
+  const cloudflareKv =
+    options.cloudflareKv ??
+    (cfEnv?.RATE_LIMIT_KV &&
+    typeof (cfEnv.RATE_LIMIT_KV as CloudflareKvNamespaceBinding).get === "function" &&
+    typeof (cfEnv.RATE_LIMIT_KV as CloudflareKvNamespaceBinding).put === "function"
+      ? (cfEnv.RATE_LIMIT_KV as CloudflareKvNamespaceBinding)
+      : undefined);
 
   // 1. Cloudflare Workers Rate Limiting binding (zero-latency native edge limiter)
-  if (options.cloudflareLimiter) {
+  if (cloudflareLimiter) {
     try {
-      const outcome = await options.cloudflareLimiter.limit({ key: compositeKey });
+      const outcome = await cloudflareLimiter.limit({ key: compositeKey });
       const resetAtMs = nowMs + windowMs;
       return {
         allowed: outcome.success,
@@ -248,8 +272,10 @@ export async function checkDistributedRateLimit(
   }
 
   // 2. Upstash Redis REST atomic pipeline (works across all Cloudflare edge isolates)
-  const upstashUrl = (options.upstashUrl ?? process.env.UPSTASH_REDIS_REST_URL)?.trim().replace(/\/+$/, "");
-  const upstashToken = (options.upstashToken ?? process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
+  const cfUpstashUrl = typeof cfEnv?.UPSTASH_REDIS_REST_URL === "string" ? cfEnv.UPSTASH_REDIS_REST_URL : undefined;
+  const cfUpstashToken = typeof cfEnv?.UPSTASH_REDIS_REST_TOKEN === "string" ? cfEnv.UPSTASH_REDIS_REST_TOKEN : undefined;
+  const upstashUrl = (options.upstashUrl ?? cfUpstashUrl ?? process.env.UPSTASH_REDIS_REST_URL)?.trim().replace(/\/+$/, "");
+  const upstashToken = (options.upstashToken ?? cfUpstashToken ?? process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
   if (upstashUrl && upstashToken) {
     try {
       const windowBucket = Math.floor(nowMs / windowMs);
@@ -292,15 +318,15 @@ export async function checkDistributedRateLimit(
   }
 
   // 3. Cloudflare KV bucket (when bound)
-  if (options.cloudflareKv) {
+  if (cloudflareKv) {
     try {
       const windowBucket = Math.floor(nowMs / windowMs);
       const kvKey = `lx:rl:${compositeKey}:${windowBucket}`;
       const resetAtMs = (windowBucket + 1) * windowMs;
-      const existing = await options.cloudflareKv.get(kvKey);
+      const existing = await cloudflareKv.get(kvKey);
       const count = (existing ? Number.parseInt(existing, 10) || 0 : 0) + 1;
       const ttlSeconds = Math.max(60, Math.ceil(windowMs / 1_000) + 10);
-      await options.cloudflareKv.put(kvKey, String(count), { expirationTtl: ttlSeconds });
+      await cloudflareKv.put(kvKey, String(count), { expirationTtl: ttlSeconds });
       const allowed = count <= limit;
       return {
         allowed,

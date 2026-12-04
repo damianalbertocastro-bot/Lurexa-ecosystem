@@ -13,6 +13,7 @@ import {
 import {
   validateProductBridgeDestinationRef,
 } from "../../packages/backend/src/product-bridge.server";
+import { handleWebVitalsIngestion } from "../../packages/backend/src/core/web-vitals-ingestion.server";
 import { buildLurexaSecurityHeaderList } from "../../packages/config/src/security-headers.mjs";
 
 describe("Security headers, Product Bridge, Distributed Rate Limiting & Zod Validation", () => {
@@ -110,5 +111,57 @@ describe("Security headers, Product Bridge, Distributed Rate Limiting & Zod Vali
     const body = (await sanitized500.json()) as { error: string; requestId: string };
     assert.equal(body.error, "Safe error message.");
     assert.equal(body.requestId, "req_123");
+  });
+
+  it("auto-discovers Cloudflare Workers RATE_LIMITER from global __cloudflare-context__ symbol", async () => {
+    const cfSymbol = Symbol.for("__cloudflare-context__");
+    const seenKeys: string[] = [];
+    (globalThis as Record<symbol, unknown>)[cfSymbol] = {
+      env: {
+        RATE_LIMITER: {
+          limit: async ({ key }: { key: string }) => {
+            seenKeys.push(key);
+            return { success: true };
+          },
+        },
+      },
+    };
+    try {
+      const decision = await checkDistributedRateLimit(
+        { namespace: "cf-auto", limit: 60, windowMs: 60_000 },
+        "ip:203.0.113.10",
+      );
+      assert.equal(decision.allowed, true);
+      assert.equal(decision.backend, "cloudflare_binding");
+      assert.deepEqual(seenKeys, ["cf-auto:ip:203.0.113.10"]);
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[cfSymbol];
+    }
+  });
+
+  it("validates, rate-limits, and accepts Core Web Vitals RUM beacons cleanly", async () => {
+    resetRateLimitStore();
+
+    const okReq = new Request("https://learn.lurexa.org/api/telemetry/web-vitals", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.7" },
+      body: JSON.stringify({
+        name: "LCP",
+        value: 1420.5,
+        rating: "good",
+        surface: "learn-web",
+        path: "/dashboard?token=secret-should-strip",
+      }),
+    });
+    const okRes = await handleWebVitalsIngestion(okReq, "learn-web");
+    assert.equal(okRes.status, 202);
+
+    const invalidReq = new Request("https://learn.lurexa.org/api/telemetry/web-vitals", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.7" },
+      body: JSON.stringify({ name: "INVALID_METRIC", value: -5, rating: "good", surface: "learn-web", path: "/" }),
+    });
+    const invalidRes = await handleWebVitalsIngestion(invalidReq, "learn-web");
+    assert.equal(invalidRes.status, 400);
   });
 });
