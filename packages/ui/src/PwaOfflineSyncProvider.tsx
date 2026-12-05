@@ -9,8 +9,7 @@ export interface OfflineSyncOutcome {
 }
 
 export interface PwaOfflineSyncProviderProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- React 18/19 monorepo cross-version compatibility until @types/react is aligned via pnpm catalog
-  children?: any;
+  children?: React.ReactNode;
   onSync?: () => Promise<OfflineSyncOutcome>;
 }
 
