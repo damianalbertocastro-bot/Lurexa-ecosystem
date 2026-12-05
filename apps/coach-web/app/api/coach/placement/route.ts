@@ -88,6 +88,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await CoachPlacementService.evaluateOralPlacement({
       actor,
       tasks: parsed.data.tasks,
+      persistEvidence: isAuthenticated,
     });
 
     operation.complete({

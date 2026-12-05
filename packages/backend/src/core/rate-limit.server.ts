@@ -239,11 +239,17 @@ export async function checkDistributedRateLimit(
   const compositeKey = `${config.namespace}:${subjectKey}`;
   const cfEnv = resolveCloudflareRuntimeEnv();
 
-  const cloudflareLimiter =
-    options.cloudflareLimiter ??
-    (cfEnv?.RATE_LIMITER && typeof (cfEnv.RATE_LIMITER as CloudflareRateLimiterBinding).limit === "function"
+const DEFAULT_CF_BINDING_LIMIT = 60;
+const DEFAULT_CF_BINDING_WINDOW_MS = 60_000;
+
+  const autoDiscoveredCloudflareLimiter =
+    !options.cloudflareLimiter &&
+    cfEnv?.RATE_LIMITER &&
+    typeof (cfEnv.RATE_LIMITER as CloudflareRateLimiterBinding).limit === "function"
       ? (cfEnv.RATE_LIMITER as CloudflareRateLimiterBinding)
-      : undefined);
+      : undefined;
+
+  const cloudflareLimiter = options.cloudflareLimiter ?? autoDiscoveredCloudflareLimiter;
 
   const cloudflareKv =
     options.cloudflareKv ??
@@ -254,18 +260,27 @@ export async function checkDistributedRateLimit(
       : undefined);
 
   // 1. Cloudflare Workers Rate Limiting binding (zero-latency native edge limiter)
+  // Note: the shared wrangler.toml RATE_LIMITER binding enforces 60 req / 60s.
+  // When auto-discovered for a stricter route policy (e.g. 5 req / 15m), treat it as an
+  // outer edge cap (fail fast on deny) and still enforce the stricter route policy below.
   if (cloudflareLimiter) {
     try {
       const outcome = await cloudflareLimiter.limit({ key: compositeKey });
       const resetAtMs = nowMs + windowMs;
-      return {
-        allowed: outcome.success,
-        limit,
-        remaining: outcome.success ? Math.max(0, limit - 1) : 0,
-        resetAtMs,
-        retryAfterSeconds: outcome.success ? 0 : Math.max(1, Math.ceil(windowMs / 1_000)),
-        backend: "cloudflare_binding",
-      };
+      const isStricterThanSharedBinding =
+        Boolean(autoDiscoveredCloudflareLimiter) &&
+        (limit < DEFAULT_CF_BINDING_LIMIT || windowMs > DEFAULT_CF_BINDING_WINDOW_MS);
+
+      if (!outcome.success || !isStricterThanSharedBinding) {
+        return {
+          allowed: outcome.success,
+          limit,
+          remaining: outcome.success ? Math.max(0, limit - 1) : 0,
+          resetAtMs,
+          retryAfterSeconds: outcome.success ? 0 : Math.max(1, Math.ceil(windowMs / 1_000)),
+          backend: "cloudflare_binding",
+        };
+      }
     } catch {
       // Fall through to next available backend
     }

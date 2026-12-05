@@ -37,6 +37,8 @@ export async function generateMetadata({
       languages: buildLocaleAlternates(WEB_ORIGIN, "/"),
     },
     openGraph: {
+      type: "website",
+      siteName: "Lurexa Learning Technologies",
       locale,
       url: `${WEB_ORIGIN}/${locale}`,
       title,

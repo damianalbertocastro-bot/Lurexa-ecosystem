@@ -49,7 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <I18nProvider initialLocale={DEFAULT_LOCALE}>
           <SkipToContent targetId="main-content" />
-          <WebVitalsReporter surface="docs" />
+          <WebVitalsReporter surface="docs" endpoint="/api/telemetry/web-vitals" />
           {children}
           <DocsRelatedExperiences />
           <EcosystemSupportWidget />

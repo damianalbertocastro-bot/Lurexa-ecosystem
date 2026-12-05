@@ -30,12 +30,22 @@ export async function generateMetadata({
   const doc = getDocBySlug(slug);
   if (!doc) return { title: "Document not found" };
 
+  const canonicalUrl = `${DOCS_ORIGIN}${localizePathname(locale, doc.href)}`;
+
   return {
     title: doc.title,
     description: doc.excerpt,
     alternates: {
-      canonical: `${DOCS_ORIGIN}${localizePathname(locale, doc.href)}`,
+      canonical: canonicalUrl,
       languages: buildLocaleAlternates(DOCS_ORIGIN, doc.href),
+    },
+    openGraph: {
+      type: "article",
+      siteName: "Lurexa Docs",
+      locale,
+      title: doc.title,
+      description: doc.excerpt,
+      url: canonicalUrl,
     },
   };
 }
@@ -77,7 +87,7 @@ export default async function LocalizedCanonicalDocumentPage({
               <span className="text-[var(--lx-muted)]">{doc.title}</span>
             </div>
             <div className="rounded-[30px] border border-[var(--lx-surface)] bg-white px-6 py-8 shadow-[0_16px_40px_rgba(32,52,128,.055)] sm:px-9 sm:py-10">
-              <MarkdownDocument content={doc.content} relativePath={doc.relativePath} />
+              <MarkdownDocument content={doc.content} relativePath={doc.relativePath} locale={locale} />
             </div>
           </section>
 

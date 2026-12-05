@@ -1,16 +1,17 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 
-const useR2Cache = process.env.LUREXA_ENABLE_R2_CACHE === "true";
+const disableR2Cache = process.env.LUREXA_DISABLE_R2_CACHE === "true";
 
 const config = {
   ...defineCloudflareConfig(
-    useR2Cache
-      ? {
-          incrementalCache: r2IncrementalCache,
+    disableR2Cache
+      ? {}
+      : {
+          incrementalCache: withRegionalCache(r2IncrementalCache, { mode: "long-lived" }),
           enableCacheInterception: true,
-        }
-      : {},
+        },
   ),
   buildCommand: "next build",
   cloudflare: {

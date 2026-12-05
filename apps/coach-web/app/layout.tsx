@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
-          <WebVitalsReporter surface="coach-web" />
+          <WebVitalsReporter surface="coach-web" endpoint="/api/telemetry/web-vitals" />
           <CoachPwaSyncProvider>
             <ToastProvider>
               {children}

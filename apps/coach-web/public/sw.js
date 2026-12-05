@@ -1,6 +1,6 @@
 // Lurexa Coach Service Worker - Field Pilot Offline Resiliency
-const CACHE_NAME = "lurexa-coach-v2";
-const AUDIO_CACHE = "lurexa-coach-audio-v2";
+const CACHE_NAME = "lurexa-coach-v3";
+const AUDIO_CACHE = "lurexa-coach-audio-v3";
 const BACKGROUND_SYNC_TAG = "lurexa-offline-sync";
 
 const STATIC_PRECACHE = [
@@ -34,6 +34,14 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_USER_CACHE") {
+    event.waitUntil(
+      Promise.all([caches.delete(CACHE_NAME), caches.delete(AUDIO_CACHE)])
+    );
+  }
+});
+
 self.addEventListener("sync", (event) => {
   if (event.tag === BACKGROUND_SYNC_TAG) {
     event.waitUntil(
@@ -45,6 +53,15 @@ self.addEventListener("sync", (event) => {
     );
   }
 });
+
+function isCacheableNavigationResponse(response) {
+  if (!response || !response.ok) return false;
+  const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (cacheControl.includes("private") || cacheControl.includes("no-store")) {
+    return false;
+  }
+  return true;
+}
 
 self.addEventListener("fetch", (event) => {
   // Never intercept non-GET requests (POST/PUT/DELETE mutations) or cross-origin traffic (Firebase, R2, Gemini Live)
@@ -97,11 +114,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Navigation / HTML pages -> Network-First with Cache Fallback
+  // 3. Navigation / HTML pages -> Network-First with Cache Fallback (never cache private/no-store HTML)
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request).then(async (networkResponse) => {
-        if (networkResponse.ok) {
+        if (isCacheableNavigationResponse(networkResponse)) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(event.request, networkResponse.clone());
         }

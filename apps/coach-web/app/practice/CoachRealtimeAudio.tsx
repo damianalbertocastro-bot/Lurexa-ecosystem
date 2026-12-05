@@ -249,9 +249,13 @@ export function CoachRealtimeAudio({
       let workletAttached = false;
       if (typeof AudioWorkletNode !== "undefined" && audioCtx.audioWorklet) {
         try {
-          const workletUrl = createPcmCaptureWorkletUrl();
-          workletUrlRef.current = workletUrl;
-          await audioCtx.audioWorklet.addModule(workletUrl);
+          try {
+            await audioCtx.audioWorklet.addModule("/worklets/pcm-capture.js");
+          } catch {
+            const workletUrl = createPcmCaptureWorkletUrl();
+            workletUrlRef.current = workletUrl;
+            await audioCtx.audioWorklet.addModule(workletUrl);
+          }
           const workletNode = new AudioWorkletNode(audioCtx, "lurexa-pcm-capture", {
             processorOptions: {
               chunkFrames: Math.max(1024, Math.round(audioCtx.sampleRate * 0.128)),
