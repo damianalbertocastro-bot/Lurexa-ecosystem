@@ -5,6 +5,7 @@ import { TeachAuthProvider } from "./components/TeachAuthProvider";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -15,6 +16,8 @@ const inter = Inter({
   variable: "--font-geist-sans",
 });
 
+const TEACH_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_TEACH_URL ?? "https://teach.lurexa.org";
+
 export const viewport: Viewport = {
   themeColor: "#0a1c55",
   width: "device-width",
@@ -23,6 +26,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(TEACH_ORIGIN),
   title: { default: "Lurexa Teach | Grow as an educator", template: "%s | Lurexa Teach" },
   description: "Professional learning, English growth, classroom practice, credentials, and community for teachers.",
   manifest: "/manifest.json",
@@ -49,6 +53,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="teach-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             <TeachAuthProvider>
               {children}

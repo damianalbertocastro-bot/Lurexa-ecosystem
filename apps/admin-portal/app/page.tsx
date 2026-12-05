@@ -120,6 +120,7 @@ export default function AdminLandingPage() {
         </div>
       </header>
 
+      <main id="main-content" tabIndex={-1}>
       {/* 3. Hero Section with Deep Navy Gradient & Interactive Telemetry Card */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#0a1931] via-[#0c1e3d] to-[#070e1c] pb-24 pt-16 sm:pt-20">
         {/* Subtle technical grid background effect */}
@@ -467,6 +468,7 @@ export default function AdminLandingPage() {
           </footer>
         </div>
       </section>
+      </main>
     </div>
   );
 }

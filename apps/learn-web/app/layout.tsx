@@ -25,7 +25,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const LEARN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_LEARN_URL ?? "https://learn.lurexa.org";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(LEARN_ORIGIN),
   title: { default: "Lurexa Learn | Connected learning", template: "%s | Lurexa Learn" },
   description: "Structured, adaptive learning experiences that connect learner progress, trustworthy evidence, and personalized support across Lurexa.",
   applicationName: "Lurexa Learn",
@@ -42,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-hidden w-full max-w-full`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-clip w-full max-w-full`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -50,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
       </head>
-      <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-hidden w-full max-w-full">
+      <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-clip w-full max-w-full">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="learn-web" endpoint="/api/telemetry/web-vitals" />

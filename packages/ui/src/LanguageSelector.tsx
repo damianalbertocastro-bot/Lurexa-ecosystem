@@ -36,6 +36,7 @@ export function LanguageSelector({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
+  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // For segmented toggle, default to instant client-side transition without page reload (Option A)
   const shouldRefresh = refresh ?? (variant === "segmented" ? false : true);
@@ -102,12 +103,20 @@ export function LanguageSelector({
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault();
-            const prev = segmentedLocales[(currentIndex - 1 + segmentedLocales.length) % segmentedLocales.length];
-            if (prev) handleSelect(prev.code);
+            const prevIdx = (currentIndex - 1 + segmentedLocales.length) % segmentedLocales.length;
+            const prev = segmentedLocales[prevIdx];
+            if (prev) {
+              handleSelect(prev.code);
+              radioRefs.current[prevIdx]?.focus();
+            }
           } else if (e.key === "ArrowRight") {
             e.preventDefault();
-            const next = segmentedLocales[(currentIndex + 1) % segmentedLocales.length];
-            if (next) handleSelect(next.code);
+            const nextIdx = (currentIndex + 1) % segmentedLocales.length;
+            const next = segmentedLocales[nextIdx];
+            if (next) {
+              handleSelect(next.code);
+              radioRefs.current[nextIdx]?.focus();
+            }
           }
         }}
         className={`relative inline-flex items-center rounded-2xl p-1 transition-all duration-200 select-none ${
@@ -117,11 +126,14 @@ export function LanguageSelector({
         } ${className}`}
         {...props}
       >
-        {segmentedLocales.map((item) => {
+        {segmentedLocales.map((item, idx) => {
           const isSelected = locale === item.code;
           return (
             <button
               key={item.code}
+              ref={(el) => {
+                radioRefs.current[idx] = el;
+              }}
               type="button"
               role="radio"
               aria-checked={isSelected}
@@ -282,9 +294,11 @@ export function LanguageSelector({
                 : "text-slate-500";
 
               return (
-                <li key={item.code} role="option" aria-selected={isSelected}>
+                <li key={item.code} role="none">
                   <button
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => handleSelect(item.code)}
                     className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors duration-150 ${itemBgClass}`}
                   >

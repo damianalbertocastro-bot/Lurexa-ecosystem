@@ -23,7 +23,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const COACH_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? "https://coach.lurexa.org";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(COACH_ORIGIN),
   title: {
     default: "Lurexa Coach | AI English Speaking & Pronunciation Studio",
     template: "%s | Lurexa Coach",
