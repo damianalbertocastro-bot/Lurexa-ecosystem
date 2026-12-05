@@ -27,6 +27,10 @@ export async function generateMetadata({
       languages: buildLocaleAlternates(DOCS_ORIGIN, "/"),
     },
     openGraph: {
+      type: "website",
+      siteName: "Lurexa Docs",
+      title: "Lurexa Docs",
+      description: "Authoritative ecosystem documentation for Lurexa Core, Mind, Curriculum, Products, and Engineering.",
       locale,
       url: `${DOCS_ORIGIN}/${locale}`,
     },

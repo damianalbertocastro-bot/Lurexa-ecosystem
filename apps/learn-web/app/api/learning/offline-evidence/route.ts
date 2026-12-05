@@ -142,12 +142,14 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
 
-      // Verify authenticated actor belongs to the course's organization before accepting evidence
-      const [orgMemberSnapshot, userMembershipSnapshot] = await Promise.all([
-        database.collection("organizations").doc(courseOrgId).collection("members").doc(actor.uid).get(),
-        database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(courseOrgId).get(),
-      ]);
-      if (!orgMemberSnapshot.exists && !userMembershipSnapshot.exists) {
+      // Verify authenticated actor belongs to the course's authoritative organization member record
+      const orgMemberSnapshot = await database
+        .collection("organizations")
+        .doc(courseOrgId)
+        .collection("members")
+        .doc(actor.uid)
+        .get();
+      if (!orgMemberSnapshot.exists) {
         return Response.json(
           { error: "You do not have access to this course organization." },
           { status: 403, headers: rateLimitHeaders(limitDecision) },
@@ -171,8 +173,14 @@ export async function POST(request: Request): Promise<Response> {
       ? { ...basePayload, competencyId }
       : basePayload;
 
-    // Namespace offline evidence ID by actor UID to avoid cross-learner collisions and existence oracles
-    const scopedEvidenceId = `${actor.uid.slice(0, 12)}_${body.id}`.slice(0, 128);
+    // Namespace offline evidence ID by actor UID while preserving trailing timestamp/nonce within 128 chars
+    const actorPrefix = actor.uid.slice(0, 12);
+    const maxBodyIdLength = 128 - actorPrefix.length - 1;
+    const normalizedBodyId =
+      body.id.length > maxBodyIdLength
+        ? `${body.id.slice(0, maxBodyIdLength - 20)}_${body.id.slice(-19)}`
+        : body.id;
+    const scopedEvidenceId = `${actorPrefix}_${normalizedBodyId}`;
 
     const evidence = {
       contractVersion: "1" as const,

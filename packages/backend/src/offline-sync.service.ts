@@ -55,6 +55,18 @@ async function postOfflineEvidence(
   });
 }
 
+let activeSyncPromise: Promise<{
+  syncedMutations: number;
+  syncedEvidence: number;
+  syncedDeltas: number;
+  failedCount: number;
+  remainingCount: number;
+}> | null = null;
+
+function isPermanentClientRejection(status: number): boolean {
+  return status === 400 || status === 403 || status === 409 || status === 413 || status === 422;
+}
+
 export const OfflineSyncService = {
   /**
    * Cache lesson locally for offline availability
@@ -184,7 +196,9 @@ export const OfflineSyncService = {
   },
 
   /**
-   * Sync all pending mutations, evidence, and learner model deltas when authenticated and online
+   * Sync all pending mutations, evidence, and learner model deltas when authenticated and online.
+   * Serialized with an in-flight mutex so overlapping online/SW-sync/visibility events cannot
+   * double-upload spoken-evidence audio or race on IndexedDB records.
    */
   async processPendingSyncQueue(): Promise<{
     syncedMutations: number;
@@ -193,132 +207,160 @@ export const OfflineSyncService = {
     failedCount: number;
     remainingCount: number;
   }> {
-    if (typeof window !== "undefined" && !navigator.onLine) {
-      const remainingCount = await this.getPendingSyncCount();
-      return { syncedMutations: 0, syncedEvidence: 0, syncedDeltas: 0, failedCount: 0, remainingCount };
+    if (activeSyncPromise) {
+      return activeSyncPromise;
     }
 
-    const token = await getBearerAuthToken();
-    if (!token) {
-      const remainingCount = await this.getPendingSyncCount();
-      return { syncedMutations: 0, syncedEvidence: 0, syncedDeltas: 0, failedCount: 0, remainingCount };
-    }
+    const run = async () => {
+      if (typeof window !== "undefined" && !navigator.onLine) {
+        const remainingCount = await this.getPendingSyncCount();
+        return { syncedMutations: 0, syncedEvidence: 0, syncedDeltas: 0, failedCount: 0, remainingCount };
+      }
 
-    let syncedMutations = 0;
-    let syncedEvidence = 0;
-    let syncedDeltas = 0;
-    let failedCount = 0;
+      const token = await getBearerAuthToken();
+      if (!token) {
+        const remainingCount = await this.getPendingSyncCount();
+        return { syncedMutations: 0, syncedEvidence: 0, syncedDeltas: 0, failedCount: 0, remainingCount };
+      }
 
-    // 1. Process syncQueue mutations via governed Core API
-    const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced).toArray();
-    for (const item of pendingMutations) {
-      try {
-        if (item.type === "UPDATE_PROGRESS") {
-          const payload = item.payload as Record<string, unknown>;
-          const mutationId = `mut_${item.id ?? Date.now()}_${Date.parse(item.createdAt) || Date.now()}`
-            .replace(/[^A-Za-z0-9_:-]/g, "_")
-            .slice(0, 128);
+      let syncedMutations = 0;
+      let syncedEvidence = 0;
+      let syncedDeltas = 0;
+      let failedCount = 0;
+
+      // 1. Process syncQueue mutations via governed Core API
+      const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced).toArray();
+      for (const item of pendingMutations) {
+        try {
+          if (item.type === "UPDATE_PROGRESS") {
+            const payload = item.payload as Record<string, unknown>;
+            const mutationId = `mut_${item.id ?? Date.now()}_${Date.parse(item.createdAt) || Date.now()}`
+              .replace(/[^A-Za-z0-9_:-]/g, "_")
+              .slice(0, 128);
+            const response = await postOfflineEvidence(token, {
+              id: mutationId,
+              type: "curriculum_progress",
+              courseId: typeof payload.courseId === "string" ? payload.courseId : undefined,
+              lessonId: typeof payload.lessonId === "string" ? payload.lessonId : undefined,
+              observedAt: item.createdAt || new Date().toISOString(),
+              payload,
+            });
+            if (!response.ok) {
+              if (isPermanentClientRejection(response.status) && item.id !== undefined) {
+                await localDb.syncQueue.update(item.id, { synced: true });
+              }
+              throw new Error(`Progress sync failed: ${response.status}`);
+            }
+          }
+          if (item.id !== undefined) {
+            await localDb.syncQueue.delete(item.id);
+            syncedMutations++;
+          }
+        } catch (err) {
+          failedCount++;
+          console.error("Sync failed for mutation item:", item.id, err);
+        }
+      }
+
+      // 2. Recover stale "syncing" items (e.g., interrupted tab close) and retry pending/retryable-failed evidence
+      const retryableEvidence = await localDb.evidenceQueue
+        .filter((item) => item.status === "pending" || item.status === "syncing" || (item.status === "failed" && (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS))
+        .toArray();
+      for (const item of retryableEvidence) {
+        let permanentRejection = false;
+        try {
+          await localDb.evidenceQueue.update(item.id, { status: "syncing" });
+          if (item.type === "spoken_production" && item.audioBlob) {
+            const formData = new FormData();
+            const ext = audioExtensionForBlob(item.audioBlob);
+            formData.set("audio", item.audioBlob, `${item.id}.${ext}`);
+            const payload = item.payload as Record<string, unknown>;
+            formData.set("courseId", String(payload.courseId || ""));
+            formData.set("lessonId", String(payload.lessonId || ""));
+            formData.set("activityId", String(payload.activityId || ""));
+            formData.set("durationMs", String(payload.audioDurationMs || 0));
+            if (typeof payload.transcript === "string") formData.set("transcript", payload.transcript);
+            const response = await fetch("/api/learning/spoken-evidence", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${token}` },
+              body: formData,
+            });
+            if (!response.ok) {
+              permanentRejection = isPermanentClientRejection(response.status);
+              throw new Error(`Spoken evidence sync failed: ${response.status}`);
+            }
+          } else {
+            const response = await postOfflineEvidence(token, {
+              id: item.id,
+              learnerId: item.learnerId,
+              competencyId: item.competencyId,
+              type: "activity_result",
+              payload: item.payload,
+              courseId: item.payload.courseId,
+              lessonId: item.payload.lessonId,
+              activityId: item.payload.activityId,
+              observedAt: new Date(item.createdAt).toISOString(),
+            });
+            if (!response.ok) {
+              permanentRejection = isPermanentClientRejection(response.status);
+              throw new Error(`Offline evidence sync failed: ${response.status}`);
+            }
+          }
+          await localDb.evidenceQueue.delete(item.id);
+          syncedEvidence++;
+        } catch {
+          failedCount++;
+          await localDb.evidenceQueue.update(item.id, {
+            status: "failed",
+            syncAttempts: permanentRejection ? MAX_SYNC_ATTEMPTS : (item.syncAttempts || 0) + 1,
+          });
+        }
+      }
+
+      // 3. Process learner model deltas end-to-end via governed Core API before marking synced
+      const pendingDeltas = await localDb.learnerModelDeltas.where("synced").equals(0).toArray();
+      for (const delta of pendingDeltas) {
+        try {
+          const safeDeltaId = `lmd_${delta.id}`.replace(/[^A-Za-z0-9_:-]/g, "_").slice(0, 128);
+          const courseId = typeof delta.deltaValue.courseId === "string" ? delta.deltaValue.courseId : undefined;
+          const lessonId = typeof delta.deltaValue.lessonId === "string" ? delta.deltaValue.lessonId : undefined;
+          const competencyId = typeof delta.deltaValue.competencyId === "string" ? delta.deltaValue.competencyId : undefined;
           const response = await postOfflineEvidence(token, {
-            id: mutationId,
-            type: "curriculum_progress",
-            courseId: typeof payload.courseId === "string" ? payload.courseId : undefined,
-            lessonId: typeof payload.lessonId === "string" ? payload.lessonId : undefined,
-            observedAt: item.createdAt || new Date().toISOString(),
-            payload,
+            id: safeDeltaId,
+            learnerId: delta.learnerId,
+            competencyId,
+            type: "preference_update",
+            courseId,
+            lessonId,
+            observedAt: new Date(delta.updatedAt).toISOString(),
+            payload: {
+              offlineLearnerModelDelta: true,
+              deltaKey: delta.deltaKey,
+              deltaValue: delta.deltaValue,
+            },
           });
-          if (!response.ok) throw new Error(`Progress sync failed: ${response.status}`);
+          if (!response.ok) {
+            if (isPermanentClientRejection(response.status)) {
+              await localDb.learnerModelDeltas.update(delta.id, { synced: -1 });
+            }
+            throw new Error(`Learner model delta sync failed: ${response.status}`);
+          }
+          await localDb.learnerModelDeltas.update(delta.id, { synced: 1 });
+          syncedDeltas++;
+        } catch (err) {
+          failedCount++;
+          console.error("Sync failed for delta item:", delta.id, err);
         }
-        if (item.id !== undefined) {
-          await localDb.syncQueue.delete(item.id);
-          syncedMutations++;
-        }
-      } catch (err) {
-        failedCount++;
-        console.error("Sync failed for mutation item:", item.id, err);
       }
-    }
 
-    // 2. Recover stale "syncing" items (e.g., interrupted tab close) and retry pending/retryable-failed evidence
-    const retryableEvidence = await localDb.evidenceQueue
-      .filter((item) => item.status === "pending" || item.status === "syncing" || (item.status === "failed" && (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS))
-      .toArray();
-    for (const item of retryableEvidence) {
-      try {
-        await localDb.evidenceQueue.update(item.id, { status: "syncing" });
-        if (item.type === "spoken_production" && item.audioBlob) {
-          const formData = new FormData();
-          const ext = audioExtensionForBlob(item.audioBlob);
-          formData.set("audio", item.audioBlob, `${item.id}.${ext}`);
-          const payload = item.payload as Record<string, unknown>;
-          formData.set("courseId", String(payload.courseId || ""));
-          formData.set("lessonId", String(payload.lessonId || ""));
-          formData.set("activityId", String(payload.activityId || ""));
-          formData.set("durationMs", String(payload.audioDurationMs || 0));
-          if (typeof payload.transcript === "string") formData.set("transcript", payload.transcript);
-          const response = await fetch("/api/learning/spoken-evidence", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${token}` },
-            body: formData,
-          });
-          if (!response.ok) throw new Error(`Spoken evidence sync failed: ${response.status}`);
-        } else {
-          const response = await postOfflineEvidence(token, {
-            id: item.id,
-            learnerId: item.learnerId,
-            competencyId: item.competencyId,
-            type: "activity_result",
-            payload: item.payload,
-            courseId: item.payload.courseId,
-            lessonId: item.payload.lessonId,
-            activityId: item.payload.activityId,
-            observedAt: new Date(item.createdAt).toISOString(),
-          });
-          if (!response.ok) throw new Error(`Offline evidence sync failed: ${response.status}`);
-        }
-        await localDb.evidenceQueue.delete(item.id);
-        syncedEvidence++;
-      } catch {
-        failedCount++;
-        await localDb.evidenceQueue.update(item.id, {
-          status: "failed",
-          syncAttempts: (item.syncAttempts || 0) + 1,
-        });
-      }
-    }
+      const remainingCount = await this.getPendingSyncCount();
+      return { syncedMutations, syncedEvidence, syncedDeltas, failedCount, remainingCount };
+    };
 
-    // 3. Process learner model deltas end-to-end via governed Core API before marking synced
-    const pendingDeltas = await localDb.learnerModelDeltas.where("synced").equals(0).toArray();
-    for (const delta of pendingDeltas) {
-      try {
-        const safeDeltaId = `lmd_${delta.id}`.replace(/[^A-Za-z0-9_:-]/g, "_").slice(0, 128);
-        const courseId = typeof delta.deltaValue.courseId === "string" ? delta.deltaValue.courseId : undefined;
-        const lessonId = typeof delta.deltaValue.lessonId === "string" ? delta.deltaValue.lessonId : undefined;
-        const competencyId = typeof delta.deltaValue.competencyId === "string" ? delta.deltaValue.competencyId : undefined;
-        const response = await postOfflineEvidence(token, {
-          id: safeDeltaId,
-          learnerId: delta.learnerId,
-          competencyId,
-          type: "preference_update",
-          courseId,
-          lessonId,
-          observedAt: new Date(delta.updatedAt).toISOString(),
-          payload: {
-            offlineLearnerModelDelta: true,
-            deltaKey: delta.deltaKey,
-            deltaValue: delta.deltaValue,
-          },
-        });
-        if (!response.ok) throw new Error(`Learner model delta sync failed: ${response.status}`);
-        await localDb.learnerModelDeltas.update(delta.id, { synced: 1 });
-        syncedDeltas++;
-      } catch (err) {
-        failedCount++;
-        console.error("Sync failed for delta item:", delta.id, err);
-      }
-    }
-
-    const remainingCount = await this.getPendingSyncCount();
-    return { syncedMutations, syncedEvidence, syncedDeltas, failedCount, remainingCount };
+    activeSyncPromise = run().finally(() => {
+      activeSyncPromise = null;
+    });
+    return activeSyncPromise;
   },
 
   /**

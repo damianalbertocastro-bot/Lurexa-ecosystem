@@ -39,12 +39,22 @@ export async function generateMetadata({
   const definition = sections[section as SectionKey];
   const unlocalized = `/${section}`;
 
+  const canonicalUrl = `${DOCS_ORIGIN}${localizePathname(locale, unlocalized)}`;
+
   return {
     title: definition.title,
     description: definition.description,
     alternates: {
-      canonical: `${DOCS_ORIGIN}${localizePathname(locale, unlocalized)}`,
+      canonical: canonicalUrl,
       languages: buildLocaleAlternates(DOCS_ORIGIN, unlocalized),
+    },
+    openGraph: {
+      type: "website",
+      siteName: "Lurexa Docs",
+      locale,
+      title: definition.title,
+      description: definition.description,
+      url: canonicalUrl,
     },
   };
 }

@@ -9,13 +9,16 @@ service cloud.firestore {
     function courseOrgId(courseId) { return get(coursePath(courseId)).data.orgId; }
     function isOrganizationOwner(orgId) { return isAuthenticated() && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid && get(memberPath(orgId, request.auth.uid)).data.role == "owner"; }
     function isOrganizationMember(orgId) { return isAuthenticated() && exists(memberPath(orgId, request.auth.uid)); }
+    function isOrganizationAdmin(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin"]; }
     function isOrganizationManager(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin", "teacher"]; }
-    function isInvitationOwner(invitation) { return isAuthenticated() && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
+    function isInvitationOwner(invitation) { return isAuthenticated() && request.auth.token.email_verified == true && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
     function isInvitationRecipient(invitation) { return isInvitationOwner(invitation) && invitation.usedAt == null && invitation.expiresAtMillis > request.time.toMillis(); }
     function ownsTeachRecord(data) { return isAuthenticated() && data.userId == request.auth.uid; }
     function privilegedUserFields() {
       return [
         "role",
+        "isTeacher",
+        "isEducator",
         "subscriptionTier",
         "subscribedProduct",
         "subscriptionProduct",
@@ -87,14 +90,16 @@ service cloud.firestore {
     match /invitations/{invitationId} {
       allow get: if isInvitationOwner(resource.data) || isOrganizationManager(resource.data.orgId);
       allow list: if isOrganizationManager(resource.data.orgId);
-      allow create: if isOrganizationManager(request.resource.data.orgId);
+      allow create: if (isOrganizationAdmin(request.resource.data.orgId) && request.resource.data.role in ["admin", "teacher", "student"])
+        || (isOrganizationManager(request.resource.data.orgId) && request.resource.data.role == "student");
       allow update: if isInvitationRecipient(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["usedAt"]) && request.resource.data.usedAt != null;
-      allow delete: if isOrganizationManager(resource.data.orgId);
+      allow delete: if isOrganizationAdmin(resource.data.orgId) || (isOrganizationManager(resource.data.orgId) && resource.data.role == "student");
     }
     match /courses/{courseId} {
       allow read: if isOrganizationMember(resource.data.orgId);
       allow create: if request.resource.data.orgId is string && isOrganizationManager(request.resource.data.orgId);
-      allow update, delete: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+      allow update: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+      allow delete: if isOrganizationManager(resource.data.orgId);
     }
     match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
@@ -107,15 +112,26 @@ service cloud.firestore {
 
     match /educatorProfiles/{userId} {
       allow read: if isUser(userId);
-      allow create: if isUser(userId) && request.resource.data.userId == userId && !request.resource.data.keys().hasAny(["verifiedCefrLevel", "verifiedCompetencies"]);
-      allow update: if isUser(userId) && request.resource.data.userId == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["verifiedCefrLevel", "verifiedCompetencies"]);
+      allow create: if isUser(userId)
+        && request.resource.data.userId == userId
+        && !request.resource.data.keys().hasAny(["status", "approvedBy", "approvedAt", "rejectionReason", "verifiedCefrLevel", "verifiedCompetencies"]);
+      allow update: if isUser(userId)
+        && request.resource.data.userId == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "approvedBy", "approvedAt", "rejectionReason", "verifiedCefrLevel", "verifiedCompetencies"]);
       allow delete: if false;
     }
     match /teachCourses/{courseId} { allow read: if isAuthenticated() && resource.data.published == true; allow write: if false; }
     match /teachEnrollments/{enrollmentId} {
       allow read: if ownsTeachRecord(resource.data);
-      allow create: if ownsTeachRecord(request.resource.data);
-      allow update: if ownsTeachRecord(resource.data) && ownsTeachRecord(request.resource.data) && request.resource.data.userId == resource.data.userId && request.resource.data.courseId == resource.data.courseId;
+      allow create: if ownsTeachRecord(request.resource.data)
+        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["active", "in_progress"])
+        && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"]);
+      allow update: if ownsTeachRecord(resource.data)
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.courseId == resource.data.courseId
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "completedAt", "credentialAwarded", "verifiedBy"])
+            || request.resource.data.status in ["active", "in_progress"]);
       allow delete: if false;
     }
     match /teachCommunityPosts/{postId} {
@@ -132,6 +148,7 @@ service cloud.firestore {
         && isSafeOptionalHttpsUrl(request.resource.data);
       allow update: if ownsTeachRecord(resource.data)
         && ownsTeachRecord(request.resource.data)
+        && resource.data.status in ["draft", "submitted"]
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "description", "type", "competencyIds", "courseId", "moduleId", "resourceUrl", "status", "updatedAt"])
         && request.resource.data.status in ["draft", "submitted"]

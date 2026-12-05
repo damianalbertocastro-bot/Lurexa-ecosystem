@@ -64,7 +64,7 @@ export default function RootLayout({
       <body>
         <I18nProvider initialLocale={DEFAULT_LOCALE}>
           <SkipToContent targetId="main-content" />
-          <WebVitalsReporter surface="web" />
+          <WebVitalsReporter surface="web" endpoint="/api/telemetry/web-vitals" />
           {children}
           <EcosystemSupportWidget />
         </I18nProvider>

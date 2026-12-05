@@ -134,6 +134,17 @@ describe("Security headers, Product Bridge, Distributed Rate Limiting & Zod Vali
       assert.equal(decision.allowed, true);
       assert.equal(decision.backend, "cloudflare_binding");
       assert.deepEqual(seenKeys, ["cf-auto:ip:203.0.113.10"]);
+
+      // Regression guard: stricter route policy (e.g. 2 req / 15m) must NOT be loosened by shared 60/60s binding
+      resetRateLimitStore();
+      const strictConfig = { namespace: "cf-strict-guest", limit: 2, windowMs: 15 * 60_000 };
+      const r1 = await checkDistributedRateLimit(strictConfig, "ip:203.0.113.11");
+      const r2 = await checkDistributedRateLimit(strictConfig, "ip:203.0.113.11");
+      const r3 = await checkDistributedRateLimit(strictConfig, "ip:203.0.113.11");
+      assert.equal(r1.allowed, true);
+      assert.equal(r2.allowed, true);
+      assert.equal(r3.allowed, false);
+      assert.equal(r3.backend, "memory");
     } finally {
       delete (globalThis as Record<symbol, unknown>)[cfSymbol];
     }

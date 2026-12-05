@@ -1,3 +1,5 @@
+import type { SupportedLocale } from "@lurexa/i18n";
+import { localizePathname } from "@lurexa/i18n/server";
 import { resolveCanonicalMarkdownHref } from "../../lib/docs-content";
 
 function escapeHtml(value: string) {
@@ -19,16 +21,25 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, "") || "section";
 }
 
-function safeHref(currentRelativePath: string, rawHref: string) {
+function safeHref(currentRelativePath: string, rawHref: string, locale?: SupportedLocale, isImage: boolean = false) {
   const resolved = resolveCanonicalMarkdownHref(currentRelativePath, rawHref.trim());
   const isSafeRelative = resolved.startsWith("/") && !resolved.startsWith("//");
-  if (resolved.startsWith("#") || isSafeRelative || /^https?:\/\//i.test(resolved) || /^mailto:/i.test(resolved)) {
+  if (isSafeRelative) {
+    if (locale && !isImage) {
+      const hashIndex = resolved.indexOf("#");
+      const pathPart = hashIndex >= 0 ? resolved.slice(0, hashIndex) : resolved;
+      const hashPart = hashIndex >= 0 ? resolved.slice(hashIndex) : "";
+      return escapeHtml(`${localizePathname(locale, pathPart)}${hashPart}`);
+    }
+    return escapeHtml(resolved);
+  }
+  if (resolved.startsWith("#") || /^https?:\/\//i.test(resolved) || /^mailto:/i.test(resolved)) {
     return escapeHtml(resolved);
   }
   return "#";
 }
 
-function inlineMarkdown(value: string, currentRelativePath: string) {
+function inlineMarkdown(value: string, currentRelativePath: string, locale?: SupportedLocale) {
   let text = escapeHtml(value);
   const code: string[] = [];
   text = text.replace(/`([^`]+)`/g, (_, content: string) => {
@@ -37,12 +48,12 @@ function inlineMarkdown(value: string, currentRelativePath: string) {
     return token;
   });
   text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt: string, href: string) => {
-    const src = safeHref(currentRelativePath, href);
+    const src = safeHref(currentRelativePath, href, locale, true);
     if (src === "#") return `<span class="md-image-alt">[Image: ${alt}]</span>`;
     return `<img src="${src}" alt="${alt}" loading="lazy" />`;
   });
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label: string, href: string) => {
-    const target = safeHref(currentRelativePath, href);
+    const target = safeHref(currentRelativePath, href, locale, false);
     const external = /^https?:\/\//i.test(target);
     return `<a href="${target}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>${label}</a>`;
   });
@@ -66,7 +77,7 @@ function cells(line: string) {
   return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 }
 
-function renderMarkdown(content: string, currentRelativePath: string) {
+function renderMarkdown(content: string, currentRelativePath: string, locale?: SupportedLocale) {
   const lines = content.replaceAll("\r\n", "\n").split("\n");
   const html: string[] = [];
   const headingCounts = new Map<string, number>();
@@ -97,7 +108,7 @@ function renderMarkdown(content: string, currentRelativePath: string) {
       const count = headingCounts.get(base) ?? 0;
       headingCounts.set(base, count + 1);
       const id = count === 0 ? base : `${base}-${count + 1}`;
-      html.push(`<h${level} id="${id}"><a class="heading-anchor" href="#${id}" aria-label="Link to ${escapeHtml(title)}">#</a>${inlineMarkdown(title, currentRelativePath)}</h${level}>`);
+      html.push(`<h${level} id="${id}"><a class="heading-anchor" href="#${id}" aria-label="Link to ${escapeHtml(title)}">#</a>${inlineMarkdown(title, currentRelativePath, locale)}</h${level}>`);
       index += 1;
       continue;
     }
@@ -114,7 +125,7 @@ function renderMarkdown(content: string, currentRelativePath: string) {
         quote.push(lines[index]!.replace(/^\s*>\s?/, ""));
         index += 1;
       }
-      html.push(`<blockquote>${quote.map((item) => `<p>${inlineMarkdown(item, currentRelativePath)}</p>`).join("")}</blockquote>`);
+      html.push(`<blockquote>${quote.map((item) => `<p>${inlineMarkdown(item, currentRelativePath, locale)}</p>`).join("")}</blockquote>`);
       continue;
     }
 
@@ -126,7 +137,7 @@ function renderMarkdown(content: string, currentRelativePath: string) {
         rows.push(cells(lines[index]!));
         index += 1;
       }
-      html.push(`<div class="md-table-wrap"><table><thead><tr>${header.map((cell) => `<th>${inlineMarkdown(cell, currentRelativePath)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inlineMarkdown(cell, currentRelativePath)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      html.push(`<div class="md-table-wrap"><table><thead><tr>${header.map((cell) => `<th>${inlineMarkdown(cell, currentRelativePath, locale)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inlineMarkdown(cell, currentRelativePath, locale)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
       continue;
     }
 
@@ -139,7 +150,7 @@ function renderMarkdown(content: string, currentRelativePath: string) {
         items.push(match[1]!);
         index += 1;
       }
-      html.push(`<ul>${items.map((item) => `<li>${inlineMarkdown(item, currentRelativePath)}</li>`).join("")}</ul>`);
+      html.push(`<ul>${items.map((item) => `<li>${inlineMarkdown(item, currentRelativePath, locale)}</li>`).join("")}</ul>`);
       continue;
     }
 
@@ -152,7 +163,7 @@ function renderMarkdown(content: string, currentRelativePath: string) {
         items.push(match[1]!);
         index += 1;
       }
-      html.push(`<ol>${items.map((item) => `<li>${inlineMarkdown(item, currentRelativePath)}</li>`).join("")}</ol>`);
+      html.push(`<ol>${items.map((item) => `<li>${inlineMarkdown(item, currentRelativePath, locale)}</li>`).join("")}</ol>`);
       continue;
     }
 
@@ -165,13 +176,21 @@ function renderMarkdown(content: string, currentRelativePath: string) {
       paragraph.push(next.trim());
       index += 1;
     }
-    html.push(`<p>${inlineMarkdown(paragraph.join(" "), currentRelativePath)}</p>`);
+    html.push(`<p>${inlineMarkdown(paragraph.join(" "), currentRelativePath, locale)}</p>`);
   }
 
   return html.join("\n");
 }
 
-export function MarkdownDocument({ content, relativePath }: { content: string; relativePath: string }) {
-  const html = renderMarkdown(content, relativePath);
+export function MarkdownDocument({
+  content,
+  relativePath,
+  locale,
+}: {
+  content: string;
+  relativePath: string;
+  locale?: SupportedLocale;
+}) {
+  const html = renderMarkdown(content, relativePath, locale);
   return <article className="markdown-document" dangerouslySetInnerHTML={{ __html: html }} />;
 }

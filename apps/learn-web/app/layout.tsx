@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-hidden w-full max-w-full">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
-          <WebVitalsReporter surface="learn-web" />
+          <WebVitalsReporter surface="learn-web" endpoint="/api/telemetry/web-vitals" />
           <LearnPwaSyncProvider>
             <ToastProvider>
               {children}

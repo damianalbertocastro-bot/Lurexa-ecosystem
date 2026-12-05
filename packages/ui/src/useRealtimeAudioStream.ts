@@ -163,9 +163,13 @@ export function useRealtimeAudioStream({
       let workletAttached = false;
       if (typeof AudioWorkletNode !== "undefined" && audioContext.audioWorklet) {
         try {
-          const workletUrl = createPcmCaptureWorkletUrl();
-          workletUrlRef.current = workletUrl;
-          await audioContext.audioWorklet.addModule(workletUrl);
+          try {
+            await audioContext.audioWorklet.addModule("/worklets/pcm-capture.js");
+          } catch {
+            const workletUrl = createPcmCaptureWorkletUrl();
+            workletUrlRef.current = workletUrl;
+            await audioContext.audioWorklet.addModule(workletUrl);
+          }
           const workletNode = new AudioWorkletNode(audioContext, "lurexa-pcm-capture", {
             processorOptions: {
               chunkFrames: Math.max(1024, Math.round(audioContext.sampleRate * 0.128)),
