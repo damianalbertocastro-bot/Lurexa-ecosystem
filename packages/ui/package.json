@@ -39,11 +39,11 @@
   "devDependencies": {
     "@lurexa/eslint-config": "workspace:*",
     "@lurexa/typescript-config": "workspace:*",
-    "@types/node": "^24.13.3",
-    "@types/react": "18.2.79",
-    "@types/react-dom": "18.2.25",
-    "eslint": "^9.39.1",
-    "typescript": "5.9.2"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20",

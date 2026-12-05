@@ -104,8 +104,7 @@ function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (
 }
 
 export interface ToastProviderProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- React 18/19 monorepo cross-version compatibility
-  children?: any;
+  children?: React.ReactNode;
 }
 
 export function ToastProvider({ children }: ToastProviderProps) {
@@ -130,7 +129,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
     <ToastContext.Provider value={{ toast }}>
       {children}
       {mounted
-        ? ((createPortal(
+        ? createPortal(
             <div
               role="region"
               aria-label="Notifications"
@@ -141,7 +140,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
               ))}
             </div>,
             document.body,
-          ) as unknown) as React.ReactNode)
+          )
         : null}
     </ToastContext.Provider>
   );
