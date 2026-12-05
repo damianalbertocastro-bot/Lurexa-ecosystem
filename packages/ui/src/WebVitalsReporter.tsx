@@ -61,18 +61,18 @@ export function WebVitalsReporter({ surface, endpoint }: WebVitalsReporterProps)
   useEffect(() => {
     if (typeof window === "undefined" || typeof PerformanceObserver === "undefined") return;
     const beaconUrl = endpoint ?? process.env.NEXT_PUBLIC_WEB_VITALS_ENDPOINT?.trim() ?? undefined;
-    const path = window.location.pathname;
     const observers: PerformanceObserver[] = [];
 
     const report = (name: WebVitalMetric["name"], value: number) => {
       if (!Number.isFinite(value) || value < 0) return;
+      const currentPath = window.location.pathname || "/";
       emitVital(
         {
           name,
           value: Math.round(value * 1000) / 1000,
           rating: rateMetric(name, value),
           surface,
-          path,
+          path: currentPath,
           timestamp: new Date().toISOString(),
         },
         beaconUrl,
@@ -86,10 +86,14 @@ export function WebVitalsReporter({ surface, endpoint }: WebVitalsReporterProps)
       report("TTFB", navEntry.responseStart);
     }
 
-    const observe = (type: string, callback: (entries: PerformanceEntryList) => void) => {
+    const observe = (
+      type: string,
+      callback: (entries: PerformanceEntryList) => void,
+      extraInit?: Record<string, unknown>,
+    ) => {
       try {
         const observer = new PerformanceObserver((list) => callback(list.getEntries()));
-        observer.observe({ type, buffered: true } as PerformanceObserverInit);
+        observer.observe({ type, buffered: true, ...extraInit } as PerformanceObserverInit);
         observers.push(observer);
       } catch {
         // Unsupported entry type in current browser
@@ -112,32 +116,52 @@ export function WebVitalsReporter({ surface, endpoint }: WebVitalsReporterProps)
       if (last) latestLcp = last.startTime;
     });
 
-    // CLS
-    let clsScore = 0;
+    // CLS (W3C max session window: 1s gap, 5s max duration)
+    let maxClsSessionValue = 0;
+    let currentSessionValue = 0;
+    let firstEntryStart = 0;
+    let lastEntryStart = 0;
     observe("layout-shift", (entries) => {
       for (const entry of entries as Array<PerformanceEntry & { value?: number; hadRecentInput?: boolean }>) {
-        if (!entry.hadRecentInput && typeof entry.value === "number") {
-          clsScore += entry.value;
+        if (entry.hadRecentInput || typeof entry.value !== "number") continue;
+        if (
+          currentSessionValue > 0 &&
+          entry.startTime - lastEntryStart < 1000 &&
+          entry.startTime - firstEntryStart < 5000
+        ) {
+          currentSessionValue += entry.value;
+          lastEntryStart = entry.startTime;
+        } else {
+          currentSessionValue = entry.value;
+          firstEntryStart = entry.startTime;
+          lastEntryStart = entry.startTime;
+        }
+        if (currentSessionValue > maxClsSessionValue) {
+          maxClsSessionValue = currentSessionValue;
         }
       }
     });
 
-    // INP approximation via Event Timing
+    // INP via Event Timing with 16ms threshold (captures fast + slow interactions)
     let worstInp = 0;
-    observe("event", (entries) => {
-      for (const entry of entries as Array<PerformanceEntry & { duration?: number; interactionId?: number }>) {
-        if (entry.interactionId && typeof entry.duration === "number" && entry.duration > worstInp) {
-          worstInp = entry.duration;
+    observe(
+      "event",
+      (entries) => {
+        for (const entry of entries as Array<PerformanceEntry & { duration?: number; interactionId?: number }>) {
+          if (entry.interactionId && typeof entry.duration === "number" && entry.duration > worstInp) {
+            worstInp = entry.duration;
+          }
         }
-      }
-    });
+      },
+      { durationThreshold: 16 },
+    );
 
     let flushed = false;
     const flushOnHide = () => {
       if (flushed) return;
       flushed = true;
       if (latestLcp > 0) report("LCP", latestLcp);
-      report("CLS", clsScore);
+      report("CLS", maxClsSessionValue);
       if (worstInp > 0) report("INP", worstInp);
     };
 

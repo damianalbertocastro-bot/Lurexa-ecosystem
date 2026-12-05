@@ -587,7 +587,7 @@ function PlacementContent() {
 
             {/* Probe Content Card */}
             <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
-              <h2 className="text-lg font-bold text-slate-950">{currentItem.title}</h2>
+              <h2 className="text-lg font-bold text-[var(--lx-ink)]">{currentItem.title}</h2>
 
               {/* Context Text for Reading */}
               {currentItem.contextText ? (

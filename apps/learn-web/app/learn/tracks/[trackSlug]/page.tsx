@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getTrackBySlug, type SpecializedModule } from "@lurexa/backend";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
-import { Button } from "@lurexa/ui/button";
 
 export default function TrackDetailPage() {
   const params = useParams();
@@ -23,8 +23,11 @@ export default function TrackDetailPage() {
           <p className="text-sm text-[var(--lx-muted)]">
             The requested specialized industry track does not exist or has been relocated.
           </p>
-          <Link href="/learn/tracks">
-            <Button variant="primary">← Back to Specialized Tracks</Button>
+          <Link
+            href="/learn/tracks"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+          >
+            ← Back to Specialized Tracks
           </Link>
         </div>
       </main>
@@ -34,7 +37,7 @@ export default function TrackDetailPage() {
   const activeModule: SpecializedModule | undefined = track.modules[activeModuleIndex];
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-8">
         {/* Header Breadcrumbs & Banner */}
         <div className="space-y-4">
@@ -78,13 +81,13 @@ export default function TrackDetailPage() {
 
             <div className="space-y-2.5">
               {track.modules.map((mod, idx) => (
-                <div
+                <button
                   key={mod.id}
+                  type="button"
                   onClick={() => setActiveModuleIndex(idx)}
-                  role="button"
-                  tabIndex={0}
+                  aria-current={activeModuleIndex === idx ? "step" : undefined}
                   aria-label={`Module ${mod.order}: ${mod.title}`}
-                  className={`group flex cursor-pointer items-center gap-3.5 rounded-2xl border p-4 transition-all duration-200 ${
+                  className={`group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] ${
                     activeModuleIndex === idx
                       ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
                       : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40 hover:bg-[var(--lx-canvas)]"
@@ -107,10 +110,10 @@ export default function TrackDetailPage() {
                       {mod.vocabulary.length} vocab · {mod.spokenPrompts.length} spoken prompts
                     </p>
                   </div>
-                  <span className="text-xs text-[var(--lx-muted)] group-hover:translate-x-0.5 transition-transform">
+                  <span aria-hidden="true" className="text-xs text-[var(--lx-muted)] group-hover:translate-x-0.5 transition-transform">
                     →
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </section>
@@ -265,15 +268,19 @@ export default function TrackDetailPage() {
 
                   {/* Action CTAs */}
                   <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <Link href="/dashboard">
-                      <Button variant="primary">
-                        Return to Dashboard
-                      </Button>
+                    <Link
+                      href="/dashboard"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+                    >
+                      Return to Dashboard
                     </Link>
-                    <a href="http://localhost:3002/studio" target="_blank" rel="noreferrer">
-                      <Button variant="secondary">
-                        Practice Voice in Coach Studio ↗
-                      </Button>
+                    <a
+                      href={getEcosystemUrl("coach", "/studio")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-2.5 text-sm font-bold text-[var(--lx-ink)] transition hover:bg-[var(--lx-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+                    >
+                      Practice Voice in Coach Studio ↗
                     </a>
                   </div>
                 </div>

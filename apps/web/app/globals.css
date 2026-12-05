@@ -36,17 +36,22 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+@theme inline {
+  --font-sans: var(--font-geist-sans, 'Inter', system-ui, -apple-system, sans-serif);
+  --font-mono: var(--font-geist-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
 @layer base {
   * {
     box-sizing: border-box;
     padding: 0;
     margin: 0;
   }
-}
 
-a {
-  color: inherit;
-  text-decoration: none;
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {

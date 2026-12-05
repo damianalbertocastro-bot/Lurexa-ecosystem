@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { InsightRelatedExperiences } from "./components/InsightRelatedExperiences";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
@@ -15,6 +16,8 @@ const inter = Inter({
   variable: "--font-geist-sans",
 });
 
+const INSIGHT_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_INSIGHT_URL ?? "https://insight.lurexa.org";
+
 export const viewport: Viewport = {
   themeColor: "#0a192f",
   width: "device-width",
@@ -23,6 +26,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(INSIGHT_ORIGIN),
   title: {
     default: "Lurexa Insight — Institutional Learning Analytics & Phonemic Intelligence",
     template: "%s | Lurexa Insight",
@@ -30,6 +34,7 @@ export const metadata: Metadata = {
   description:
     "Enterprise cohort diagnostics, phonemic error heatmaps, and instructional intervention routing.",
   manifest: "/manifest.json",
+  robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -57,6 +62,7 @@ export default async function InsightLayout({
       <body className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="insight-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
             <InsightRelatedExperiences />

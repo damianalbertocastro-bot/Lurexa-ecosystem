@@ -72,8 +72,10 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-* { box-sizing: border-box; }
-a { color: inherit; text-decoration: none; }
+@layer base {
+  * { box-sizing: border-box; }
+  a { color: inherit; text-decoration: none; }
+}
 ::selection { background: #fef3c7; color: #78350f; }
 :focus-visible { outline: 3px solid #d97706; outline-offset: 3px; }
 button, a { -webkit-tap-highlight-color: transparent; }

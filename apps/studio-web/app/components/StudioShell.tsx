@@ -105,10 +105,11 @@ export function StudioShell({
               <EcosystemDropdown currentApp="studio" compact className="border-0 bg-transparent shadow-none" />
             </div>
 
-            <Link href="/author">
-              <Button className="rounded-xl bg-[var(--lx-primary)] px-3.5 py-1.5 text-xs font-black text-white shadow-xs hover:opacity-95 transition">
-                + {t("nav.newAsset")}
-              </Button>
+            <Link
+              href="/author"
+              className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-3.5 py-1.5 text-xs font-black text-white shadow-xs transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              + {t("nav.newAsset")}
             </Link>
 
             {user ? (
