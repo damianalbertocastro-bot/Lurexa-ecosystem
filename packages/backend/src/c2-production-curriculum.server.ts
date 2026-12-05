@@ -1,6 +1,11 @@
 import type { ContentBlock, Course, Lesson, Module } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { C2_MODULES_1_TO_8, type C2ModuleData } from "./curriculum/c2/modules";
+import {
+  resolveAccentPresetForCefr,
+  resolveCefrSpeakingRate,
+  shuffleOptionsDeterministically,
+} from "./curriculum/curriculum-utils";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const C2_PRODUCTION_COURSE_ID = "english-c2-mastery";
@@ -13,6 +18,8 @@ export interface C2ProductionCurriculumBundle {
 
 function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
   const lessonId = `c2-m${moduleData.order}-lesson-1`;
+  const accent = resolveAccentPresetForCefr("C2", moduleData.order + 1);
+  const speakingRate = resolveCefrSpeakingRate("C2");
 
   const grammarSection = moduleData.grammarSection;
   const grammarText = grammarSection
@@ -28,7 +35,10 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
       grammarSection.examples.map((ex) => `• "${ex}"`).join("\n")
     : `### 📖 Grammar Focus: ${moduleData.title}\n\n` +
       `**Rhetorical Device & Structure:** \`${moduleData.grammarStructures[0] ?? ""}\`\n\n` +
-      `**Usage Note:** Command classical rhetorical schemes, periodic sentences, and litotic subtext with sovereign native-level virtuosity.`;
+      `**Usage Note:** Command classical rhetorical schemes, periodic sentences, and litotic subtext with adaptive mastery.`;
+
+  const comprehensionAnswer = moduleData.grammarStructures[1] ?? "Were one to read between the lines, the circumspection reveals a decisive strategic pivot.";
+  const noticingAnswer = moduleData.grammarStructures[0] ?? "Seldom has a statement conveyed such profound ambivalence through syntactic omission.";
 
   const blocks: ContentBlock[] = [
     {
@@ -55,7 +65,11 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
           estimatedMinutes: 5,
           required: true,
           modelText: `${moduleData.grammarStructures[0]} ${moduleData.grammarStructures[1] ?? ""}`,
-          locale: "en-US",
+          locale: accent.locale,
+          cefr: "C2",
+          accentLabel: accent.accentLabel,
+          speakingRate,
+          preListeningPrompt: `Before listening, anticipate how understatement or ellipsis shifts diplomatic tone in "${moduleData.title}".`,
           playbackGoal: "meaning",
           transcriptVisibility: "hidden",
         },
@@ -82,12 +96,15 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
           title: "Subtextual Insinuation Deconstruction",
           instructions: "Select the analysis that accurately decodes the unspoken subtext and strategic intent of the speaker.",
           prompt: "What is the unwritten subtext conveyed by the speaker's deliberate syntactic ellipsis?",
-          options: [
-            moduleData.grammarStructures[1] ?? "Were one to read between the lines, the circumspection reveals a decisive strategic pivot.",
-            "The speaker explicitly affirmed every term without hesitation.",
-            "The speaker exhibited complete indifference toward the geopolitical outcome.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[1] ?? "Were one to read between the lines, the circumspection reveals a decisive strategic pivot."],
+          options: shuffleOptionsDeterministically(
+            [
+              comprehensionAnswer,
+              "The speaker explicitly affirmed every term without hesitation.",
+              "The speaker exhibited complete indifference toward the geopolitical outcome.",
+            ],
+            `${lessonId}-comprehension`,
+          ),
+          correctAnswers: [comprehensionAnswer],
           explanation: "At C2 level, communication operates predominantly through subtle pragmatic inference, syntactic omission, and tone modulation.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
@@ -105,15 +122,18 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
           type: "single_choice",
           stage: "LANGUAGE_NOTICING",
           title: "Classical Rhetorical Virtuosity",
-          instructions: `Target Phonetics: ${moduleData.phoneticTargets[0] ?? "Sovereign cadence, pitch attenuation, and sublime metered pauses"}`,
+          instructions: `Target Phonetics: ${moduleData.phoneticTargets[0] ?? "Adaptive cadence, pitch attenuation, and deliberate rhetorical pauses"}`,
           prompt: "Identify the classical rhetorical device deployed in the statement:",
-          options: [
-            moduleData.grammarStructures[0] ?? "Seldom has a statement conveyed such profound ambivalence through syntactic omission.",
-            "Informal colloquial contraction without inversion.",
-            "Elementary declarative statement without modifiers.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[0] ?? "Seldom has a statement conveyed such profound ambivalence through syntactic omission."],
-          explanation: "Masterful negative adverbial inversion combined with nominalization represents the pinnacle of native-equivalent C2 English prose.",
+          options: shuffleOptionsDeterministically(
+            [
+              noticingAnswer,
+              "Informal colloquial contraction without inversion.",
+              "Elementary declarative statement without modifiers.",
+            ],
+            `${lessonId}-noticing`,
+          ),
+          correctAnswers: [noticingAnswer],
+          explanation: "Masterful negative adverbial inversion combined with nominalization reflects high-precision C2 English prose.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
           required: true,
@@ -130,12 +150,13 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
           type: "short_response",
           stage: "CREATE_APPLY",
           title: moduleData.createApplyTask.title,
-          instructions: "Record your sovereign oral defense exhibiting native-level prosody, deadpan wit/oratorical sublimity, and unassailable structural mastery.",
+          instructions: "Draft or rehearse your C2 response exhibiting register-sensitive precision, rhetorical control, and nuanced subtext.",
           prompt: moduleData.createApplyTask.prompt,
-          explanation: "Saved to Core evidence. Forms part of your verified C2 Sovereign English Magnum Opus Portfolio.",
+          explanation: "Saved to Core evidence. Forms part of your verified C2 Portfolio.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 6,
-          required: true,
+          required: false,
+          isExtension: true,
         },
       },
     },
@@ -149,15 +170,18 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
           type: "single_choice",
           stage: "QUIZ",
           title: `C2 Sovereign Mastery Check: ${moduleData.title}`,
-          instructions: "Select the response demonstrating effortless native-like linguistic sovereignty.",
-          prompt: `Which communicative performance best demonstrates C2 sovereign mastery in ${moduleData.title}?`,
-          options: [
-            moduleData.mission,
-            "Relying on textbook translations without perceiving cultural subtext.",
-            "Using literal interpretations during ironic or diplomatic exchanges.",
-          ],
+          instructions: "Select the response demonstrating effortless adaptive register control.",
+          prompt: `Which communicative performance best demonstrates C2 mastery in ${moduleData.title}?`,
+          options: shuffleOptionsDeterministically(
+            [
+              moduleData.mission,
+              "Relying on textbook translations without perceiving cultural subtext.",
+              "Using literal interpretations during ironic or diplomatic exchanges.",
+            ],
+            `${lessonId}-quiz`,
+          ),
           correctAnswers: [moduleData.mission],
-          explanation: "Lurexa C2 represents absolute linguistic sovereignty, spontaneous intellectual brilliance, and near-native communicative mastery.",
+          explanation: "Lurexa C2 develops adaptive register mastery, subtextual interpretation, and spontaneous precision.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
           required: true,
@@ -181,7 +205,13 @@ function buildLessonFromModule(moduleData: C2ModuleData): Lesson {
     summary: moduleData.mission,
     contentBlocks: blocks,
     order: 1,
-    estimatedMinutes: 30,
+    estimatedMinutes: 15,
+    cefrLevel: "C2",
+    competencyIds: moduleData.competencyIds,
+    canDoStatement: `I can ${moduleData.mission.charAt(0).toLowerCase()}${moduleData.mission.slice(1)}`,
+    pacingMode: "hybrid_micro",
+    coreEstimatedMinutes: 9,
+    extensionBlockIds: [`${lessonId}-create-apply`],
   };
 }
 

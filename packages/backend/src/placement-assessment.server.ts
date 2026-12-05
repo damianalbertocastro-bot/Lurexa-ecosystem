@@ -1357,7 +1357,7 @@ export function evaluatePlacementResponses(input: {
   } else if (overallScorePercent >= 50 && totalScoredItems > 0) {
     estimatedLevel = "A2";
     recommendedCourseId = "english-a2-everyday-conversations";
-    recommendedLessonId = "a2-make-a-plan";
+    recommendedLessonId = "a2-m1-lesson-1";
     recommendedStartingPoint = "English A2 Everyday Conversations — Module 1";
     rationale =
       "Demonstrated control of basic greetings and simple past forms. Ready for everyday conversational scenarios.";

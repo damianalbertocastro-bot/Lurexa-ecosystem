@@ -1,8 +1,14 @@
+import type { LessonCefrLevel } from "@lurexa/types";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getServerFirestore } from "./firebase-admin.server";
 import { SpeechGateway } from "./speech-gateway.server";
 import { resolveLearningCapability } from "./learning-capability.server";
 import { buildA1ProductionCurriculum } from "./a1-production-curriculum.server";
+import { buildA2ProductionCurriculum } from "./a2-production-curriculum.server";
+import { buildB1ProductionCurriculum } from "./b1-production-curriculum.server";
+import { buildB2ProductionCurriculum } from "./b2-production-curriculum.server";
+import { buildC1ProductionCurriculum } from "./c1-production-curriculum.server";
+import { buildC2ProductionCurriculum } from "./c2-production-curriculum.server";
 import { TelemetryService } from "./telemetry.service";
 
 const DEFAULT_LANGUAGE_CODE = "en-US";
@@ -12,6 +18,8 @@ export const MAX_SYNTHESIS_TEXT_LENGTH = 500;
 export const ALLOWED_AUDIO_LOCALES: ReadonlySet<string> = new Set([
   "en-US",
   "en-GB",
+  "en-AU",
+  "en-IN",
   "es-DO",
   "es-US",
   "es-ES",
@@ -24,6 +32,10 @@ export const ALLOWED_AUDIO_VOICES: ReadonlySet<string> = new Set([
   "en-US-Neural2-J",
   "en-GB-Neural2-A",
   "en-GB-Neural2-B",
+  "en-AU-Neural2-A",
+  "en-AU-Neural2-B",
+  "en-IN-Neural2-A",
+  "en-IN-Neural2-B",
   "es-US-Neural2-A",
   "es-US-Neural2-B",
 ]);
@@ -51,6 +63,17 @@ export interface AudioManifestItem {
   estimatedDurationSeconds: number;
   voice: string;
   locale: string;
+  cefrLevel?: LessonCefrLevel;
+}
+
+function inferCefrFromCourseId(courseId: string): LessonCefrLevel {
+  const lower = courseId.toLowerCase();
+  if (lower.includes("c2")) return "C2";
+  if (lower.includes("c1")) return "C1";
+  if (lower.includes("b2")) return "B2";
+  if (lower.includes("b1")) return "B1";
+  if (lower.includes("a2")) return "A2";
+  return "A1";
 }
 
 /**
@@ -116,7 +139,8 @@ function validateSynthesisOptions(input: {
   text: string;
   locale?: string;
   voice?: string;
-}): { text: string; locale: string; voice: string } {
+  speakingRate?: number;
+}): { text: string; locale: string; voice?: string; speakingRate?: number } {
   const clean = input.text.trim();
   if (!clean || clean.length > MAX_SYNTHESIS_TEXT_LENGTH) {
     throw new Error(`Audio synthesis text must be between 1 and ${MAX_SYNTHESIS_TEXT_LENGTH} characters.`);
@@ -127,16 +151,31 @@ function validateSynthesisOptions(input: {
     throw new Error("Unsupported audio locale.");
   }
 
-  const voice = input.voice?.trim() || DEFAULT_VOICE;
-  if (!ALLOWED_AUDIO_VOICES.has(voice)) {
-    throw new Error("Unsupported audio voice.");
+  const requestedVoice = input.voice?.trim();
+  if (requestedVoice) {
+    if (!ALLOWED_AUDIO_VOICES.has(requestedVoice)) {
+      throw new Error("Unsupported audio voice.");
+    }
+    const localePrefix = locale === "es-DO" ? "es-US" : locale;
+    if (input.locale?.trim() && !requestedVoice.startsWith(`${localePrefix}-`)) {
+      throw new Error("Requested audio voice does not match the selected locale.");
+    }
   }
 
-  if (input.voice?.trim() && input.locale?.trim() && !voice.startsWith(`${locale}-`)) {
-    throw new Error("Requested audio voice does not match the selected locale.");
+  let speakingRate: number | undefined;
+  if (input.speakingRate !== undefined) {
+    if (typeof input.speakingRate !== "number" || !Number.isFinite(input.speakingRate) || input.speakingRate < 0.65 || input.speakingRate > 1.25) {
+      throw new Error("speakingRate must be a number between 0.65 and 1.25.");
+    }
+    speakingRate = Math.round(input.speakingRate * 100) / 100;
   }
 
-  return { text: clean, locale, voice };
+  return {
+    text: clean,
+    locale,
+    ...(requestedVoice ? { voice: requestedVoice } : {}),
+    ...(speakingRate !== undefined ? { speakingRate } : {}),
+  };
 }
 
 export const LearnCurriculumAudioService = {
@@ -145,6 +184,7 @@ export const LearnCurriculumAudioService = {
     courseId: string;
     lessonId: string;
     activityId: string;
+    speakingRate?: number;
   }): Promise<{ bytes: ArrayBuffer; contentType: string }> {
     const capability = await resolveLearningCapability(input);
     const audioInput =
@@ -162,6 +202,23 @@ export const LearnCurriculumAudioService = {
       );
     }
 
+    const locale =
+      (capability.kind === "model_listening" || capability.kind === "recorded_speaking")
+      && ALLOWED_AUDIO_LOCALES.has(capability.locale)
+        ? capability.locale
+        : DEFAULT_LANGUAGE_CODE;
+    const cefrLevel: LessonCefrLevel =
+      (capability.kind === "model_listening" || capability.kind === "recorded_speaking") && capability.cefr
+        ? capability.cefr
+        : inferCefrFromCourseId(input.courseId);
+    const speakingRate =
+      typeof input.speakingRate === "number" && Number.isFinite(input.speakingRate)
+        ? Math.max(0.65, Math.min(1.25, input.speakingRate))
+        : capability.kind === "model_listening"
+          ? capability.speakingRate
+          : undefined;
+    const speakers = capability.kind === "model_listening" ? capability.speakers : undefined;
+
     const operation = TelemetryService.beginOperation({
       service: "learn-curriculum-audio",
       product: "learn",
@@ -172,17 +229,14 @@ export const LearnCurriculumAudioService = {
         courseId: input.courseId,
         lessonId: input.lessonId,
         activityId: input.activityId,
+        cefrLevel,
+        locale,
       },
     });
 
     const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) {
-      throw new CurriculumAudioProviderError(
-        "AUDIO_PROVIDER_UNCONFIGURED",
-        "Curriculum audio organization is unavailable.",
-      );
-    }
+    const rawOrgId = courseSnapshot.data()?.orgId;
+    const organizationId = typeof rawOrgId === "string" && rawOrgId.trim() ? rawOrgId : "lurexa-self-paced";
 
     try {
       const result = await SpeechGateway.synthesize({
@@ -192,11 +246,15 @@ export const LearnCurriculumAudioService = {
         actorId: input.actor.uid,
         learnerId: input.actor.uid,
         organizationId,
+        locale,
+        cefrLevel,
+        ...(speakingRate !== undefined ? { speakingRate } : {}),
+        ...(speakers && speakers.length > 0 ? { speakers } : {}),
       });
 
       operation.complete({
         result: "success",
-        metadata: { provider: result.provider },
+        metadata: { provider: result.provider, cefrLevel, locale },
       });
       return { bytes: result.bytes, contentType: result.contentType };
     } catch (error) {
@@ -236,14 +294,16 @@ export const LearnCurriculumAudioService = {
   },
 
   /**
-   * Authenticated grammar and vocabulary text synthesis routed strictly through
-   * the Core-authorized SpeechGateway with bounded length and voice/locale allowlists.
+   * Authenticated grammar, vocabulary, minimal-pair, and AI roleplay text
+   * synthesis routed strictly through Core-authorized SpeechGateway.
    */
   async synthesizeText(input: {
     actor: AuthenticatedActor;
     text: string;
     locale?: string;
     voice?: string;
+    cefrLevel?: LessonCefrLevel;
+    speakingRate?: number;
     organizationId?: string;
   }): Promise<{ bytes: ArrayBuffer; contentType: string }> {
     if (!input.actor?.uid) {
@@ -254,6 +314,7 @@ export const LearnCurriculumAudioService = {
       text: input.text,
       locale: input.locale,
       voice: input.voice,
+      speakingRate: input.speakingRate,
     });
 
     const database = getServerFirestore();
@@ -285,8 +346,9 @@ export const LearnCurriculumAudioService = {
       provider: "google-cloud-text-to-speech",
       metadata: {
         locale: validated.locale,
-        voice: validated.voice,
+        voice: validated.voice ?? "locale-default",
         textLength: validated.text.length,
+        cefrLevel: input.cefrLevel ?? "A1",
       },
     });
 
@@ -299,12 +361,14 @@ export const LearnCurriculumAudioService = {
         learnerId: input.actor.uid,
         organizationId,
         locale: validated.locale,
-        voice: validated.voice,
+        ...(validated.voice ? { voice: validated.voice } : {}),
+        ...(input.cefrLevel ? { cefrLevel: input.cefrLevel } : {}),
+        ...(validated.speakingRate !== undefined ? { speakingRate: validated.speakingRate } : {}),
       });
 
       operation.complete({
         result: "success",
-        metadata: { provider: result.provider, locale: validated.locale, voice: validated.voice },
+        metadata: { provider: result.provider, locale: validated.locale, voice: validated.voice ?? "locale-default" },
       });
       return { bytes: result.bytes, contentType: result.contentType };
     } catch (error) {
@@ -343,15 +407,26 @@ export const LearnCurriculumAudioService = {
     }
   },
 
-  generateA1AudioManifest(): AudioManifestItem[] {
-    const bundle = buildA1ProductionCurriculum();
+  generateCefrAudioManifest(level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" = "A1"): AudioManifestItem[] {
+    const bundle =
+      level === "A1"
+        ? buildA1ProductionCurriculum()
+        : level === "A2"
+          ? buildA2ProductionCurriculum()
+          : level === "B1"
+            ? buildB1ProductionCurriculum()
+            : level === "B2"
+              ? buildB2ProductionCurriculum()
+              : level === "C1"
+                ? buildC1ProductionCurriculum()
+                : buildC2ProductionCurriculum();
     const manifest: AudioManifestItem[] = [];
 
     for (const lesson of bundle.lessons) {
       for (const block of lesson.contentBlocks) {
         const blockData = block.data as Record<string, unknown> | undefined;
         const capability = blockData?.capability as
-          | { kind?: string; id?: string; modelText?: string; locale?: string }
+          | { kind?: string; id?: string; modelText?: string; locale?: string; cefr?: LessonCefrLevel }
           | undefined;
         if (block.type === "interactive" && capability?.kind === "model_listening") {
           const text = capability.modelText || "";
@@ -364,11 +439,16 @@ export const LearnCurriculumAudioService = {
             estimatedDurationSeconds: Math.max(3, Math.ceil(text.length / 14)),
             voice: DEFAULT_VOICE,
             locale: capability.locale || DEFAULT_LANGUAGE_CODE,
+            cefrLevel: capability.cefr ?? level,
           });
         }
       }
     }
 
     return manifest;
+  },
+
+  generateA1AudioManifest(): AudioManifestItem[] {
+    return this.generateCefrAudioManifest("A1");
   },
 };

@@ -1,5 +1,6 @@
 import type { ContentBlock, Course, Lesson, Module } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
+import { resolveCefrSpeakingRate, shuffleOptionsDeterministically } from "./curriculum/curriculum-utils";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const A1_PRODUCTION_COURSE_ID = "english-a1-foundations";
@@ -32,6 +33,15 @@ type A1ModuleSpec = {
   description: string;
   lessons: A1LessonSpec[];
 };
+
+const A1_MINIMAL_PAIRS = [
+  { targetWord: "ship", contrastWord: "sheep", ipaTarget: "/ʃɪp/", ipaContrast: "/ʃiːp/", sentence: "We see a big ship at the port.", tip: "Keep /ɪ/ in 'ship' short and relaxed; lengthen /iː/ in 'sheep'." },
+  { targetWord: "very", contrastWord: "berry", ipaTarget: "/ˈvɛri/", ipaContrast: "/ˈbɛri/", sentence: "Thank you very much for your help.", tip: "Touch top teeth gently to your lower lip for /v/ in 'very'." },
+  { targetWord: "speak", contrastWord: "espeak", ipaTarget: "/spiːk/", ipaContrast: "/ɛsˈpiːk/", sentence: "I speak Spanish and a little English.", tip: "Start directly with /s/ on 'speak'—no extra 'e' before s-clusters." },
+  { targetWord: "three", contrastWord: "tree", ipaTarget: "/θriː/", ipaContrast: "/triː/", sentence: "My class starts at three o'clock.", tip: "Let air flow softly between your tongue tip and upper teeth for /θ/." },
+  { targetWord: "works", contrastWord: "work", ipaTarget: "/wɜːrks/", ipaContrast: "/wɜːrk/", sentence: "My sister works at a hospital.", tip: "Keep the final /s/ clearly audible on third-person singular verbs." },
+  { targetWord: "right", contrastWord: "light", ipaTarget: "/raɪt/", ipaContrast: "/laɪt/", sentence: "Turn right at the next corner.", tip: "Pull the tongue slightly back for English /r/ instead of touching the ridge for /l/." },
+];
 
 function activityBlock(spec: A1LessonSpec, order: number): ContentBlock {
   return {
@@ -67,12 +77,17 @@ function listeningBlock(spec: A1LessonSpec): ContentBlock {
         kind: "model_listening",
         stage: "CONTEXTUAL_INPUT",
         title: "Listen for meaning",
-        instructions: "Listen for the communication goal first. Then listen again and notice the useful chunks.",
+        instructions: "Listen for the communication goal first. Then listen again and tap any line in the interactive transcript to shadow.",
         competencyIds: spec.competencyIds,
         estimatedMinutes: 3,
         required: true,
         modelText: spec.modelText,
         locale: "en-US",
+        cefr: "A1",
+        accentLabel: "US English (en-US)",
+        speakingRate: resolveCefrSpeakingRate("A1"),
+        preListeningPrompt: `Before listening, think of 2 simple English words related to "${spec.title}".`,
+        gistQuestion: `What is the main information shared in "${spec.title}"?`,
         playbackGoal: "meaning",
         transcriptVisibility: "hidden",
       },
@@ -183,6 +198,7 @@ function listeningCheckBlock(spec: A1LessonSpec): ContentBlock {
   const distractor = spec.modelText
     .replace(/\b(I'm|I am)\b/i, "She is")
     .replace(/\b(twenty-two|two|three|four|five|six|seven|eight|nine|ten)\b/i, "twenty-three");
+  const rawOptions = [correctAnswer, distractor === correctAnswer ? `Not: ${correctAnswer}` : distractor];
   return {
     id: `${spec.id}-listening-check`,
     type: "interactive",
@@ -195,7 +211,7 @@ function listeningCheckBlock(spec: A1LessonSpec): ContentBlock {
         title: "Check what you heard",
         instructions: "Listen first. Then choose the sentence that matches the audio.",
         prompt: "Which sentence did you hear?",
-        options: [correctAnswer, distractor === correctAnswer ? `Not: ${correctAnswer}` : distractor],
+        options: shuffleOptionsDeterministically(rawOptions, `${spec.id}-listening-check`),
         correctAnswers: [correctAnswer],
         explanation: "Use the audio to check the key words and details.",
         competencyIds: listeningCompetencyIds.length ? listeningCompetencyIds : ["EN.A1.LISTEN.PREDICTABLE_EXCHANGES"],
@@ -220,7 +236,7 @@ function functionalCapstoneReadingBlock(spec: A1LessonSpec): ContentBlock | null
         title: "Read a practical notice",
         instructions: "Read the notice and choose the correct detail.",
         prompt: "NOTICE: Your appointment is Friday at 4:30. The office is next to the pharmacy. What time is the appointment?",
-        options: ["Friday at 4:30", "Friday at 3:30"],
+        options: shuffleOptionsDeterministically(["Friday at 4:30", "Friday at 3:30"], `${spec.id}-reading`),
         correctAnswers: ["Friday at 4:30"],
         explanation: "Find the day and time in the notice before you answer.",
         competencyIds: ["EN.A1.READ.FUNCTIONAL_INFORMATION", "EN.A1.ONLINE.SHARE_BASIC_INFORMATION"],
@@ -244,12 +260,14 @@ function productionCapabilityBlock(spec: A1LessonSpec): ContentBlock {
           kind: "ai_roleplay",
           stage: "CONVERSATION",
           title: "Use it in a short conversation",
-          instructions: "Complete the goal without memorizing a full script. Ask for repetition if you need it.",
+          instructions: "Complete the goal without memorizing a full script. Listen to your partner's voice reply and ask for repetition if you need it.",
           competencyIds: spec.competencyIds,
           estimatedMinutes: 5,
           required: true,
           cefr: "A1",
           language: "English",
+          autoPlayPartnerAudio: true,
+          voiceLocale: "en-US",
           scenario: {
             role: spec.role ?? "a friendly conversation partner",
             situation: spec.situation ?? spec.mission,
@@ -257,6 +275,12 @@ function productionCapabilityBlock(spec: A1LessonSpec): ContentBlock {
             openingLine: spec.modelText.split(/(?<=[.!?])\s+/)[0] ?? "Hello!",
             minimumTurns: 2,
             maximumTurns: 6,
+            scaffoldingChips: [
+              spec.modelText.split(/(?<=[.!?])\s+/)[0] ?? "Hello! Nice to meet you.",
+              "Could you repeat that slowly, please?",
+              "Thank you! Have a great day.",
+            ],
+            goalCriteria: [spec.productionPrompt],
           },
           correctionPolicy: "post_turn_salient",
         },
@@ -275,12 +299,15 @@ function productionCapabilityBlock(spec: A1LessonSpec): ContentBlock {
         kind: "recorded_speaking",
         stage: "CREATE_APPLY",
         title: "Say it independently",
-        instructions: "Record one clear A1 response. Focus on intelligibility and meaning, not accent imitation.",
+        instructions: "Listen to the model first if helpful, then record one clear A1 response. Focus on intelligibility and meaning, not accent imitation.",
         competencyIds: spec.competencyIds,
         estimatedMinutes: 4,
         required: true,
         prompt: spec.productionPrompt,
+        targetText: spec.modelText,
         locale: "en-US",
+        cefr: "A1",
+        shadowingMode: true,
         minimumSeconds: 3,
         maximumSeconds: 45,
         evidencePurpose: "performance",
@@ -289,14 +316,58 @@ function productionCapabilityBlock(spec: A1LessonSpec): ContentBlock {
   };
 }
 
+function minimalPairExtensionBlock(spec: A1LessonSpec, order: number): ContentBlock {
+  const pair = A1_MINIMAL_PAIRS[(spec.order - 1) % A1_MINIMAL_PAIRS.length]!;
+  return {
+    id: `${spec.id}-phonetics-minimal-pair`,
+    type: "interactive",
+    order,
+    data: {
+      activity: {
+        schemaVersion: "1",
+        type: "minimal_pair_discrimination",
+        stage: "PHONETICS_FOCUS",
+        title: `Ear Training Extension: "${pair.targetWord}" vs. "${pair.contrastWord}"`,
+        instructions: "Optional 1-minute phonetics boost: listen carefully and pick the exact word you hear.",
+        prompt: `Which word do you hear in: "${pair.sentence}"?`,
+        audioPromptText: pair.sentence,
+        audioLocale: "en-US",
+        minimalPairContrast: {
+          targetWord: pair.targetWord,
+          contrastWord: pair.contrastWord,
+          ipaTarget: pair.ipaTarget,
+          ipaContrast: pair.ipaContrast,
+          l1ProfileId: "es-DO",
+          articulatoryTip: pair.tip,
+        },
+        options: shuffleOptionsDeterministically([pair.targetWord, pair.contrastWord], `${spec.id}-mp`),
+        correctAnswers: [pair.targetWord],
+        explanation: pair.tip,
+        competencyIds: [...spec.competencyIds.slice(0, 1), "EN.A1.PHON.HIGH_VALUE_CONTRASTS"],
+        estimatedMinutes: 2,
+        required: false,
+        isExtension: true,
+      },
+    },
+  };
+}
+
 function buildLesson(spec: A1LessonSpec): Lesson {
+  const readingBlock = functionalCapstoneReadingBlock(spec);
+  const minimalPairBlock = minimalPairExtensionBlock(spec, readingBlock ? 8 : 7);
   return {
     id: spec.id,
     moduleId: spec.moduleId,
     title: spec.title,
     summary: spec.mission,
     order: spec.order,
-    estimatedMinutes: 18,
+    estimatedMinutes: 12,
+    cefrLevel: "A1",
+    competencyIds: spec.competencyIds,
+    canDoStatement: `I can ${spec.mission.charAt(0).toLowerCase()}${spec.mission.slice(1)}`,
+    pacingMode: "hybrid_micro",
+    coreEstimatedMinutes: 7,
+    extensionBlockIds: [minimalPairBlock.id],
     contentBlocks: [
       {
         id: `${spec.id}-mission`,
@@ -309,7 +380,8 @@ function buildLesson(spec: A1LessonSpec): Lesson {
       listeningCheckBlock(spec),
       productionCapabilityBlock(spec),
       activityBlock(spec, 6),
-      ...(functionalCapstoneReadingBlock(spec) ? [functionalCapstoneReadingBlock(spec)!] : []),
+      ...(readingBlock ? [readingBlock] : []),
+      minimalPairBlock,
     ],
   };
 }

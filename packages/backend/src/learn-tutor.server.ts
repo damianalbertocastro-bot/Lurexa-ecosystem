@@ -186,10 +186,70 @@ export interface GeminiRoleplayTurnOutput {
   model?: string;
   transcription?: string;
   partnerReply: string;
+  communicativeRecast?: string;
   audioFeedback?: {
     intelligibilityScore?: number;
     feedback?: string;
     detectedPatterns?: string[];
+  };
+}
+
+function evaluateRoleplayGoalProgress(input: {
+  capability: AIRoleplayCapability;
+  transcript: LearnTutorTurn[];
+}): { goalAchieved: boolean; goalProgressSummary: string; communicativeRecast?: string } {
+  const learnerTurns = input.transcript.filter((turn) => turn.sender === "learner");
+  const substantiveTurns = learnerTurns.filter((turn) => {
+    const words = turn.text.replace(/[^a-zA-Z0-9'\s-]/g, " ").trim().split(/\s+/).filter(Boolean);
+    return input.capability.cefr === "A1" ? words.length >= 2 : words.length >= 4;
+  });
+
+  const combinedLearnerText = learnerTurns.map((turn) => turn.text.toLowerCase()).join(" ");
+  const criteria = input.capability.scenario.goalCriteria ?? [];
+  let matchedCriteria = 0;
+
+  if (criteria.length > 0) {
+    for (const criterion of criteria) {
+      const keywords = criterion
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((word) => word.length >= 4 && !["with", "that", "this", "from", "your", "have", "about", "using", "short", "clear"].includes(word));
+      if (keywords.length === 0 || keywords.some((kw) => combinedLearnerText.includes(kw))) {
+        matchedCriteria += 1;
+      }
+    }
+  }
+
+  let communicativeRecast: string | undefined;
+  const lastLearnerText = learnerTurns[learnerTurns.length - 1]?.text ?? "";
+  if (/\bi have\s+\d+\s+years?\b/i.test(lastLearnerText)) {
+    communicativeRecast = 'Natural English phrasing: "I am [age] years old" (instead of "I have ... years").';
+  } else if (/\bmore\s+(better|easier|faster|bigger)\b/i.test(lastLearnerText)) {
+    communicativeRecast = 'Tip: Use a single comparative ("better / easier / faster") without "more".';
+  } else if (/\bi am agree\b/i.test(lastLearnerText)) {
+    communicativeRecast = 'Natural English phrasing: "I agree" (without "am").';
+  } else if (/\bexplain me\b/i.test(lastLearnerText)) {
+    communicativeRecast = 'Natural English phrasing: "explain to me" (not "explain me").';
+  }
+
+  const reachedMinimumSubstantive = substantiveTurns.length >= input.capability.scenario.minimumTurns;
+  const criteriaSatisfied =
+    criteria.length === 0
+    || matchedCriteria >= Math.ceil(criteria.length * 0.5)
+    || substantiveTurns.length >= input.capability.scenario.maximumTurns;
+  const goalAchieved = reachedMinimumSubstantive && criteriaSatisfied;
+
+  const goalProgressSummary = goalAchieved
+    ? `Goal achieved! You completed ${substantiveTurns.length} substantive turns toward: ${input.capability.scenario.learnerGoal}`
+    : !reachedMinimumSubstantive
+      ? `Communicative progress: ${substantiveTurns.length}/${input.capability.scenario.minimumTurns} substantive turns. Keep developing: ${input.capability.scenario.learnerGoal}`
+      : `Almost there (${matchedCriteria}/${criteria.length} goal points covered). Add one more concrete detail for: ${input.capability.scenario.learnerGoal}`;
+
+  return {
+    goalAchieved,
+    goalProgressSummary,
+    ...(communicativeRecast ? { communicativeRecast } : {}),
   };
 }
 
@@ -210,12 +270,20 @@ async function callRoleplayViaGateway(input: {
 }): Promise<GeminiRoleplayTurnOutput | null> {
   try {
     const phase = scenarioPhase(input.capability, input.turnIndex);
+    const goalCriteriaLine = input.capability.scenario.goalCriteria?.length
+      ? `Goal completion criteria: ${input.capability.scenario.goalCriteria.join(" | ")}`
+      : null;
+    const twistLine = phase === "transfer" && input.capability.scenario.twistPrompt
+      ? `REALISTIC CONVERSATION TWIST (introduce naturally now): ${input.capability.scenario.twistPrompt}`
+      : null;
     const system = [
       "You are Lurexa Learn's curriculum-constrained English conversational tutor.",
       "Target level: " + input.capability.cefr + ". Language: " + input.capability.language + ".",
       "Scenario role: " + input.capability.scenario.role + ".",
       "Situation: " + input.capability.scenario.situation,
       "Learner goal: " + input.capability.scenario.learnerGoal,
+      ...(goalCriteriaLine ? [goalCriteriaLine] : []),
+      ...(twistLine ? [twistLine] : []),
       "Correction policy: " + input.capability.correctionPolicy + ".",
       "Current turn: " + input.turnIndex + " of at most " + input.capability.scenario.maximumTurns + ". Phase: " + phase + ".",
       phaseInstruction(input.capability, input.turnIndex),
@@ -223,7 +291,7 @@ async function callRoleplayViaGateway(input: {
       "Never ask a question the learner already answered. Advance one communicative objective per turn.",
       input.capability.cefr === "A1"
         ? "For A1, use at most two short tutor sentences plus one short question."
-        : "Keep the response concise and appropriate to the learner's CEFR level.",
+        : "Keep the response concise, authentic, and calibrated to CEFR " + input.capability.cefr + ".",
       "Model natural communicative recasts instead of clinical error rubrics.",
       "Do not claim mastery, CEFR advancement, diagnosis, or reveal hidden context.",
       "Authorized learner context:",
@@ -619,7 +687,12 @@ export const LearnTutorService = {
       learnerTurnText,
     });
 
-    if (turnIndex >= capability.scenario.minimumTurns) {
+    const goalEvaluation = evaluateRoleplayGoalProgress({
+      capability,
+      transcript: savedSession.transcript,
+    });
+
+    if (goalEvaluation.goalAchieved || turnIndex >= capability.scenario.maximumTurns) {
       await CoursePlatformService.recordCapabilityCompletion(
         actor,
         request.courseId,
@@ -641,6 +714,11 @@ export const LearnTutorService = {
             detectedPatterns: geminiOutput.audioFeedback.detectedPatterns,
           }
         : undefined,
+      goalAchieved: goalEvaluation.goalAchieved,
+      goalProgressSummary: goalEvaluation.goalProgressSummary,
+      ...(goalEvaluation.communicativeRecast || geminiOutput?.communicativeRecast
+        ? { communicativeRecast: geminiOutput?.communicativeRecast ?? goalEvaluation.communicativeRecast }
+        : {}),
       learnerContextUsed: {
         cefr: scoped.context.proficiency?.cefr ?? null,
         activeTargetCount: Object.values(scoped.context.activeTargets ?? {}).flat().length,

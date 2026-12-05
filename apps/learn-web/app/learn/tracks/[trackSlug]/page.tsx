@@ -1,12 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { getTrackBySlug, type SpecializedModule } from "@lurexa/backend";
+import {
+  getTrackBySlug,
+  L1_CONTRASTIVE_PROFILES,
+  type SpecializedModule,
+} from "@lurexa/backend";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
+import { authenticatedFetch } from "../../../../lib/authenticated-fetch";
 
 export default function TrackDetailPage() {
   const params = useParams();
@@ -14,6 +19,16 @@ export default function TrackDetailPage() {
   const track = getTrackBySlug(trackSlug);
 
   const [activeModuleIndex, setActiveModuleIndex] = useState(0);
+  const [selectedL1Code, setSelectedL1Code] = useState<string>("es-DO");
+  const [playingScenarioId, setPlayingScenarioId] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => () => {
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    if (audioElRef.current) audioElRef.current.pause();
+  }, []);
 
   if (!track) {
     return (
@@ -32,11 +47,46 @@ export default function TrackDetailPage() {
   }
 
   const activeModule: SpecializedModule | undefined = track.modules[activeModuleIndex];
+  const activeL1Profile =
+    L1_CONTRASTIVE_PROFILES.find((p) => p.l1Code === selectedL1Code) ?? L1_CONTRASTIVE_PROFILES[0];
+
+  async function playModelSample(scenarioId: string, text: string) {
+    if (!track || playingScenarioId) return;
+    setPlayingScenarioId(scenarioId);
+    setAudioError(null);
+    try {
+      const response = await authenticatedFetch("/api/learning/audio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: text.slice(0, 480),
+          locale: "en-US",
+          cefrLevel: track.minimumCefrLevel,
+        }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "Sign in to play authenticated SpeechGateway model audio.");
+      }
+      const blob = await response.blob();
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      if (audioElRef.current) audioElRef.current.pause();
+      const audio = new Audio(url);
+      audioElRef.current = audio;
+      audio.onended = () => setPlayingScenarioId(null);
+      audio.onerror = () => setPlayingScenarioId(null);
+      await audio.play();
+    } catch (caught) {
+      setAudioError(caught instanceof Error ? caught.message : "Unable to play model audio.");
+      setPlayingScenarioId(null);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-8">
-        {/* Header Breadcrumbs & Banner */}
         <div className="space-y-4">
           <nav className="flex items-center gap-2 text-xs font-bold text-[var(--lx-muted)]">
             <Link href="/dashboard" className="hover:text-[var(--lx-ink)]">Dashboard</Link>
@@ -52,6 +102,7 @@ export default function TrackDetailPage() {
                 <Badge variant="info">{track.targetIndustry}</Badge>
                 <Badge variant="success">Min Level: {track.minimumCefrLevel}</Badge>
                 <Badge variant="default">{track.estimatedHours} Hours</Badge>
+                <Badge variant="info">Playable LessonRuntime + SpeechGateway</Badge>
               </div>
               <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
                 {track.title}
@@ -62,17 +113,36 @@ export default function TrackDetailPage() {
               <p className="text-sm leading-relaxed text-indigo-100">
                 {track.description}
               </p>
+
+              {/* Regional Spanish L1 Profile Switcher */}
+              <div className="pt-2 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                  Regional L1 Phonetics Profile:
+                </span>
+                {L1_CONTRASTIVE_PROFILES.map((profile) => (
+                  <button
+                    key={profile.l1Code}
+                    type="button"
+                    onClick={() => setSelectedL1Code(profile.l1Code)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                      selectedL1Code === profile.l1Code
+                        ? "bg-white text-[var(--color-brand-navy)] shadow-sm"
+                        : "bg-white/10 text-indigo-100 hover:bg-white/20"
+                    }`}
+                  >
+                    {profile.l1Name} ({profile.l1Code})
+                  </button>
+                ))}
+              </div>
             </div>
           </section>
         </div>
 
-        {/* 2-Column Layout: Module Roadmap on Left, Active Module Deep-Dive on Right */}
         <div className="grid gap-8 lg:grid-cols-[1fr_1.8fr]">
-          {/* Module Navigation List */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black uppercase tracking-wider text-[var(--lx-muted)]">
-                Modules ({track.modules.length})
+                Playable Modules ({track.modules.length})
               </h2>
             </div>
 
@@ -83,6 +153,9 @@ export default function TrackDetailPage() {
                   onClick={() => setActiveModuleIndex(idx)}
                   role="button"
                   tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") setActiveModuleIndex(idx);
+                  }}
                   aria-label={`Module ${mod.order}: ${mod.title}`}
                   className={`group flex cursor-pointer items-center gap-3.5 rounded-2xl border p-4 transition-all duration-200 ${
                     activeModuleIndex === idx
@@ -104,7 +177,7 @@ export default function TrackDetailPage() {
                       {mod.title}
                     </p>
                     <p className="truncate text-[11px] text-[var(--lx-muted)]">
-                      {mod.vocabulary.length} vocab · {mod.spokenPrompts.length} spoken prompts
+                      {mod.vocabulary.length} vocab · {mod.rolePlayScenarios.length} voice roleplay
                     </p>
                   </div>
                   <span className="text-xs text-[var(--lx-muted)] group-hover:translate-x-0.5 transition-transform">
@@ -115,7 +188,6 @@ export default function TrackDetailPage() {
             </div>
           </section>
 
-          {/* Active Module Details */}
           {activeModule && (
             <section className="space-y-6">
               <Card
@@ -123,7 +195,20 @@ export default function TrackDetailPage() {
                 subtitle={activeModule.mission}
               >
                 <div className="space-y-6 pt-2">
-                  {/* Competency Badges */}
+                  <div className="rounded-2xl border border-[var(--lx-primary)]/30 bg-[var(--lx-primary)]/5 p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-primary)]">
+                        Ready to Practice &amp; Log Verified Evidence
+                      </p>
+                      <p className="text-xs text-[var(--lx-muted)]">
+                        Includes SpeechGateway multi-speaker audio, {activeL1Profile?.l1Name} minimal pairs, online ticket reply, and voice AI roleplay.
+                      </p>
+                    </div>
+                    <Link href={`/learn/${encodeURIComponent(track.id)}/${encodeURIComponent(`${activeModule.id}-lesson`)}`}>
+                      <Button variant="primary">▶ Launch Interactive Lesson</Button>
+                    </Link>
+                  </div>
+
                   <div className="flex flex-wrap gap-1.5">
                     {activeModule.competencyIds.map((cid) => (
                       <span
@@ -135,7 +220,6 @@ export default function TrackDetailPage() {
                     ))}
                   </div>
 
-                  {/* Domain Vocabulary Chips */}
                   <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 p-4 space-y-2.5">
                     <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-muted)]">
                       🎯 Targeted Domain Vocabulary
@@ -152,7 +236,6 @@ export default function TrackDetailPage() {
                     </div>
                   </div>
 
-                  {/* Grammar & Dialogue Structures */}
                   <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 p-4 space-y-2.5">
                     <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-muted)]">
                       💬 Key Discourse &amp; Grammar Structures
@@ -167,10 +250,9 @@ export default function TrackDetailPage() {
                     </ul>
                   </div>
 
-                  {/* Phonetic Targets & Remediation */}
                   <div className="rounded-2xl border border-amber-200/60 bg-amber-50/40 dark:bg-amber-950/20 dark:border-amber-800/40 p-4 space-y-2.5">
                     <p className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                      🎙️ Dominican Phonetic Intelligibility Focus
+                      🎙️ {activeL1Profile?.l1Name ?? "Spanish"} Phonetic Intelligibility Focus ({selectedL1Code})
                     </p>
                     <ul className="space-y-1.5 text-xs text-[var(--lx-ink)]">
                       {activeModule.phoneticTargets.map((target, i) => (
@@ -180,101 +262,83 @@ export default function TrackDetailPage() {
                         </li>
                       ))}
                     </ul>
+                    {activeL1Profile?.phonologicalTransfers[0] ? (
+                      <p className="text-[11px] font-medium text-[var(--lx-muted)] pt-1 border-t border-amber-200/50">
+                        Active {activeL1Profile.l1Code} spotlight: {activeL1Profile.phonologicalTransfers[0].englishImpact}
+                      </p>
+                    ) : null}
                   </div>
 
-                  {/* Interactive Spoken Prompts & Role-Plays */}
                   <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 p-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-muted)]">
                         🎭 Authentic Spoken Role-Play Scenarios
                       </p>
                       <span className="rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 px-2.5 py-0.5 text-[10px] font-bold">
-                        Interactive Simulation
+                        Live AI Roleplay Inside Lesson
                       </span>
                     </div>
 
+                    {audioError ? (
+                      <p className="text-xs font-semibold text-[var(--lx-destructive)]">{audioError}</p>
+                    ) : null}
+
                     <div className="space-y-4">
-                      {activeModule.rolePlayScenarios.map((rp) => (
-                        <div
-                          key={rp.id}
-                          className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 space-y-3 shadow-2xs"
-                        >
-                          <div className="flex items-center justify-between">
-                            <b className="text-sm font-bold text-[var(--lx-primary)]">{rp.title}</b>
-                            <span className="text-[11px] font-bold text-[var(--lx-muted)]">
-                              Roles: {rp.roles.join(" ↔ ")}
-                            </span>
-                          </div>
-                          <p className="text-xs text-[var(--lx-muted)] leading-relaxed">{rp.setting}</p>
-
-                          {/* Objectives & Evaluation Badges */}
-                          <div className="space-y-1.5 pt-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">Key Objectives:</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {rp.objectives.map((obj, idx) => (
-                                <span key={idx} className="rounded-lg bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2 py-0.5 text-[11px] text-[var(--lx-ink)]">
-                                  ✓ {obj}
-                                </span>
-                              ))}
+                      {activeModule.rolePlayScenarios.map((rp) => {
+                        const sampleText = activeModule.grammarStructures[0] || activeModule.spokenPrompts[0] || rp.setting;
+                        return (
+                          <div
+                            key={rp.id}
+                            className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 space-y-3 shadow-2xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <b className="text-sm font-bold text-[var(--lx-primary)]">{rp.title}</b>
+                              <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                                Roles: {rp.roles.join(" ↔ ")}
+                              </span>
                             </div>
-                          </div>
+                            <p className="text-xs text-[var(--lx-muted)] leading-relaxed">{rp.setting}</p>
 
-                          {/* Interactive Audio Dialogue Tester */}
-                          <div className="rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 p-3.5 space-y-2.5">
-                            <p className="text-xs font-bold text-[var(--lx-ink)]">
-                              🗣️ Practice Spoken Response for: <span className="text-indigo-600 dark:text-indigo-400">{rp.roles[0]}</span>
-                            </p>
+                            <div className="space-y-1.5 pt-1">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">Key Objectives:</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {rp.objectives.map((obj, idx) => (
+                                  <span key={idx} className="rounded-lg bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2 py-0.5 text-[11px] text-[var(--lx-ink)]">
+                                    ✓ {obj}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <Button
                                 type="button"
-                                onClick={() => {
-                                  if (!("speechSynthesis" in window)) return;
-                                  const text = activeModule.grammarStructures[0] || activeModule.spokenPrompts[0] || rp.setting;
-                                  const utterance = new SpeechSynthesisUtterance(text);
-                                  utterance.lang = "en-US";
-                                  utterance.rate = 0.9;
-                                  window.speechSynthesis.speak(utterance);
-                                }}
-                                className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 transition shadow-2xs"
+                                variant="secondary"
+                                size="sm"
+                                disabled={playingScenarioId !== null}
+                                onClick={() => void playModelSample(rp.id, sampleText)}
                               >
-                                🔊 Listen to Model Dialogue
-                              </button>
+                                {playingScenarioId === rp.id ? "🔊 Playing SpeechGateway Audio…" : "🔊 Preview Model Audio"}
+                              </Button>
+                              <Link href={`/learn/${encodeURIComponent(track.id)}/${encodeURIComponent(`${activeModule.id}-lesson`)}`}>
+                                <Button variant="primary" size="sm">
+                                  🎙️ Start Full Voice Roleplay
+                                </Button>
+                              </Link>
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Create & Apply Task */}
-                  <div className="rounded-2xl border border-[var(--lx-primary)]/30 bg-[var(--lx-primary)]/5 p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-primary)]">
-                        🚀 Create &amp; Apply Capstone Task
-                      </p>
-                      <Badge variant="success">Stage 7: Production</Badge>
-                    </div>
-                    <b className="block text-sm font-bold text-[var(--lx-ink)]">
-                      {activeModule.createApplyTask.title}
-                    </b>
-                    <p className="text-xs leading-5 text-[var(--lx-muted)]">
+                  <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 space-y-2">
+                    <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-primary)]">
+                      ✍️ Create &amp; Apply Deliverable: {activeModule.createApplyTask.title}
+                    </p>
+                    <p className="text-xs text-[var(--lx-muted)] leading-relaxed">
                       {activeModule.createApplyTask.prompt}
                     </p>
-                  </div>
-
-                  {/* Action CTAs */}
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <Link href="/dashboard">
-                      <Button variant="primary">
-                        Return to Dashboard
-                      </Button>
-                    </Link>
-                    <a href="http://localhost:3002/studio" target="_blank" rel="noreferrer">
-                      <Button variant="secondary">
-                        Practice Voice in Coach Studio ↗
-                      </Button>
-                    </a>
                   </div>
                 </div>
               </Card>

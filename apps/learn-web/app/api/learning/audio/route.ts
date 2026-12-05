@@ -45,8 +45,26 @@ export async function POST(request: Request): Promise<Response> {
       text?: unknown;
       locale?: unknown;
       voice?: unknown;
+      cefrLevel?: unknown;
+      speakingRate?: unknown;
       organizationId?: unknown;
     };
+
+    const allowedCefrLevels = new Set(["PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"]);
+    let validatedCefr: "PRE_A1" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | undefined;
+    if (payload.cefrLevel !== undefined) {
+      if (typeof payload.cefrLevel !== "string" || !allowedCefrLevels.has(payload.cefrLevel)) {
+        throw new Error("Unsupported cefrLevel.");
+      }
+      validatedCefr = payload.cefrLevel as "PRE_A1" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+    }
+    let validatedRate: number | undefined;
+    if (payload.speakingRate !== undefined) {
+      if (typeof payload.speakingRate !== "number" || !Number.isFinite(payload.speakingRate) || payload.speakingRate < 0.65 || payload.speakingRate > 1.25) {
+        throw new Error("speakingRate must be between 0.65 and 1.25.");
+      }
+      validatedRate = payload.speakingRate;
+    }
 
     if (payload.text !== undefined) {
       if (typeof payload.text !== "string") {
@@ -71,6 +89,8 @@ export async function POST(request: Request): Promise<Response> {
         text: trimmedText,
         locale: payload.locale,
         voice: payload.voice,
+        cefrLevel: validatedCefr,
+        speakingRate: validatedRate,
         organizationId: payload.organizationId,
       });
       return new Response(audio.bytes, {
@@ -93,6 +113,7 @@ export async function POST(request: Request): Promise<Response> {
       courseId: payload.courseId,
       lessonId: payload.lessonId,
       activityId: payload.activityId,
+      speakingRate: validatedRate,
     });
     return new Response(audio.bytes, {
       status: 200,

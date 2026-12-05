@@ -42,7 +42,12 @@ const offlineDbSource = fs.readFileSync(path.join(repoRoot, "packages/backend/sr
 
 assert(a1CurriculumSource.includes("english-a1-m2-numbers") && a1CurriculumSource.includes("english-a1-m8-integration"), "A1 Production curriculum defines Modules 2 through 8");
 assert(a1ValidationSource.includes("bundle.lessons.length !== 44"), "A1 Validation suite enforces 44 production lessons");
-assert(audioServiceSource.includes("generateA1AudioManifest") && speechGatewaySource.includes("speakingRate: 0.92"), "Audio service & SpeechGateway calibrated with A1 speaking rate (0.92) and manifest generator");
+assert(
+  audioServiceSource.includes("generateA1AudioManifest")
+    && speechGatewaySource.includes("resolveCefrSpeakingRate")
+    && speechGatewaySource.includes("speakingRate: resolvedSpeakingRate"),
+  "Audio service & SpeechGateway calibrated with CEFR speaking rates and manifest generator",
+);
 assert(offlineDbSource.includes("audioCache") && offlineSyncSource.includes("cacheAudioLocally"), "Offline IndexedDB audio caching integrated in sync layer");
 
 // 2. Execute Real Cohort Scenarios via tsx

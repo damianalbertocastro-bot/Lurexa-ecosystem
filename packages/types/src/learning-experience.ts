@@ -22,6 +22,13 @@ export interface LearningCapabilityBase {
   required: boolean;
 }
 
+export interface DialogueSpeakerTurn {
+  name: string;
+  text: string;
+  locale?: string;
+  voice?: string;
+}
+
 export interface ModelListeningCapability extends LearningCapabilityBase {
   kind: "model_listening";
   modelText: string;
@@ -30,6 +37,12 @@ export interface ModelListeningCapability extends LearningCapabilityBase {
   playbackGoal: "meaning" | "noticing" | "pronunciation_model";
   /** Visible for instruction by default. Hidden mode is reserved for assessment/listening evidence where showing the script would reveal the answer. */
   transcriptVisibility?: "visible" | "hidden";
+  cefr?: "PRE_A1" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+  accentLabel?: string;
+  speakingRate?: number;
+  preListeningPrompt?: string;
+  gistQuestion?: string;
+  speakers?: DialogueSpeakerTurn[];
 }
 
 export interface RecordedSpeakingCapability extends LearningCapabilityBase {
@@ -40,6 +53,10 @@ export interface RecordedSpeakingCapability extends LearningCapabilityBase {
   minimumSeconds: number;
   maximumSeconds: number;
   evidencePurpose: "rehearsal" | "performance";
+  cefr?: "PRE_A1" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+  shadowingMode?: boolean;
+  ipaHint?: string;
+  l1TransferFocus?: string;
 }
 
 export interface AIRoleplayScenario {
@@ -49,6 +66,9 @@ export interface AIRoleplayScenario {
   openingLine: string;
   minimumTurns: number;
   maximumTurns: number;
+  scaffoldingChips?: string[];
+  goalCriteria?: string[];
+  twistPrompt?: string;
 }
 
 export interface AIRoleplayCapability extends LearningCapabilityBase {
@@ -57,6 +77,8 @@ export interface AIRoleplayCapability extends LearningCapabilityBase {
   language: string;
   scenario: AIRoleplayScenario;
   correctionPolicy: "post_turn_salient" | "balanced" | "direct_precision";
+  autoPlayPartnerAudio?: boolean;
+  voiceLocale?: string;
 }
 
 export type LearningCapability =
@@ -118,6 +140,9 @@ export interface LearnTutorTurnResult {
     feedback?: string;
     detectedPatterns?: string[];
   };
+  goalAchieved?: boolean;
+  goalProgressSummary?: string;
+  communicativeRecast?: string;
   learnerContextUsed: {
     cefr: string | null;
     activeTargetCount: number;
