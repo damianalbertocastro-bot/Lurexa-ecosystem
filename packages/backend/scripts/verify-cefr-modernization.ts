@@ -107,16 +107,42 @@ async function run() {
   assert.ok(b1Stats.competencyFamilies.has("MED") && b1Stats.competencyFamilies.has("ONLINE") && b1Stats.competencyFamilies.has("PLURI"), "B1 must include MED, ONLINE, and PLURI competencies");
   console.log(`✓ B1 verified: 24 authored lessons, global accents (${Array.from(b1Stats.locales).join(", ")}), MED/ONLINE/PLURI active`);
 
-  // 4. B2–C2 Option Shuffling & CEFR Metadata
+  // 4. B2, C1 & C2 Full Production Curricula (24 authored lessons each + global accent diversity + MED/ONLINE/PLURI)
   for (const [label, bundle] of [
     ["B2", buildB2ProductionCurriculum()],
     ["C1", buildC1ProductionCurriculum()],
     ["C2", buildC2ProductionCurriculum()],
   ] as const) {
-    assert.equal(bundle.lessons.length, 8);
+    assert.equal(bundle.modules.length, 8, `${label} must have 8 modules`);
+    assert.equal(bundle.lessons.length, 24, `${label} must have 24 authored lessons (got ${bundle.lessons.length})`);
+    const stats = countCapabilitiesAndActivities(bundle.lessons);
+    assert.equal(stats.capabilityCounts.get("model_listening"), 8, `${label} must have 8 multi-speaker model_listening activities`);
+    assert.equal(stats.capabilityCounts.get("recorded_speaking"), 16, `${label} must have 16 recorded_speaking activities`);
+    assert.equal(stats.capabilityCounts.get("ai_roleplay"), 8, `${label} must have 8 bidirectional AI roleplays`);
+    for (const requiredType of [
+      "minimal_pair_discrimination",
+      "cloze_dialogue",
+      "error_spotting",
+      "mediation_relay",
+      "online_interaction",
+      "timed_fluency",
+    ]) {
+      assert.ok((stats.activityCounts.get(requiredType) ?? 0) >= 8, `${label} missing modern activity type: ${requiredType}`);
+    }
+    assert.ok(
+      stats.locales.has("en-US") && stats.locales.has("en-GB") && stats.locales.has("en-AU"),
+      `${label} must rotate global English accents (found: ${Array.from(stats.locales).join(", ")})`,
+    );
+    assert.ok(
+      stats.competencyFamilies.has("MED") && stats.competencyFamilies.has("ONLINE") && stats.competencyFamilies.has("PLURI"),
+      `${label} must include MED, ONLINE, and PLURI competencies`,
+    );
+
     let nonZeroIndexCount = 0;
     for (const lesson of bundle.lessons) {
       assert.equal(lesson.cefrLevel, label);
+      assert.equal(lesson.pacingMode, "hybrid_micro", `${label} lesson ${lesson.id} must use hybrid_micro pacing`);
+      assert.ok(Boolean(lesson.canDoStatement), `${label} lesson ${lesson.id} must include canDoStatement`);
       for (const block of lesson.contentBlocks) {
         const act = block.data.activity as { options?: string[]; correctAnswers?: string[] } | undefined;
         if (act?.options && act.correctAnswers?.[0]) {
@@ -127,15 +153,27 @@ async function run() {
       }
     }
     assert.ok(nonZeroIndexCount > 0, `${label} options must be deterministically shuffled (not stuck at index 0)`);
+    console.log(
+      `✓ ${label} verified: 24 authored lessons, 8 voice roleplays, 16 speaking, global accents (${Array.from(stats.locales).join(", ")}), MED/ONLINE/PLURI active`,
+    );
   }
-  console.log("✓ B2–C2 verified: CEFR metadata + deterministic option shuffling active");
 
-  // 5. Legacy A2 Alias & Multi-Level Fallback Resolution
+  // 5. Legacy A2 Alias & Multi-Level A1–C2 Fallback Resolution
   const legacyAlias = CoursePlatformService.getFallbackLesson("english-a2-everyday-conversations", "a2-make-a-plan");
   assert.ok(legacyAlias && legacyAlias.lesson.id === "a2-m1-lesson-1", "Legacy a2-make-a-plan must resolve cleanly to a2-m1-lesson-1");
-  const b1Fallback = CoursePlatformService.getFallbackLesson("english-b1-independent-speaker", "b1-m1-lesson-1");
-  assert.ok(b1Fallback && b1Fallback.lesson.id === "b1-m1-lesson-1", "B1 fallback lesson must resolve cleanly");
-  console.log("✓ Routing & Multi-Level Fallback verified: a2-make-a-plan alias -> a2-m1-lesson-1");
+  for (const [courseId, lessonId] of [
+    ["english-b1-independent-speaker", "b1-m1-lesson-1"],
+    ["english-b2-fluency-communication", "b2-m1-lesson-1"],
+    ["english-b2-fluency-communication", "b2-m8-lesson-3"],
+    ["english-c1-advanced-fluency", "c1-m1-lesson-1"],
+    ["english-c1-advanced-fluency", "c1-m8-lesson-3"],
+    ["english-c2-mastery", "c2-m1-lesson-1"],
+    ["english-c2-mastery", "c2-m8-lesson-3"],
+  ] as const) {
+    const resolved = CoursePlatformService.getFallbackLesson(courseId, lessonId);
+    assert.ok(resolved && resolved.lesson.id === lessonId, `${courseId}/${lessonId} fallback lesson must resolve cleanly`);
+  }
+  console.log("✓ Routing & Multi-Level A1–C2 Fallback verified: a2-make-a-plan alias + B1–C2 lessons resolve cleanly");
 
   // 6. Playable Specialized Career Tracks & Multi-L1 Profiles
   const trackBundles = buildAllSpecializedTrackBundles("es-DO");
@@ -149,11 +187,12 @@ async function run() {
   assert.equal(L1_CONTRASTIVE_PROFILES.length, 4, "All 4 regional Spanish L1 profiles (es-DO, es-PR, es-MX, es-CO) must be active");
   console.log(`✓ Specialized Career Tracks (${trackBundles.length} tracks) & 4 Spanish L1 profiles verified`);
 
-  // 7. Coach Packs (A1: 8, A2: 8, B1: 8)
-  assert.equal(CoachCatalogService.getPacksByLevel("A1").length, 8, "Coach must have 8 A1 packs");
-  assert.equal(CoachCatalogService.getPacksByLevel("A2").length, 8, "Coach must have 8 A2 packs");
-  assert.equal(CoachCatalogService.getPacksByLevel("B1").length, 8, "Coach must have 8 B1 packs");
-  console.log("✓ Coach Catalog verified: 8 A1 + 8 A2 + 8 B1 packs (24 live packs across A1–B1)");
+  // 7. Coach Packs (8 per CEFR level across A1–C2 = 48 live packs)
+  for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
+    assert.equal(CoachCatalogService.getPacksByLevel(level).length, 8, `Coach must have 8 ${level} packs`);
+  }
+  assert.equal(CoachCatalogService.getAllPacks().length, 48, "Coach catalog must publish 48 total packs across A1–C2");
+  console.log("✓ Coach Catalog verified: 8 packs per level across A1–C2 (48 live packs)");
 
   // 8. Teach Catalog & Credential Integrity
   const teachCourseIds = new Set(TEACH_MVP_COURSES.map((c) => c.id));
@@ -166,9 +205,9 @@ async function run() {
   }
   console.log("✓ Teach Catalog verified: every credential courseId resolves in TEACH_MVP_COURSES");
 
-  // 9. Challenge Checkpoints Sanitization & Speaking Rates
+  // 9. Challenge Checkpoints Sanitization (A1–C2) & Speaking Rates
   const checkpoints = ChallengeCheckpointService.listCheckpoints();
-  assert.equal(checkpoints.length, 3, "Must expose A1, A2, and B1 challenge checkpoints");
+  assert.equal(checkpoints.length, 6, "Must expose A1, A2, B1, B2, C1, and C2 challenge checkpoints");
   for (const chk of checkpoints) {
     for (const q of chk.questions) {
       assert.equal("correctAnswer" in q, false, "ChallengeCheckpointSpec must never leak correctAnswer to clients");
@@ -176,8 +215,10 @@ async function run() {
   }
   assert.ok(resolveCefrSpeakingRate("A1") < resolveCefrSpeakingRate("A2"));
   assert.ok(resolveCefrSpeakingRate("A2") < resolveCefrSpeakingRate("B1"));
-  assert.ok(resolveCefrSpeakingRate("B1") < resolveCefrSpeakingRate("C1"));
-  console.log("✓ Challenge Checkpoints sanitization & CEFR speaking-rate progression verified");
+  assert.ok(resolveCefrSpeakingRate("B1") < resolveCefrSpeakingRate("B2"));
+  assert.ok(resolveCefrSpeakingRate("B2") < resolveCefrSpeakingRate("C1"));
+  assert.ok(resolveCefrSpeakingRate("C1") <= resolveCefrSpeakingRate("C2"));
+  console.log("✓ Challenge Checkpoints sanitization (6 levels A1–C2) & CEFR speaking-rate progression verified");
 
   // 10. Static Source Hygiene: No hardcoded A1 leaks or browser speechSynthesis in Tracks
   const repoRoot = path.resolve(process.cwd(), "../..");
