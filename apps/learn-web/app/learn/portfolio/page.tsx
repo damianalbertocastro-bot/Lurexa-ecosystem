@@ -20,6 +20,7 @@ export default function CefrPortfolioPage() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedCefrFilter, setSelectedCefrFilter] = useState<"ALL" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2">("ALL");
 
   // Regional Spanish L1 Phonetics Trainer
   const [selectedL1Code, setSelectedL1Code] = useState<string>("es-DO");
@@ -58,6 +59,15 @@ export default function CefrPortfolioPage() {
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
   }, []);
+
+  const visibleMilestones =
+    selectedCefrFilter === "ALL"
+      ? milestones
+      : milestones.filter((m) => m.cefrLevel === selectedCefrFilter);
+  const visibleCheckpoints =
+    selectedCefrFilter === "ALL"
+      ? checkpoints
+      : checkpoints.filter((c) => c.cefrLevel === selectedCefrFilter);
 
   const activeCheckpoint = checkpoints.find((c) => c.id === activeCheckpointId) ?? null;
   const activeProfile =
@@ -128,12 +138,29 @@ export default function CefrPortfolioPage() {
               Can-Do Milestones, Challenge Test-Out &amp; L1 Phonetics
             </h1>
             <p className="mt-1 text-sm text-[var(--lx-muted)]">
-              Track verified Reception, Production, Interaction, Mediation (MED), Online Interaction (ONLINE), and Pluricultural (PLURI) progress.
+              Track verified Reception, Production, Interaction, Mediation (MED), Online Interaction (ONLINE), and Pluricultural (PLURI) progress across A1–C2.
             </p>
           </div>
           <Link href="/dashboard">
             <Button variant="secondary">← Back to Dashboard</Button>
           </Link>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["ALL", "A1", "A2", "B1", "B2", "C1", "C2"] as const).map((level) => (
+            <button
+              key={level}
+              type="button"
+              onClick={() => setSelectedCefrFilter(level)}
+              className={`rounded-full px-3 py-1 text-xs font-bold transition-colors border ${
+                selectedCefrFilter === level
+                  ? "bg-[var(--lx-primary)] text-white border-[var(--lx-primary)]"
+                  : "bg-[var(--lx-surface)] text-[var(--lx-ink)] border-[var(--lx-border)] hover:border-[var(--lx-primary)]"
+              }`}
+            >
+              {level === "ALL" ? "All CEFR Levels (A1–C2)" : `CEFR ${level}`}
+            </button>
+          ))}
         </div>
 
         {error ? (
@@ -145,7 +172,7 @@ export default function CefrPortfolioPage() {
         {/* Section 1: Live CEFR Can-Do Milestones */}
         <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Verified CEFR Can-Do Portfolio (A1–B1)</h2>
+            <h2 className="text-lg font-bold">Verified CEFR Can-Do Portfolio (A1–C2)</h2>
             <span className="text-xs font-semibold text-[var(--lx-muted)]">
               Updated automatically from Core learning evidence
             </span>
@@ -154,7 +181,7 @@ export default function CefrPortfolioPage() {
             <p className="text-sm text-[var(--lx-muted)]">Loading Can-Do portfolio…</p>
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
-              {milestones.map((m) => (
+              {visibleMilestones.map((m) => (
                 <div key={m.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full bg-[var(--lx-surface)] border border-[var(--lx-border)] px-2.5 py-0.5 text-[11px] font-black text-[var(--lx-primary)]">
@@ -183,14 +210,14 @@ export default function CefrPortfolioPage() {
         {/* Section 2: Soft-Guided Challenge Checkpoints (Test Out) */}
         <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 space-y-4">
           <div>
-            <h2 className="text-lg font-bold">Soft-Guided Challenge Checkpoints (Test Out)</h2>
+            <h2 className="text-lg font-bold">Soft-Guided Challenge Checkpoints (Test Out A1–C2)</h2>
             <p className="text-xs text-[var(--lx-muted)] mt-1">
               Already comfortable with a CEFR band? Pass a 5-item challenge to mark competencies DEMONSTRATED and jump straight to the next level.
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            {checkpoints.map((chk) => (
+            {visibleCheckpoints.map((chk) => (
               <div key={chk.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
                   <span className="rounded-full bg-[var(--lx-primary)]/10 text-[var(--lx-primary)] px-2.5 py-0.5 text-[11px] font-black">
