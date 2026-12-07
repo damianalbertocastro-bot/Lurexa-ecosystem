@@ -120,7 +120,7 @@ requireText("firestore.rules", firestoreRules, "match /learn-tutor-sessions/{ses
 requireText("firestore.rules", firestoreRules, "match /spoken-evidence/{evidenceId}");
 requireText("firestore.rules", firestoreRules, "match /teacher-interventions/{interventionId}");
 requireText("firestore.rules", firestoreRules, "allow write: if false;");
-requireText("apps/coach-web/app/api/coach/route.ts", coachRoute, "CoachPlatformService.startSession(actor)");
+requireText("apps/coach-web/app/api/coach/route.ts", coachRoute, "CoachPlatformService.startSession(actor");
 requireText("apps/coach-web/app/practice/page.tsx", coachPractice, 'authenticatedFetch("/api/coach"');
 
 forbidText("apps/coach-web/app/practice/page.tsx", coachPractice, "student_demo");

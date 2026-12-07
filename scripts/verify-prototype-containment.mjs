@@ -48,9 +48,10 @@ requireText("apps/learn-web/app/campus/page.tsx", campus, "not connected to a re
 
 forbidText("apps/learn-web/app/teacher/studio/page.tsx", studio, "created and registered to Studio catalog");
 forbidText("apps/learn-web/app/teacher/studio/page.tsx", studio, "Register a persistent semantic identifier");
-requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "Studio prototype · local preview only");
-requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "It has not been saved to Core or published to Studio");
-requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, '"C2"');
+forbidText("apps/learn-web/app/teacher/studio/page.tsx", studio, "createKnowledgeObjectDraft");
+requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "Single Governed Authoring Boundary");
+requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "/api/studio/published");
+requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "A1–C2");
 
 requireText("apps/learn-web/app/chat/page.tsx", chat, 'redirect("/coach")');
 forbidText("apps/learn-web/app/chat/page.tsx", chat, "ConversationWindow");
