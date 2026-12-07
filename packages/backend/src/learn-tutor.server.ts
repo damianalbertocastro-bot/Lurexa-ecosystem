@@ -473,16 +473,13 @@ export const LearnTutorService = {
       activityId: input.activityId,
     }));
 
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) throw new Error("Course organization is unavailable.");
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(actor, input.courseId);
 
     const { session } = await loadOrCreateSession({
       actor,
       organizationId,
       request: {
-        courseId: input.courseId,
+        courseId: course.id,
         lessonId: input.lessonId,
         activityId: input.activityId,
         learnerMessage: "",
@@ -577,13 +574,14 @@ export const LearnTutorService = {
       throw new Error("Write or speak a response to continue the roleplay.");
     }
 
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(request.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) throw new Error("Course organization is unavailable.");
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(actor, request.courseId);
+    const canonicalRequest: LearnTutorTurnRequest = {
+      ...request,
+      courseId: course.id,
+    };
 
     const [{ session }, scoped] = await Promise.all([
-      loadOrCreateSession({ actor, organizationId, request }),
+      loadOrCreateSession({ actor, organizationId, request: canonicalRequest }),
       getScopedLearnerContext({
         actorId: actor.uid,
         request: {
@@ -678,7 +676,7 @@ export const LearnTutorService = {
     await recordRoleplayEvidence({
       actor,
       organizationId,
-      request,
+      request: canonicalRequest,
       sessionId: savedSession.id,
       capability,
       provider,
@@ -695,9 +693,9 @@ export const LearnTutorService = {
     if (goalEvaluation.goalAchieved || turnIndex >= capability.scenario.maximumTurns) {
       await CoursePlatformService.recordCapabilityCompletion(
         actor,
-        request.courseId,
-        request.lessonId,
-        request.activityId,
+        course.id,
+        canonicalRequest.lessonId,
+        canonicalRequest.activityId,
         "ai_roleplay",
       );
     }

@@ -9,7 +9,12 @@ import { buildB1ProductionCurriculum } from "./b1-production-curriculum.server";
 import { buildB2ProductionCurriculum } from "./b2-production-curriculum.server";
 import { buildC1ProductionCurriculum } from "./c1-production-curriculum.server";
 import { buildC2ProductionCurriculum } from "./c2-production-curriculum.server";
-import { buildSpecializedTrackCourseBundle } from "./specialized-tracks-runtime.server";
+import {
+  buildSpecializedTrackCourseBundle,
+  ensureSpecializedTrackInFirestore,
+  isSpecializedTrackCourseId,
+} from "./specialized-tracks-runtime.server";
+import { assertSpecializedTrackAccess } from "./specialized-tracks-access.server";
 import { a1StarterCourse } from "./self-paced-onboarding.server";
 import type {
   CefrLevel,
@@ -535,7 +540,14 @@ async function requireTeacher(actorId: string, orgId: string): Promise<void> {
 }
 
 async function getCourseOrThrow(courseId: string): Promise<Course> {
-  const snapshot = await getServerFirestore().collection("courses").doc(courseId).get();
+  let canonicalCourseId = courseId;
+  if (isSpecializedTrackCourseId(courseId)) {
+    const bundle = await ensureSpecializedTrackInFirestore(courseId);
+    if (bundle) {
+      canonicalCourseId = bundle.course.id;
+    }
+  }
+  const snapshot = await getServerFirestore().collection("courses").doc(canonicalCourseId).get();
   if (!snapshot.exists) throw new Error("Course not found.");
   return asCourse(snapshot.data()!);
 }
@@ -769,7 +781,12 @@ function getBundledLessonForCourse(courseId: string, lessonId: string): { lesson
     const targetId = resolveLessonAlias(lessonId);
     let allLessons: Lesson[] = [];
 
-    if (normalizedCourse === "english-a1-foundations" || normalizedCourse.includes("a1")) {
+    if (isSpecializedTrackCourseId(courseId)) {
+      const trackBundle = buildSpecializedTrackCourseBundle(courseId);
+      if (trackBundle) {
+        allLessons = trackBundle.lessons;
+      }
+    } else if (normalizedCourse === "english-a1-foundations" || normalizedCourse.includes("a1")) {
       const starter = a1StarterCourse(new Date().toISOString());
       const production = buildA1ProductionCurriculum();
       allLessons = [
@@ -789,11 +806,6 @@ function getBundledLessonForCourse(courseId: string, lessonId: string): { lesson
       allLessons = buildC1ProductionCurriculum().lessons;
     } else if (normalizedCourse === "english-c2-mastery" || normalizedCourse.includes("c2")) {
       allLessons = buildC2ProductionCurriculum().lessons;
-    } else if (normalizedCourse.startsWith("track-")) {
-      const trackBundle = buildSpecializedTrackCourseBundle(courseId);
-      if (trackBundle) {
-        allLessons = trackBundle.lessons;
-      }
     }
 
     const index = allLessons.findIndex((l) => l.id === lessonId || l.id === targetId);
@@ -859,7 +871,7 @@ export const CoursePlatformService = {
     const organizationIds = memberships.docs.map((membership) => membership.id);
     const courses = (await Promise.all(organizationIds.map(async (orgId) => {
       const snapshots = await database.collection("courses").where("orgId", "==", orgId).get();
-      return snapshots.docs.map((snapshot) => asCourse(snapshot.data())).filter((course) => course.status === "published");
+      return snapshots.docs.map((snapshot) => asCourse(snapshot.data())).filter((course) => course.status === "published" && !course.id.startsWith("track-"));
     }))).flat().filter((course) => course.orgId !== "lurexa-self-paced" || typeof recommendedCourseId !== "string" || course.id === recommendedCourseId);
 
     return Promise.all(courses.map(async (course) => {
@@ -943,8 +955,24 @@ export const CoursePlatformService = {
     };
   },
 
+  async resolveAuthorizedCourse(
+    actor: AuthenticatedActor,
+    courseId: string,
+  ): Promise<{ course: Course; organizationId: string }> {
+    if (isSpecializedTrackCourseId(courseId)) {
+      await assertSpecializedTrackAccess(actor, courseId);
+    }
+    const course = await getCourseOrThrow(courseId);
+    if (course.status !== "published") throw new Error("This course is not published.");
+    await requireMembership(actor.uid, course.orgId);
+    return { course, organizationId: course.orgId };
+  },
+
   async getLesson(actor: AuthenticatedActor, courseId: string, lessonId: string): Promise<{ lesson: Lesson; progress: StudentProgress | null; nextLesson: Lesson | null }> {
     const resolvedLessonId = resolveLessonAlias(lessonId);
+    if (isSpecializedTrackCourseId(courseId)) {
+      await assertSpecializedTrackAccess(actor, courseId);
+    }
     try {
       const course = await getCourseOrThrow(courseId);
       if (course.status !== "published") throw new Error("This course is not published.");
@@ -983,8 +1011,8 @@ export const CoursePlatformService = {
   },
 
   async completeLesson(actor: AuthenticatedActor, courseId: string, lessonId: string, timeSpentSeconds: number): Promise<StudentProgress> {
-    const course = await getCourseOrThrow(courseId);
-    const { lesson } = await this.getLesson(actor, courseId, lessonId);
+    const { course } = await this.resolveAuthorizedCourse(actor, courseId);
+    const { lesson } = await this.getLesson(actor, course.id, lessonId);
     const canonicalLessonId = lesson.id;
     const existing = await getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`).get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
@@ -1011,7 +1039,7 @@ export const CoursePlatformService = {
       throw new Error(`Complete at least 70% of required core activities and the quick check before finishing this lesson (current: ${completionPercent}%).`);
     }
     const record: StudentProgress = {
-      id: `${actor.uid}_${canonicalLessonId}`, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: lesson.moduleId, courseId,
+      id: `${actor.uid}_${canonicalLessonId}`, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: lesson.moduleId, courseId: course.id,
       completed: true, timeSpentSeconds: Math.max(0, Math.min(Math.round(timeSpentSeconds), 86_400)), attempts: previous?.attempts ?? [],
       lastAccessedAt: new Date().toISOString(),
     };
@@ -1020,7 +1048,7 @@ export const CoursePlatformService = {
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "curriculum_progress",
-      source: { courseId, lessonId: canonicalLessonId },
+      source: { courseId: course.id, lessonId: canonicalLessonId },
       payload: {
         event: "lesson.completed",
         timeSpentSeconds: record.timeSpentSeconds,
@@ -1041,9 +1069,7 @@ export const CoursePlatformService = {
     activityType: "model_listening" | "recorded_speaking" | "ai_roleplay",
   ): Promise<void> {
     const resolvedLessonId = resolveLessonAlias(lessonId);
-    const course = await getCourseOrThrow(courseId);
-    if (course.status !== "published") throw new Error("This course is not published.");
-    await requireMembership(actor.uid, course.orgId);
+    const { course } = await this.resolveAuthorizedCourse(actor, courseId);
     const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
     const canonicalLessonId = entry.lesson.id;
@@ -1078,7 +1104,7 @@ export const CoursePlatformService = {
       studentId: actor.uid,
       lessonId: canonicalLessonId,
       moduleId: entry.lesson.moduleId,
-      courseId,
+      courseId: course.id,
       completed: previous?.completed ?? false,
       timeSpentSeconds: previous?.timeSpentSeconds ?? 0,
       attempts: [...(previous?.attempts ?? []), attempt],
@@ -1090,9 +1116,7 @@ export const CoursePlatformService = {
 
   async submitQuizAttempt(actor: AuthenticatedActor, courseId: string, lessonId: string, quizId: string, answer: string): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
     const resolvedLessonId = resolveLessonAlias(lessonId);
-    const course = await getCourseOrThrow(courseId);
-    if (course.status !== "published") throw new Error("This course is not published.");
-    await requireMembership(actor.uid, course.orgId);
+    const { course } = await this.resolveAuthorizedCourse(actor, courseId);
     const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
     const canonicalLessonId = entry.lesson.id;
@@ -1106,12 +1130,12 @@ export const CoursePlatformService = {
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const attempts = [...(previous?.attempts ?? []), { ...attempt, activityType: "single_choice", attemptNumber: (previous?.attempts.filter((item) => item.quizId === quizId).length ?? 0) + 1, firstAttempt: !previous?.attempts.some((item) => item.quizId === quizId) }];
     const latestAttempt = attempts[attempts.length - 1]!;
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts, bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: attempt.completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId: course.id, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts, bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: attempt.completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "assessment_result",
-      source: { courseId, lessonId: canonicalLessonId, activityId: quizId },
+      source: { courseId: course.id, lessonId: canonicalLessonId, activityId: quizId },
       payload: {
         correct: passed,
         firstAttempt: latestAttempt.firstAttempt ?? true,
@@ -1125,9 +1149,7 @@ export const CoursePlatformService = {
 
   async submitActivityAttempt(actor: AuthenticatedActor, courseId: string, lessonId: string, activityId: string, answers: string[]): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
     const resolvedLessonId = resolveLessonAlias(lessonId);
-    const course = await getCourseOrThrow(courseId);
-    if (course.status !== "published") throw new Error("This course is not published.");
-    await requireMembership(actor.uid, course.orgId);
+    const { course } = await this.resolveAuthorizedCourse(actor, courseId);
     const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
     const canonicalLessonId = entry.lesson.id;
@@ -1152,12 +1174,12 @@ export const CoursePlatformService = {
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const previousAttempts = previous?.attempts.filter((item) => item.quizId === activityId) ?? [];
     const attempt = { quizId: activityId, score: passed ? 1 : 0, maxScore: 1, passed, completedAt, activityType: activity.type, attemptNumber: previousAttempts.length + 1, firstAttempt: previousAttempts.length === 0, competencyIds: activity.competencyIds };
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId: course.id, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "activity_result",
-      source: { courseId, lessonId: canonicalLessonId, activityId },
+      source: { courseId: course.id, lessonId: canonicalLessonId, activityId },
       payload: {
         selectedAnswerCount: submitted.length,
         correct: passed,
@@ -1174,9 +1196,7 @@ export const CoursePlatformService = {
 
   async submitShortResponse(actor: AuthenticatedActor, courseId: string, lessonId: string, activityId: string, response: string): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
     const resolvedLessonId = resolveLessonAlias(lessonId);
-    const course = await getCourseOrThrow(courseId);
-    if (course.status !== "published") throw new Error("This course is not published.");
-    await requireMembership(actor.uid, course.orgId);
+    const { course } = await this.resolveAuthorizedCourse(actor, courseId);
     const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
     const canonicalLessonId = entry.lesson.id;
@@ -1195,12 +1215,12 @@ export const CoursePlatformService = {
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const previousAttempts = previous?.attempts.filter((item) => item.quizId === activityId) ?? [];
     const attempt = { quizId: activityId, score: 1, maxScore: 1, passed: true, completedAt, activityType: activity.type, attemptNumber: previousAttempts.length + 1, firstAttempt: previousAttempts.length === 0, competencyIds: activity.competencyIds };
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId: course.id, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "activity_result",
-      source: { courseId, lessonId: canonicalLessonId, activityId },
+      source: { courseId: course.id, lessonId: canonicalLessonId, activityId },
       payload: {
         response: submitted,
         wordCount,

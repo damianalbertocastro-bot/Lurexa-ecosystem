@@ -553,11 +553,22 @@ export const CoachPlatformService = {
               starterPhrases: selectedPack.starterPhrases,
               suggestedTurns: selectedPack.suggestedTurns,
               ...(selectedPack.learnModuleLink ? { learnModuleLink: selectedPack.learnModuleLink } : {}),
-              twistPrompt: `Introduce one realistic unexpected follow-up detail or polite constraint that fits "${selectedPack.title}" so the learner adapts spontaneously.`,
+              ...(selectedPack.trackSlug ? { returnPath: `/learn/tracks/${selectedPack.trackSlug}` } : {}),
+              twistPrompt:
+                selectedPack.twistPrompt
+                ?? `Introduce one realistic unexpected follow-up detail or polite constraint that fits "${selectedPack.title}" so the learner adapts spontaneously.`,
             }
           : {}),
-        ...(scopedContext.curriculum?.courseId ? { courseId: scopedContext.curriculum.courseId } : {}),
-        ...(scopedContext.curriculum?.lessonId ? { lessonId: scopedContext.curriculum.lessonId } : {}),
+        ...(selectedPack?.trackId
+          ? { courseId: selectedPack.trackId }
+          : scopedContext.curriculum?.courseId
+            ? { courseId: scopedContext.curriculum.courseId }
+            : {}),
+        ...(selectedPack?.trackId && selectedPack.learnModuleLink?.includes("/")
+          ? { lessonId: selectedPack.learnModuleLink.split("/")[1] }
+          : scopedContext.curriculum?.lessonId
+            ? { lessonId: scopedContext.curriculum.lessonId }
+            : {}),
         ...(selectedPack
           ? { goals: [selectedPack.learnerGoal] }
           : scopedContext.goals?.length

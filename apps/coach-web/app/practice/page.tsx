@@ -112,6 +112,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 function SpeakingStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const requestedBridgeId = searchParams.get("bridge") || undefined;
   const requestedPackId = searchParams.get("packId") || undefined;
   const requestedMode = searchParams.get("mode") === "educator_professional" ? "educator_professional" : "learner";
   const requestedL1 = (searchParams.get("l1") as L1Code | null) ?? "es-DO";
@@ -129,6 +130,7 @@ function SpeakingStudioInner() {
   const recognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(null);
   const transcriptPreviewRef = useRef<string>("");
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const resolvedBridgeRef = useRef<string | null>(null);
 
   const [session, setSession] = useState<CoachSession | null>(null);
   const [context, setContext] = useState<LearnerContext | null>(null);
@@ -160,6 +162,22 @@ function SpeakingStudioInner() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session?.transcript]);
+
+  // Consume single-use Product Bridge handoff when arriving from Lurexa Learn / Teach
+  useEffect(() => {
+    if (!requestedBridgeId || resolvedBridgeRef.current === requestedBridgeId) return;
+    resolvedBridgeRef.current = requestedBridgeId;
+    void authenticatedFetch("/api/product-bridge?action=resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bridgeId: requestedBridgeId,
+        destination: "coach",
+      }),
+    }).catch(() => {
+      // Non-blocking: packId and l1 query params still launch the targeted speaking pack cleanly
+    });
+  }, [requestedBridgeId]);
 
   // Restore active session unless the user explicitly requested a different packId
   useEffect(() => {
@@ -538,7 +556,9 @@ function SpeakingStudioInner() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] font-black tracking-[.18em] text-[var(--lx-primary)]">
                 {selectedPack
-                  ? `SPEAKING PACK · ${selectedPack.cefrLevel}`
+                  ? selectedPack.trackSlug && selectedPack.industry
+                    ? `CAREER TRACK SPEAKING PACK · ${selectedPack.industry.toUpperCase()} · ${selectedPack.cefrLevel}`
+                    : `SPEAKING PACK · ${selectedPack.cefrLevel}`
                   : requestedMode === "educator_professional"
                     ? "EDUCATOR PROFESSIONAL SPEAKING STUDIO"
                     : "CANONICAL SPEAKING STUDIO"}

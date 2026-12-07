@@ -13,9 +13,11 @@ function failure(error: unknown): Response {
   const normalized = message.toLocaleLowerCase();
   const status = message === "Authentication is required."
     ? 401
-    : normalized.includes("not found")
-      ? 404
-      : 400;
+    : normalized.includes("do not have access")
+      ? 403
+      : normalized.includes("not found")
+        ? 404
+        : 400;
   return Response.json({ error: message }, { status });
 }
 
