@@ -1,6 +1,11 @@
 import type { ContentBlock, Course, Lesson, Module } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { B2_MODULES_1_TO_8, type B2ModuleData } from "./curriculum/b2/modules";
+import {
+  resolveAccentPresetForCefr,
+  resolveCefrSpeakingRate,
+  shuffleOptionsDeterministically,
+} from "./curriculum/curriculum-utils";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const B2_PRODUCTION_COURSE_ID = "english-b2-fluency-communication";
@@ -13,6 +18,8 @@ export interface B2ProductionCurriculumBundle {
 
 function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
   const lessonId = `b2-m${moduleData.order}-lesson-1`;
+  const accent = resolveAccentPresetForCefr("B2", moduleData.order - 1);
+  const speakingRate = resolveCefrSpeakingRate("B2");
 
   const grammarSection = moduleData.grammarSection;
   const grammarText = grammarSection
@@ -29,6 +36,9 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
     : `### 📖 Grammar Focus: ${moduleData.title}\n\n` +
       `**Key Structure:** \`${moduleData.grammarStructures[0] ?? ""}\`\n\n` +
       `**Usage Note:** Deploy advanced grammatical structures to negotiate, structure discourse, and lead executive discussions.`;
+
+  const comprehensionAnswer = moduleData.grammarStructures[0] ?? "Provided that your team guarantees delivery...";
+  const noticingAnswer = moduleData.grammarStructures[3] ?? "Under no circumstances can we compromise on data privacy.";
 
   const blocks: ContentBlock[] = [
     {
@@ -55,7 +65,11 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
           estimatedMinutes: 3,
           required: true,
           modelText: `${moduleData.grammarStructures[0]} ${moduleData.grammarStructures[1] ?? ""}`,
-          locale: "en-US",
+          locale: accent.locale,
+          cefr: "B2",
+          accentLabel: accent.accentLabel,
+          speakingRate,
+          preListeningPrompt: `Before listening, predict two formal expressions you expect to hear in a B2 briefing about "${moduleData.title}".`,
           playbackGoal: "meaning",
           transcriptVisibility: "hidden",
         },
@@ -82,12 +96,15 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
           title: "Executive Decision Check",
           instructions: "Select the response that accurately captures the strategic nuance of the speaker's proposition.",
           prompt: "What is the primary condition established by the speaker?",
-          options: [
-            moduleData.grammarStructures[0] ?? "Provided that your team guarantees delivery...",
-            "The speaker demanded immediate payment without offering any warranty.",
-            "The speaker refused to engage in further negotiations.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[0] ?? "Provided that your team guarantees delivery..."],
+          options: shuffleOptionsDeterministically(
+            [
+              comprehensionAnswer,
+              "The speaker demanded immediate payment without offering any warranty.",
+              "The speaker refused to engage in further negotiations.",
+            ],
+            `${lessonId}-comprehension`,
+          ),
+          correctAnswers: [comprehensionAnswer],
           explanation: "This accurately reflects the conditional negotiation strategy modeled in the dialogue.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
@@ -107,12 +124,15 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
           title: "Rhetorical & Grammatical Precision",
           instructions: `Target Phonetics: ${moduleData.phoneticTargets[0] ?? "Emphatic inversion and contrastive stress"}`,
           prompt: "Complete the statement using the formal inversion structure:",
-          options: [
-            moduleData.grammarStructures[3] ?? "Under no circumstances can we compromise on data privacy.",
-            "In no circumstances we can compromise data privacy.",
-            "Under any circumstance we cannot compromise data privacy.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[3] ?? "Under no circumstances can we compromise on data privacy."],
+          options: shuffleOptionsDeterministically(
+            [
+              noticingAnswer,
+              "In no circumstances we can compromise data privacy.",
+              "Under any circumstance we cannot compromise data privacy.",
+            ],
+            `${lessonId}-noticing`,
+          ),
+          correctAnswers: [noticingAnswer],
           explanation: "In formal B2/C1 discourse, negative adverbials at the beginning of a clause trigger subject-auxiliary inversion.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
@@ -130,12 +150,13 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
           type: "short_response",
           stage: "CREATE_APPLY",
           title: moduleData.createApplyTask.title,
-          instructions: "Record your spoken response applying advanced professional structures, rhetorical pauses, and precise terminology.",
+          instructions: "Write or rehearse your response applying advanced professional structures, rhetorical pauses, and precise terminology.",
           prompt: moduleData.createApplyTask.prompt,
           explanation: "Saved to Core evidence. Contributes to your verified B2 speaking and pronunciation profile.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 4,
-          required: true,
+          required: false,
+          isExtension: true,
         },
       },
     },
@@ -151,11 +172,14 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
           title: `Mastery Check: ${moduleData.title}`,
           instructions: "Select the most professional and diplomatically accurate option.",
           prompt: `Which communicative strategy best demonstrates B2 mastery in ${moduleData.title}?`,
-          options: [
-            moduleData.mission,
-            "Using aggressive, non-diplomatic demands during negotiation.",
-            "Relying solely on informal slang without adjusting register.",
-          ],
+          options: shuffleOptionsDeterministically(
+            [
+              moduleData.mission,
+              "Using aggressive, non-diplomatic demands during negotiation.",
+              "Relying solely on informal slang without adjusting register.",
+            ],
+            `${lessonId}-quiz`,
+          ),
           correctAnswers: [moduleData.mission],
           explanation: "Lurexa B2 builds authoritative executive communication, strategic reasoning, and nuanced fluency.",
           competencyIds: moduleData.competencyIds,
@@ -181,7 +205,13 @@ function buildLessonFromModule(moduleData: B2ModuleData): Lesson {
     summary: moduleData.mission,
     contentBlocks: blocks,
     order: 1,
-    estimatedMinutes: 20,
+    estimatedMinutes: 12,
+    cefrLevel: "B2",
+    competencyIds: moduleData.competencyIds,
+    canDoStatement: `I can ${moduleData.mission.charAt(0).toLowerCase()}${moduleData.mission.slice(1)}`,
+    pacingMode: "hybrid_micro",
+    coreEstimatedMinutes: 8,
+    extensionBlockIds: [`${lessonId}-create-apply`],
   };
 }
 

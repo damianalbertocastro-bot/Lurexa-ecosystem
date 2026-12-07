@@ -318,7 +318,7 @@ export class MindRecommendationService {
         id: "english-a2-everyday-conversations",
         title: "English A2 Everyday Conversations",
         description: "Expand past tense storytelling, practical retail & transit navigation, and social fluency.",
-        firstLessonId: "a2-make-a-plan",
+        firstLessonId: "a2-m1-lesson-1",
         firstLessonTitle: "Module 1: Making Plans & Everyday Narrative",
       },
       B1: {

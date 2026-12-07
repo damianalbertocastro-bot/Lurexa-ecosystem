@@ -51,6 +51,8 @@ export interface ContentBlock {
   order: number;
 }
 
+export type LessonCefrLevel = "PRE_A1" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+
 export interface Lesson {
   id: string;
   moduleId: string;
@@ -59,6 +61,14 @@ export interface Lesson {
   contentBlocks: ContentBlock[];
   order: number;
   estimatedMinutes: number;
+  cefrLevel?: LessonCefrLevel;
+  unitId?: string;
+  competencyIds?: string[];
+  prerequisiteCompetencyIds?: string[];
+  canDoStatement?: string;
+  pacingMode?: "hybrid_micro" | "full";
+  coreEstimatedMinutes?: number;
+  extensionBlockIds?: string[];
 }
 
 export type QuestionType =
@@ -115,7 +125,28 @@ export type LearningActivityType =
   | "single_choice"
   | "multiple_selection"
   | "sentence_builder"
-  | "short_response";
+  | "short_response"
+  | "minimal_pair_discrimination"
+  | "cloze_dialogue"
+  | "error_spotting"
+  | "mediation_relay"
+  | "online_interaction"
+  | "timed_fluency";
+
+export interface MinimalPairContrastMeta {
+  targetWord: string;
+  contrastWord: string;
+  ipaTarget?: string;
+  ipaContrast?: string;
+  l1ProfileId?: string;
+  articulatoryTip?: string;
+}
+
+export interface DialogueClozeLine {
+  speaker: string;
+  text: string;
+  blankIndex?: number;
+}
 
 export interface LearningActivity extends Record<string, unknown> {
   schemaVersion: "1";
@@ -131,6 +162,17 @@ export interface LearningActivity extends Record<string, unknown> {
   competencyIds: string[];
   estimatedMinutes: number;
   required: boolean;
+  isExtension?: boolean;
+  audioPromptText?: string;
+  audioLocale?: string;
+  minimalPairContrast?: MinimalPairContrastMeta;
+  dialogueLines?: DialogueClozeLine[];
+  flawedText?: string;
+  sourceLanguageText?: string;
+  targetAudience?: string;
+  channel?: "chat" | "email" | "voice_note" | "video_call_chat";
+  timeLimitSeconds?: number;
+  minimumWordCount?: number;
 }
 
 export interface LearnerLearningActivity extends Record<string, unknown> {
@@ -142,9 +184,21 @@ export interface LearnerLearningActivity extends Record<string, unknown> {
   prompt: string;
   options?: string[];
   explanation?: string;
+  hint?: string;
   competencyIds: string[];
   estimatedMinutes: number;
   required: boolean;
+  isExtension?: boolean;
+  audioPromptText?: string;
+  audioLocale?: string;
+  minimalPairContrast?: MinimalPairContrastMeta;
+  dialogueLines?: DialogueClozeLine[];
+  flawedText?: string;
+  sourceLanguageText?: string;
+  targetAudience?: string;
+  channel?: "chat" | "email" | "voice_note" | "video_call_chat";
+  timeLimitSeconds?: number;
+  minimumWordCount?: number;
 }
 
 export interface LearningActivityContentBlockData extends Record<string, unknown> {
@@ -153,4 +207,48 @@ export interface LearningActivityContentBlockData extends Record<string, unknown
 
 export interface LearnerLearningActivityContentBlockData extends Record<string, unknown> {
   activity: LearnerLearningActivity;
+}
+
+export interface ChallengeCheckpointQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  competencyId: string;
+  skill: "listening" | "speaking" | "reading" | "writing" | "vocabulary" | "grammar" | "phonetics" | "mediation";
+  audioPromptText?: string;
+}
+
+export interface ChallengeCheckpointSpec {
+  id: string;
+  courseId: string;
+  moduleId?: string;
+  cefrLevel: LessonCefrLevel;
+  title: string;
+  description: string;
+  passingPercent: number;
+  competencyIds: string[];
+  questions: ChallengeCheckpointQuestion[];
+}
+
+export interface ChallengeCheckpointResult {
+  checkpointId: string;
+  courseId: string;
+  cefrLevel: LessonCefrLevel;
+  scorePercent: number;
+  passed: boolean;
+  demonstratedCompetencyIds: string[];
+  recommendedNextCourseId: string;
+  recommendedNextLessonId: string;
+  summary: string;
+  evaluatedAt: string;
+}
+
+export interface CanDoMilestone {
+  id: string;
+  cefrLevel: LessonCefrLevel;
+  category: "reception" | "production" | "interaction" | "mediation" | "online_interaction" | "pluricultural";
+  statement: string;
+  competencyIds: string[];
+  status: "NOT_SEEN" | "IN_PROGRESS" | "DEMONSTRATED" | "MASTERED";
+  evidenceCount: number;
 }

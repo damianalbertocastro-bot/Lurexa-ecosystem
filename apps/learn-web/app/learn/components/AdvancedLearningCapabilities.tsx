@@ -34,7 +34,7 @@ function currentLessonContext(context: OptionalCapabilityContext): CapabilityCon
   throw new Error("This learning capability is not attached to a trusted lesson route.");
 }
 
-async function requestModelAudio(input: CapabilityContext & { activityId: string }): Promise<Blob> {
+async function requestModelAudio(input: CapabilityContext & { activityId: string; speakingRate?: number }): Promise<Blob> {
   const response = await authenticatedFetch("/api/learning/audio", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -47,6 +47,36 @@ async function requestModelAudio(input: CapabilityContext & { activityId: string
   const blob = await response.blob();
   if (!blob.size) throw new Error("Model audio returned an empty response.");
   return blob;
+}
+
+async function requestTextAudio(input: {
+  text: string;
+  locale?: string;
+  cefrLevel?: string;
+  speakingRate?: number;
+}): Promise<Blob> {
+  const response = await authenticatedFetch("/api/learning/audio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(payload.error ?? "Audio clip could not be generated.");
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("Audio clip returned an empty response.");
+  return blob;
+}
+
+function inferCefrFromCourse(courseId?: string): string {
+  const lower = (courseId ?? "").toLowerCase();
+  if (lower.includes("c2")) return "C2";
+  if (lower.includes("c1")) return "C1";
+  if (lower.includes("b2")) return "B2";
+  if (lower.includes("b1")) return "B1";
+  if (lower.includes("a2")) return "A2";
+  return "A1";
 }
 
 async function recordListeningCompletion(input: CapabilityContext & { activityId: string }): Promise<void> {
@@ -71,17 +101,43 @@ export function ModelListeningActivity({
   onCompleted?: (activityId: string) => void;
 }) {
   const generatedUrlRef = useRef<string | null>(null);
+  const snippetUrlRef = useRef<string | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
   const completionRecordedRef = useRef(false);
   const [audioSource, setAudioSource] = useState<string | null>(capability.audioUrl ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generated, setGenerated] = useState(Boolean(capability.audioUrl));
   const [completed, setCompleted] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
+  const [listeningPass, setListeningPass] = useState<1 | 2 | 3>(1);
+  const [predictionNote, setPredictionNote] = useState("");
+  const [activeLineIndex, setActiveLineIndex] = useState<number | null>(null);
+  const [playingLineIndex, setPlayingLineIndex] = useState<number | null>(null);
   const [showTranscript, setShowTranscript] = useState(capability.transcriptVisibility !== "hidden");
+
+  const resolvedCefr = capability.cefr ?? inferCefrFromCourse(courseId);
+  const accentBadge = capability.accentLabel ?? capability.locale ?? "en-US";
+
+  const transcriptLines: Array<{ speaker?: string; text: string; locale?: string }> =
+    capability.speakers && capability.speakers.length > 0
+      ? capability.speakers.map((turn) => ({ speaker: turn.name, text: turn.text, locale: turn.locale }))
+      : capability.modelText
+          .split(/(?<=[.!?])\s+/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((text) => ({ text }));
 
   useEffect(() => () => {
     if (generatedUrlRef.current) URL.revokeObjectURL(generatedUrlRef.current);
+    if (snippetUrlRef.current) URL.revokeObjectURL(snippetUrlRef.current);
   }, []);
+
+  useEffect(() => {
+    if (audioElRef.current) {
+      audioElRef.current.playbackRate = playbackSpeed;
+    }
+  }, [playbackSpeed, audioSource]);
 
   async function generateModelAudio() {
     if (audioSource || loading) return;
@@ -102,6 +158,29 @@ export function ModelListeningActivity({
     }
   }
 
+  async function replayTranscriptLine(index: number, text: string, locale?: string) {
+    if (playingLineIndex !== null) return;
+    setActiveLineIndex(index);
+    setPlayingLineIndex(index);
+    try {
+      const blob = await requestTextAudio({
+        text: text.slice(0, 480),
+        locale: locale ?? capability.locale ?? "en-US",
+        cefrLevel: resolvedCefr,
+      });
+      if (snippetUrlRef.current) URL.revokeObjectURL(snippetUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      snippetUrlRef.current = url;
+      const clip = new Audio(url);
+      clip.playbackRate = playbackSpeed;
+      clip.onended = () => setPlayingLineIndex(null);
+      clip.onerror = () => setPlayingLineIndex(null);
+      await clip.play();
+    } catch {
+      setPlayingLineIndex(null);
+    }
+  }
+
   async function completeListening() {
     if (completionRecordedRef.current) return;
     completionRecordedRef.current = true;
@@ -110,6 +189,7 @@ export function ModelListeningActivity({
       const context = currentLessonContext({ courseId, lessonId });
       await recordListeningCompletion({ ...context, activityId: capability.id });
       setCompleted(true);
+      setListeningPass((prev) => (prev < 2 ? 2 : prev));
       onCompleted?.(capability.id);
     } catch (completionError) {
       completionRecordedRef.current = false;
@@ -122,36 +202,108 @@ export function ModelListeningActivity({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-sky-700">
-            🎧 Listen &amp; Notice Chunks
+            🎧 Multi-Pass Micro-Listening
           </span>
           <h2 className="mt-3 text-xl font-bold text-slate-950">{capability.title}</h2>
         </div>
-        <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
-          CEFR A1 Audio Model
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
+            CEFR {resolvedCefr} Audio Model
+          </span>
+          <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-800">
+            🌍 {accentBadge}
+          </span>
+        </div>
       </div>
       <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">{capability.instructions}</p>
 
+      {/* Pre-Listening Prediction Prompt */}
+      {capability.preListeningPrompt ? (
+        <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2">
+          <p className="text-[11px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
+            1. Pre-Listening Prediction
+          </p>
+          <p className="text-xs font-medium text-[var(--lx-ink)]">{capability.preListeningPrompt}</p>
+          <Input
+            value={predictionNote}
+            onChange={(event) => setPredictionNote(event.target.value)}
+            placeholder="Jot down 2-3 words or ideas you expect to hear (optional)…"
+            className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs text-[var(--lx-ink)]"
+          />
+        </div>
+      ) : null}
+
+      {/* Multi-Pass Stepper */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {[
+          { step: 1 as const, label: "Pass 1: Main Idea (Gist)" },
+          { step: 2 as const, label: "Pass 2: Key Chunks & Detail" },
+          { step: 3 as const, label: "Pass 3: Interactive Transcript" },
+        ].map(({ step, label }) => (
+          <button
+            key={step}
+            type="button"
+            onClick={() => {
+              setListeningPass(step);
+              if (step === 3) setShowTranscript(true);
+            }}
+            className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+              listeningPass === step
+                ? "bg-sky-600 text-white shadow-xs"
+                : "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border border-[var(--lx-border)] hover:text-[var(--lx-ink)]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {capability.gistQuestion && listeningPass === 1 ? (
+        <p className="mt-3 text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-100 rounded-xl px-3 py-2">
+          🎯 Listen for: {capability.gistQuestion}
+        </p>
+      ) : null}
+
       {audioSource ? (
-        <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50/60 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-bold text-sky-950">
-              {generated ? "Model audio is ready. Listen through the full sample:" : "Approved lesson audio:"}
+              {generated ? "Model audio ready — choose your listening speed:" : "Approved lesson audio:"}
             </p>
-            {completed ? (
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                ✓ Listening Logged
-              </span>
-            ) : (
-              <span className="text-xs font-medium text-sky-700">Listen completely to save</span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {[0.75, 1.0, 1.15].map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  onClick={() => setPlaybackSpeed(speed)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    playbackSpeed === speed
+                      ? "bg-sky-700 text-white"
+                      : "bg-white text-sky-900 border border-sky-200 hover:bg-sky-100"
+                  }`}
+                >
+                  {speed}×
+                </button>
+              ))}
+              {completed ? (
+                <span className="ml-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                  ✓ Listening Logged
+                </span>
+              ) : (
+                <span className="ml-1 text-xs font-medium text-sky-700">Listen completely to save</span>
+              )}
+            </div>
           </div>
           <audio
+            ref={audioElRef}
             className="w-full"
             controls
             autoPlay
             preload="metadata"
             src={audioSource}
+            onLoadedMetadata={() => {
+              if (audioElRef.current) audioElRef.current.playbackRate = playbackSpeed;
+            }}
             onEnded={() => void completeListening()}
           >
             Your browser does not support audio playback.
@@ -183,19 +335,40 @@ export function ModelListeningActivity({
         </div>
       ) : null}
 
-      {/* Transcript Collapsible */}
+      {/* Interactive Clickable Transcript */}
       <div className="mt-5">
         <Button
           type="button"
           onClick={() => setShowTranscript((current) => !current)}
           className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline flex items-center gap-1"
         >
-          <span>{showTranscript ? "Hide Transcript" : "Show Audio Script (Optional)"}</span>
+          <span>{showTranscript ? "Hide Interactive Transcript" : "Show Interactive Transcript (Tap any line to replay)"}</span>
         </Button>
         {showTranscript ? (
-          <div className="mt-3 rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4 animate-in fade-in duration-200">
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-1">Audio Script:</p>
-            <p className="text-sm font-semibold text-[var(--lx-ink)] leading-relaxed">{capability.modelText}</p>
+          <div className="mt-3 rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4 space-y-2 animate-in fade-in duration-200">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">
+              Interactive Audio Script — tap any line to hear it isolated:
+            </p>
+            <div className="space-y-1.5">
+              {transcriptLines.map((line, idx) => (
+                <button
+                  key={`${idx}-${line.text.slice(0, 16)}`}
+                  type="button"
+                  onClick={() => void replayTranscriptLine(idx, line.text, line.locale)}
+                  className={`w-full text-left rounded-xl px-3 py-2 text-sm transition flex items-start gap-2 ${
+                    activeLineIndex === idx
+                      ? "bg-sky-100/80 border border-sky-300 text-slate-950 font-semibold"
+                      : "bg-[var(--lx-surface)] border border-transparent hover:border-[var(--lx-border)] text-[var(--lx-ink)]"
+                  }`}
+                >
+                  <span className="text-xs mt-0.5">{playingLineIndex === idx ? "🔊" : "▶"}</span>
+                  <span>
+                    {line.speaker ? <strong className="text-sky-800 mr-1.5">{line.speaker}:</strong> : null}
+                    {line.text}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
       </div>
@@ -423,7 +596,7 @@ export function RecordedSpeakingActivity({
       formData.append("activityId", capability.id);
       formData.append("durationMs", String(finalDurationMs));
       formData.append("targetPhrase", capability.prompt);
-      formData.append("stage", "CREATE_APPLY");
+      formData.append("stage", capability.stage);
       if (liveTranscriptRef.current) {
         formData.append("transcript", liveTranscriptRef.current);
       }
@@ -471,6 +644,7 @@ export function RecordedSpeakingActivity({
 
   const seconds = Math.round(durationMs / 1000);
   const meetsDuration = durationMs >= capability.minimumSeconds * 1000;
+  const resolvedSpeakingCefr = capability.cefr ?? inferCefrFromCourse(courseId);
 
   return (
     <>
@@ -486,27 +660,40 @@ export function RecordedSpeakingActivity({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-700">
-            🗣️ Spoken Practice &amp; Phonetics
+            {capability.shadowingMode ? "🔁 A/B Shadowing & Phonetics" : "🗣️ Spoken Practice & Phonetics"}
           </span>
           <h2 className="mt-3 text-xl font-bold text-slate-950">{capability.title}</h2>
         </div>
-        <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
-          Target: {capability.minimumSeconds}s Minimum
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
+            CEFR {resolvedSpeakingCefr}
+          </span>
+          <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
+            Target: {capability.minimumSeconds}s Minimum
+          </span>
+        </div>
       </div>
 
       <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">{capability.instructions}</p>
 
-      {/* Target Phrase Callout */}
-      <div className="mt-4 rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-5">
+      {/* Target Phrase Callout + IPA & L1 Intelligibility Focus */}
+      <div className="mt-4 rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-5 space-y-2">
         <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)]">Target Spoken Phrase:</p>
-        <p className="mt-2 text-lg font-bold text-[var(--lx-ink)]">“{capability.prompt}”</p>
+        <p className="text-lg font-bold text-[var(--lx-ink)]">“{capability.prompt}”</p>
         {capability.targetText ? (
-          <p className="mt-1 text-xs text-[var(--lx-muted)] font-medium">Focus: {capability.targetText}</p>
+          <p className="text-xs text-[var(--lx-muted)] font-medium">Focus: {capability.targetText}</p>
+        ) : null}
+        {capability.ipaHint ? (
+          <p className="font-mono text-xs font-semibold text-indigo-700">IPA guide: {capability.ipaHint}</p>
+        ) : null}
+        {capability.l1TransferFocus ? (
+          <p className="text-xs font-medium text-amber-800 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3 py-1.5">
+            💡 Intelligibility focus: {capability.l1TransferFocus}
+          </p>
         ) : null}
       </div>
 
-      {/* Model Audio Player Option */}
+      {/* Model Audio Player Option (Step 1 of Shadowing Loop) */}
       {capability.targetText ? (
         <div className="mt-4">
           {!modelAudioSource ? (
@@ -517,11 +704,19 @@ export function RecordedSpeakingActivity({
               className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline flex items-center gap-1.5"
             >
               <span>🔊</span>
-              <span>{modelAudioLoading ? "Loading model audio…" : "Hear model pronunciation"}</span>
+              <span>
+                {modelAudioLoading
+                  ? "Loading model audio…"
+                  : capability.shadowingMode
+                    ? "Step 1: Listen to Shadowing Model"
+                    : "Hear model pronunciation"}
+              </span>
             </Button>
           ) : (
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4">
-              <p className="text-xs font-bold text-indigo-950 mb-2">Native Model Audio:</p>
+              <p className="text-xs font-bold text-indigo-950 mb-2">
+                {capability.shadowingMode ? "A · Model Rhythm & Intonation (Shadow immediately after listening):" : "Model Pronunciation Audio:"}
+              </p>
               <audio className="w-full" controls src={modelAudioSource}>
                 Your browser does not support audio playback.
               </audio>
@@ -559,7 +754,7 @@ export function RecordedSpeakingActivity({
             className="rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 transition flex items-center gap-2 active:scale-95"
           >
             <span className="h-3 w-3 rounded-full bg-rose-400 animate-pulse" />
-            <span>{previewUrl ? "Record Again" : "Start Recording"}</span>
+            <span>{previewUrl ? "Record Again (Retry)" : capability.shadowingMode ? "Step 2: Record Your Shadowing" : "Start Recording"}</span>
           </Button>
         ) : (
           <Button
@@ -590,11 +785,11 @@ export function RecordedSpeakingActivity({
         ) : null}
       </div>
 
-      {/* Recorded Audio Preview Player */}
+      {/* Recorded Audio Preview Player (Step 3 A/B Compare) */}
       {previewUrl ? (
         <div className="mt-4 rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-2">
-            Your Recorded Attempt ({seconds}s):
+            {capability.shadowingMode ? `B · Your Recording (${seconds}s) — Compare rhythm & clarity with Model A:` : `Your Recorded Attempt (${seconds}s):`}
           </p>
           <audio className="w-full" controls src={previewUrl}>
             Your browser does not support audio playback.
@@ -655,13 +850,44 @@ export function RecordedSpeakingActivity({
   );
 }
 
+function defaultScaffoldingChipsForCefr(cefr: AIRoleplayCapability["cefr"]): string[] {
+  switch (cefr) {
+    case "A1":
+      return [
+        "Could you repeat that slowly, please?",
+        "Excuse me, how do you say this in English?",
+        "Yes, that sounds great!",
+      ];
+    case "A2":
+      return [
+        "Could you explain that one more time?",
+        "What time works best for you?",
+        "That sounds good — could we also check one detail?",
+      ];
+    case "B1":
+      return [
+        "From my perspective, the main priority is…",
+        "Could you clarify what you meant by that?",
+        "I see your point, although I would suggest…",
+      ];
+    default:
+      return [
+        "To build on that point, we should consider…",
+        "Could we explore an alternative approach?",
+        "Let me summarize our agreement to be sure.",
+      ];
+  }
+}
+
 export function AIRoleplayActivity({
   courseId,
   lessonId,
   capability,
+  scaffoldMode = "guided",
   onCompleted,
 }: CapabilityContext & {
   capability: AIRoleplayCapability;
+  scaffoldMode?: "high_support" | "guided" | "independent_transfer";
   onCompleted?: (activityId: string) => void;
 }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -672,6 +898,16 @@ export function AIRoleplayActivity({
   const [provider, setProvider] = useState<LearnTutorTurnResult["provider"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
+  const [goalAchieved, setGoalAchieved] = useState(false);
+  const [goalProgressSummary, setGoalProgressSummary] = useState<string | null>(null);
+  const [communicativeRecast, setCommunicativeRecast] = useState<string | null>(null);
+
+  // Bidirectional Voice-Out controls
+  const [partnerVoiceEnabled, setPartnerVoiceEnabled] = useState<boolean>(capability.autoPlayPartnerAudio ?? true);
+  const [listeningChallengeMode, setListeningChallengeMode] = useState<boolean>(false);
+  const [speakingTurnIndex, setSpeakingTurnIndex] = useState<number | null>(null);
+  const partnerAudioUrlRef = useRef<string | null>(null);
+  const partnerAudioElRef = useRef<HTMLAudioElement | null>(null);
 
   // Voice recording states for roleplay turns
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -686,7 +922,33 @@ export function AIRoleplayActivity({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { playClick, playAchievement } = useSoundEffects();
 
-  // Initialize dynamic live Gemini opener on mount
+  async function speakPartnerText(text: string, turnIndex?: number) {
+    const clean = text.trim().slice(0, 480);
+    if (!clean) return;
+    if (turnIndex !== undefined) setSpeakingTurnIndex(turnIndex);
+    try {
+      const blob = await requestTextAudio({
+        text: clean,
+        locale: capability.voiceLocale ?? "en-US",
+        cefrLevel: capability.cefr,
+      });
+      if (partnerAudioUrlRef.current) URL.revokeObjectURL(partnerAudioUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      partnerAudioUrlRef.current = url;
+      if (partnerAudioElRef.current) {
+        partnerAudioElRef.current.pause();
+      }
+      const audio = new Audio(url);
+      partnerAudioElRef.current = audio;
+      audio.onended = () => setSpeakingTurnIndex(null);
+      audio.onerror = () => setSpeakingTurnIndex(null);
+      await audio.play();
+    } catch {
+      setSpeakingTurnIndex(null);
+    }
+  }
+
+  // Initialize dynamic live opener on mount
   useEffect(() => {
     let mounted = true;
     async function initOpener() {
@@ -728,7 +990,6 @@ export function AIRoleplayActivity({
         }
       } catch {
         if (mounted) {
-          // Graceful offline/network fallback with static scenario line
           setTranscript([
             {
               sender: "tutor",
@@ -748,6 +1009,8 @@ export function AIRoleplayActivity({
       mounted = false;
       if (voiceTimerRef.current) clearInterval(voiceTimerRef.current);
       if (voiceStreamRef.current) voiceStreamRef.current.getTracks().forEach((t) => t.stop());
+      if (partnerAudioElRef.current) partnerAudioElRef.current.pause();
+      if (partnerAudioUrlRef.current) URL.revokeObjectURL(partnerAudioUrlRef.current);
     };
   }, [courseId, lessonId, capability.id, capability.scenario.openingLine]);
 
@@ -757,11 +1020,41 @@ export function AIRoleplayActivity({
     }
   }, [transcript]);
 
+  function handleRoleplayResult(result: LearnTutorTurnResult) {
+    setSessionId(result.sessionId);
+    const updatedTranscript = result.transcript;
+    setTranscript(updatedTranscript);
+    setProvider(result.provider);
+    setFallbackMode(result.provider === "deterministic_fallback");
+
+    if (typeof result.goalAchieved === "boolean") {
+      setGoalAchieved(result.goalAchieved);
+    }
+    if (result.goalProgressSummary) {
+      setGoalProgressSummary(result.goalProgressSummary);
+    }
+    setCommunicativeRecast(result.communicativeRecast ?? null);
+
+    if (partnerVoiceEnabled && result.reply?.text) {
+      void speakPartnerText(result.reply.text, updatedTranscript.length - 1);
+    }
+
+    const updatedLearnerTurns = updatedTranscript.filter((t) => t.sender === "learner").length;
+    const achieved =
+      result.goalAchieved === true
+      || (result.goalAchieved === undefined && updatedLearnerTurns >= capability.scenario.minimumTurns)
+      || updatedLearnerTurns >= capability.scenario.maximumTurns;
+    if (achieved) {
+      setGoalAchieved(true);
+      playAchievement();
+      onCompleted?.(capability.id);
+    }
+  }
+
   async function sendTurn(customMessage?: string) {
     const message = (customMessage ?? learnerMessage).trim();
     if (!message || sending) return;
 
-    // Optimistically update transcript & immediately clear text input for instant responsiveness
     const optimisticTurn: LearnTutorTurn = {
       sender: "learner",
       text: message,
@@ -787,19 +1080,8 @@ export function AIRoleplayActivity({
       });
       const result = (await response.json()) as LearnTutorTurnResult & { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Unable to continue the roleplay.");
-      setSessionId(result.sessionId);
-      const updatedTranscript = result.transcript;
-      setTranscript(updatedTranscript);
-      setProvider(result.provider);
-      setFallbackMode(result.provider === "deterministic_fallback");
-
-      const updatedLearnerTurns = updatedTranscript.filter((t) => t.sender === "learner").length;
-      if (updatedLearnerTurns >= capability.scenario.minimumTurns) {
-        playAchievement();
-        onCompleted?.(capability.id);
-      }
+      handleRoleplayResult(result);
     } catch (sendError) {
-      // Restore input and transcript on failure
       setTranscript(previousTranscript);
       setLearnerMessage(message);
       const rawMsg = sendError instanceof Error ? sendError.message : "Unable to continue the roleplay.";
@@ -832,7 +1114,7 @@ export function AIRoleplayActivity({
           const recognizer = new (SpeechRec as any)();
           recognizer.continuous = true;
           recognizer.interimResults = true;
-          recognizer.lang = "en-US";
+          recognizer.lang = capability.voiceLocale ?? "en-US";
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           recognizer.onresult = (event: any) => {
             let interim = "";
@@ -921,7 +1203,6 @@ export function AIRoleplayActivity({
         return;
       }
 
-      // Optimistic spoken turn with live transcript preview if available
       const optimisticTurn: LearnTutorTurn = {
         sender: "learner",
         text: voiceTranscriptPreview ? `🎙️ “${voiceTranscriptPreview}”` : "🎙️ [Spoken voice turn]",
@@ -949,18 +1230,7 @@ export function AIRoleplayActivity({
 
         const result = (await response.json()) as LearnTutorTurnResult & { error?: string };
         if (!response.ok) throw new Error(result.error ?? "Unable to evaluate spoken roleplay turn.");
-
-        setSessionId(result.sessionId);
-        const updatedTranscript = result.transcript;
-        setTranscript(updatedTranscript);
-        setProvider(result.provider);
-        setFallbackMode(result.provider === "deterministic_fallback");
-
-        const updatedLearnerTurns = updatedTranscript.filter((t) => t.sender === "learner").length;
-        if (updatedLearnerTurns >= capability.scenario.minimumTurns) {
-          playAchievement();
-          onCompleted?.(capability.id);
-        }
+        handleRoleplayResult(result);
       } catch (voiceError) {
         setTranscript(previousTranscript);
         const rawMsg = voiceError instanceof Error ? voiceError.message : "Unable to send spoken roleplay turn.";
@@ -985,53 +1255,86 @@ export function AIRoleplayActivity({
   }
 
   const learnerTurns = transcript.filter((turn) => turn.sender === "learner").length;
-  const reachedMinimum = learnerTurns >= capability.scenario.minimumTurns;
-
-  const quickScaffoldingChips = [
-    "Hi! Nice to meet you.",
-    "Could you repeat that, please?",
-    "I'm from the Dominican Republic.",
-    "I'm a student.",
-  ];
+  const quickScaffoldingChips =
+    capability.scenario.scaffoldingChips && capability.scenario.scaffoldingChips.length > 0
+      ? capability.scenario.scaffoldingChips
+      : defaultScaffoldingChipsForCefr(capability.cefr);
+  const showScaffoldingChips = scaffoldMode !== "independent_transfer" && quickScaffoldingChips.length > 0;
 
   return (
     <section className="rounded-3xl bg-slate-950 p-6 text-white shadow-xl sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="rounded-full bg-teal-400/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-300 ring-1 ring-teal-400/30">
-            💬 AI Interactive Conversation
+            💬 Bidirectional Voice AI Roleplay · CEFR {capability.cefr}
           </span>
           <h2 className="mt-3 text-xl font-bold">{capability.title}</h2>
         </div>
-        {provider ? (
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
-              provider === "gemini"
-                ? "bg-teal-400/20 text-teal-200 ring-1 ring-teal-400/30"
-                : provider === "openrouter"
-                  ? "bg-purple-400/20 text-purple-200 ring-1 ring-purple-400/30"
-                  : "bg-amber-400/20 text-amber-200"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPartnerVoiceEnabled((prev) => !prev)}
+            className={`rounded-full px-3 py-1 text-xs font-bold border transition ${
+              partnerVoiceEnabled
+                ? "border-teal-400/40 bg-teal-400/15 text-teal-200"
+                : "border-white/20 bg-white/5 text-slate-300"
             }`}
           >
-            {provider === "gemini"
-              ? "✨ Lurexa Mind AI (Live Gemini)"
-              : provider === "openrouter"
-                ? "🚀 Lurexa Mind AI (OpenRouter)"
-                : "Practice Mode"}
-          </span>
-        ) : null}
+            {partnerVoiceEnabled ? "🔊 Partner Voice: ON" : "🔇 Partner Voice: OFF"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setListeningChallengeMode((prev) => !prev)}
+            className={`rounded-full px-3 py-1 text-xs font-bold border transition ${
+              listeningChallengeMode
+                ? "border-indigo-400/50 bg-indigo-400/20 text-indigo-200"
+                : "border-white/20 bg-white/5 text-slate-300"
+            }`}
+          >
+            {listeningChallengeMode ? "👂 Listening Mode (Text Hidden)" : "👁️ Show Partner Text"}
+          </button>
+          {provider ? (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                provider === "gemini"
+                  ? "bg-teal-400/20 text-teal-200 ring-1 ring-teal-400/30"
+                  : provider === "openrouter"
+                    ? "bg-purple-400/20 text-purple-200 ring-1 ring-purple-400/30"
+                    : "bg-amber-400/20 text-amber-200"
+              }`}
+            >
+              {provider === "gemini"
+                ? "✨ Lurexa Mind AI (Gemini)"
+                : provider === "openrouter"
+                  ? "🚀 Lurexa Mind AI (OpenRouter)"
+                  : "Practice Mode"}
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <p className="mt-3 text-sm leading-6 text-slate-300">{capability.instructions}</p>
 
-      {/* Scenario Context Card */}
-      <div className="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4 text-xs text-slate-300 flex flex-wrap gap-4">
-        <span>
-          <strong className="text-teal-300">Partner Role:</strong> {capability.scenario.role}
-        </span>
-        <span>
-          <strong className="text-teal-300">Your Goal:</strong> {capability.scenario.learnerGoal}
-        </span>
+      {/* Scenario Context & Goal Criteria Card */}
+      <div className="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4 text-xs text-slate-300 space-y-2">
+        <div className="flex flex-wrap gap-4">
+          <span>
+            <strong className="text-teal-300">Partner Role:</strong> {capability.scenario.role}
+          </span>
+          <span>
+            <strong className="text-teal-300">Your Communicative Goal:</strong> {capability.scenario.learnerGoal}
+          </span>
+        </div>
+        {capability.scenario.goalCriteria && capability.scenario.goalCriteria.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Success Criteria:</span>
+            {capability.scenario.goalCriteria.map((criterion) => (
+              <span key={criterion} className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-slate-200">
+                • {criterion}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {/* Fallback Notice Banner only if explicit network/provider error occurred */}
@@ -1062,13 +1365,30 @@ export function AIRoleplayActivity({
                 <p className="text-[10px] uppercase font-bold tracking-wider opacity-60">
                   {turn.sender === "learner" ? "You" : capability.scenario.role}
                 </p>
-                {turn.isAudio ? (
-                  <span className="text-[10px] bg-white/20 text-white/90 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
-                    🎙️ Spoken
-                  </span>
-                ) : null}
+                <div className="flex items-center gap-1.5">
+                  {turn.sender === "tutor" ? (
+                    <button
+                      type="button"
+                      onClick={() => void speakPartnerText(turn.text, index)}
+                      className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-bold text-teal-200 hover:bg-white/25 transition"
+                    >
+                      {speakingTurnIndex === index ? "🔊 Playing…" : "🔊 Listen"}
+                    </button>
+                  ) : null}
+                  {turn.isAudio ? (
+                    <span className="text-[10px] bg-white/20 text-white/90 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
+                      🎙️ Spoken
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              <p>{turn.text}</p>
+              {turn.sender === "tutor" && listeningChallengeMode ? (
+                <p className="italic text-xs text-slate-300">
+                  [Listening Challenge active — tap 🔊 Listen above or toggle &ldquo;Show Partner Text&rdquo; to reveal.]
+                </p>
+              ) : (
+                <p>{turn.text}</p>
+              )}
               {turn.audioFeedback?.feedback ? (
                 <div className="mt-2 text-[11px] rounded-lg bg-black/30 p-2 text-teal-200 border border-teal-400/20">
                   <span className="font-semibold text-teal-300">Speaking note: </span>
@@ -1080,28 +1400,39 @@ export function AIRoleplayActivity({
         )}
         {sending ? (
           <div className="bg-white/10 text-slate-300 rounded-2xl px-4 py-3 max-w-[50%] text-xs italic animate-pulse">
-            Partner is thinking & replying…
+            Partner is thinking &amp; replying…
           </div>
         ) : null}
       </div>
 
-      {/* Quick Scaffolding Helper Chips */}
-      <div className="mt-4">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-1.5">Useful A1 Phrases:</p>
-        <div className="flex flex-wrap gap-2">
-          {quickScaffoldingChips.map((phrase) => (
-            <Button
-              key={phrase}
-              type="button"
-              onClick={() => void sendTurn(phrase)}
-              disabled={sending || initialLoading || isRecordingVoice}
-              className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/15 transition disabled:opacity-40"
-            >
-              + {phrase}
-            </Button>
-          ))}
+      {/* Natural Communicative Recast Tip */}
+      {communicativeRecast ? (
+        <div className="mt-3 rounded-xl bg-teal-500/15 border border-teal-400/30 px-3.5 py-2.5 text-xs text-teal-100">
+          <strong className="text-teal-300">✨ Natural Phrasing Tip:</strong> {communicativeRecast}
         </div>
-      </div>
+      ) : null}
+
+      {/* Dynamic CEFR-Aware Scaffolding Helper Chips */}
+      {showScaffoldingChips ? (
+        <div className="mt-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-1.5">
+            Useful {capability.cefr} Scenario Starters:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {quickScaffoldingChips.map((phrase) => (
+              <Button
+                key={phrase}
+                type="button"
+                onClick={() => void sendTurn(phrase)}
+                disabled={sending || initialLoading || isRecordingVoice}
+                className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/15 transition disabled:opacity-40"
+              >
+                + {phrase}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Fluid Text & Voice Input Section */}
       {isRecordingVoice ? (
@@ -1145,7 +1476,7 @@ export function AIRoleplayActivity({
               if (event.key === "Enter") void sendTurn();
             }}
             disabled={initialLoading || sending}
-            placeholder="Type your response in English, or click mic to speak…"
+            placeholder="Speak with mic or type your English response…"
             className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-slate-400 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 disabled:opacity-50"
           />
           <Button
@@ -1169,15 +1500,17 @@ export function AIRoleplayActivity({
         </div>
       )}
 
-      {/* Turn Progress & Guidance */}
-      <div className="mt-3 flex items-center justify-between text-xs text-[var(--lx-muted)]">
+      {/* Goal Progress & Guidance */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
         <span>
           Turns: <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
         </span>
-        <span className={reachedMinimum ? "text-teal-300 font-semibold" : ""}>
-          {reachedMinimum
-            ? "✓ Minimum required turns completed (Ready to complete lesson)!"
-            : `Complete at least ${capability.scenario.minimumTurns} turns to fulfill required evidence.`}
+        <span className={goalAchieved ? "text-teal-300 font-semibold" : "text-slate-300"}>
+          {goalProgressSummary
+            ? goalProgressSummary
+            : goalAchieved
+              ? "✓ Communicative goal achieved! Ready to complete."
+              : `Work toward your goal (${capability.scenario.minimumTurns}+ substantive turns).`}
         </span>
       </div>
 

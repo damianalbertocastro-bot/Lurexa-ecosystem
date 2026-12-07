@@ -4,6 +4,12 @@ import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server"
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
 import { parseLearningCapability, readLearningCapability } from "./learning-capability-validation";
 import { buildA1ProductionCurriculum } from "./a1-production-curriculum.server";
+import { buildA2ProductionCurriculum } from "./a2-production-curriculum.server";
+import { buildB1ProductionCurriculum } from "./b1-production-curriculum.server";
+import { buildB2ProductionCurriculum } from "./b2-production-curriculum.server";
+import { buildC1ProductionCurriculum } from "./c1-production-curriculum.server";
+import { buildC2ProductionCurriculum } from "./c2-production-curriculum.server";
+import { buildSpecializedTrackCourseBundle } from "./specialized-tracks-runtime.server";
 import { a1StarterCourse } from "./self-paced-onboarding.server";
 import type {
   CefrLevel,
@@ -556,14 +562,32 @@ function readQuizData(value: Record<string, unknown>): QuizContentBlockData | nu
 }
 
 const lessonStages: LessonStage[] = ["HOOK", "MISSION", "VOCABULARY_BUILDER", "CONTEXTUAL_INPUT", "COMPREHENSION", "LANGUAGE_NOTICING", "GRAMMAR_FOCUS", "PHONETICS_FOCUS", "GUIDED_PRACTICE", "CONVERSATION", "CREATE_APPLY", "REVIEW", "QUIZ", "REFLECTION"];
-const activityTypes = ["single_choice", "multiple_selection", "sentence_builder", "short_response"] as const;
+const activityTypes = [
+  "single_choice",
+  "multiple_selection",
+  "sentence_builder",
+  "short_response",
+  "minimal_pair_discrimination",
+  "cloze_dialogue",
+  "error_spotting",
+  "mediation_relay",
+  "online_interaction",
+  "timed_fluency",
+] as const;
+
+const openResponseActivityTypes = new Set<string>([
+  "short_response",
+  "mediation_relay",
+  "online_interaction",
+  "timed_fluency",
+]);
 
 function readLearningActivityData(value: Record<string, unknown>): LearningActivity | null {
   const activity = value.activity;
   if (typeof activity !== "object" || activity === null || Array.isArray(activity)) return null;
   const candidate = activity as Record<string, unknown>;
   if (candidate.schemaVersion !== "1" || !activityTypes.includes(candidate.type as (typeof activityTypes)[number]) || !lessonStages.includes(candidate.stage as LessonStage) || typeof candidate.title !== "string" || typeof candidate.instructions !== "string" || typeof candidate.prompt !== "string" || !Array.isArray(candidate.competencyIds) || !candidate.competencyIds.every((competencyId) => typeof competencyId === "string") || typeof candidate.estimatedMinutes !== "number" || typeof candidate.required !== "boolean") return null;
-  const isScored = candidate.type !== "short_response";
+  const isScored = !openResponseActivityTypes.has(candidate.type as string);
   if (isScored && (!Array.isArray(candidate.options) || !candidate.options.every((option) => typeof option === "string") || !Array.isArray(candidate.correctAnswers) || !candidate.correctAnswers.every((answer) => typeof answer === "string"))) return null;
   return {
     schemaVersion: "1",
@@ -579,6 +603,17 @@ function readLearningActivityData(value: Record<string, unknown>): LearningActiv
     required: candidate.required,
     ...(typeof candidate.explanation === "string" ? { explanation: candidate.explanation } : {}),
     ...(typeof candidate.hint === "string" ? { hint: candidate.hint } : {}),
+    ...(typeof candidate.isExtension === "boolean" ? { isExtension: candidate.isExtension } : {}),
+    ...(typeof candidate.audioPromptText === "string" ? { audioPromptText: candidate.audioPromptText } : {}),
+    ...(typeof candidate.audioLocale === "string" ? { audioLocale: candidate.audioLocale } : {}),
+    ...(typeof candidate.minimalPairContrast === "object" && candidate.minimalPairContrast !== null ? { minimalPairContrast: candidate.minimalPairContrast as LearningActivity["minimalPairContrast"] } : {}),
+    ...(Array.isArray(candidate.dialogueLines) ? { dialogueLines: candidate.dialogueLines as LearningActivity["dialogueLines"] } : {}),
+    ...(typeof candidate.flawedText === "string" ? { flawedText: candidate.flawedText } : {}),
+    ...(typeof candidate.sourceLanguageText === "string" ? { sourceLanguageText: candidate.sourceLanguageText } : {}),
+    ...(typeof candidate.targetAudience === "string" ? { targetAudience: candidate.targetAudience } : {}),
+    ...(typeof candidate.channel === "string" ? { channel: candidate.channel as LearningActivity["channel"] } : {}),
+    ...(typeof candidate.timeLimitSeconds === "number" ? { timeLimitSeconds: candidate.timeLimitSeconds } : {}),
+    ...(typeof candidate.minimumWordCount === "number" ? { minimumWordCount: candidate.minimumWordCount } : {}),
   };
 }
 
@@ -592,9 +627,21 @@ function sanitizeLearningActivity(activity: LearningActivity): LearnerLearningAc
     prompt: activity.prompt,
     ...(activity.options ? { options: activity.options } : {}),
     ...(activity.explanation ? { explanation: activity.explanation } : {}),
+    ...(activity.hint ? { hint: activity.hint } : {}),
     competencyIds: activity.competencyIds,
     estimatedMinutes: activity.estimatedMinutes,
     required: activity.required,
+    ...(typeof activity.isExtension === "boolean" ? { isExtension: activity.isExtension } : {}),
+    ...(activity.audioPromptText ? { audioPromptText: activity.audioPromptText } : {}),
+    ...(activity.audioLocale ? { audioLocale: activity.audioLocale } : {}),
+    ...(activity.minimalPairContrast ? { minimalPairContrast: activity.minimalPairContrast } : {}),
+    ...(activity.dialogueLines ? { dialogueLines: activity.dialogueLines } : {}),
+    ...(activity.flawedText ? { flawedText: activity.flawedText } : {}),
+    ...(activity.sourceLanguageText ? { sourceLanguageText: activity.sourceLanguageText } : {}),
+    ...(activity.targetAudience ? { targetAudience: activity.targetAudience } : {}),
+    ...(activity.channel ? { channel: activity.channel } : {}),
+    ...(typeof activity.timeLimitSeconds === "number" ? { timeLimitSeconds: activity.timeLimitSeconds } : {}),
+    ...(typeof activity.minimumWordCount === "number" ? { minimumWordCount: activity.minimumWordCount } : {}),
   };
 }
 
@@ -708,16 +755,48 @@ async function appendPlatformEvidence(input: {
   }
 }
 
-function getBundledA1Lesson(lessonId: string): { lesson: Lesson; nextLesson: Lesson | null } | null {
+const LEGACY_LESSON_ID_ALIASES: Record<string, string> = {
+  "a2-make-a-plan": "a2-m1-lesson-1",
+};
+
+function resolveLessonAlias(lessonId: string): string {
+  return LEGACY_LESSON_ID_ALIASES[lessonId] ?? lessonId;
+}
+
+function getBundledLessonForCourse(courseId: string, lessonId: string): { lesson: Lesson; nextLesson: Lesson | null } | null {
   try {
-    const starter = a1StarterCourse(new Date().toISOString());
-    const production = buildA1ProductionCurriculum();
-    const allLessons: Lesson[] = [
-      starter.entryLesson,
-      ...starter.lessons,
-      ...production.lessons.filter((l) => l.id !== starter.entryLesson.id && !starter.lessons.some((sl: Lesson) => sl.id === l.id)),
-    ];
-    const index = allLessons.findIndex((l) => l.id === lessonId);
+    const normalizedCourse = courseId.toLowerCase();
+    const targetId = resolveLessonAlias(lessonId);
+    let allLessons: Lesson[] = [];
+
+    if (normalizedCourse === "english-a1-foundations" || normalizedCourse.includes("a1")) {
+      const starter = a1StarterCourse(new Date().toISOString());
+      const production = buildA1ProductionCurriculum();
+      allLessons = [
+        starter.entryLesson,
+        ...starter.lessons,
+        ...production.lessons.filter(
+          (l) => l.id !== starter.entryLesson.id && !starter.lessons.some((sl: Lesson) => sl.id === l.id),
+        ),
+      ];
+    } else if (normalizedCourse === "english-a2-everyday-conversations" || normalizedCourse.includes("a2")) {
+      allLessons = buildA2ProductionCurriculum().lessons;
+    } else if (normalizedCourse === "english-b1-independent-speaker" || normalizedCourse.includes("b1")) {
+      allLessons = buildB1ProductionCurriculum().lessons;
+    } else if (normalizedCourse === "english-b2-fluency-communication" || normalizedCourse.includes("b2")) {
+      allLessons = buildB2ProductionCurriculum().lessons;
+    } else if (normalizedCourse === "english-c1-advanced-fluency" || normalizedCourse.includes("c1")) {
+      allLessons = buildC1ProductionCurriculum().lessons;
+    } else if (normalizedCourse === "english-c2-mastery" || normalizedCourse.includes("c2")) {
+      allLessons = buildC2ProductionCurriculum().lessons;
+    } else if (normalizedCourse.startsWith("track-")) {
+      const trackBundle = buildSpecializedTrackCourseBundle(courseId);
+      if (trackBundle) {
+        allLessons = trackBundle.lessons;
+      }
+    }
+
+    const index = allLessons.findIndex((l) => l.id === lessonId || l.id === targetId);
     if (index >= 0) {
       return {
         lesson: allLessons[index]!,
@@ -732,15 +811,13 @@ function getBundledA1Lesson(lessonId: string): { lesson: Lesson; nextLesson: Les
 
 export const CoursePlatformService = {
   getFallbackLesson(courseId: string, lessonId: string): { lesson: Lesson; progress: StudentProgress | null; nextLesson: Lesson | null } | null {
-    if (courseId === "english-a1-foundations" || courseId.includes("a1")) {
-      const fallback = getBundledA1Lesson(lessonId);
-      if (fallback) {
-        return {
-          lesson: sanitizeLessonForLearner(fallback.lesson),
-          progress: null,
-          nextLesson: fallback.nextLesson ? sanitizeLessonForLearner(fallback.nextLesson) : null,
-        };
-      }
+    const fallback = getBundledLessonForCourse(courseId, lessonId);
+    if (fallback) {
+      return {
+        lesson: sanitizeLessonForLearner(fallback.lesson),
+        progress: null,
+        nextLesson: fallback.nextLesson ? sanitizeLessonForLearner(fallback.nextLesson) : null,
+      };
     }
     return null;
   },
@@ -867,17 +944,18 @@ export const CoursePlatformService = {
   },
 
   async getLesson(actor: AuthenticatedActor, courseId: string, lessonId: string): Promise<{ lesson: Lesson; progress: StudentProgress | null; nextLesson: Lesson | null }> {
+    const resolvedLessonId = resolveLessonAlias(lessonId);
     try {
       const course = await getCourseOrThrow(courseId);
       if (course.status !== "published") throw new Error("This course is not published.");
       await requireMembership(actor.uid, course.orgId);
       const lessons = await getCourseLessons(course);
-      const lessonIndex = lessons.findIndex(({ lesson }) => lesson.id === lessonId);
+      const lessonIndex = lessons.findIndex(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
       if (lessonIndex < 0) throw new Error("Lesson not found in this course.");
       const entry = lessons[lessonIndex]!;
       let progressData: StudentProgress | null = null;
       try {
-        const progress = await getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`).get();
+        const progress = await getServerFirestore().collection("progress").doc(`${actor.uid}_${entry.lesson.id}`).get();
         if (progress.exists) progressData = progress.data() as StudentProgress;
       } catch {
         // Safe read fallback for edge/unenv environments
@@ -892,15 +970,13 @@ export const CoursePlatformService = {
       if (message.includes("do not have access") || message.includes("not published")) {
         throw primaryError;
       }
-      if (courseId === "english-a1-foundations" || courseId.includes("a1")) {
-        const fallback = getBundledA1Lesson(lessonId);
-        if (fallback) {
-          return {
-            lesson: sanitizeLessonForLearner(fallback.lesson),
-            progress: null,
-            nextLesson: fallback.nextLesson ? sanitizeLessonForLearner(fallback.nextLesson) : null,
-          };
-        }
+      const fallback = getBundledLessonForCourse(courseId, lessonId);
+      if (fallback) {
+        return {
+          lesson: sanitizeLessonForLearner(fallback.lesson),
+          progress: null,
+          nextLesson: fallback.nextLesson ? sanitizeLessonForLearner(fallback.nextLesson) : null,
+        };
       }
       throw primaryError;
     }
@@ -909,28 +985,33 @@ export const CoursePlatformService = {
   async completeLesson(actor: AuthenticatedActor, courseId: string, lessonId: string, timeSpentSeconds: number): Promise<StudentProgress> {
     const course = await getCourseOrThrow(courseId);
     const { lesson } = await this.getLesson(actor, courseId, lessonId);
-    const existing = await getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`).get();
+    const canonicalLessonId = lesson.id;
+    const existing = await getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`).get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
+    const extensionIds = new Set(lesson.extensionBlockIds ?? []);
     const requiredActivityIds = lesson.contentBlocks
-      .filter((block) => block.type === "interactive")
+      .filter((block) => block.type === "interactive" && !extensionIds.has(block.id))
       .flatMap((block) => {
-        const activity = block.data.activity;
+        const activity = block.data.activity as { required?: unknown; isExtension?: unknown } | undefined;
         const capability = readLearningCapability(block.data);
-        return (typeof activity === "object" && activity !== null && (activity as { required?: unknown }).required === true)
+        if (activity?.isExtension === true) return [];
+        return (typeof activity === "object" && activity !== null && activity.required === true)
           || (capability?.required === true && capability.kind !== "model_listening")
           ? [block.id]
           : [];
       });
-    const quizIds = lesson.contentBlocks.filter((block) => block.type === "quiz_embed").map((block) => block.id);
+    const quizIds = lesson.contentBlocks
+      .filter((block) => block.type === "quiz_embed" && !extensionIds.has(block.id))
+      .map((block) => block.id);
     const totalRequiredIds = Array.from(new Set([...requiredActivityIds, ...quizIds]));
     const submittedIds = new Set(previous?.attempts.map((attempt) => attempt.quizId) ?? []);
     const completedCount = totalRequiredIds.filter((id) => submittedIds.has(id)).length;
     const completionPercent = totalRequiredIds.length === 0 ? 100 : Math.round((completedCount / totalRequiredIds.length) * 100);
     if (completionPercent < 70) {
-      throw new Error(`Complete at least 70% of required activities and the quick check before finishing this lesson (current: ${completionPercent}%).`);
+      throw new Error(`Complete at least 70% of required core activities and the quick check before finishing this lesson (current: ${completionPercent}%).`);
     }
     const record: StudentProgress = {
-      id: `${actor.uid}_${lessonId}`, studentId: actor.uid, lessonId, moduleId: lesson.moduleId, courseId,
+      id: `${actor.uid}_${canonicalLessonId}`, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: lesson.moduleId, courseId,
       completed: true, timeSpentSeconds: Math.max(0, Math.min(Math.round(timeSpentSeconds), 86_400)), attempts: previous?.attempts ?? [],
       lastAccessedAt: new Date().toISOString(),
     };
@@ -939,10 +1020,15 @@ export const CoursePlatformService = {
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "curriculum_progress",
-      source: { courseId, lessonId },
-      payload: { event: "lesson.completed", timeSpentSeconds: record.timeSpentSeconds },
+      source: { courseId, lessonId: canonicalLessonId },
+      payload: {
+        event: "lesson.completed",
+        timeSpentSeconds: record.timeSpentSeconds,
+        ...(lesson.cefrLevel ? { cefrLevel: lesson.cefrLevel } : {}),
+        ...(lesson.competencyIds?.length ? { competencyIds: lesson.competencyIds } : {}),
+      },
       observedAt: record.lastAccessedAt,
-      idempotencyKey: `${actor.uid}:${lessonId}:lesson.completed`,
+      idempotencyKey: `${actor.uid}:${canonicalLessonId}:lesson.completed`,
     });
     return record;
   },
@@ -954,11 +1040,13 @@ export const CoursePlatformService = {
     capabilityId: string,
     activityType: "model_listening" | "recorded_speaking" | "ai_roleplay",
   ): Promise<void> {
+    const resolvedLessonId = resolveLessonAlias(lessonId);
     const course = await getCourseOrThrow(courseId);
     if (course.status !== "published") throw new Error("This course is not published.");
     await requireMembership(actor.uid, course.orgId);
-    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId);
+    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
+    const canonicalLessonId = entry.lesson.id;
     const block = entry.lesson.contentBlocks.find((item) => {
       if (item.type !== "interactive") return false;
       const capability = readLearningCapability(item.data);
@@ -967,7 +1055,7 @@ export const CoursePlatformService = {
     if (!block) throw new Error("Learning capability not found.");
 
     const completedAt = new Date().toISOString();
-    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`);
+    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
     const existing = await reference.get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     if (previous?.attempts.some((attempt) => attempt.quizId === block.id)) return;
@@ -988,7 +1076,7 @@ export const CoursePlatformService = {
     await reference.set({
       id: reference.id,
       studentId: actor.uid,
-      lessonId,
+      lessonId: canonicalLessonId,
       moduleId: entry.lesson.moduleId,
       courseId,
       completed: previous?.completed ?? false,
@@ -1001,65 +1089,75 @@ export const CoursePlatformService = {
   },
 
   async submitQuizAttempt(actor: AuthenticatedActor, courseId: string, lessonId: string, quizId: string, answer: string): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
+    const resolvedLessonId = resolveLessonAlias(lessonId);
     const course = await getCourseOrThrow(courseId);
     if (course.status !== "published") throw new Error("This course is not published.");
     await requireMembership(actor.uid, course.orgId);
-    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId);
+    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
+    const canonicalLessonId = entry.lesson.id;
     const block = entry.lesson.contentBlocks.find((item) => item.id === quizId && item.type === "quiz_embed");
     const quiz = block ? readQuizData(block.data) : null;
     if (!quiz) throw new Error("Activity not found.");
     const passed = answer.trim().toLocaleLowerCase() === quiz.correctAnswer.trim().toLocaleLowerCase();
     const attempt = { quizId, score: passed ? 1 : 0, maxScore: 1, passed, completedAt: new Date().toISOString() };
-    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`);
+    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
     const existing = await reference.get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const attempts = [...(previous?.attempts ?? []), { ...attempt, activityType: "single_choice", attemptNumber: (previous?.attempts.filter((item) => item.quizId === quizId).length ?? 0) + 1, firstAttempt: !previous?.attempts.some((item) => item.quizId === quizId) }];
     const latestAttempt = attempts[attempts.length - 1]!;
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts, bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: attempt.completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts, bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: attempt.completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "assessment_result",
-      source: { courseId, lessonId, activityId: quizId },
+      source: { courseId, lessonId: canonicalLessonId, activityId: quizId },
       payload: {
         correct: passed,
         firstAttempt: latestAttempt.firstAttempt ?? true,
         attemptNumber: latestAttempt.attemptNumber ?? 1,
       },
       observedAt: attempt.completedAt,
-      idempotencyKey: `${actor.uid}:${lessonId}:${quizId}:${latestAttempt.attemptNumber ?? 1}`,
+      idempotencyKey: `${actor.uid}:${canonicalLessonId}:${quizId}:${latestAttempt.attemptNumber ?? 1}`,
     });
     return { attempt, explanation: quiz.explanation ?? null };
   },
 
   async submitActivityAttempt(actor: AuthenticatedActor, courseId: string, lessonId: string, activityId: string, answers: string[]): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
+    const resolvedLessonId = resolveLessonAlias(lessonId);
     const course = await getCourseOrThrow(courseId);
     if (course.status !== "published") throw new Error("This course is not published.");
     await requireMembership(actor.uid, course.orgId);
-    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId);
+    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
+    const canonicalLessonId = entry.lesson.id;
     const block = entry.lesson.contentBlocks.find((item) => item.id === activityId && item.type === "interactive");
     const activity = block ? readLearningActivityData(block.data) : null;
     if (!activity || !activity.options || !activity.correctAnswers) throw new Error("Activity not found.");
     const submitted = answers.map((answer) => answer.trim()).filter(Boolean);
     if (!submitted.length || submitted.some((answer) => !activity.options!.includes(answer))) throw new Error("Select one of the available answers.");
-    if (activity.type === "single_choice" && submitted.length !== 1) throw new Error("Select one answer.");
-    const passed = activity.type === "sentence_builder"
+    if (
+      (activity.type === "single_choice" || activity.type === "minimal_pair_discrimination" || activity.type === "error_spotting")
+      && submitted.length !== 1
+    ) {
+      throw new Error("Select one answer.");
+    }
+    const isOrderedMatch = activity.type === "sentence_builder" || activity.type === "cloze_dialogue";
+    const passed = isOrderedMatch
       ? submitted.length === activity.correctAnswers.length && submitted.every((answer, index) => answer === activity.correctAnswers![index])
       : submitted.length === activity.correctAnswers.length && submitted.every((answer) => activity.correctAnswers!.includes(answer));
     const completedAt = new Date().toISOString();
-    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`);
+    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
     const existing = await reference.get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const previousAttempts = previous?.attempts.filter((item) => item.quizId === activityId) ?? [];
     const attempt = { quizId: activityId, score: passed ? 1 : 0, maxScore: 1, passed, completedAt, activityType: activity.type, attemptNumber: previousAttempts.length + 1, firstAttempt: previousAttempts.length === 0, competencyIds: activity.competencyIds };
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "activity_result",
-      source: { courseId, lessonId, activityId },
+      source: { courseId, lessonId: canonicalLessonId, activityId },
       payload: {
         selectedAnswerCount: submitted.length,
         correct: passed,
@@ -1069,37 +1167,51 @@ export const CoursePlatformService = {
         activityType: activity.type,
       },
       observedAt: completedAt,
-      idempotencyKey: `${actor.uid}:${lessonId}:${activityId}:${attempt.attemptNumber}`,
+      idempotencyKey: `${actor.uid}:${canonicalLessonId}:${activityId}:${attempt.attemptNumber}`,
     });
     return { attempt, explanation: activity.explanation ?? null };
   },
 
   async submitShortResponse(actor: AuthenticatedActor, courseId: string, lessonId: string, activityId: string, response: string): Promise<{ attempt: StudentProgress["attempts"][number]; explanation: string | null }> {
+    const resolvedLessonId = resolveLessonAlias(lessonId);
     const course = await getCourseOrThrow(courseId);
     if (course.status !== "published") throw new Error("This course is not published.");
     await requireMembership(actor.uid, course.orgId);
-    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId);
+    const entry = (await getCourseLessons(course)).find(({ lesson }) => lesson.id === lessonId || lesson.id === resolvedLessonId);
     if (!entry) throw new Error("Lesson not found in this course.");
+    const canonicalLessonId = entry.lesson.id;
     const block = entry.lesson.contentBlocks.find((item) => item.id === activityId && item.type === "interactive");
     const activity = block ? readLearningActivityData(block.data) : null;
     const submitted = response.trim();
-    if (!activity || activity.type !== "short_response") throw new Error("Writing activity not found.");
-    if (submitted.length < 8 || submitted.length > 1_000) throw new Error("Write a short response between 8 and 1,000 characters.");
+    if (!activity || !openResponseActivityTypes.has(activity.type)) throw new Error("Writing activity not found.");
+    if (submitted.length < 8 || submitted.length > 2_000) throw new Error("Write a response between 8 and 2,000 characters.");
+    const wordCount = submitted.split(/\s+/).filter(Boolean).length;
+    if (activity.type === "timed_fluency" && activity.minimumWordCount && wordCount < activity.minimumWordCount) {
+      throw new Error(`Aim for at least ${activity.minimumWordCount} words to complete this fluency sprint (current: ${wordCount}).`);
+    }
     const completedAt = new Date().toISOString();
-    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`);
+    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
     const existing = await reference.get();
     const previous = existing.exists ? (existing.data() as StudentProgress) : null;
     const previousAttempts = previous?.attempts.filter((item) => item.quizId === activityId) ?? [];
-    const attempt = { quizId: activityId, score: 0, maxScore: 0, passed: true, completedAt, activityType: activity.type, attemptNumber: previousAttempts.length + 1, firstAttempt: previousAttempts.length === 0, competencyIds: activity.competencyIds };
-    await reference.set({ id: reference.id, studentId: actor.uid, lessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: previous?.bestScore ?? 0, lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    const attempt = { quizId: activityId, score: 1, maxScore: 1, passed: true, completedAt, activityType: activity.type, attemptNumber: previousAttempts.length + 1, firstAttempt: previousAttempts.length === 0, competencyIds: activity.competencyIds };
+    await reference.set({ id: reference.id, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: entry.lesson.moduleId, courseId, completed: previous?.completed ?? false, timeSpentSeconds: previous?.timeSpentSeconds ?? 0, attempts: [...(previous?.attempts ?? []), attempt], bestScore: Math.max(previous?.bestScore ?? 0, attempt.score), lastAccessedAt: completedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await appendPlatformEvidence({
       learnerId: actor.uid,
       organizationId: course.orgId,
       type: "activity_result",
-      source: { courseId, lessonId, activityId },
-      payload: { response: submitted, submitted: true, firstAttempt: attempt.firstAttempt, attemptNumber: attempt.attemptNumber, competencyIds: activity.competencyIds, activityType: activity.type },
+      source: { courseId, lessonId: canonicalLessonId, activityId },
+      payload: {
+        response: submitted,
+        wordCount,
+        submitted: true,
+        firstAttempt: attempt.firstAttempt,
+        attemptNumber: attempt.attemptNumber,
+        competencyIds: activity.competencyIds,
+        activityType: activity.type,
+      },
       observedAt: completedAt,
-      idempotencyKey: `${actor.uid}:${lessonId}:${activityId}:${attempt.attemptNumber}`,
+      idempotencyKey: `${actor.uid}:${canonicalLessonId}:${activityId}:${attempt.attemptNumber}`,
     });
     return { attempt, explanation: activity.explanation ?? null };
   },

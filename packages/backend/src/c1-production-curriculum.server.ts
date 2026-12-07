@@ -1,6 +1,11 @@
 import type { ContentBlock, Course, Lesson, Module } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { C1_MODULES_1_TO_8, type C1ModuleData } from "./curriculum/c1/modules";
+import {
+  resolveAccentPresetForCefr,
+  resolveCefrSpeakingRate,
+  shuffleOptionsDeterministically,
+} from "./curriculum/curriculum-utils";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const C1_PRODUCTION_COURSE_ID = "english-c1-advanced-fluency";
@@ -13,6 +18,8 @@ export interface C1ProductionCurriculumBundle {
 
 function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
   const lessonId = `c1-m${moduleData.order}-lesson-1`;
+  const accent = resolveAccentPresetForCefr("C1", moduleData.order);
+  const speakingRate = resolveCefrSpeakingRate("C1");
 
   const grammarSection = moduleData.grammarSection;
   const grammarText = grammarSection
@@ -29,6 +36,9 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
     : `### 📖 Grammar Focus: ${moduleData.title}\n\n` +
       `**Key Syntactic Architecture:** \`${moduleData.grammarStructures[0] ?? ""}\`\n\n` +
       `**Usage Note:** Deploy sophisticated syntactic subordination, complex nominalization, and inverted structures with scholarly precision.`;
+
+  const comprehensionAnswer = moduleData.grammarStructures[0] ?? "The rapid proliferation of digital platforms necessitates an epistemological re-evaluation.";
+  const noticingAnswer = moduleData.grammarStructures[2] ?? "Were we to disregard the qualitative nuances, the conclusions would be flawed.";
 
   const blocks: ContentBlock[] = [
     {
@@ -55,7 +65,11 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
           estimatedMinutes: 4,
           required: true,
           modelText: `${moduleData.grammarStructures[0]} ${moduleData.grammarStructures[1] ?? ""}`,
-          locale: "en-US",
+          locale: accent.locale,
+          cefr: "C1",
+          accentLabel: accent.accentLabel,
+          speakingRate,
+          preListeningPrompt: `Before listening, note how stance and hedging signal academic objectivity in "${moduleData.title}".`,
           playbackGoal: "meaning",
           transcriptVisibility: "hidden",
         },
@@ -82,12 +96,15 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
           title: "Epistemic Thesis Critique",
           instructions: "Select the analysis that most precisely deconstructs the speaker's philosophical or scholarly thesis.",
           prompt: "What is the primary philosophical proposition advanced by the speaker?",
-          options: [
-            moduleData.grammarStructures[0] ?? "The rapid proliferation of digital platforms necessitates an epistemological re-evaluation.",
-            "The speaker proposed abandoning theoretical analysis in favor of unreflective action.",
-            "The speaker expressed indifference regarding the ethical implications of the model.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[0] ?? "The rapid proliferation of digital platforms necessitates an epistemological re-evaluation."],
+          options: shuffleOptionsDeterministically(
+            [
+              comprehensionAnswer,
+              "The speaker proposed abandoning theoretical analysis in favor of unreflective action.",
+              "The speaker expressed indifference regarding the ethical implications of the model.",
+            ],
+            `${lessonId}-comprehension`,
+          ),
+          correctAnswers: [comprehensionAnswer],
           explanation: "This matches the target epistemic thesis and complex nominalization structure modeled in the discourse.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
@@ -107,12 +124,15 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
           title: "Advanced Syntactic & Prosodic Mastery",
           instructions: `Target Phonetics: ${moduleData.phoneticTargets[0] ?? "Academic multisyllabic stress and complex clause intonation"}`,
           prompt: "Complete the sentence with the formal inverted conditional:",
-          options: [
-            moduleData.grammarStructures[2] ?? "Were we to disregard the qualitative nuances, the conclusions would be flawed.",
-            "If we was to disregard qualitative nuances, conclusions are flawed.",
-            "Disregarding qualitative nuances if we do, conclusions flaws.",
-          ],
-          correctAnswers: [moduleData.grammarStructures[2] ?? "Were we to disregard the qualitative nuances, the conclusions would be flawed."],
+          options: shuffleOptionsDeterministically(
+            [
+              noticingAnswer,
+              "If we was to disregard qualitative nuances, conclusions are flawed.",
+              "Disregarding qualitative nuances if we do, conclusions flaws.",
+            ],
+            `${lessonId}-noticing`,
+          ),
+          correctAnswers: [noticingAnswer],
           explanation: "Inverted conditional clauses with 'Were we to...' represent the pinnacle of formal C1/C2 academic English syntax.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 2,
@@ -130,12 +150,13 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
           type: "short_response",
           stage: "CREATE_APPLY",
           title: moduleData.createApplyTask.title,
-          instructions: "Record your advanced spoken defense demonstrating epistemic precision, scholarly register, and native-like prosody.",
+          instructions: "Write or rehearse your advanced defense demonstrating epistemic precision, scholarly register, and clear prosody.",
           prompt: moduleData.createApplyTask.prompt,
-          explanation: "Saved to Core evidence. Forms part of your verified C1 Advanced Spoken Portfolio.",
+          explanation: "Saved to Core evidence. Forms part of your verified C1 Advanced Portfolio.",
           competencyIds: moduleData.competencyIds,
           estimatedMinutes: 5,
-          required: true,
+          required: false,
+          isExtension: true,
         },
       },
     },
@@ -151,11 +172,14 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
           title: `C1 Master Check: ${moduleData.title}`,
           instructions: "Select the most intellectually rigorous option.",
           prompt: `Which communicative strategy demonstrates C1 mastery in ${moduleData.title}?`,
-          options: [
-            moduleData.mission,
-            "Using elementary vocabulary without adapting to the academic audience.",
-            "Over-simplifying complex theoretical arguments to avoid technical analysis.",
-          ],
+          options: shuffleOptionsDeterministically(
+            [
+              moduleData.mission,
+              "Using elementary vocabulary without adapting to the academic audience.",
+              "Over-simplifying complex theoretical arguments to avoid technical analysis.",
+            ],
+            `${lessonId}-quiz`,
+          ),
           correctAnswers: [moduleData.mission],
           explanation: "Lurexa C1 cultivates supreme intellectual agility, academic rigor, and flawless pragmatic eloquence.",
           competencyIds: moduleData.competencyIds,
@@ -169,7 +193,7 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
       type: "text",
       order: 8,
       data: {
-        text: `Lesson Completed!\n\nYou have mastered: ${moduleData.title}.\nPhonetics target: ${moduleData.phoneticTargets.join("; ")}.\nEngage with Lurexa Coach for doctoral-level spoken defense and debate simulations!`,
+        text: `Lesson Completed!\n\nYou have mastered: ${moduleData.title}.\nPhonetics target: ${moduleData.phoneticTargets.join("; ")}.\nEngage with Lurexa Coach for advanced spoken defense and debate simulations!`,
       },
     },
   ];
@@ -181,7 +205,13 @@ function buildLessonFromModule(moduleData: C1ModuleData): Lesson {
     summary: moduleData.mission,
     contentBlocks: blocks,
     order: 1,
-    estimatedMinutes: 25,
+    estimatedMinutes: 14,
+    cefrLevel: "C1",
+    competencyIds: moduleData.competencyIds,
+    canDoStatement: `I can ${moduleData.mission.charAt(0).toLowerCase()}${moduleData.mission.slice(1)}`,
+    pacingMode: "hybrid_micro",
+    coreEstimatedMinutes: 9,
+    extensionBlockIds: [`${lessonId}-create-apply`],
   };
 }
 

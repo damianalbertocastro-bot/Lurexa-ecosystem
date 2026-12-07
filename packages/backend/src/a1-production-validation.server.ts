@@ -18,14 +18,29 @@ const CAPSTONE_LESSON_IDS = [
   "a1-m8-u3-l3-capstone",
 ] as const;
 
+const SUPPORTED_A1_ACTIVITY_TYPES = new Set([
+  "short_response",
+  "single_choice",
+  "multiple_selection",
+  "sentence_builder",
+  "minimal_pair_discrimination",
+  "cloze_dialogue",
+  "error_spotting",
+  "mediation_relay",
+  "online_interaction",
+  "timed_fluency",
+]);
+
 function assertActivity(value: unknown, lessonId: string): LearningActivity {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${lessonId} contains an invalid learning activity.`);
   }
   const activity = value as Partial<LearningActivity>;
+  const isValidRequiredOrExtension = activity.required === true || activity.isExtension === true;
   if (
     activity.schemaVersion !== "1"
-    || (activity.type !== "short_response" && activity.type !== "single_choice")
+    || !activity.type
+    || !SUPPORTED_A1_ACTIVITY_TYPES.has(activity.type)
     || typeof activity.title !== "string"
     || typeof activity.instructions !== "string"
     || typeof activity.prompt !== "string"
@@ -33,11 +48,16 @@ function assertActivity(value: unknown, lessonId: string): LearningActivity {
     || !activity.competencyIds.length
     || !activity.competencyIds.every((id) => typeof id === "string" && id.startsWith("EN.A1."))
     || typeof activity.estimatedMinutes !== "number"
-    || activity.required !== true
+    || !isValidRequiredOrExtension
   ) {
     throw new Error(`${lessonId} contains an invalid required Create & Apply activity.`);
   }
-  if (activity.type === "single_choice" && (!Array.isArray(activity.options) || !activity.options.length || !Array.isArray(activity.correctAnswers) || !activity.correctAnswers.length)) {
+  const isScoredOptionType =
+    activity.type === "single_choice"
+    || activity.type === "minimal_pair_discrimination"
+    || activity.type === "cloze_dialogue"
+    || activity.type === "error_spotting";
+  if (isScoredOptionType && (!Array.isArray(activity.options) || !activity.options.length || !Array.isArray(activity.correctAnswers) || !activity.correctAnswers.length)) {
     throw new Error(`${lessonId} contains an invalid scored comprehension activity.`);
   }
   return activity as LearningActivity;

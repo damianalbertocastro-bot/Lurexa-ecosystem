@@ -23,6 +23,7 @@ import {
   type InteractiveVocabItem,
   type VocabStage,
 } from "./InteractiveVocabularyBuilder";
+import { ModernActivityBlock } from "./ModernActivityBlocks";
 import { Button } from "@lurexa/ui/button";
 
 type ScaffoldMode = "high_support" | "guided" | "independent_transfer";
@@ -153,6 +154,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   const [firstAttemptMisses, setFirstAttemptMisses] = useState(0);
   const [consecutiveHits, setConsecutiveHits] = useState(0);
   const [scaffoldOverride, setScaffoldOverride] = useState<ScaffoldMode | null>(null);
+  const [showExtensions, setShowExtensions] = useState<boolean>(true);
 
   useEffect(() => {
     const unsubscribe = AuthService.onUserChanged(async (user) => {
@@ -724,24 +726,46 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       <div className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-8">
         {/* Title Hero */}
         <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-[var(--lx-border)] sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">English {levelBadge} • {courseLevel}</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">English {lesson.cefrLevel ?? levelBadge} • {courseLevel}</p>
           <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--lx-ink)] sm:text-3xl lg:text-4xl">
             {lesson.title}
           </h1>
           {lesson.summary ? <p className="mt-3 max-w-2xl text-base text-[var(--lx-muted)] leading-relaxed">{lesson.summary}</p> : null}
-          <div className="mt-5 flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--lx-muted)]">
-            <span className="flex items-center gap-1.5">
-              <span>⏱️</span>
-              <span>~{lesson.estimatedMinutes} minutes</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span>✨</span>
-              <span>+25 XP upon completion</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span>💾</span>
-              <span>Progress saves automatically</span>
-            </span>
+          {lesson.canDoStatement ? (
+            <div className="mt-4 rounded-2xl border border-[var(--lx-primary)]/20 bg-[var(--lx-canvas)] px-4 py-3 text-xs font-semibold text-[var(--lx-ink)]">
+              <span className="font-black uppercase tracking-wider text-[var(--lx-primary)] mr-1.5">CEFR Can-Do Goal:</span>
+              {lesson.canDoStatement}
+            </div>
+          ) : null}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-xs font-medium text-[var(--lx-muted)]">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <span>⏱️</span>
+                <span>
+                  {lesson.pacingMode === "hybrid_micro" && lesson.coreEstimatedMinutes
+                    ? `Core Micro-Lesson: ~${lesson.coreEstimatedMinutes} min (Full: ~${lesson.estimatedMinutes} min)`
+                    : `~${lesson.estimatedMinutes} minutes`}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span>✨</span>
+                <span>+25 XP upon completion</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span>💾</span>
+                <span>Progress saves automatically</span>
+              </span>
+            </div>
+            {(lesson.extensionBlockIds?.length ?? 0) > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowExtensions((prev) => !prev)}
+              >
+                {showExtensions ? "Focus Mode: Core Micro-Lesson Only (5–8 min)" : "Show Deep Dive & Create/Apply Extensions"}
+              </Button>
+            ) : null}
           </div>
         </section>
 
@@ -972,6 +996,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           }
 
           if (block.type === "interactive") {
+            const isExtensionBlock =
+              Boolean(lesson.extensionBlockIds?.includes(block.id))
+              || (readActivity(block.data)?.isExtension === true);
+            if (isExtensionBlock && !showExtensions) {
+              return null;
+            }
             const capability = readCapability(block.data);
             if (capability?.kind === "model_listening") {
               return (
@@ -1006,6 +1036,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     courseId={courseId}
                     lessonId={lessonId}
                     capability={capability}
+                    scaffoldMode={activeScaffoldMode}
                     onCompleted={handleCapabilityCompleted}
                   />
                 </div>
@@ -1018,6 +1049,13 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             const blockFeedback = feedback[block.id];
             const isSubmitted = Boolean(blockFeedback);
             const stageBadge = getStageBadge(activity.stage);
+            const isModernInteractiveType =
+              activity.type === "minimal_pair_discrimination"
+              || activity.type === "cloze_dialogue"
+              || activity.type === "error_spotting"
+              || activity.type === "mediation_relay"
+              || activity.type === "online_interaction"
+              || activity.type === "timed_fluency";
 
             return (
               <section
@@ -1029,16 +1067,43 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider border ${stageBadge.color}`}>
                     {stageBadge.icon} {stageBadge.label}
                   </span>
-                  {activity.required ? (
-                    <span className="text-xs font-bold text-[var(--lx-muted)]">Required Activity</span>
+                  {isExtensionBlock ? (
+                    <span className="rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--lx-primary)]">
+                      ✨ Optional Deep Dive Extension
+                    </span>
+                  ) : activity.required ? (
+                    <span className="text-xs font-bold text-[var(--lx-muted)]">Required Core Activity</span>
                   ) : null}
                 </div>
 
                 <h2 className="mt-4 text-xl font-bold text-[var(--lx-ink)]">{activity.title}</h2>
                 <p className="mt-2 text-sm text-[var(--lx-muted)] leading-relaxed">{activity.instructions}</p>
-                <div className="mt-4 rounded-2xl bg-[var(--lx-canvas)] p-4 border border-[var(--lx-border)]">
-                  <p className="text-sm font-semibold text-[var(--lx-ink)]">{activity.prompt}</p>
-                </div>
+
+                {isModernInteractiveType ? (
+                  <div className="mt-4">
+                    <ModernActivityBlock
+                      blockId={block.id}
+                      activity={activity}
+                      cefrLevel={lesson.cefrLevel}
+                      selectedAnswers={selected}
+                      responseText={responses[block.id] ?? ""}
+                      feedback={blockFeedback}
+                      submitting={submittingId === block.id}
+                      onSelectAnswers={(next) =>
+                        setSelections((current) => ({ ...current, [block.id]: next }))
+                      }
+                      onChangeResponse={(value) =>
+                        setResponses((current) => ({ ...current, [block.id]: value }))
+                      }
+                      onSubmitOptions={() => void submitBlock(block.id, "activity", activity)}
+                      onSubmitOpenResponse={() => void submitShortResponse(block.id)}
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl bg-[var(--lx-canvas)] p-4 border border-[var(--lx-border)]">
+                    <p className="text-sm font-semibold text-[var(--lx-ink)]">{activity.prompt}</p>
+                  </div>
+                )}
 
                 {/* Short Response Type */}
                 {activity.type === "short_response" ? (
@@ -1057,7 +1122,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     />
                     <div className="flex items-center justify-between text-xs text-[var(--lx-muted)]">
                       <span>{(responses[block.id] ?? "").length} characters written</span>
-                      <span>Target: Clear, short A1 sentences</span>
+                      <span>Target: Clear CEFR {lesson.cefrLevel ?? levelBadge} sentences</span>
                     </div>
                     <Button
                       disabled={submittingId === block.id || !(responses[block.id] ?? "").trim()}
