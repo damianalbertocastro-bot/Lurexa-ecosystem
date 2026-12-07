@@ -42,6 +42,12 @@ const ACCENT_PRESETS: AccentPreset[] = [
     secondaryVoice: "en-US-Neural2-C",
     accentLabel: "Caribbean / Global English",
   },
+  {
+    locale: "en-IN",
+    voice: "en-IN-Neural2-A",
+    secondaryVoice: "en-IN-Neural2-B",
+    accentLabel: "Indian English (en-IN)",
+  },
 ];
 
 /**
@@ -58,7 +64,8 @@ export function resolveCefrSpeakingRate(level?: LessonCefrLevel | string | null)
  * Selects accent diversity progressively by CEFR level:
  * - PRE_A1 / A1: clear US English foundation
  * - A2: US English with occasional global clarity
- * - B1–C2: rotates US, British, Australian, and Caribbean/Global English
+ * - B1: rotates US, British, Australian, and Caribbean/Global English
+ * - B2–C2: rotates US, British, Australian, Caribbean/Global, and Indian English (en-IN)
  */
 export function resolveAccentPresetForCefr(
   level: LessonCefrLevel,
@@ -69,6 +76,10 @@ export function resolveAccentPresetForCefr(
   }
   if (level === "A2") {
     return rotationIndex % 3 === 2 ? ACCENT_PRESETS[3]! : ACCENT_PRESETS[0]!;
+  }
+  if (level === "B1") {
+    const index = Math.abs(rotationIndex) % 4;
+    return ACCENT_PRESETS[index]!;
   }
   const index = Math.abs(rotationIndex) % ACCENT_PRESETS.length;
   return ACCENT_PRESETS[index]!;
