@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { createLurexaSecurityHeaders } from "@lurexa/config/security-headers";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   images: {
     unoptimized: true,
   },
@@ -15,6 +17,9 @@ const nextConfig: NextConfig = {
     "@lurexa/utils",
   ],
   reactStrictMode: true,
+  async headers() {
+    return createLurexaSecurityHeaders({ allowMicrophone: true, allowGeminiLiveWs: true, allowStripe: true });
+  },
 };
 
 export default nextConfig;

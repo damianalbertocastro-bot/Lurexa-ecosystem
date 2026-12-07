@@ -8,6 +8,7 @@ import type {
   StudioCefrCompanionMode,
   StudioKnowledgeObjectV2,
   StudioL1ProfileCode,
+  StudioVisibilityScope,
 } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import type { AuthenticatedActor } from "./course-platform.server";
@@ -15,9 +16,11 @@ import { AIGateway } from "./mind/ai-gateway.server";
 import { StudioAuthoringService } from "./studio-authoring.service";
 
 const STUDIO_COLLECTION = "studio-knowledge-objects";
-const ALLOWED_AUTHOR_ROLES = new Set(["author", "teacher", "admin", "super_admin", "owner"]);
+const PLATFORM_AUTHOR_ROLES = new Set(["super_admin", "admin", "author", "curriculum_author"]);
+const ALLOWED_AUTHOR_ROLES = new Set(["author", "curriculum_author", "teacher", "admin", "super_admin", "owner"]);
 const ALLOWED_REVIEWER_ROLES = new Set(["reviewer", "admin", "super_admin", "owner"]);
 const ALLOWED_CEFR = new Set<CefrLevel>(["PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"]);
+const ALLOWED_VISIBILITY_SCOPES = new Set<StudioVisibilityScope>(["organization", "platform_global"]);
 const ALLOWED_ACTIVITY_TYPES = new Set<LearningActivityType>([
   "single_choice",
   "multiple_selection",
@@ -31,10 +34,21 @@ const ALLOWED_ACTIVITY_TYPES = new Set<LearningActivityType>([
   "timed_fluency",
 ]);
 
+function isSafeDocSegment(value: string): boolean {
+  return value.length > 0 && value.length <= 128 && !value.includes("/") && !value.includes("..");
+}
+
+function isPlatformGlobalObject(item: Partial<StudioKnowledgeObjectV2>): boolean {
+  return item.visibilityScope === "platform_global" || item.organizationId === "org-lurexa-global";
+}
+
 export interface StudioActorAccess {
   canAuthor: boolean;
   canReview: boolean;
+  isPlatformAuthor: boolean;
   organizationId: string;
+  authorizedOrganizationIds: string[];
+  orgRoles: Record<string, string>;
   role: string;
 }
 
@@ -56,25 +70,35 @@ export async function resolveStudioActorAccess(actor: AuthenticatedActor): Promi
   const database = getServerFirestore();
   const userSnap = await database.collection("users").doc(actor.uid).get();
   const userRole = typeof userSnap.data()?.role === "string" ? userSnap.data()!.role : "";
+  const isPlatformAuthor = PLATFORM_AUTHOR_ROLES.has(userRole);
   let bestRole = userRole;
-  let orgId = "org-lurexa-global";
+  const orgRoles: Record<string, string> = {};
 
   const memberships = await database.collection("user-memberships").doc(actor.uid).collection("organizations").get();
-  for (const doc of memberships.docs) {
-    const memberSnap = await database.collection("organizations").doc(doc.id).collection("members").doc(actor.uid).get();
-    const memberRole = typeof memberSnap.data()?.role === "string" ? memberSnap.data()!.role : "";
-    if (memberSnap.exists && memberRole) {
-      orgId = doc.id;
-      if (ALLOWED_REVIEWER_ROLES.has(memberRole) || !ALLOWED_AUTHOR_ROLES.has(bestRole)) {
-        bestRole = memberRole;
+  await Promise.all(
+    memberships.docs.map(async (doc) => {
+      if (!isSafeDocSegment(doc.id)) return;
+      const memberSnap = await database.collection("organizations").doc(doc.id).collection("members").doc(actor.uid).get();
+      const memberRole = typeof memberSnap.data()?.role === "string" ? memberSnap.data()!.role : "";
+      if (memberSnap.exists && memberRole && ALLOWED_AUTHOR_ROLES.has(memberRole)) {
+        orgRoles[doc.id] = memberRole;
+        if (ALLOWED_REVIEWER_ROLES.has(memberRole) || !ALLOWED_AUTHOR_ROLES.has(bestRole)) {
+          bestRole = memberRole;
+        }
       }
-    }
-  }
+    }),
+  );
+
+  const authorizedOrganizationIds = Object.keys(orgRoles);
+  const primaryOrgId = authorizedOrganizationIds[0] ?? (isPlatformAuthor ? "org-lurexa-global" : "");
 
   return {
-    canAuthor: ALLOWED_AUTHOR_ROLES.has(bestRole),
-    canReview: ALLOWED_REVIEWER_ROLES.has(bestRole),
-    organizationId: orgId,
+    canAuthor: isPlatformAuthor || authorizedOrganizationIds.length > 0 || ALLOWED_AUTHOR_ROLES.has(bestRole),
+    canReview: isPlatformAuthor || ALLOWED_REVIEWER_ROLES.has(bestRole),
+    isPlatformAuthor,
+    organizationId: primaryOrgId,
+    authorizedOrganizationIds,
+    orgRoles,
     role: bestRole || "student",
   };
 }
@@ -139,23 +163,49 @@ export function validateStudioV2Payload(input: Partial<StudioKnowledgeObjectV2>)
 export const StudioV2ServerService = {
   async listObjects(
     actor: AuthenticatedActor,
-    options?: { publishedOnly?: boolean; cefrLevel?: CefrLevel }
+    options?: {
+      publishedOnly?: boolean;
+      cefrLevel?: CefrLevel;
+      organizationId?: string;
+      scope?: StudioVisibilityScope;
+    }
   ): Promise<{ objects: StudioKnowledgeObjectV2[]; access: StudioActorAccess }> {
     const access = await resolveStudioActorAccess(actor);
     if (!options?.publishedOnly && !access.canAuthor) {
       throw new Error("Lurexa Studio authoring access requires an authorized educator, author, or admin role.");
     }
 
+    const requestedOrgId = options?.organizationId?.trim() || undefined;
+    if (requestedOrgId) {
+      if (!isSafeDocSegment(requestedOrgId)) {
+        throw new Error("Invalid organization identifier.");
+      }
+      if (!access.isPlatformAuthor && !access.orgRoles[requestedOrgId]) {
+        throw new Error("You are not authorized to access Knowledge Objects for this organization.");
+      }
+    }
+
     const database = getServerFirestore();
-    const snapshot = await database.collection(STUDIO_COLLECTION).orderBy("updatedAt", "desc").limit(120).get();
+    const snapshot = await database.collection(STUDIO_COLLECTION).orderBy("updatedAt", "desc").limit(150).get();
     const all = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as StudioKnowledgeObjectV2);
 
     const visible = all.filter((item) => {
       if (options?.cefrLevel && item.cefrLevel !== options.cefrLevel) return false;
-      if (options?.publishedOnly) return item.status === "published";
-      // Org-scoped visibility: own org items + published ecosystem catalog + super_admin/owner all
-      if (access.role === "super_admin" || access.role === "owner") return true;
-      return item.status === "published" || item.organizationId === access.organizationId || item.authorUid === actor.uid;
+
+      const itemIsGlobal = isPlatformGlobalObject(item);
+      const itemInAuthorizedOrg = Boolean(item.organizationId && access.orgRoles[item.organizationId]);
+
+      if (options?.scope === "platform_global" && !itemIsGlobal) return false;
+      if (options?.scope === "organization" && itemIsGlobal) return false;
+      if (requestedOrgId && item.organizationId !== requestedOrgId) return false;
+
+      if (options?.publishedOnly) {
+        if (item.status !== "published") return false;
+        return itemIsGlobal || itemInAuthorizedOrg || access.isPlatformAuthor;
+      }
+
+      if (access.isPlatformAuthor) return true;
+      return itemInAuthorizedOrg || (itemIsGlobal && item.status === "published") || item.authorUid === actor.uid;
     });
 
     return { objects: visible, access };
@@ -173,6 +223,32 @@ export const StudioV2ServerService = {
     const rawId = typeof rawBody.id === "string" ? rawBody.id.trim() : "";
     if (rawId && !/^[A-Za-z0-9_:-]{3,96}$/.test(rawId)) {
       throw new Error("Invalid Knowledge Object ID.");
+    }
+
+    const rawScope = typeof rawBody.visibilityScope === "string" ? rawBody.visibilityScope.trim() : "";
+    const visibilityScope: StudioVisibilityScope = ALLOWED_VISIBILITY_SCOPES.has(rawScope as StudioVisibilityScope)
+      ? (rawScope as StudioVisibilityScope)
+      : access.isPlatformAuthor && access.authorizedOrganizationIds.length === 0
+        ? "platform_global"
+        : "organization";
+
+    const rawOrganizationId = typeof rawBody.organizationId === "string" ? rawBody.organizationId.trim() : "";
+    let resolvedOrganizationId: string;
+
+    if (visibilityScope === "platform_global") {
+      if (!access.isPlatformAuthor) {
+        throw new Error("Platform-global Knowledge Objects require a Lurexa platform author or superadmin role.");
+      }
+      resolvedOrganizationId = "org-lurexa-global";
+    } else {
+      const targetOrgId = rawOrganizationId || access.organizationId;
+      if (!targetOrgId || !isSafeDocSegment(targetOrgId)) {
+        throw new Error("A valid organizationId is required for organization-scoped Knowledge Objects.");
+      }
+      if (!access.isPlatformAuthor && !access.orgRoles[targetOrgId]) {
+        throw new Error("You are not authorized to author Knowledge Objects for this organization.");
+      }
+      resolvedOrganizationId = targetOrgId;
     }
 
     const cefrLevel = (typeof rawBody.cefrLevel === "string" ? rawBody.cefrLevel.trim().toUpperCase() : "A1") as CefrLevel;
@@ -256,10 +332,24 @@ export const StudioV2ServerService = {
 
     if (existingSnap.exists) {
       const existing = existingSnap.data() as StudioKnowledgeObjectV2;
-      // Prevent IDOR: only original author or reviewer/admin may update an existing draft
-      if (existing.authorUid && existing.authorUid !== actor.uid && !access.canReview) {
-        throw new Error("You do not have permission to overwrite another author's Knowledge Object.");
+      const existingIsGlobal = isPlatformGlobalObject(existing);
+
+      // Tenant isolation check: prevent cross-organization or unauthorized platform-global overwrites
+      if (existingIsGlobal) {
+        if (!access.isPlatformAuthor) {
+          throw new Error("You do not have permission to modify a platform-global Knowledge Object.");
+        }
+      } else {
+        if (existing.organizationId !== resolvedOrganizationId && !access.isPlatformAuthor) {
+          throw new Error("You do not have permission to overwrite a Knowledge Object belonging to another organization.");
+        }
+        const orgRole = existing.organizationId ? access.orgRoles[existing.organizationId] : undefined;
+        const isOrgReviewer = orgRole !== undefined && ALLOWED_REVIEWER_ROLES.has(orgRole);
+        if (existing.authorUid && existing.authorUid !== actor.uid && !isOrgReviewer && !access.isPlatformAuthor) {
+          throw new Error("You do not have permission to overwrite another author's Knowledge Object.");
+        }
       }
+
       // Immutability guardrail: published objects can NEVER be mutated in place
       if (existing.status === "published") {
         throw new Error(
@@ -277,7 +367,8 @@ export const StudioV2ServerService = {
     const record: StudioKnowledgeObjectV2 = {
       contractVersion: "2",
       id: docId,
-      organizationId: access.organizationId,
+      organizationId: resolvedOrganizationId,
+      visibilityScope,
       name: candidate.name!,
       version,
       status: requestedStatus,
@@ -328,10 +419,23 @@ export const StudioV2ServerService = {
       throw new Error("Knowledge Object not found.");
     }
     const current = { id: snap.id, ...snap.data() } as StudioKnowledgeObjectV2;
+    const currentIsGlobal = isPlatformGlobalObject(current);
+    const orgRole = current.organizationId ? access.orgRoles[current.organizationId] : undefined;
+    const canManageTenant = currentIsGlobal
+      ? access.isPlatformAuthor
+      : access.isPlatformAuthor || Boolean(orgRole);
+    const canReviewTenant = currentIsGlobal
+      ? access.isPlatformAuthor
+      : access.isPlatformAuthor || (orgRole !== undefined && ALLOWED_REVIEWER_ROLES.has(orgRole));
+
+    if (!canManageTenant) {
+      throw new Error("You do not have permission to transition Knowledge Objects outside your organization.");
+    }
+
     const now = new Date().toISOString();
 
     if (targetAction === "submit_review") {
-      if (current.authorUid !== actor.uid && !access.canReview) {
+      if (current.authorUid !== actor.uid && !canReviewTenant) {
         throw new Error("Only the author or a reviewer may submit this Knowledge Object for review.");
       }
       if (current.status !== "draft") {
@@ -363,8 +467,8 @@ export const StudioV2ServerService = {
       return forked;
     }
 
-    // approve or publish require strict reviewer RBAC
-    if (!access.canReview) {
+    // approve or publish require strict tenant-scoped reviewer RBAC
+    if (!canReviewTenant) {
       throw new Error("Reviewer or admin role is required to approve or publish Knowledge Objects.");
     }
 

@@ -59,7 +59,7 @@ export default function CertificationsPage() {
   return (
     <TeachShell active="Credentials">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           <section className="grid gap-7 lg:grid-cols-[1fr_.75fr] lg:items-end">
             <div>
               <p className="text-[11px] font-extrabold tracking-[.18em] text-[var(--lx-primary)]">

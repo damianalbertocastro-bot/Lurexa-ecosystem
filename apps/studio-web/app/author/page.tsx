@@ -267,10 +267,11 @@ export default function StudioAuthorWorkbenchPage() {
               Compose playable 10-activity CEFR objects stored in Lurexa Core Firestore, linted in real time across A1–C2, and directly importable into Learn &amp; Coach.
             </p>
           </div>
-          <Link href="/catalog">
-            <Button variant="secondary" className="rounded-xl text-xs font-bold">
-              Open Governed Catalog →
-            </Button>
+          <Link
+            href="/catalog"
+            className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2 text-xs font-bold text-[var(--lx-ink)] transition hover:bg-[var(--lx-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+          >
+            Open Governed Catalog →
           </Link>
         </section>
 

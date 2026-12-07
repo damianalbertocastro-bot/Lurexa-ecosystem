@@ -25,6 +25,23 @@ const RAW_TEACH_MVP_COURSES: TeachCourse[] = [
     updatedAt: timestamp,
   },
   {
+    id: "t1-the-first-coherent-lesson",
+    title: "T1: The First Coherent Lesson",
+    description: "Build evidence-backed capability in lesson staging, CEFR goal alignment, clear task instructions, and cohesive communicative flow.",
+    track: "course-design",
+    cefrTarget: "B2",
+    competencyIds: ["lesson-planning", "learning-sequencing", "task-design"],
+    modules: [
+      { id: "t1-staging", title: "Lesson staging & communicative arc", order: 1, competencyIds: ["lesson-planning"] },
+      { id: "t1-alignment", title: "Aligning CEFR objectives & activities", order: 2, competencyIds: ["learning-sequencing"] },
+      { id: "t1-instructions", title: "Clear task framing & concept checks", order: 3, competencyIds: ["task-design"] },
+      { id: "t1-capstone", title: "T1 coherent lesson capstone portfolio", order: 4, competencyIds: ["lesson-planning", "task-design"], evidenceRequired: true },
+    ],
+    published: true,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  },
+  {
     id: "english-educators-b2-c1",
     title: "English for educators: B2 → C1",
     description: "Grow professional English through instruction, feedback, meetings, explanation, and academic discussion.",

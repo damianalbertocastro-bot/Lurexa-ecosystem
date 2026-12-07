@@ -124,7 +124,7 @@ const object: KnowledgeObjectV1 = {
 
 export default function SignatureExperiencePrototypePage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-8">
         <header className="max-w-3xl">
           <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Developer prototype · S2</p>

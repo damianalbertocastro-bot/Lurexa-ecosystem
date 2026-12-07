@@ -5,6 +5,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./domains": "./src/domains.ts",
+    "./security-headers": {
+      "types": "./src/security-headers.d.ts",
+      "default": "./src/security-headers.mjs"
+    },
     "./*": "./src/*.ts",
     "./typescript/base": "./typescript/base.json",
     "./typescript/nextjs": "./typescript/nextjs.json",
@@ -18,8 +22,8 @@
   "devDependencies": {
     "@lurexa/eslint-config": "workspace:*",
     "@lurexa/typescript-config": "workspace:*",
-    "@types/node": "^24.13.3",
-    "eslint": "^9.39.1",
-    "typescript": "5.9.2"
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
   }
 }

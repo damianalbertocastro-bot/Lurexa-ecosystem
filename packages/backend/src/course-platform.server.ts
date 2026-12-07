@@ -32,6 +32,7 @@ type TeacherRole = "owner" | "admin" | "teacher";
 export interface AuthenticatedActor {
   uid: string;
   email: string | null;
+  role?: string | null;
 }
 
 export interface SandboxedGuestTokenPayload {
@@ -201,6 +202,7 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
     sub?: unknown;
     user_id?: unknown;
     email?: unknown;
+    role?: unknown;
   };
   try {
     header = decodeBase64UrlJson<{ alg?: unknown; kid?: unknown }>(headerSegment);
@@ -278,6 +280,7 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
   return {
     uid: payload.sub,
     email: typeof payload.email === "string" ? payload.email : null,
+    role: typeof payload.role === "string" ? payload.role : null,
   };
 }
 
@@ -500,13 +503,24 @@ function calculateStreak(progress: StudentProgress[]): number {
 }
 
 async function getMembership(actorId: string, orgId: string): Promise<{ role: string } | null> {
-  const snapshot = await getServerFirestore()
+  const database = getServerFirestore();
+  const memberSnapshot = await database
+    .collection("organizations")
+    .doc(orgId)
+    .collection("members")
+    .doc(actorId)
+    .get();
+  if (memberSnapshot.exists) {
+    return memberSnapshot.data() as { role: string };
+  }
+  const indexSnapshot = await database
     .collection("user-memberships")
     .doc(actorId)
     .collection("organizations")
     .doc(orgId)
     .get();
-  return snapshot.exists ? (snapshot.data() as { role: string }) : null;
+  // Never trust an uncorroborated index document for elevated roles; treat as student-only fallback for legacy self-paced enrollments.
+  return indexSnapshot.exists ? { role: "student" } : null;
 }
 
 async function requireMembership(actorId: string, orgId: string): Promise<void> {
@@ -820,7 +834,11 @@ export const CoursePlatformService = {
     }
     try {
       const token = await getServerFirebaseAuth().verifyIdToken(rawToken);
-      return { uid: token.uid, email: token.email ?? null };
+      return {
+        uid: token.uid,
+        email: token.email ?? null,
+        role: typeof token.role === "string" ? token.role : null,
+      };
     } catch (error) {
       if (isEdgeAdminCompatibilityError(error)) {
         return verifyFirebaseIdTokenWithWebCrypto(rawToken);
@@ -863,10 +881,17 @@ export const CoursePlatformService = {
   async getTeacherCourses(actor: AuthenticatedActor): Promise<TeacherCourseSummary[]> {
     const database = getServerFirestore();
     const memberships = await database.collection("user-memberships").doc(actor.uid).collection("organizations").get();
-    const organizationIds = memberships.docs
-      .filter((membership) => (["owner", "admin", "teacher"] as TeacherRole[]).includes(membership.data().role as TeacherRole))
-      .map((membership) => membership.id);
-    const courses = (await Promise.all(organizationIds.map(async (orgId) => {
+    const verifiedOrgIds = (
+      await Promise.all(
+        memberships.docs.map(async (membership) => {
+          const authMembership = await getMembership(actor.uid, membership.id);
+          return authMembership && (["owner", "admin", "teacher"] as TeacherRole[]).includes(authMembership.role as TeacherRole)
+            ? membership.id
+            : null;
+        }),
+      )
+    ).filter((orgId): orgId is string => orgId !== null);
+    const courses = (await Promise.all(verifiedOrgIds.map(async (orgId) => {
       const snapshots = await database.collection("courses").where("orgId", "==", orgId).get();
       return snapshots.docs.map((snapshot) => asCourse(snapshot.data()));
     }))).flat().sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));

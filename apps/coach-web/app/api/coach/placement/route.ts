@@ -7,9 +7,37 @@ import {
   type SpokenTaskEvaluationInput,
 } from "@lurexa/backend/coach-placement.server";
 import { TelemetryService } from "@lurexa/backend";
+import {
+  buildRateLimitKey,
+  checkDistributedRateLimit,
+  createRateLimitExceededResponse,
+  createSanitizedErrorResponse,
+  rateLimitHeaders,
+} from "@lurexa/backend/core/rate-limit.server";
+import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const PLACEMENT_RATE_LIMIT = {
+  namespace: "coach-oral-placement",
+  limit: 12,
+  windowMs: 15 * 60 * 1_000,
+};
+
+const spokenTaskSchema: z.ZodType<SpokenTaskEvaluationInput> = z.object({
+  taskIndex: z.number().int().min(0).max(50),
+  targetLevel: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
+  prompt: z.string().trim().min(1).max(2_000),
+  transcript: z.string().trim().max(4_000),
+  audioBase64: z.string().max(10 * 1024 * 1024).optional(),
+  audioMimeType: z.string().max(128).optional(),
+  durationMs: z.number().min(0).max(600_000).optional(),
+});
+
+const placementRequestSchema = z.object({
+  tasks: z.array(spokenTaskSchema).min(1).max(12),
+});
 
 export async function POST(request: Request): Promise<Response> {
   const operation = TelemetryService.beginOperation({
@@ -27,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
     let isAuthenticated = false;
     try {
       actor = await CoursePlatformService.authenticate(
-        request.headers.get("authorization")
+        request.headers.get("authorization"),
       );
       isAuthenticated = true;
     } catch {
@@ -39,18 +67,30 @@ export async function POST(request: Request): Promise<Response> {
     }
     actorId = actor.uid;
 
-    const body = (await request.json()) as {
-      tasks?: SpokenTaskEvaluationInput[];
-    };
+    const rateKey = buildRateLimitKey({
+      actorId: isAuthenticated ? actor.uid : undefined,
+      request,
+    });
+    const limitDecision = await checkDistributedRateLimit(PLACEMENT_RATE_LIMIT, rateKey);
+    if (!limitDecision.allowed) {
+      return createRateLimitExceededResponse(
+        limitDecision,
+        "Too many oral placement requests. Please try again shortly.",
+      );
+    }
 
-    if (!Array.isArray(body.tasks) || body.tasks.length === 0) {
-      throw new Error("At least one spoken task evaluation is required.");
+    const parsed = await parseJsonBodyWithSchema(request, placementRequestSchema, {
+      maxBytes: 12 * 1024 * 1024,
+    });
+    if (!parsed.ok) {
+      return parsed.response;
     }
 
     const result = await CoachPlacementService.evaluateOralPlacement({
       actor,
-      tasks: body.tasks,
+      tasks: parsed.data.tasks,
       persistResult: isAuthenticated,
+      persistEvidence: isAuthenticated,
     });
 
     operation.complete({
@@ -66,14 +106,12 @@ export async function POST(request: Request): Promise<Response> {
       headers: {
         "Cache-Control": "private, no-store, max-age=0",
         "X-Request-Id": operation.requestId,
+        ...rateLimitHeaders(limitDecision),
       },
     });
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unable to process oral placement assessment.";
-    const status = message === "Authentication is required." ? 401 : 400;
+    const message = error instanceof Error ? error.message : "";
+    const status = message === "Authentication is required." ? 401 : 500;
 
     operation.fail(error, {
       actorId,
@@ -81,15 +119,11 @@ export async function POST(request: Request): Promise<Response> {
       errorCode: `HTTP_${status}`,
     });
 
-    return Response.json(
-      { error: message, requestId: operation.requestId },
-      {
-        status,
-        headers: {
-          "Cache-Control": "private, no-store, max-age=0",
-          "X-Request-Id": operation.requestId,
-        },
-      }
-    );
+    return createSanitizedErrorResponse(error, {
+      status,
+      requestId: operation.requestId,
+      fallbackMessage: "Unable to process oral placement assessment.",
+      exposeClientMessage: status === 401,
+    });
   }
 }

@@ -16,7 +16,7 @@ export default function TeachHome() {
 
   return (
     <TeachShell active="Home">
-      <main className="space-y-12 pb-16">
+      <main id="main-content" tabIndex={-1} className="space-y-12 pb-16">
         {/* Hero Section */}
         <section className="relative overflow-hidden bg-gradient-to-br from-[#0a1931] via-[#15284f] to-[var(--lx-primary)] text-white">
           <div className="absolute -right-28 -top-28 h-[420px] w-[420px] rounded-full bg-[var(--lx-accent)]/15 blur-3xl" />

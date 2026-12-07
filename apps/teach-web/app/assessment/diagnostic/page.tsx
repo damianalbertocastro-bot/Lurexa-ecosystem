@@ -299,7 +299,7 @@ export default function TeachDiagnosticPage() {
   return (
     <TeachShell active="Assessment">
       <TeachPrivate>
-        <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
           <header className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-8">
             <Link
               href="/assessment"

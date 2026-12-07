@@ -9,13 +9,16 @@ service cloud.firestore {
     function courseOrgId(courseId) { return get(coursePath(courseId)).data.orgId; }
     function isOrganizationOwner(orgId) { return isAuthenticated() && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid && get(memberPath(orgId, request.auth.uid)).data.role == "owner"; }
     function isOrganizationMember(orgId) { return isAuthenticated() && exists(memberPath(orgId, request.auth.uid)); }
+    function isOrganizationAdmin(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin"]; }
     function isOrganizationManager(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin", "teacher"]; }
-    function isInvitationOwner(invitation) { return isAuthenticated() && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
+    function isInvitationOwner(invitation) { return isAuthenticated() && request.auth.token.email_verified == true && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
     function isInvitationRecipient(invitation) { return isInvitationOwner(invitation) && invitation.usedAt == null && invitation.expiresAtMillis > request.time.toMillis(); }
     function ownsTeachRecord(data) { return isAuthenticated() && data.userId == request.auth.uid; }
     function privilegedUserFields() {
       return [
         "role",
+        "isTeacher",
+        "isEducator",
         "subscriptionTier",
         "subscribedProduct",
         "subscriptionProduct",
@@ -31,6 +34,25 @@ service cloud.firestore {
       ];
     }
 
+    function privilegedOrganizationFields() {
+      return [
+        "businessContract",
+        "billing",
+        "status",
+        "stripeCustomerId",
+        "billingCustomerId",
+        "activeEntitlements",
+        "seatQuota",
+        "pooledUsage"
+      ];
+    }
+    function isSafeOptionalHttpsUrl(data) {
+      return !data.keys().hasAny(["resourceUrl"])
+        || data.resourceUrl == null
+        || data.resourceUrl == ""
+        || (data.resourceUrl is string && data.resourceUrl.matches("^https://.+"));
+    }
+
     match /users/{userId} {
       allow read: if isUser(userId);
       allow create: if isUser(userId)
@@ -40,9 +62,16 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /organizations/{orgId} {
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && !request.resource.data.keys().hasAny(privilegedOrganizationFields())
+        && (!request.resource.data.keys().hasAny(["plan"]) || request.resource.data.plan == "free");
       allow get: if isOrganizationMember(orgId) || resource.data.ownerId == request.auth.uid;
-      allow update, delete: if isOrganizationOwner(orgId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow update: if isOrganizationOwner(orgId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedOrganizationFields())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["plan"]);
+      allow delete: if isOrganizationOwner(orgId);
       match /members/{userId} {
         allow get: if isUser(userId) || isOrganizationOwner(orgId);
         allow create: if isUser(userId) && request.resource.data.userId == userId && request.resource.data.orgId == orgId && ((request.resource.data.role == "owner" && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid) || (request.resource.data.invitationId is string && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.orgId == orgId && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role && isInvitationRecipient(get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data)));
@@ -51,20 +80,26 @@ service cloud.firestore {
     }
     match /user-memberships/{userId}/organizations/{orgId} {
       allow get, list: if isUser(userId);
-      allow create: if isUser(userId) && request.resource.data.userId == userId && request.resource.data.orgId == orgId && getAfter(memberPath(orgId, userId)).data.userId == userId;
+      allow create: if isUser(userId)
+        && request.resource.data.userId == userId
+        && request.resource.data.orgId == orgId
+        && getAfter(memberPath(orgId, userId)).data.userId == userId
+        && request.resource.data.role == getAfter(memberPath(orgId, userId)).data.role;
       allow update, delete: if false;
     }
     match /invitations/{invitationId} {
       allow get: if isInvitationOwner(resource.data) || isOrganizationManager(resource.data.orgId);
       allow list: if isOrganizationManager(resource.data.orgId);
-      allow create: if isOrganizationManager(request.resource.data.orgId);
+      allow create: if (isOrganizationAdmin(request.resource.data.orgId) && request.resource.data.role in ["admin", "teacher", "student"])
+        || (isOrganizationManager(request.resource.data.orgId) && request.resource.data.role == "student");
       allow update: if isInvitationRecipient(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["usedAt"]) && request.resource.data.usedAt != null;
-      allow delete: if isOrganizationManager(resource.data.orgId);
+      allow delete: if isOrganizationAdmin(resource.data.orgId) || (isOrganizationManager(resource.data.orgId) && resource.data.role == "student");
     }
     match /courses/{courseId} {
       allow read: if isOrganizationMember(resource.data.orgId);
       allow create: if request.resource.data.orgId is string && isOrganizationManager(request.resource.data.orgId);
-      allow update, delete: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+      allow update: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+      allow delete: if isOrganizationManager(resource.data.orgId);
     }
     match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
@@ -110,13 +145,15 @@ service cloud.firestore {
     match /teachEnrollments/{enrollmentId} {
       allow read: if ownsTeachRecord(resource.data);
       allow create: if ownsTeachRecord(request.resource.data)
-        && request.resource.data.status == "enrolled"
+        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["enrolled", "active", "in_progress"])
+        && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"])
         && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent == 0);
       allow update: if ownsTeachRecord(resource.data)
         && ownsTeachRecord(request.resource.data)
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.courseId == resource.data.courseId
-        && request.resource.data.status != "completed"
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "completedAt", "credentialAwarded", "verifiedBy"])
+            || request.resource.data.status in ["enrolled", "active", "in_progress"])
         && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent < 100);
       allow delete: if false;
     }
@@ -128,8 +165,17 @@ service cloud.firestore {
     }
     match /teachEvidence/{evidenceId} {
       allow read: if ownsTeachRecord(resource.data);
-      allow create: if ownsTeachRecord(request.resource.data) && request.resource.data.status in ["draft", "submitted"] && !request.resource.data.keys().hasAny(["verifiedAt", "reviewedAt", "reviewerId", "reviewerNote"]);
-      allow update: if ownsTeachRecord(resource.data) && ownsTeachRecord(request.resource.data) && request.resource.data.userId == resource.data.userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "description", "type", "competencyIds", "courseId", "moduleId", "resourceUrl", "status", "updatedAt"]) && request.resource.data.status in ["draft", "submitted"];
+      allow create: if ownsTeachRecord(request.resource.data)
+        && request.resource.data.status in ["draft", "submitted"]
+        && !request.resource.data.keys().hasAny(["verifiedAt", "reviewedAt", "reviewerId", "reviewerNote"])
+        && isSafeOptionalHttpsUrl(request.resource.data);
+      allow update: if ownsTeachRecord(resource.data)
+        && ownsTeachRecord(request.resource.data)
+        && resource.data.status in ["draft", "submitted"]
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "description", "type", "competencyIds", "courseId", "moduleId", "resourceUrl", "status", "updatedAt"])
+        && request.resource.data.status in ["draft", "submitted"]
+        && isSafeOptionalHttpsUrl(request.resource.data);
       allow delete: if false;
     }
     match /teachAssessments/{assessmentId} {

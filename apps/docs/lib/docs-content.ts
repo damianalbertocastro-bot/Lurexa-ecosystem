@@ -144,7 +144,8 @@ export function searchDocs(query: string): DocsSearchResult[] {
 }
 
 export function resolveCanonicalMarkdownHref(currentRelativePath: string, href: string): string {
-  if (!href || href.startsWith("#") || /^https?:\/\//i.test(href) || href.startsWith("mailto:")) return href;
+  if (!href || href.startsWith("//")) return "#";
+  if (href.startsWith("#") || /^https?:\/\//i.test(href) || href.startsWith("mailto:")) return href;
   if (!href.toLowerCase().includes(".md")) return href;
 
   const root = findDocsRoot();

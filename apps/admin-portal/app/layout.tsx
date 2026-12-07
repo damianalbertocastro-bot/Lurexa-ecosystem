@@ -5,26 +5,34 @@ import { AdminRelatedExperiences } from "./components/AdminRelatedExperiences";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
 
-const inter = localFont({ src: "./fonts/InterVariable.woff2", display: "swap", weight: "100 900" });
+const inter = localFont({
+  src: "./fonts/InterVariable.woff2",
+  display: "swap",
+  weight: "100 900",
+  variable: "--font-geist-sans",
+});
+
+const ADMIN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ADMIN_URL ?? "https://admin.lurexa.org";
 
 export const viewport: Viewport = {
   themeColor: "#070c1d",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(ADMIN_ORIGIN),
   title: { default: "Lurexa Admin | Institutional operations", template: "%s | Lurexa Admin" },
   description: "Institutional administration, access, governance, programs, billing, policy, and operational oversight across Lurexa.",
   applicationName: "Lurexa Admin",
   manifest: "/manifest.json",
+  robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -37,7 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} className={`${inter.className} h-full antialiased`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" className={`${inter.className} ${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -48,6 +56,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-full flex flex-col">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="admin-portal" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
             <AdminRelatedExperiences />

@@ -142,10 +142,11 @@ export default function StudioCatalogPage() {
               Persistent Core Firestore objects with author/reviewer RBAC separation, immutable published snapshots, and live Learn &amp; Coach consumption.
             </p>
           </div>
-          <Link href="/author">
-            <Button className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-black text-white">
-              + Author New Object
-            </Button>
+          <Link
+            href="/author"
+            className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-black text-white shadow-xs transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+          >
+            + Author New Object
           </Link>
         </section>
 

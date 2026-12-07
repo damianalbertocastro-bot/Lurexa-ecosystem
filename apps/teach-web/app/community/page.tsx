@@ -97,7 +97,7 @@ export default function CommunityPage() {
   return (
     <TeachShell active="Community">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           <section className="rounded-[34px] bg-[#0a1c55] bg-gradient-to-br from-[#0a1c55] via-[#122868] to-[var(--lx-primary)] p-7 sm:p-10 text-white shadow-xl">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
               <div className="max-w-3xl">

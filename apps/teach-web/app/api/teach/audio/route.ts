@@ -1,25 +1,49 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { SpeechGateway } from "@lurexa/backend/speech-gateway.server";
+import {
+  buildRateLimitKey,
+  checkDistributedRateLimit,
+  createRateLimitExceededResponse,
+  rateLimitHeaders,
+} from "@lurexa/backend/core/rate-limit.server";
+import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-interface TeachAudioBody {
-  text?: string;
-  accentLocale?: "en-US" | "en-GB" | "en-AU" | "en-IN";
-  slow?: boolean;
-}
+const TEACH_AUDIO_RATE_LIMIT = {
+  namespace: "teach-classroom-audio",
+  limit: 30,
+  windowMs: 60_000,
+};
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+};
+
+const teachAudioSchema = z.object({
+  text: z.string().trim().min(1, "text is required.").max(600, "Audio sample must be 600 characters or fewer."),
+  accentLocale: z.enum(["en-US", "en-GB", "en-AU", "en-IN"]).optional(),
+  slow: z.boolean().optional(),
+});
 
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const body = (await request.json()) as TeachAudioBody;
-    const text = body.text?.trim();
-    if (!text) {
-      return Response.json({ error: "text is required." }, { status: 400 });
+    const limitDecision = await checkDistributedRateLimit(
+      TEACH_AUDIO_RATE_LIMIT,
+      buildRateLimitKey({ actorId: actor.uid, request }),
+    );
+    if (!limitDecision.allowed) {
+      return createRateLimitExceededResponse(
+        limitDecision,
+        "Too many Teach audio requests. Please wait a moment.",
+      );
     }
-    if (text.length > 600) {
-      return Response.json({ error: "Audio sample must be 600 characters or fewer." }, { status: 400 });
+
+    const parsed = await parseJsonBodyWithSchema(request, teachAudioSchema, { maxBytes: 8 * 1024 });
+    if (!parsed.ok) {
+      return parsed.response;
     }
 
     const result = await SpeechGateway.synthesize({
@@ -28,9 +52,9 @@ export async function POST(request: Request): Promise<Response> {
       actorId: actor.uid,
       learnerId: actor.uid,
       organizationId: "org-teach",
-      text,
-      locale: body.accentLocale ?? "en-US",
-      speakingRate: body.slow ? 0.8 : 0.98,
+      text: parsed.data.text,
+      locale: parsed.data.accentLocale ?? "en-US",
+      speakingRate: parsed.data.slow ? 0.8 : 0.98,
     });
 
     return Response.json(
@@ -41,12 +65,12 @@ export async function POST(request: Request): Promise<Response> {
       },
       {
         status: 200,
-        headers: { "Cache-Control": "private, no-store, max-age=0" },
-      }
+        headers: { ...NO_STORE_HEADERS, ...rateLimitHeaders(limitDecision) },
+      },
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to synthesize Teach audio.";
     const status = message === "Authentication is required." ? 401 : 503;
-    return Response.json({ error: message }, { status });
+    return Response.json({ error: message }, { status, headers: NO_STORE_HEADERS });
   }
 }

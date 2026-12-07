@@ -93,7 +93,7 @@ export default function PronunciationPage() {
 
   return (
     <CoachShell active="Pronunciation">
-      <main className="mx-auto max-w-[1260px] px-5 py-12 sm:px-8 space-y-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1260px] px-5 py-12 sm:px-8 space-y-10">
         <header className="space-y-4">
           <p className="text-[11px] font-black tracking-[.18em] text-[var(--lx-primary)]">
             INTERACTIVE MULTI-L1 PHONETICS LAB

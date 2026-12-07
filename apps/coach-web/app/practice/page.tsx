@@ -20,6 +20,7 @@ import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
 import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
 import { AudioWaveform } from "@lurexa/ui/AudioWaveform";
+import { selectSupportedAudioRecordingMimeType } from "@lurexa/ui/audio-codec";
 import { CoachRealtimeAudio } from "./CoachRealtimeAudio";
 
 const ACTIVE_SESSION_KEY = "lurexa.coach.active-session";
@@ -356,10 +357,10 @@ function SpeakingStudioInner() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recordStartRef.current = new Date().getTime();
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : "audio/webm";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const preferredMime = selectSupportedAudioRecordingMimeType();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -369,7 +370,8 @@ function SpeakingStudioInner() {
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const durationMs = Math.max(400, new Date().getTime() - recordStartRef.current);
-        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        const resolvedMime = recorder.mimeType || preferredMime || "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type: resolvedMime });
         if (audioBlob.size === 0 && !transcriptPreviewRef.current.trim()) {
           setError("No voice audio was captured. Check microphone permissions and try again.");
           return;
@@ -379,7 +381,7 @@ function SpeakingStudioInner() {
           await sendTurn({
             text: transcriptPreviewRef.current.trim() || input.trim() || undefined,
             audioBase64,
-            audioMimeType: mimeType.split(";")[0],
+            audioMimeType: resolvedMime.split(";")[0],
             audioDurationMs: durationMs,
           });
         } catch (err) {

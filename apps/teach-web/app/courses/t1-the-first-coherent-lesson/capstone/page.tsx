@@ -36,7 +36,7 @@ export default function T1CapstoneDefensePage() {
   return (
     <TeachShell active="Learning">
       <TeachPrivate>
-        <main id="main-content" className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8 space-y-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8 space-y-8">
           <div>
             <Link
               href="/courses/t1-the-first-coherent-lesson"

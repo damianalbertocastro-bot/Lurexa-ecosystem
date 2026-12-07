@@ -1,6 +1,6 @@
 import { mintSandboxedGuestToken } from "@lurexa/backend/course-platform.server";
 import {
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   extractClientIp,
   rateLimitHeaders,
@@ -19,7 +19,7 @@ const GUEST_PREVIEW_RATE_LIMIT = {
 
 export async function POST(request: Request): Promise<Response> {
   const clientIp = extractClientIp(request);
-  const limitDecision = checkRateLimit(GUEST_PREVIEW_RATE_LIMIT, `ip:${clientIp}`);
+  const limitDecision = await checkDistributedRateLimit(GUEST_PREVIEW_RATE_LIMIT, `ip:${clientIp}`);
   if (!limitDecision.allowed) {
     return createRateLimitExceededResponse(
       limitDecision,

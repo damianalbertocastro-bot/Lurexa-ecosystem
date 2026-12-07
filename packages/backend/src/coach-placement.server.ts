@@ -26,6 +26,8 @@ export interface CoachOralPlacementInput {
   tasks: SpokenTaskEvaluationInput[];
   /** Only persist to Core Firestore when the caller is genuinely authenticated (never for anonymous preview). */
   persistResult?: boolean;
+  /** Alias for persistResult; when false (unauthenticated preview), evaluates in-memory without writing to Firestore or Mind. */
+  persistEvidence?: boolean;
 }
 
 export interface TaskDiagnosticScore {
@@ -256,7 +258,8 @@ export class CoachPlacementService {
    */
   public static async evaluateOralPlacement(input: CoachOralPlacementInput): Promise<CoachOralPlacementResult> {
     const { actor, tasks } = input;
-    const shouldPersist = input.persistResult === true && actor.uid !== "preview-placement-learner";
+    const shouldPersist =
+      (input.persistEvidence ?? input.persistResult) === true && actor.uid !== "preview-placement-learner";
     const now = new Date().toISOString();
 
     const validResponses = tasks.filter(

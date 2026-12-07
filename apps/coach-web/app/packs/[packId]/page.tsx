@@ -24,7 +24,7 @@ export default async function CoachPackRunnerPage({
   }
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-12">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-12">
       {/* Header */}
       <header className="border-b border-[var(--lx-border)] bg-[var(--lx-surface)] sticky top-0 z-40">
         <div className="mx-auto max-w-5xl px-5 py-4 sm:px-8 flex items-center justify-between gap-4">

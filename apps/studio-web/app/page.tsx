@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AuthService } from "@lurexa/backend";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
-import { Button } from "@lurexa/ui/button";
 import { StudioShell } from "./components/StudioShell";
 
 interface GovernedStudioObject {
@@ -90,26 +89,23 @@ export default function StudioDashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <Link href="/author">
-                <Button className="rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-xs font-black text-white shadow-xs hover:opacity-95 transition">
-                  Launch Author Workbench →
-                </Button>
+              <Link
+                href="/author"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-xs font-black text-white shadow-xs hover:opacity-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+              >
+                Launch Author Workbench →
               </Link>
-              <Link href="/catalog">
-                <Button
-                  variant="secondary"
-                  className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
-                >
-                  Browse Catalog ({objects.length})
-                </Button>
+              <Link
+                href="/catalog"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+              >
+                Browse Catalog ({objects.length})
               </Link>
-              <Link href="/linter">
-                <Button
-                  variant="secondary"
-                  className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
-                >
-                  Open CEFR Linter
-                </Button>
+              <Link
+                href="/linter"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+              >
+                Open CEFR Linter
               </Link>
             </div>
           </div>
@@ -121,8 +117,11 @@ export default function StudioDashboardPage() {
             <p className="text-sm text-[var(--lx-muted)]">
               Studio Knowledge Objects are persisted and versioned in Lurexa Core. Sign in with an authorized educator, author, or admin account to view or publish objects.
             </p>
-            <Link href="/login">
-              <Button type="button">Sign in to Studio →</Button>
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              Sign in to Studio →
             </Link>
           </Card>
         ) : error ? (
@@ -198,8 +197,11 @@ export default function StudioDashboardPage() {
                   <p className="text-sm text-[var(--lx-muted)]">
                     No Knowledge Objects have been published to Core yet. Launch the Author Workbench to create your first versioned v1.0.0 asset.
                   </p>
-                  <Link href="/author">
-                    <Button size="sm">Create First Knowledge Object →</Button>
+                  <Link
+                    href="/author"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-4 py-2 text-sm font-bold text-white shadow-sm hover:opacity-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+                  >
+                    Create First Knowledge Object →
                   </Link>
                 </div>
               ) : (

@@ -52,7 +52,7 @@ export default function HistoryPage() {
 
   return (
     <CoachShell active="History">
-      <main className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 space-y-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 space-y-8">
         <header className="space-y-3">
           <p className="text-[11px] font-black tracking-[.18em] text-[var(--lx-primary)]">
             MEMORY WITHOUT SURVEILLANCE

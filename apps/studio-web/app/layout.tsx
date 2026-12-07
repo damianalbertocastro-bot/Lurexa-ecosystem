@@ -1,23 +1,32 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Inter } from "next/font/google";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { StudioRelatedExperiences } from "./components/StudioRelatedExperiences";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-geist-sans",
+});
+
+const STUDIO_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? "https://studio.lurexa.org";
+
 export const viewport: Viewport = {
   themeColor: "#110b29",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(STUDIO_ORIGIN),
   title: {
     default: "Lurexa Studio — Learning Object Authoring & CEFR Governance",
     template: "%s | Lurexa Studio",
@@ -25,6 +34,7 @@ export const metadata: Metadata = {
   description:
     "Author, lint, and publish immutable CEFR-aligned learning objects and articulatory remediation activities across the Lurexa ecosystem.",
   manifest: "/manifest.json",
+  robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -41,7 +51,7 @@ export default async function RootLayout({
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className="antialiased" suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -52,6 +62,7 @@ export default async function RootLayout({
       <body className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
+          <WebVitalsReporter surface="studio-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
             <StudioRelatedExperiences />

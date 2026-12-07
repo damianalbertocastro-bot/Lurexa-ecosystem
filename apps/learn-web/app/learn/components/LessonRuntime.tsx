@@ -669,7 +669,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       <div className="mx-auto max-w-3xl px-6 py-16">
         <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">Lurexa Learn</p>
-          <h1 className="mt-3 text-3xl font-bold text-slate-950">This lesson is not available.</h1>
+          <h1 className="mt-3 text-3xl font-bold text-[var(--lx-ink)]">This lesson is not available.</h1>
           <p className="mt-3 text-[var(--lx-muted)]">{error ?? "We could not find this lesson in your learning path."}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500" onClick={() => router.refresh()}>Try again</Button>
@@ -685,9 +685,9 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   const isLessonCompleted = Boolean(progress?.completed || retrievalCompleted);
 
   return (
-    <main className="min-h-screen bg-[var(--learn-canvas)] pb-16">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16">
       {/* Sticky Top Header & Progress */}
-      <header className="sticky top-0 z-30 border-b border-[var(--lx-border)]/80 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[var(--lx-border)]/80 bg-[var(--lx-surface)]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-8">
           <div className="flex items-center justify-between gap-4">
             <Button
@@ -725,9 +725,9 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       {/* Lesson Content Body */}
       <div className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-8">
         {/* Title Hero */}
-        <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8">
+        <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-[var(--lx-border)] sm:p-8">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">English {lesson.cefrLevel ?? levelBadge} • {courseLevel}</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--lx-ink)] sm:text-3xl lg:text-4xl">
             {lesson.title}
           </h1>
           {lesson.summary ? <p className="mt-3 max-w-2xl text-base text-[var(--lx-muted)] leading-relaxed">{lesson.summary}</p> : null}
@@ -943,7 +943,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     🎯 Quick Comprehension Check
                   </span>
                 </div>
-                <h2 className="mt-4 text-xl font-bold text-slate-950">{quiz.prompt}</h2>
+                <h2 className="mt-4 text-xl font-bold text-[var(--lx-ink)]">{quiz.prompt}</h2>
                 <div className="mt-6 grid gap-4" role="group" aria-label={quiz.prompt}>
                   {quiz.options.map((option) => {
                     const isSelected = selected.includes(option);
@@ -1061,7 +1061,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               <section
                 key={block.id}
                 id={`block-${block.id}`}
-                className={`rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8 ${blockWrapperClass}`}
+                className={`rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-[var(--lx-border)] sm:p-8 ${blockWrapperClass}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider border ${stageBadge.color}`}>
@@ -1076,7 +1076,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   ) : null}
                 </div>
 
-                <h2 className="mt-4 text-xl font-bold text-slate-950">{activity.title}</h2>
+                <h2 className="mt-4 text-xl font-bold text-[var(--lx-ink)]">{activity.title}</h2>
                 <p className="mt-2 text-sm text-[var(--lx-muted)] leading-relaxed">{activity.instructions}</p>
 
                 {isModernInteractiveType ? (
@@ -1295,7 +1295,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 <Button
                   disabled={completing}
                   onClick={() => void finish()}
-                  className="rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-slate-950 hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
+                  className="rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
                 >
                   {completing ? "Saving Evidence…" : "Complete Retrieval Check"}
                 </Button>

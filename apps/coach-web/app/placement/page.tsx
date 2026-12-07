@@ -135,6 +135,13 @@ export default function CoachPlacementPage() {
 
   useEffect(() => {
     return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // cleanup safe
+        }
+      }
       streamRef.current?.getTracks().forEach((t) => t.stop());
       try {
         recognitionRef.current?.stop();
@@ -144,12 +151,38 @@ export default function CoachPlacementPage() {
     };
   }, []);
 
+  const pickSupportedAudioMimeType = (): string | undefined => {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return undefined;
+    }
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
+  };
+
   const startRecording = async () => {
     setError(null);
     playClick();
     activeTranscriptRef.current = "";
     chunksRef.current = [];
     recordStartRef.current = Date.now();
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Audio recording is not supported in this browser. Please use a modern browser with microphone access enabled.");
+      return;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setIsRecording(false);
+      setError(
+        "Microphone access is required for honest oral placement. Please allow microphone access and try recording again."
+      );
+      return;
+    }
+
+    streamRef.current = stream;
 
     if (typeof window !== "undefined") {
       const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -184,9 +217,10 @@ export default function CoachPlacementPage() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
+      const preferredMimeType = pickSupportedAudioMimeType();
+      const recorder = preferredMimeType
+        ? new MediaRecorder(stream, { mimeType: preferredMimeType })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -195,7 +229,8 @@ export default function CoachPlacementPage() {
 
       recorder.onstop = () => {
         const elapsedMs = Math.max(500, Date.now() - recordStartRef.current);
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const resolvedMime = recorder.mimeType || preferredMimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: resolvedMime });
         setRecordedBlobs((prev) => {
           const next = [...prev];
           next[currentStep] = blob;
@@ -217,9 +252,15 @@ export default function CoachPlacementPage() {
       recorder.start();
       setIsRecording(true);
     } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // safe
+      }
       setIsRecording(false);
       setError(
-        "Microphone access is required for honest oral placement. Please allow microphone access and try recording again."
+        "Could not start audio recording on this device. Please check your microphone and try again."
       );
     }
   };
@@ -348,7 +389,7 @@ export default function CoachPlacementPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] py-10 px-5 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] py-10 px-5 sm:px-8">
       <div className="mx-auto max-w-2xl">
         <header className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-8">
           <Link href="/">

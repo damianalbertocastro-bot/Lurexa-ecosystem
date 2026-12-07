@@ -1,9 +1,9 @@
 #:schema node_modules/wrangler/config-schema.json
 name = "lurexa-learn"
 main = ".open-next/worker.js"
-compatibility_date = "2024-12-30"
+compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat", "enable_weak_ref", "allow_eval_during_startup"]
-workers_dev = true
+workers_dev = false
 
 [build]
 command = "opennextjs-cloudflare build"
@@ -12,9 +12,22 @@ command = "opennextjs-cloudflare build"
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[r2_buckets]]
+binding = "NEXT_INC_CACHE_R2_BUCKET"
+bucket_name = "lurexa-next-inc-cache"
+preview_bucket_name = "lurexa-next-inc-cache-preview"
+
 [vars]
 ENVIRONMENT = "production"
 NEXT_PUBLIC_APP_ENV = "production"
+LUREXA_ENABLE_R2_CACHE = "true"
+NEXT_INC_CACHE_R2_PREFIX = "learn"
+NEXT_PUBLIC_WEB_VITALS_ENDPOINT = "/api/telemetry/web-vitals"
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR = "false"
 
 # Firebase Client Configuration
@@ -31,22 +44,14 @@ FIREBASE_STORAGE_BUCKET = "lurexa-app.firebasestorage.app"
 
 # Ecosystem URLs
 NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL = "https://lurexa.org"
-NEXT_PUBLIC_ECOSYSTEM_URL = "https://lurexa.org"
 NEXT_PUBLIC_LUREXA_LEARN_URL = "https://learn.lurexa.org"
-NEXT_PUBLIC_LEARN_URL = "https://learn.lurexa.org"
 NEXT_PUBLIC_LUREXA_TEACHER_URL = "https://learn.lurexa.org/teacher"
 NEXT_PUBLIC_LUREXA_TEACH_URL = "https://teach.lurexa.org"
-NEXT_PUBLIC_TEACH_URL = "https://teach.lurexa.org"
 NEXT_PUBLIC_LUREXA_COACH_URL = "https://coach.lurexa.org"
-NEXT_PUBLIC_COACH_URL = "https://coach.lurexa.org"
 NEXT_PUBLIC_LUREXA_STUDIO_URL = "https://studio.lurexa.org"
-NEXT_PUBLIC_STUDIO_URL = "https://studio.lurexa.org"
 NEXT_PUBLIC_LUREXA_INSIGHT_URL = "https://insight.lurexa.org"
-NEXT_PUBLIC_INSIGHT_URL = "https://insight.lurexa.org"
 NEXT_PUBLIC_LUREXA_ADMIN_URL = "https://admin.lurexa.org"
-NEXT_PUBLIC_ADMIN_URL = "https://admin.lurexa.org"
 NEXT_PUBLIC_LUREXA_DOCS_URL = "https://docs.lurexa.org"
-NEXT_PUBLIC_DOCS_URL = "https://docs.lurexa.org"
 NEXT_PUBLIC_LUREXA_CAMPUS_URL = "https://lurexa.org"
 
 [[routes]]
@@ -61,9 +66,22 @@ workers_dev = true
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+[[env.preview.ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[env.preview.r2_buckets]]
+binding = "NEXT_INC_CACHE_R2_BUCKET"
+bucket_name = "lurexa-next-inc-cache-preview"
+preview_bucket_name = "lurexa-next-inc-cache-preview"
+
 [env.preview.vars]
 ENVIRONMENT = "preview"
 NEXT_PUBLIC_APP_ENV = "preview"
+LUREXA_ENABLE_R2_CACHE = "true"
+NEXT_INC_CACHE_R2_PREFIX = "learn-preview"
+NEXT_PUBLIC_WEB_VITALS_ENDPOINT = "/api/telemetry/web-vitals"
 NEXT_PUBLIC_USE_FIREBASE_EMULATOR = "false"
 
 # Firebase Client Configuration
@@ -80,20 +98,12 @@ FIREBASE_STORAGE_BUCKET = "lurexa-app.firebasestorage.app"
 
 # Ecosystem URLs
 NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL = "https://lurexa.org"
-NEXT_PUBLIC_ECOSYSTEM_URL = "https://lurexa.org"
 NEXT_PUBLIC_LUREXA_LEARN_URL = "https://lurexa-learn-preview.damianalbertocastro.workers.dev"
-NEXT_PUBLIC_LEARN_URL = "https://lurexa-learn-preview.damianalbertocastro.workers.dev"
 NEXT_PUBLIC_LUREXA_TEACHER_URL = "https://lurexa-learn-preview.damianalbertocastro.workers.dev/teacher"
 NEXT_PUBLIC_LUREXA_TEACH_URL = "https://lurexa-teach-preview.damianalbertocastro.workers.dev"
-NEXT_PUBLIC_TEACH_URL = "https://lurexa-teach-preview.damianalbertocastro.workers.dev"
 NEXT_PUBLIC_LUREXA_COACH_URL = "https://lurexa-coach-preview.damianalbertocastro.workers.dev"
-NEXT_PUBLIC_COACH_URL = "https://lurexa-coach-preview.damianalbertocastro.workers.dev"
 NEXT_PUBLIC_LUREXA_STUDIO_URL = "https://studio.lurexa.org"
-NEXT_PUBLIC_STUDIO_URL = "https://studio.lurexa.org"
 NEXT_PUBLIC_LUREXA_INSIGHT_URL = "https://insight.lurexa.org"
-NEXT_PUBLIC_INSIGHT_URL = "https://insight.lurexa.org"
 NEXT_PUBLIC_LUREXA_ADMIN_URL = "https://admin.lurexa.org"
-NEXT_PUBLIC_ADMIN_URL = "https://admin.lurexa.org"
 NEXT_PUBLIC_LUREXA_DOCS_URL = "https://docs.lurexa.org"
-NEXT_PUBLIC_DOCS_URL = "https://docs.lurexa.org"
 NEXT_PUBLIC_LUREXA_CAMPUS_URL = "https://lurexa.org"

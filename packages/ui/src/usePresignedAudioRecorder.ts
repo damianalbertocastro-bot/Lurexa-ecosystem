@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { SpokenEvidenceRecord, PresignedUploadResponse, ConfirmUploadResponse } from "@lurexa/types";
+import { selectSupportedAudioRecordingMimeType } from "./audio-codec";
 
 export interface UsePresignedAudioRecorderOptions {
   courseId: string;
@@ -30,25 +31,6 @@ export interface UsePresignedAudioRecorderReturn {
   resumeRecording: () => void;
   uploadAudio: () => Promise<SpokenEvidenceRecord | null>;
   reset: () => void;
-}
-
-function getSupportedMimeType(): string {
-  if (typeof window === "undefined" || !window.MediaRecorder) {
-    return "audio/webm";
-  }
-  const types = [
-    "audio/webm;codecs=opus",
-    "audio/webm",
-    "audio/ogg;codecs=opus",
-    "audio/mp4",
-    "audio/wav",
-  ];
-  for (const type of types) {
-    if (MediaRecorder.isTypeSupported(type)) {
-      return type;
-    }
-  }
-  return "audio/webm";
 }
 
 export function usePresignedAudioRecorder({
@@ -122,8 +104,10 @@ export function usePresignedAudioRecorder({
       });
       streamRef.current = stream;
 
-      const mimeType = getSupportedMimeType();
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const mimeType = selectSupportedAudioRecordingMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
 

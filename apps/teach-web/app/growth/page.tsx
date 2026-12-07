@@ -192,7 +192,7 @@ function GrowthContent() {
   return (
     <TeachShell active="Evidence">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           {/* Header & Product Boundary Banner */}
           <section className="grid gap-7 lg:grid-cols-[1fr_.75fr] lg:items-end">
             <div>
@@ -204,7 +204,7 @@ function GrowthContent() {
                   T1–T5 Growth Framework
                 </span>
               </div>
-              <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl text-[var(--color-brand-navy)]">
+              <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl text-[var(--lx-ink)]">
                 One evolving record of the educator you are becoming.
               </h1>
             </div>
@@ -215,7 +215,7 @@ function GrowthContent() {
               {/* Clean Single-Identity Bridge to Learn Classroom */}
               <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-xs text-[var(--lx-ink)] flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <b className="font-bold text-[var(--color-brand-navy)]">Need to manage your student classes?</b>
+                  <b className="font-bold text-[var(--lx-ink)]">Need to manage your student classes?</b>
                   <p className="mt-0.5 text-[var(--lx-muted)]">Classrooms, assignments, and learner analytics belong to Lurexa Learn.</p>
                 </div>
                 <a
@@ -233,7 +233,7 @@ function GrowthContent() {
             {dimensions.map(([name, value, detail]) => (
               <article key={name} className="rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm">
                 <p className="text-[10px] font-extrabold uppercase tracking-[.15em] text-[var(--lx-muted)]">{name}</p>
-                <b className="mt-3 block text-2xl tracking-[-.04em] text-[var(--color-brand-navy)]">{value}</b>
+                <b className="mt-3 block text-2xl tracking-[-.04em] text-[var(--lx-ink)]">{value}</b>
                 <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">{detail}</p>
               </article>
             ))}
@@ -244,7 +244,7 @@ function GrowthContent() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">COMPETENCY PROGRESSION</p>
-                <h2 className="mt-1 text-2xl font-black text-[var(--color-brand-navy)]">T1–T5 Educator Growth Tracks</h2>
+                <h2 className="mt-1 text-2xl font-black text-[var(--lx-ink)]">T1–T5 Educator Growth Tracks</h2>
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-bold text-[var(--lx-muted)]">
                 {[1, 2, 3, 4, 5].map((lvl) => (

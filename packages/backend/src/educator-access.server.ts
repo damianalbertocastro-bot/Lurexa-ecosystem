@@ -150,13 +150,9 @@ async function isTeachEducator(userId: string): Promise<boolean> {
   try {
     const database = getServerFirestore();
     const doc = await database.collection("educatorProfiles").doc(userId).get();
-    if (doc.exists) {
-      const data = doc.data();
-      return !data?.status || data?.status !== "rejected";
-    }
-    const enrollments = await database.collection("teachEnrollments").where("userId", "==", userId).limit(1).get();
-    if (!enrollments.empty) return true;
-    return false;
+    if (!doc.exists) return false;
+    const data = doc.data();
+    return data?.status === "approved";
   } catch {
     return false;
   }
@@ -171,22 +167,31 @@ async function isLearnTeacher(userId: string): Promise<boolean> {
       database.collection("teacher-profiles").doc(userId).get(),
     ]);
 
-    const hasTeacherOrgRole = membershipsSnapshot.docs.some((doc) => {
-      const role = doc.data()?.role;
-      return role === "teacher" || role === "admin" || role === "owner" || role === "educator";
-    });
-    if (hasTeacherOrgRole) return true;
-
     if (userDoc.exists) {
-      const data = userDoc.data();
-      const role = data?.role;
+      const role = userDoc.data()?.role;
       if (role === "teacher" || role === "educator" || role === "admin" || role === "super_admin") {
         return true;
       }
-      if (data?.isTeacher || data?.isEducator) return true;
     }
 
     if (teacherProfileDoc.exists) return true;
+
+    // Cross-check authoritative organizations/{orgId}/members/{userId} for institutional teacher roles
+    for (const membershipDoc of membershipsSnapshot.docs) {
+      const orgId = membershipDoc.id;
+      if (!orgId) continue;
+      const memberSnap = await database
+        .collection("organizations")
+        .doc(orgId)
+        .collection("members")
+        .doc(userId)
+        .get();
+      if (!memberSnap.exists) continue;
+      const authRole = memberSnap.data()?.role;
+      if (authRole === "teacher" || authRole === "educator") {
+        return true;
+      }
+    }
 
     return false;
   } catch {
@@ -218,27 +223,32 @@ export async function getEducatorBenefitEntitlements(
   const explicitCoach = has("coach_full");
   const explicitLearnTeacher = has("learn_teacher");
 
-  let userEmail = context?.email;
-  if (!userEmail) {
-    try {
-      const authUser = await getServerFirebaseAuth().getUser(userId);
-      userEmail = authUser.email;
-    } catch {
-      // safe fallback
-    }
-  }
-
-  const isDevEducator =
-    process.env.NODE_ENV !== "production" &&
+  // Only allow dev heuristic when explicitly opted-in outside production
+  let isDevEducator = false;
+  if (
     !suspended &&
-    (userId.toLowerCase().includes("teacher") ||
+    process.env.NODE_ENV !== "production" &&
+    process.env.LUREXA_ALLOW_DEV_EDUCATOR_HEURISTIC === "true"
+  ) {
+    let userEmail = context?.email;
+    if (!userEmail) {
+      try {
+        const authUser = await getServerFirebaseAuth().getUser(userId);
+        userEmail = authUser.email;
+      } catch {
+        // safe fallback
+      }
+    }
+    isDevEducator =
+      userId.toLowerCase().includes("teacher") ||
       userId.toLowerCase().includes("educator") ||
       Boolean(
         userEmail &&
           (/teacher|educator|profesor|maestro|instructor|faculty/i.test(userEmail) ||
             userEmail.endsWith("@lurexa.org") ||
-            userEmail.endsWith("@lurexa.com"))
-      ));
+            userEmail.endsWith("@lurexa.com")),
+      );
+  }
 
   const verifiedEducator =
     !suspended &&

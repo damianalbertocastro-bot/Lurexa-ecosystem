@@ -57,10 +57,13 @@ export interface StudioKnowledgeObjectDraftV1 {
  * Wraps playable Learn `LearningActivity` (all 10 types) and/or `LearningCapability` (all 3 kinds),
  * multi-L1 contrastive metadata, CEFR Companion Volume modes, and AGENTS.md AI-content declarations.
  */
+export type StudioVisibilityScope = "organization" | "platform_global";
+
 export interface StudioKnowledgeObjectV2 {
   contractVersion: "2";
   id: string;
   organizationId: string;
+  visibilityScope?: StudioVisibilityScope;
   name: string;
   version: string;
   status: KnowledgeObjectStatus;

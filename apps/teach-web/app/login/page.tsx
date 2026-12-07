@@ -96,7 +96,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="relative grid min-h-screen place-items-center bg-[var(--lx-canvas)] px-5 py-10">
+    <main id="main-content" tabIndex={-1} className="relative grid min-h-screen place-items-center bg-[var(--lx-canvas)] px-5 py-10">
       {/* Top Utility Controls */}
       <div className="fixed right-6 top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />
@@ -260,7 +260,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <Button
+          <Button type="submit"
             disabled={busy}
             className="min-h-12 w-full rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-sm font-extrabold text-white shadow-md transition hover:brightness-105 disabled:opacity-60"
           >

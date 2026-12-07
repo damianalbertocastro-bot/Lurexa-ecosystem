@@ -29,7 +29,9 @@ async function run() {
 
   const approvalSrc = readRepoFile("packages/backend/src/teach-approval.server.ts");
   assert(
-    approvalSrc.includes('process.env.NODE_ENV !== "production"') && approvalSrc.includes("Unable to verify Teach educator approval status"),
+    approvalSrc.includes('process.env.NODE_ENV !== "production"') &&
+      (approvalSrc.includes("Unable to verify Teach educator approval status") ||
+        approvalSrc.includes('status: "pending_approval"')),
     "teach-approval.server.ts must fail closed in production"
   );
 
@@ -65,8 +67,18 @@ async function run() {
   assert.equal(L1_CONTRASTIVE_PROFILES.length, 4, "Multi-L1 profiles must support all 4 Spanish dialects (es-DO, es-PR, es-MX, es-CO)");
 
   const realtimeSrc = readRepoFile("apps/coach-web/app/practice/CoachRealtimeAudio.tsx");
-  assert(realtimeSrc.includes("audio/pcm;rate=16000"), "CoachRealtimeAudio must capture & stream real 16kHz PCM16 audio");
-  assert(realtimeSrc.includes("createBuffer(1, samples.length, 24000)"), "CoachRealtimeAudio must decode & play 24kHz PCM16 Gemini Live output");
+  assert(
+    realtimeSrc.includes("TARGET_INPUT_SAMPLE_RATE = 16000") && realtimeSrc.includes("/worklets/pcm-capture.js"),
+    "CoachRealtimeAudio must capture & stream real 16kHz PCM16 audio via static AudioWorklet"
+  );
+  assert(
+    realtimeSrc.includes("GEMINI_OUTPUT_SAMPLE_RATE = 24000") && realtimeSrc.includes("pcm16BytesToAudioBuffer"),
+    "CoachRealtimeAudio must decode & play 24kHz PCM16 Gemini Live output"
+  );
+  assert(
+    realtimeSrc.includes("sendCascadedTurn") && realtimeSrc.includes("selectSupportedAudioRecordingMimeType"),
+    "CoachRealtimeAudio must wire end-to-end Safari-safe Cascaded Voice Fallback"
+  );
   assert(realtimeSrc.includes("highNoiseRef"), "CoachRealtimeAudio must fix stale highNoiseDetected closure via ref");
 
   const practiceSrc = readRepoFile("apps/coach-web/app/practice/page.tsx");

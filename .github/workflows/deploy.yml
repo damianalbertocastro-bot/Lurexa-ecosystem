@@ -44,7 +44,7 @@ jobs:
       insight: ${{ steps.filter.outputs.insight }}
       studio: ${{ steps.filter.outputs.studio }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -52,7 +52,6 @@ jobs:
             ecosystem:
               - 'apps/web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -61,7 +60,6 @@ jobs:
             learn_web:
               - 'apps/learn-web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -70,7 +68,6 @@ jobs:
             coach:
               - 'apps/coach-web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -79,7 +76,6 @@ jobs:
             teach:
               - 'apps/teach-web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -88,7 +84,6 @@ jobs:
             admin:
               - 'apps/admin-portal/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -97,7 +92,6 @@ jobs:
             docs:
               - 'apps/docs/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -106,7 +100,6 @@ jobs:
             insight:
               - 'apps/insight-web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -115,7 +108,6 @@ jobs:
             studio:
               - 'apps/studio-web/**'
               - 'packages/**'
-              - 'tooling/**'
               - 'scripts/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -153,7 +145,6 @@ jobs:
     uses: ./.github/workflows/product-check.yml
     with:
       workspace: '@lurexa/teach-web'
-      optional: true
 
   admin:
     name: Lurexa Admin
@@ -189,8 +180,13 @@ jobs:
 
   preview-deployment:
     name: Cloudflare Preview Deployments
-    needs: [changes]
-    if: github.event_name == 'pull_request' && (needs.changes.outputs.learn_web == 'true' || needs.changes.outputs.coach == 'true' || needs.changes.outputs.teach == 'true')
+    needs: [changes, learn-web, coach, teach]
+    if: |
+      always() &&
+      github.event_name == 'pull_request' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      (needs.changes.outputs.learn_web == 'true' || needs.changes.outputs.coach == 'true' || needs.changes.outputs.teach == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -215,6 +211,12 @@ jobs:
 
       - name: Verify Cloudflare readiness
         run: pnpm verify:cloudflare
+
+      - name: Provision Cloudflare R2 Cache Buckets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/provision-cloudflare-bindings.mjs
 
       - name: Deploy Lurexa Learn Preview
         if: needs.changes.outputs.learn_web == 'true'
@@ -260,7 +262,7 @@ jobs:
 
       - name: Comment Preview URLs on Pull Request
         uses: actions/github-script@v7
-        if: always()
+        if: success()
         with:
           script: |
             try {
@@ -352,7 +354,14 @@ jobs:
       - name: Verify Cloudflare readiness
         run: pnpm verify:cloudflare
 
+      - name: Provision Cloudflare R2 Cache Buckets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/provision-cloudflare-bindings.mjs
+
       - name: Deploy Ecosystem Web Production
+        id: deploy_web
         if: |
           needs.changes.outputs.ecosystem == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'ecosystem-web'))
@@ -369,6 +378,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Learn Production
+        id: deploy_learn
         if: |
           needs.changes.outputs.learn_web == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'learn-web'))
@@ -385,6 +395,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Coach Production
+        id: deploy_coach
         if: |
           needs.changes.outputs.coach == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'coach-web'))
@@ -401,6 +412,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Teach Production
+        id: deploy_teach
         if: |
           needs.changes.outputs.teach == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'teach-web'))
@@ -417,6 +429,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Admin Production
+        id: deploy_admin
         if: |
           needs.changes.outputs.admin == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'admin-web'))
@@ -433,6 +446,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Docs Production
+        id: deploy_docs
         if: |
           needs.changes.outputs.docs == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'docs-web'))
@@ -449,6 +463,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Insight Production
+        id: deploy_insight
         if: |
           needs.changes.outputs.insight == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'insight-web'))
@@ -465,6 +480,7 @@ jobs:
           fi
 
       - name: Deploy Lurexa Studio Production
+        id: deploy_studio
         if: |
           needs.changes.outputs.studio == 'true' ||
           (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'studio-web'))
@@ -483,16 +499,24 @@ jobs:
       - name: Production Deployment Summary
         if: always()
         run: |
+          status_badge() {
+            case "$1" in
+              success) echo "✅ Deployed" ;;
+              failure) echo "❌ Failed" ;;
+              cancelled) echo "⏹ Cancelled" ;;
+              *) echo "⚪ Skipped (No changes)" ;;
+            esac
+          }
           echo "### 🚀 Cloudflare Production Deployment Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Surface | Worker Name | Production Domain | Status |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Web** | \`lurexa-web\` | https://lurexa.org | ${{ (needs.changes.outputs.ecosystem == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'ecosystem-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Learn** | \`lurexa-learn\` | https://learn.lurexa.org | ${{ (needs.changes.outputs.learn_web == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'learn-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Coach** | \`lurexa-coach\` | https://coach.lurexa.org | ${{ (needs.changes.outputs.coach == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'coach-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Teach** | \`lurexa-teach\` | https://teach.lurexa.org | ${{ (needs.changes.outputs.teach == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'teach-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Admin** | \`lurexa-admin\` | https://admin.lurexa.org | ${{ (needs.changes.outputs.admin == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'admin-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Docs** | \`lurexa-docs\` | https://docs.lurexa.org | ${{ (needs.changes.outputs.docs == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'docs-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Insight** | \`lurexa-insight\` | https://insight.lurexa.org | ${{ (needs.changes.outputs.insight == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'insight-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Lurexa Studio** | \`lurexa-studio\` | https://studio.lurexa.org | ${{ (needs.changes.outputs.studio == 'true' || (github.event_name == 'workflow_dispatch' && (inputs.surface == 'all' || inputs.surface == 'studio-web'))) && '✅ Deployed' || '⚪ Skipped (No changes)' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Web** | \`lurexa-web\` | https://lurexa.org | $(status_badge '${{ steps.deploy_web.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Learn** | \`lurexa-learn\` | https://learn.lurexa.org | $(status_badge '${{ steps.deploy_learn.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Coach** | \`lurexa-coach\` | https://coach.lurexa.org | $(status_badge '${{ steps.deploy_coach.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Teach** | \`lurexa-teach\` | https://teach.lurexa.org | $(status_badge '${{ steps.deploy_teach.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Admin** | \`lurexa-admin\` | https://admin.lurexa.org | $(status_badge '${{ steps.deploy_admin.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Docs** | \`lurexa-docs\` | https://docs.lurexa.org | $(status_badge '${{ steps.deploy_docs.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Insight** | \`lurexa-insight\` | https://insight.lurexa.org | $(status_badge '${{ steps.deploy_insight.outcome }}') |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Lurexa Studio** | \`lurexa-studio\` | https://studio.lurexa.org | $(status_badge '${{ steps.deploy_studio.outcome }}') |" >> $GITHUB_STEP_SUMMARY
 

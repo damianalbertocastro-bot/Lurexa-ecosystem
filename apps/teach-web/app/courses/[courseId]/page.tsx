@@ -344,7 +344,7 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
   return (
     <TeachShell active="Learning">
       <TeachPrivate>
-        <main id="main-content" className="mx-auto max-w-[1220px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1220px] px-5 py-10 sm:px-8">
           {loading ? (
             <div role="status" className="py-20 text-center text-sm font-bold text-[var(--lx-muted)]">
               Loading interactive course…

@@ -6,7 +6,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   isLoading?: boolean;
 }
 
-export const Button: React.FC<ButtonProps> = ({ children, variant = "primary", size = "md", isLoading = false, disabled, className = "", ...props }) => {
+export const Button: React.FC<ButtonProps> = ({ children, variant = "primary", size = "md", isLoading = false, disabled, type = "button", className = "", ...props }) => {
   const baseStyles = "inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl font-bold tracking-[-.01em] transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none motion-reduce:transition-none";
   const variants = {
     primary: "bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] text-white shadow-[0_12px_24px_rgba(50,63,184,.22)] hover:-translate-y-0.5 hover:shadow-[0_18px_30px_rgba(50,63,184,.3)] active:translate-y-0 active:scale-[0.98]",
@@ -18,6 +18,7 @@ export const Button: React.FC<ButtonProps> = ({ children, variant = "primary", s
 
   return (
     <button
+      type={type}
       className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}

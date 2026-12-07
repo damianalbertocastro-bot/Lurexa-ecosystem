@@ -5,7 +5,7 @@ import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { startEducatorCoachSession } from "@lurexa/backend/educator-coach.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -30,7 +30,7 @@ type CoachActionBody = {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limitDecision = checkRateLimit(
+    const limitDecision = await checkDistributedRateLimit(
       LEGACY_LEARN_COACH_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request })
     );

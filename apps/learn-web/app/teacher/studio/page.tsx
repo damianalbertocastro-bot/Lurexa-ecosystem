@@ -63,7 +63,7 @@ export default function LearnTeacherStudioConsumerPage() {
         }
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         <Card
           title="Single Governed Authoring Boundary"
           subtitle="Lurexa Studio governs curriculum creation · Lurexa Learn delivers courses & classes"

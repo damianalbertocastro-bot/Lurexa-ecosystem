@@ -5,6 +5,8 @@ import {
   useLocale,
   useTranslation,
   SUPPORTED_LOCALES,
+  extractLocaleFromPathname,
+  localizePathname,
   type SupportedLocale,
   type LocaleInfo,
 } from "@lurexa/i18n";
@@ -34,6 +36,7 @@ export function LanguageSelector({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
+  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // For segmented toggle, default to instant client-side transition without page reload (Option A)
   const shouldRefresh = refresh ?? (variant === "segmented" ? false : true);
@@ -64,20 +67,34 @@ export function LanguageSelector({
   const handleSelect = useCallback(
     (code: SupportedLocale) => {
       setIsOpen(false);
-      setLocale(code, { refresh: shouldRefresh });
+      const hasLocalizedPrefix =
+        typeof window !== "undefined" && extractLocaleFromPathname(window.location.pathname) !== null;
+      setLocale(code, { refresh: hasLocalizedPrefix ? false : shouldRefresh });
       if (onLocaleChange) {
         onLocaleChange(code);
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("lurexa-locale-change", { detail: { locale: code } }));
+        if (hasLocalizedPrefix) {
+          const nextPath = localizePathname(code, window.location.pathname);
+          const nextUrl = `${nextPath}${window.location.search}${window.location.hash}`;
+          if (nextPath !== window.location.pathname) {
+            window.location.assign(nextUrl);
+          }
+        }
       }
     },
     [setLocale, onLocaleChange, shouldRefresh],
   );
 
-  // Tactical segmented pill toggle matching the exact design specification
+  // Tactical segmented pill toggle supporting all active ecosystem locales (ES, EN, FR)
   if (variant === "segmented") {
-    const isEs = locale === "es";
+    const segmentedLocales: Array<{ code: SupportedLocale; short: string; label: string }> = [
+      { code: "es", short: "ES", label: "Español" },
+      { code: "en", short: "EN", label: "English" },
+      { code: "fr", short: "FR", label: "Français" },
+    ];
+    const currentIndex = Math.max(0, segmentedLocales.findIndex((item) => item.code === locale));
     return (
       <div
         ref={containerRef}
@@ -86,64 +103,59 @@ export function LanguageSelector({
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault();
-            handleSelect("es");
+            const prevIdx = (currentIndex - 1 + segmentedLocales.length) % segmentedLocales.length;
+            const prev = segmentedLocales[prevIdx];
+            if (prev) {
+              handleSelect(prev.code);
+              radioRefs.current[prevIdx]?.focus();
+            }
           } else if (e.key === "ArrowRight") {
             e.preventDefault();
-            handleSelect("en");
+            const nextIdx = (currentIndex + 1) % segmentedLocales.length;
+            const next = segmentedLocales[nextIdx];
+            if (next) {
+              handleSelect(next.code);
+              radioRefs.current[nextIdx]?.focus();
+            }
           }
         }}
         className={`relative inline-flex items-center rounded-2xl p-1 transition-all duration-200 select-none ${
           inverse
             ? "bg-white/15 border border-white/20 backdrop-blur-md shadow-xs"
-            : "bg-[#eef2f6] dark:bg-slate-800/90 border border-slate-200/60 dark:border-slate-700/60 shadow-xs"
+            : "bg-[var(--lx-canvas)] border border-[var(--lx-border)] shadow-xs"
         } ${className}`}
         {...props}
       >
-        {/* ES Button */}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={isEs}
-          aria-label="Español"
-          tabIndex={isEs ? 0 : -1}
-          onClick={() => handleSelect("es")}
-          className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
-            compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
-          } ${
-            isEs
-              ? inverse
-                ? "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
-                : "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
-              : inverse
-                ? "bg-transparent text-white/60 hover:text-white font-bold"
-                : "bg-transparent text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-bold"
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1`}
-        >
-          ES
-        </button>
-
-        {/* EN Button */}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!isEs}
-          aria-label="English"
-          tabIndex={!isEs ? 0 : -1}
-          onClick={() => handleSelect("en")}
-          className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
-            compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
-          } ${
-            !isEs
-              ? inverse
-                ? "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
-                : "bg-white text-[#0a2540] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
-              : inverse
-                ? "bg-transparent text-white/60 hover:text-white font-bold"
-                : "bg-transparent text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-bold"
-          } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1`}
-        >
-          EN
-        </button>
+        {segmentedLocales.map((item, idx) => {
+          const isSelected = locale === item.code;
+          return (
+            <button
+              key={item.code}
+              ref={(el) => {
+                radioRefs.current[idx] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              aria-label={item.label}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => handleSelect(item.code)}
+              className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
+                compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
+              } ${
+                isSelected
+                  ? inverse
+                    ? "bg-white text-[var(--color-brand-navy)] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
+                    : "bg-[var(--lx-surface)] text-[var(--lx-ink)] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
+                  : inverse
+                    ? "bg-transparent text-white/70 hover:text-white font-bold"
+                    : "bg-transparent text-[var(--lx-muted)] hover:text-[var(--lx-ink)] font-bold"
+              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-1`}
+            >
+              {item.short}
+            </button>
+          );
+        })}
       </div>
     );
   }
@@ -282,9 +294,11 @@ export function LanguageSelector({
                 : "text-slate-500";
 
               return (
-                <li key={item.code} role="option" aria-selected={isSelected}>
+                <li key={item.code} role="none">
                   <button
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => handleSelect(item.code)}
                     className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors duration-150 ${itemBgClass}`}
                   >
