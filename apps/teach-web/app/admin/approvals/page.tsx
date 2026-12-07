@@ -137,7 +137,7 @@ export default function EducatorApprovalsPage() {
   return (
     <TeachShell active="Dashboard">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8">
           {/* Header */}
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>

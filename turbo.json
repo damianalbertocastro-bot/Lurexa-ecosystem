@@ -1,10 +1,11 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "globalEnv": [
-    "DATABASE_URL",
     "NODE_ENV",
     "NEXT_PUBLIC_APP_ENV",
-    "VERCEL_ENV",
+    "LUREXA_ENABLE_R2_CACHE",
+    "LUREXA_DISABLE_R2_CACHE",
+    "NEXT_PUBLIC_WEB_VITALS_ENDPOINT",
     "NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL",
     "NEXT_PUBLIC_LUREXA_LEARN_URL",
     "NEXT_PUBLIC_LUREXA_TEACHER_URL",
@@ -25,6 +26,11 @@
     "NEXT_PUBLIC_FIREBASE_EMULATOR_HOST",
     "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_PORT",
     "NEXT_PUBLIC_FIRESTORE_EMULATOR_PORT",
+    "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"
+  ],
+  "globalPassThroughEnv": [
+    "LUREXA_ALLOW_DEV_EDUCATOR_HEURISTIC",
+    "DATABASE_URL",
     "FIREBASE_SERVICE_ACCOUNT_JSON",
     "FIREBASE_SERVICE_ACCOUNT_PATH",
     "GOOGLE_APPLICATION_CREDENTIALS",
@@ -54,7 +60,6 @@
     "LUREXA_ELEVENLABS_MODEL_ID",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
-    "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
     "STRIPE_TEST_PRICE_ID",
     "STRIPE_TEST_CUSTOMER_ID",
     "LUREXA_BILLING_WEBHOOK_URL",
@@ -69,7 +74,9 @@
     "CLOUDFLARE_R2_ACCESS_KEY_ID",
     "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
     "CLOUDFLARE_R2_BUCKET_NAME",
-    "CLOUDFLARE_R2_PUBLIC_DOMAIN"
+    "CLOUDFLARE_R2_PUBLIC_DOMAIN",
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN"
   ],
   "ui": "tui",
   "tasks": {
@@ -86,6 +93,20 @@
         "!.next/cache/**",
         "!.next/dev/**",
         ".open-next/**"
+      ]
+    },
+    "build:next": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**"
       ]
     },
     "lint": {

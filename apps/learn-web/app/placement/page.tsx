@@ -458,7 +458,7 @@ function PlacementContent() {
   const progressPercent = items.length > 0 ? Math.round(((currentIndex + 1) / items.length) * 100) : 0;
 
   return (
-    <main className="min-h-screen bg-[var(--learn-canvas)] pb-16 pt-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16 pt-8">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         {/* Navigation Bar */}
         <div className="flex items-center justify-between gap-4 mb-8">
@@ -587,7 +587,7 @@ function PlacementContent() {
 
             {/* Probe Content Card */}
             <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
-              <h2 className="text-lg font-bold text-slate-950">{currentItem.title}</h2>
+              <h2 className="text-lg font-bold text-[var(--lx-ink)]">{currentItem.title}</h2>
 
               {/* Context Text for Reading */}
               {currentItem.contextText ? (

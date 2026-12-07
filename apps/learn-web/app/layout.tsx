@@ -3,11 +3,11 @@ import React from "react";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import { TeacherGuidanceBanner } from "./components/TeacherGuidanceBanner";
-import { OfflineIndicator } from "@lurexa/ui/OfflineIndicator";
-import { PwaOfflineSyncProvider } from "@lurexa/ui/PwaOfflineSyncProvider";
+import { LearnPwaSyncProvider } from "./components/LearnPwaSyncProvider";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -22,12 +22,13 @@ export const viewport: Viewport = {
   themeColor: "#4f46e5",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
+const LEARN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_LEARN_URL ?? "https://learn.lurexa.org";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(LEARN_ORIGIN),
   title: { default: "Lurexa Learn | Connected learning", template: "%s | Lurexa Learn" },
   description: "Structured, adaptive learning experiences that connect learner progress, trustworthy evidence, and personalized support across Lurexa.",
   applicationName: "Lurexa Learn",
@@ -44,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-hidden w-full max-w-full`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-clip w-full max-w-full`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -52,17 +53,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
       </head>
-      <body className="antialiased bg-slate-50 text-slate-900 overflow-x-hidden w-full max-w-full">
+      <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-clip w-full max-w-full">
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
-          <PwaOfflineSyncProvider>
+          <WebVitalsReporter surface="learn-web" endpoint="/api/telemetry/web-vitals" />
+          <LearnPwaSyncProvider>
             <ToastProvider>
               {children}
               <TeacherGuidanceBanner />
-              <OfflineIndicator />
               <EcosystemSupportWidget />
             </ToastProvider>
-          </PwaOfflineSyncProvider>
+          </LearnPwaSyncProvider>
         </I18nProvider>
       </body>
     </html>

@@ -63,7 +63,7 @@ export default function AssessmentPage() {
   return (
     <TeachShell active="Assessment">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
           <section className="grid gap-6 rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white lg:grid-cols-[1fr_.55fr] lg:items-end sm:p-10">
             <div>
               <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">

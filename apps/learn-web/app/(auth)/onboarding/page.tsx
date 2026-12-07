@@ -224,7 +224,7 @@ export default function OnboardingPage() {
 
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--learn-canvas)] p-8 text-[var(--lx-muted)]">
+      <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-[var(--learn-canvas)] p-8 text-[var(--lx-muted)]">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
           <p className="text-sm font-semibold">Preparing your learning path…</p>
@@ -256,7 +256,7 @@ export default function OnboardingPage() {
             {goalOptions.map((option) => (
               <label
                 key={option.value}
-                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition focus-within:ring-2 focus-within:ring-[var(--lx-focus-ring,#1d5add)] focus-within:ring-offset-2 ${
                   goal === option.value
                     ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
                     : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
@@ -291,7 +291,7 @@ export default function OnboardingPage() {
             {dialectOptions.map((opt) => (
               <label
                 key={opt.value}
-                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition focus-within:ring-2 focus-within:ring-[var(--lx-focus-ring,#1d5add)] focus-within:ring-offset-2 ${
                   dialect === opt.value
                     ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
                     : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
@@ -331,7 +331,7 @@ export default function OnboardingPage() {
             {dailyBudgetOptions.map((opt) => (
               <label
                 key={opt.minutes}
-                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition focus-within:ring-2 focus-within:ring-[var(--lx-focus-ring,#1d5add)] focus-within:ring-offset-2 ${
                   dailyTimeBudgetMinutes === opt.minutes
                     ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-md ring-2 ring-[var(--lx-primary)]/20"
                     : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
@@ -375,7 +375,7 @@ export default function OnboardingPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {/* OPTION A: Placement Test (Recommended for anyone with prior knowledge) */}
             <label
-              className={`relative flex cursor-pointer flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`relative flex cursor-pointer flex-col justify-between rounded-3xl border p-6 transition focus-within:ring-2 focus-within:ring-[var(--lx-focus-ring,#1d5add)] focus-within:ring-offset-2 ${
                 startingPoint === "placement"
                   ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-lg ring-2 ring-[var(--lx-primary)]/25"
                   : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/50"
@@ -410,7 +410,7 @@ export default function OnboardingPage() {
 
             {/* OPTION B: Absolute Beginner */}
             <label
-              className={`relative flex cursor-pointer flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`relative flex cursor-pointer flex-col justify-between rounded-3xl border p-6 transition focus-within:ring-2 focus-within:ring-[var(--lx-focus-ring,#1d5add)] focus-within:ring-offset-2 ${
                 startingPoint === "beginner"
                   ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] shadow-lg ring-2 ring-[var(--lx-primary)]/25"
                   : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/50"

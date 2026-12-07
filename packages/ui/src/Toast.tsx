@@ -45,6 +45,7 @@ const variantStyles: Record<ToastVariant, { bg: string; border: string; icon: st
 
 function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (id: string) => void }) {
   const [exiting, setExiting] = useState(false);
+  const [paused, setPaused] = useState(false);
   const style = variantStyles[message.variant];
   const duration = message.durationMs ?? 4000;
 
@@ -54,30 +55,46 @@ function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (
   }, [message.id, onDismiss]);
 
   React.useEffect(() => {
+    if (paused) return;
     const timer = setTimeout(handleDismiss, duration);
     return () => clearTimeout(timer);
-  }, [duration, handleDismiss]);
+  }, [duration, handleDismiss, paused]);
+
+  const isUrgent = message.variant === "error";
 
   return (
     <div
-      role="alert"
-      aria-live="assertive"
+      role={isUrgent ? "alert" : "status"}
+      aria-live={isUrgent ? "assertive" : "polite"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       className={`${exiting ? "animate-slide-out-right" : "animate-slide-in-right"} pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border ${style.border} ${style.bg} p-4 shadow-[0_16px_40px_rgba(0,0,0,.1)]`}
     >
-      <span className={`mt-0.5 grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-xs font-black ${style.iconColor}`}>
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-xs font-black ${style.iconColor}`}
+      >
         {style.icon}
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-[var(--lx-ink)]">{message.title}</p>
         {message.description && <p className="mt-0.5 text-xs text-[var(--lx-muted)]">{message.description}</p>}
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-[var(--lx-canvas)]">
-          <div className={`h-full rounded-full ${style.progress} animate-toast-progress`} style={{ animationDuration: `${duration}ms` }} />
+          <div
+            className={`h-full rounded-full ${style.progress} animate-toast-progress`}
+            style={{
+              animationDuration: `${duration}ms`,
+              animationPlayState: paused ? "paused" : "running",
+            }}
+          />
         </div>
       </div>
       <button
         type="button"
         onClick={handleDismiss}
-        className="mt-0.5 flex-shrink-0 rounded-lg p-1 text-[var(--lx-muted)] transition hover:bg-[var(--lx-canvas)] hover:text-[var(--lx-muted)]"
+        className="grid min-h-6 min-w-6 flex-shrink-0 place-items-center rounded-lg text-[var(--lx-muted)] transition hover:bg-[var(--lx-canvas)] hover:text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)]"
         aria-label="Dismiss notification"
       >
         <span aria-hidden="true" className="text-xs">✕</span>
@@ -87,8 +104,7 @@ function ToastItem({ message, onDismiss }: { message: ToastMessage; onDismiss: (
 }
 
 export interface ToastProviderProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- React 18/19 monorepo cross-version compatibility
-  children?: any;
+  children?: React.ReactNode;
 }
 
 export function ToastProvider({ children }: ToastProviderProps) {
@@ -113,8 +129,9 @@ export function ToastProvider({ children }: ToastProviderProps) {
     <ToastContext.Provider value={{ toast }}>
       {children}
       {mounted
-        ? ((createPortal(
+        ? createPortal(
             <div
+              role="region"
               aria-label="Notifications"
               className="pointer-events-none fixed right-0 top-0 z-[60] flex max-h-screen w-full flex-col items-end gap-3 p-4 sm:max-w-md sm:p-6"
             >
@@ -123,7 +140,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
               ))}
             </div>,
             document.body,
-          ) as unknown) as React.ReactNode)
+          )
         : null}
     </ToastContext.Provider>
   );

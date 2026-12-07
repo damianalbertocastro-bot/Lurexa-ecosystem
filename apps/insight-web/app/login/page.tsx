@@ -80,7 +80,7 @@ function InsightLoginForm() {
   }
 
   return (
-    <main className="relative grid min-h-screen place-items-center bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-canvas)] to-[var(--lx-surface)] px-5 py-10 text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="relative grid min-h-screen place-items-center bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-canvas)] to-[var(--lx-surface)] px-5 py-10 text-[var(--lx-ink)]">
       {/* Top Utility Controls */}
       <div className="fixed right-6 top-6 z-20 flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />

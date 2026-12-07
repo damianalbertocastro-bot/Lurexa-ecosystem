@@ -8,7 +8,7 @@ const products: LurexaProduct[] = ["learn", "coach", "teach", "admin", "insight"
 
 export default function BrandIdentityPage() {
   return (
-    <main className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
       <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-primary)]">LOCAL VISUAL QA</p>
       <h1 className="mt-3 text-4xl font-black tracking-[-.055em] text-[var(--color-brand-navy)] sm:text-5xl">Lurexa identity reference</h1>
       <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--lx-muted)]">Use this local Docs route to inspect canonical shared marks, semantic sizing, inverse treatments, and the cross-product recommendation component before an intentional hosted preview or production release.</p>

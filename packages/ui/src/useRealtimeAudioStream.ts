@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import {
+  createPcmCaptureWorkletUrl,
+  float32ToPcm16,
+  pcm16ToBase64,
+  resampleLinear,
+} from "./audio-codec";
 
 export interface UseRealtimeAudioStreamOptions {
   sampleRate?: number;
@@ -38,23 +44,43 @@ export function useRealtimeAudioStream({
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const workletNodeRef = useRef<AudioWorkletNode | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const silentGainRef = useRef<GainNode | null>(null);
+  const workletUrlRef = useRef<string | null>(null);
   const speakingRef = useRef<boolean>(false);
   const lastSpeechTimeRef = useRef<number>(0);
   const animFrameRef = useRef<number | null>(null);
 
   const stopStream = useCallback(() => {
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (workletNodeRef.current) {
+      workletNodeRef.current.port.onmessage = null;
+      workletNodeRef.current.disconnect();
+      workletNodeRef.current = null;
+    }
     if (processorRef.current) {
+      processorRef.current.onaudioprocess = null;
       processorRef.current.disconnect();
       processorRef.current = null;
+    }
+    if (silentGainRef.current) {
+      silentGainRef.current.disconnect();
+      silentGainRef.current = null;
     }
     if (analyserRef.current) {
       analyserRef.current.disconnect();
       analyserRef.current = null;
     }
+    if (workletUrlRef.current) {
+      URL.revokeObjectURL(workletUrlRef.current);
+      workletUrlRef.current = null;
+    }
     if (audioContextRef.current && audioContextRef.current.state !== "closed") {
-      audioContextRef.current.close();
+      void audioContextRef.current.close();
       audioContextRef.current = null;
     }
     if (streamRef.current) {
@@ -82,25 +108,102 @@ export function useRealtimeAudioStream({
       });
       streamRef.current = stream;
 
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const audioContext = new AudioCtx({ sampleRate });
       audioContextRef.current = audioContext;
+
+      if (audioContext.state === "suspended") {
+        await audioContext.resume();
+      }
 
       const source = audioContext.createMediaStreamSource(stream);
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
       analyserRef.current = analyser;
-
-      // 16-bit PCM processor with bufferSize 2048 (~128ms at 16kHz)
-      const processor = audioContext.createScriptProcessor(2048, 1, 1);
-      processorRef.current = processor;
-
       source.connect(analyser);
-      analyser.connect(processor);
-      processor.connect(audioContext.destination);
+
+      // Zero-gain sink keeps graph active without routing mic audio back to speakers
+      const silentGain = audioContext.createGain();
+      silentGain.gain.value = 0;
+      silentGainRef.current = silentGain;
+      silentGain.connect(audioContext.destination);
+
+      const handleFloatFrame = (rawFrame: Float32Array) => {
+        const resampled = resampleLinear(rawFrame, audioContext.sampleRate, sampleRate);
+        let sumSquares = 0;
+        for (let i = 0; i < resampled.length; i++) {
+          const sample = resampled[i]!;
+          sumSquares += sample * sample;
+        }
+        const rms = Math.sqrt(sumSquares / Math.max(1, resampled.length));
+        setVolume(Math.min(1, rms * 5));
+
+        const now = Date.now();
+        if (rms > vadThreshold) {
+          lastSpeechTimeRef.current = now;
+          if (!speakingRef.current) {
+            speakingRef.current = true;
+            setIsSpeaking(true);
+            onSpeechStart?.();
+          }
+        } else if (speakingRef.current && now - lastSpeechTimeRef.current > silenceDurationMs) {
+          speakingRef.current = false;
+          setIsSpeaking(false);
+          onSpeechEnd?.();
+        }
+
+        if (onPcmChunk) {
+          const pcm16 = float32ToPcm16(resampled);
+          onPcmChunk(pcm16ToBase64(pcm16), rms);
+        }
+      };
+
+      let workletAttached = false;
+      if (typeof AudioWorkletNode !== "undefined" && audioContext.audioWorklet) {
+        try {
+          try {
+            await audioContext.audioWorklet.addModule("/worklets/pcm-capture.js");
+          } catch {
+            const workletUrl = createPcmCaptureWorkletUrl();
+            workletUrlRef.current = workletUrl;
+            await audioContext.audioWorklet.addModule(workletUrl);
+          }
+          const workletNode = new AudioWorkletNode(audioContext, "lurexa-pcm-capture", {
+            processorOptions: {
+              chunkFrames: Math.max(1024, Math.round(audioContext.sampleRate * 0.128)),
+            },
+          });
+          workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+            if (event.data instanceof Float32Array) {
+              handleFloatFrame(event.data);
+            }
+          };
+          analyser.connect(workletNode);
+          workletNode.connect(silentGain);
+          workletNodeRef.current = workletNode;
+          workletAttached = true;
+        } catch {
+          // Gracefully fall back to ScriptProcessorNode below
+          if (workletUrlRef.current) {
+            URL.revokeObjectURL(workletUrlRef.current);
+            workletUrlRef.current = null;
+          }
+        }
+      }
+
+      if (!workletAttached) {
+        const processor = audioContext.createScriptProcessor(2048, 1, 1);
+        processorRef.current = processor;
+        analyser.connect(processor);
+        processor.connect(silentGain);
+        processor.onaudioprocess = (event) => {
+          handleFloatFrame(event.inputBuffer.getChannelData(0));
+        };
+      }
 
       const freqData = new Uint8Array(analyser.frequencyBinCount);
-
       const updateMetrics = () => {
         if (!analyserRef.current) return;
         analyserRef.current.getByteFrequencyData(freqData);
@@ -108,46 +211,6 @@ export function useRealtimeAudioStream({
         animFrameRef.current = requestAnimationFrame(updateMetrics);
       };
       animFrameRef.current = requestAnimationFrame(updateMetrics);
-
-      processor.onaudioprocess = (e) => {
-        const inputData = e.inputBuffer.getChannelData(0);
-        let sumSquares = 0;
-        const pcm16 = new Int16Array(inputData.length);
-
-        for (let i = 0; i < inputData.length; i++) {
-          const sample = Math.max(-1, Math.min(1, inputData[i]));
-          pcm16[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
-          sumSquares += sample * sample;
-        }
-
-        const rms = Math.sqrt(sumSquares / inputData.length);
-        setVolume(Math.min(1, rms * 5));
-
-        // Voice Activity Detection (VAD)
-        const now = Date.now();
-        if (rms > vadThreshold) {
-          lastSpeechTimeRef.current = now;
-          if (!speakingRef.current) {
-            speakingRef.current = true;
-            setIsSpeaking(true);
-            if (onSpeechStart) onSpeechStart();
-          }
-        } else if (speakingRef.current && now - lastSpeechTimeRef.current > silenceDurationMs) {
-          speakingRef.current = false;
-          setIsSpeaking(false);
-          if (onSpeechEnd) onSpeechEnd();
-        }
-
-        if (onPcmChunk) {
-          const bytes = new Uint8Array(pcm16.buffer);
-          let binary = "";
-          for (let i = 0; i < bytes.length; i++) {
-            binary += String.fromCharCode(bytes[i]);
-          }
-          const base64 = btoa(binary);
-          onPcmChunk(base64, rms);
-        }
-      };
 
       setIsStreaming(true);
     } catch (err) {

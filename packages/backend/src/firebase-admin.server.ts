@@ -99,22 +99,7 @@ function readServiceAccount(): ValidFirebaseServiceAccount | null {
     }
   }
 
-  // 4. Direct repo-root candidates
-  const directCandidates = [
-    "C:\\Users\\damia\\lurexa\\service-account.json.json",
-    "C:\\Users\\damia\\lurexa\\service-account.json",
-    "c:/Users/damia/lurexa/service-account.json.json",
-    "c:/Users/damia/lurexa/service-account.json",
-  ];
-  for (const direct of directCandidates) {
-    const fileContent = safeReadFile(direct);
-    if (fileContent) {
-      const parsed = parseServiceAccountContent(fileContent, direct);
-      if (parsed) return parsed;
-    }
-  }
-
-  // 5. Check common and dynamic file locations ascending from cwd and repo root
+  // 4. Check common and dynamic file locations ascending from cwd and repo root
   const fileNames = [
     "service-account.json.json",
     "service-account.json",
@@ -134,9 +119,6 @@ function readServiceAccount(): ValidFirebaseServiceAccount | null {
       break;
     }
   }
-  // Explicit workspace root candidates
-  searchDirs.add("C:\\Users\\damia\\lurexa");
-  searchDirs.add("c:/Users/damia/lurexa");
 
   for (const dir of searchDirs) {
     for (const fileName of fileNames) {
@@ -243,7 +225,7 @@ export function getFirebaseAdminApp(): App {
   const projectId = getProjectId(serviceAccount);
   const isFirestoreEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 
-  if (isFirestoreEmulator || process.env.NODE_ENV !== "production" || projectId) {
+  if (isFirestoreEmulator || process.env.NODE_ENV !== "production") {
     return initializeApp({ projectId });
   }
 

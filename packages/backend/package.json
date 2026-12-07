@@ -34,14 +34,15 @@
     "@lurexa/types": "workspace:*",
     "dexie": "^4.4.4",
     "firebase": "^10.12.0",
-    "firebase-admin": "^12.1.0"
+    "firebase-admin": "^12.1.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@lurexa/eslint-config": "workspace:*",
     "@lurexa/typescript-config": "workspace:*",
-    "@types/node": "^24.13.3",
-    "eslint": "^9.39.1",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
     "fake-indexeddb": "^6.2.5",
-    "typescript": "5.9.2"
+    "typescript": "catalog:"
   }
 }

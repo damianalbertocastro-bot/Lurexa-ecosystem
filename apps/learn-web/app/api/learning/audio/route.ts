@@ -6,7 +6,7 @@ import {
 } from "@lurexa/backend/learn-curriculum-audio.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -23,7 +23,7 @@ const LEARNING_AUDIO_RATE_LIMIT = {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limitDecision = checkRateLimit(
+    const limitDecision = await checkDistributedRateLimit(
       LEARNING_AUDIO_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request }),
     );

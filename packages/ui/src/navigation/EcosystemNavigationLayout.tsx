@@ -101,7 +101,7 @@ export function EcosystemNavigationLayout({
       />
 
       {/* Primary Application / Content Area */}
-      <main className={`relative flex-1 overflow-y-auto overflow-x-hidden bg-[var(--lx-canvas)] focus:outline-none ${isLearnerProduct ? "pb-20 md:pb-0" : ""}`}>
+      <main id="main-content" tabIndex={-1} className={`relative flex-1 overflow-y-auto overflow-x-hidden bg-[var(--lx-canvas)] focus:outline-none ${isLearnerProduct ? "pb-20 md:pb-0" : ""}`}>
         {children}
       </main>
 

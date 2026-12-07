@@ -26,7 +26,7 @@ export function TeachPrivate({ children }: { children: React.ReactNode }) {
   // Security Gate: User is authenticated but not yet approved for Teach
   if (!canAccessTeach) {
     return (
-      <main className="mx-auto flex min-h-[75vh] max-w-[700px] flex-col items-center justify-center px-5 py-12 text-center">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[75vh] max-w-[700px] flex-col items-center justify-center px-5 py-12 text-center">
         <div className="w-full rounded-[32px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-xl sm:p-12">
           <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-amber-500/10 text-3xl">
             {isRejected ? "🚫" : "🛡️"}
