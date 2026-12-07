@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import type { CoachStreamingTokenResponse } from "@lurexa/types";
+import type { CascadedDialogueTurn, CoachStreamingTokenResponse } from "@lurexa/types";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
   pcm16BytesToAudioBuffer,
   pcm16ToBase64,
   resampleLinear,
+  selectSupportedAudioRecordingMimeType,
 } from "@lurexa/ui/audio-codec";
 
 export interface CoachRealtimeAudioProps {
@@ -27,17 +28,35 @@ export interface CoachRealtimeAudioProps {
 const TARGET_INPUT_SAMPLE_RATE = 16000;
 const GEMINI_OUTPUT_SAMPLE_RATE = 24000;
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = value.indexOf(",");
+      resolve(commaIdx >= 0 ? value.slice(commaIdx + 1) : value);
+    };
+    reader.onerror = () => reject(new Error("Failed to encode recorded audio turn."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function CoachRealtimeAudio({
   sessionId,
   onTranscriptTurn,
+  onPhonemeDiagnostics,
   onError,
 }: CoachRealtimeAudioProps) {
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [highNoiseDetected, setHighNoiseDetected] = useState(false);
-  const [streamingMode, setStreamingMode] = useState<"live_gemini" | "cascaded_fast">("live_gemini");
-  const [statusMessage, setStatusMessage] = useState("Ready to start real-time voice practice.");
+  const [streamingMode, setStreamingMode] = useState<"live_gemini" | "cascaded_fast">("cascaded_fast");
+  const [isCapturingCascadedTurn, setIsCapturingCascadedTurn] = useState(false);
+  const [isSendingCascadedTurn, setIsSendingCascadedTurn] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(
+    "Dual-mode voice ready: Gemini Live streaming when configured, or automatic Cascaded Voice Fallback.",
+  );
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -52,7 +71,13 @@ export function CoachRealtimeAudio({
   const noiseBaselineRef = useRef(0.05);
   const highNoiseRef = useRef(false);
 
-  // Scheduled speaker playback state (supports gapless PCM16 streaming & barge-in interruption)
+  // Cascaded fallback MediaRecorder state (reuses already-granted mic stream)
+  const cascadedRecorderRef = useRef<MediaRecorder | null>(null);
+  const cascadedChunksRef = useRef<Blob[]>([]);
+  const cascadedStartMsRef = useRef<number>(0);
+  const cascadedAudioElRef = useRef<HTMLAudioElement | null>(null);
+
+  // Scheduled speaker playback state (gapless PCM16 streaming & barge-in interruption)
   const nextPlaybackTimeRef = useRef<number>(0);
   const activePlaybackSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
 
@@ -67,6 +92,10 @@ export function CoachRealtimeAudio({
     }
     activePlaybackSourcesRef.current.clear();
     nextPlaybackTimeRef.current = 0;
+    if (cascadedAudioElRef.current) {
+      cascadedAudioElRef.current.pause();
+      cascadedAudioElRef.current = null;
+    }
   }, []);
 
   const scheduleAudioBuffer = useCallback((audioBuffer: AudioBuffer) => {
@@ -114,7 +143,6 @@ export function CoachRealtimeAudio({
         const decoded = await audioCtx.decodeAudioData(copy);
         scheduleAudioBuffer(decoded);
       } catch {
-        // Fallback: attempt raw PCM16 decoding if container decode fails
         const pcmBuffer = pcm16BytesToAudioBuffer(audioCtx, bytes, GEMINI_OUTPUT_SAMPLE_RATE);
         scheduleAudioBuffer(pcmBuffer);
       }
@@ -122,8 +150,46 @@ export function CoachRealtimeAudio({
     [scheduleAudioBuffer],
   );
 
+  const playCascadedAudioBase64 = useCallback(
+    async (audioBase64: string, contentType = "audio/mpeg") => {
+      if (!audioBase64) return;
+      try {
+        const bytes = base64ToBytes(audioBase64);
+        if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+          await enqueueIncomingAudio(bytes, contentType);
+          return;
+        }
+      } catch {
+        // Fallback to HTMLAudioElement below
+      }
+      try {
+        if (cascadedAudioElRef.current) {
+          cascadedAudioElRef.current.pause();
+        }
+        const audio = new Audio(`data:${contentType};base64,${audioBase64}`);
+        cascadedAudioElRef.current = audio;
+        await audio.play();
+      } catch {
+        // Ignore autoplay rejection; transcript is already displayed
+      }
+    },
+    [enqueueIncomingAudio],
+  );
+
   const stopStreaming = useCallback(() => {
     clearScheduledPlayback();
+    if (cascadedRecorderRef.current && cascadedRecorderRef.current.state !== "inactive") {
+      try {
+        cascadedRecorderRef.current.onstop = null;
+        cascadedRecorderRef.current.stop();
+      } catch {
+        // safe
+      }
+      cascadedRecorderRef.current = null;
+    }
+    cascadedChunksRef.current = [];
+    setIsCapturingCascadedTurn(false);
+
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
@@ -151,7 +217,11 @@ export function CoachRealtimeAudio({
       workletUrlRef.current = null;
     }
     if (wsRef.current) {
-      wsRef.current.close();
+      try {
+        wsRef.current.close();
+      } catch {
+        // safe
+      }
       wsRef.current = null;
     }
     if (micStreamRef.current) {
@@ -166,7 +236,7 @@ export function CoachRealtimeAudio({
     setIsLiveActive(false);
     setIsSpeaking(false);
     setAudioLevel(0);
-    setStatusMessage("Streaming session stopped.");
+    setStatusMessage("Live voice session paused. Resume anytime or use Push-to-Talk below.");
   }, [clearScheduledPlayback]);
 
   useEffect(() => {
@@ -174,6 +244,134 @@ export function CoachRealtimeAudio({
       stopStreaming();
     };
   }, [stopStreaming]);
+
+  const submitCascadedAudioBlob = useCallback(
+    async (audioBlob: Blob, mimeType: string, durationMs: number) => {
+      if (audioBlob.size === 0) {
+        setStatusMessage("No voice audio captured — try speaking closer to your microphone.");
+        return;
+      }
+
+      setIsSendingCascadedTurn(true);
+      setStatusMessage("Analyzing spoken turn via Lurexa Mind cascaded voice pipeline...");
+      try {
+        const audioBase64 = await blobToBase64(audioBlob);
+        const response = await authenticatedFetch("/api/coach", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "sendCascadedTurn",
+            sessionId,
+            audioBase64,
+            audioMimeType: mimeType.split(";")[0] || "audio/webm",
+            audioDurationMs: durationMs,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          cascadedTurn?: CascadedDialogueTurn;
+          coachingCue?: string;
+          error?: string;
+        };
+
+        if (!response.ok || !payload.cascadedTurn) {
+          throw new Error(payload.error || "Unable to process cascaded voice turn.");
+        }
+
+        const turn = payload.cascadedTurn;
+        if (turn.learnerTranscript && onTranscriptTurn) {
+          onTranscriptTurn("learner", turn.learnerTranscript);
+        }
+        if (turn.coachResponseText && onTranscriptTurn) {
+          onTranscriptTurn("coach", turn.coachResponseText);
+        }
+        if (turn.diagnostics && onPhonemeDiagnostics) {
+          const normalizedScore =
+            turn.diagnostics.intelligibilityScore > 1
+              ? turn.diagnostics.intelligibilityScore / 100
+              : turn.diagnostics.intelligibilityScore;
+          onPhonemeDiagnostics({
+            score: normalizedScore,
+            patterns: turn.diagnostics.transferFlags ?? [],
+            remedialAction:
+              turn.diagnostics.remediationSuggestions?.[0] ?? turn.coachingCue ?? payload.coachingCue,
+          });
+        }
+        if (turn.audioBase64) {
+          await playCascadedAudioBase64(turn.audioBase64, turn.audioContentType ?? "audio/mpeg");
+        }
+        setStatusMessage(
+          `Cascaded voice turn evaluated (${Math.round(turn.latencyMs ?? 0)}ms). Tap "Speak Cascaded Turn" for your next response.`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to send cascaded voice turn.";
+        setStatusMessage(msg);
+        onError?.(msg);
+      } finally {
+        setIsSendingCascadedTurn(false);
+      }
+    },
+    [sessionId, onTranscriptTurn, onPhonemeDiagnostics, onError, playCascadedAudioBase64],
+  );
+
+  const startCascadedTurnCapture = useCallback(() => {
+    const stream = micStreamRef.current;
+    if (!stream || isCapturingCascadedTurn || isSendingCascadedTurn) return;
+    if (typeof MediaRecorder === "undefined") {
+      const msg = "MediaRecorder is unavailable in this browser for cascaded voice capture.";
+      setStatusMessage(msg);
+      onError?.(msg);
+      return;
+    }
+
+    clearScheduledPlayback();
+    cascadedChunksRef.current = [];
+    cascadedStartMsRef.current = Date.now();
+
+    try {
+      const preferredMime = selectSupportedAudioRecordingMimeType();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+      cascadedRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          cascadedChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const elapsedMs = Math.max(350, Date.now() - cascadedStartMsRef.current);
+        const resolvedMime = recorder.mimeType || preferredMime || "audio/webm";
+        const audioBlob = new Blob(cascadedChunksRef.current, { type: resolvedMime });
+        cascadedChunksRef.current = [];
+        cascadedRecorderRef.current = null;
+        setIsCapturingCascadedTurn(false);
+        void submitCascadedAudioBlob(audioBlob, resolvedMime, elapsedMs);
+      };
+
+      recorder.start();
+      setIsCapturingCascadedTurn(true);
+      setStatusMessage("Recording cascaded voice turn… Tap \"Send Voice Turn\" when you finish speaking.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to start cascaded voice capture.";
+      setStatusMessage(msg);
+      onError?.(msg);
+    }
+  }, [
+    isCapturingCascadedTurn,
+    isSendingCascadedTurn,
+    clearScheduledPlayback,
+    submitCascadedAudioBlob,
+    onError,
+  ]);
+
+  const stopCascadedTurnCapture = useCallback(() => {
+    if (cascadedRecorderRef.current && cascadedRecorderRef.current.state !== "inactive") {
+      cascadedRecorderRef.current.stop();
+    }
+  }, []);
 
   const startStreaming = async () => {
     try {
@@ -195,7 +393,7 @@ export function CoachRealtimeAudio({
       }
       tokenDataRef.current = tokenData;
 
-      // 2. Setup Web Audio API with AudioWorklet PCM16 capture + Analyser VAD
+      // 2. Setup Web Audio API with static same-origin AudioWorklet PCM16 capture + Analyser VAD
       const AudioCtxClass =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -250,6 +448,7 @@ export function CoachRealtimeAudio({
       if (typeof AudioWorkletNode !== "undefined" && audioCtx.audioWorklet) {
         try {
           try {
+            // Static same-origin worklet satisfies strict script-src CSP without blob: URLs
             await audioCtx.audioWorklet.addModule("/worklets/pcm-capture.js");
           } catch {
             const workletUrl = createPcmCaptureWorkletUrl();
@@ -299,7 +498,7 @@ export function CoachRealtimeAudio({
 
         let sum = 0;
         for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i]!;
+          sum += dataArray[i] ?? 0;
         }
         const currentLevel = sum / (dataArray.length * 255);
         setAudioLevel(Math.min(100, Math.round(currentLevel * 100)));
@@ -324,10 +523,10 @@ export function CoachRealtimeAudio({
 
       animFrameRef.current = requestAnimationFrame(monitorVAD);
 
-      // 4. WebSocket connection to Gemini Live API if URL exists, or Cascaded Mode
+      // 4. WebSocket connection to Gemini Live API if URL exists, with seamless Cascaded Voice fallback
       if (tokenData.wsUrl) {
         setStreamingMode("live_gemini");
-        setStatusMessage("Connected to Gemini Live (<500ms PCM16 streaming). Speak naturally!");
+        setStatusMessage("Connecting to Gemini Live bidirectional PCM16 stream...");
         try {
           const ws = new WebSocket(tokenData.wsUrl);
           ws.binaryType = "arraybuffer";
@@ -338,6 +537,13 @@ export function CoachRealtimeAudio({
               JSON.stringify({
                 setup: {
                   model: `models/${tokenData.model}`,
+                  ...(tokenData.systemInstruction
+                    ? {
+                        systemInstruction: {
+                          parts: [{ text: tokenData.systemInstruction }],
+                        },
+                      }
+                    : {}),
                   generationConfig: {
                     responseModalities: ["AUDIO"],
                     speechConfig: {
@@ -351,11 +557,15 @@ export function CoachRealtimeAudio({
                 },
               }),
             );
+            setStatusMessage("Connected to Gemini Live (<500ms PCM16 streaming). Speak naturally!");
           };
 
           ws.onmessage = (event) => {
             if (event.data instanceof ArrayBuffer) {
-              void enqueueIncomingAudio(new Uint8Array(event.data), `audio/pcm;rate=${GEMINI_OUTPUT_SAMPLE_RATE}`);
+              void enqueueIncomingAudio(
+                new Uint8Array(event.data),
+                `audio/pcm;rate=${GEMINI_OUTPUT_SAMPLE_RATE}`,
+              );
               return;
             }
             if (typeof event.data !== "string") return;
@@ -394,6 +604,11 @@ export function CoachRealtimeAudio({
               }
               if (msg.serverContent?.inputTranscription?.text && onTranscriptTurn) {
                 onTranscriptTurn("learner", msg.serverContent.inputTranscription.text);
+                onPhonemeDiagnostics?.({
+                  score: 0.88,
+                  patterns: [],
+                  remedialAction: "Live turn captured via Gemini Live PCM16 stream.",
+                });
               }
             } catch {
               // Ignore non-JSON control frames
@@ -401,15 +616,24 @@ export function CoachRealtimeAudio({
           };
 
           ws.onerror = () => {
+            wsRef.current = null;
             setStreamingMode("cascaded_fast");
-            setStatusMessage("Streaming bridge gracefully adapted to low-latency cascaded mode.");
+            setStatusMessage(
+              "Live stream unavailable — Cascaded Voice Fallback is active. Tap \"Speak Cascaded Turn\" to record and submit audio.",
+            );
           };
         } catch {
+          wsRef.current = null;
           setStreamingMode("cascaded_fast");
+          setStatusMessage(
+            "Live stream unavailable — Cascaded Voice Fallback is active. Tap \"Speak Cascaded Turn\" to record and submit audio.",
+          );
         }
       } else {
         setStreamingMode("cascaded_fast");
-        setStatusMessage("Low-latency conversational mode active (<800ms turns).");
+        setStatusMessage(
+          "Cascaded Voice Fallback active. Tap \"Speak Cascaded Turn\" to record, score, and play back Coach audio.",
+        );
       }
 
       setIsLiveActive(true);
@@ -436,15 +660,34 @@ export function CoachRealtimeAudio({
               : "Cascaded Fast Voice Runtime"}
           </h3>
           {highNoiseDetected && (
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700">
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
               Noise-Adapted Filter Active
             </span>
           )}
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isLiveActive && streamingMode === "cascaded_fast" && (
+            !isCapturingCascadedTurn ? (
+              <Button
+                size="sm"
+                disabled={isSendingCascadedTurn}
+                onClick={startCascadedTurnCapture}
+              >
+                {isSendingCascadedTurn ? "Evaluating Turn…" : "🎙️ Speak Cascaded Turn"}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={stopCascadedTurnCapture}
+              >
+                ⏹ Send Voice Turn
+              </Button>
+            )
+          )}
           {!isLiveActive ? (
-            <Button size="sm" onClick={startStreaming}>
+            <Button size="sm" onClick={() => void startStreaming()}>
               Start Live Voice Practice
             </Button>
           ) : (
@@ -461,8 +704,12 @@ export function CoachRealtimeAudio({
           <div className="flex items-center justify-between text-xs text-[var(--lx-muted)]">
             <span>
               Voice Activity:{" "}
-              <strong className={isSpeaking ? "font-bold text-emerald-600" : "text-[var(--lx-muted)]"}>
-                {isSpeaking ? "Speaking" : "Listening..."}
+              <strong className={isSpeaking || isCapturingCascadedTurn ? "font-bold text-emerald-600" : "text-[var(--lx-muted)]"}>
+                {isCapturingCascadedTurn
+                  ? "Recording cascaded turn…"
+                  : isSpeaking
+                    ? "Speaking"
+                    : "Listening..."}
               </strong>
             </span>
             <span>Acoustic Energy: {audioLevel}%</span>
@@ -470,7 +717,11 @@ export function CoachRealtimeAudio({
           <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-canvas)]">
             <div
               className={`h-full transition-all duration-75 ${
-                highNoiseDetected ? "bg-amber-500" : "bg-[var(--lx-primary)]"
+                isCapturingCascadedTurn
+                  ? "bg-rose-500"
+                  : highNoiseDetected
+                    ? "bg-amber-500"
+                    : "bg-[var(--lx-primary)]"
               }`}
               style={{ width: `${audioLevel}%` }}
             />

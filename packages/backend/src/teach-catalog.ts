@@ -1,8 +1,29 @@
 import type { TeachCourse, TeachCredentialDefinition } from "@lurexa/types";
+import { getTeachModuleBlocks } from "./teach-course-content";
 
 const timestamp = "2026-08-20T00:00:00.000Z";
 
-export const TEACH_MVP_COURSES: TeachCourse[] = [
+const RAW_TEACH_MVP_COURSES: TeachCourse[] = [
+  {
+    id: "t1-the-first-coherent-lesson",
+    title: "T1: The First Coherent Lesson",
+    description: "Build evidence-backed capability in lesson staging, CEFR goal alignment, clear task instructions, and cohesive communicative flow.",
+    track: "course-design",
+    pathway: "formation",
+    epgDomain: "Methodology: Knowledge & Skills",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    cefrTarget: "B2",
+    competencyIds: ["lesson-planning", "learning-sequencing", "task-design", "pedagogical-mediation"],
+    modules: [
+      { id: "t1-staging", title: "Lesson staging & communicative arc", order: 1, competencyIds: ["lesson-planning"] },
+      { id: "t1-alignment", title: "Aligning CEFR objectives & activities", order: 2, competencyIds: ["learning-sequencing", "pedagogical-mediation"] },
+      { id: "t1-instructions", title: "Clear task framing & concept checks", order: 3, competencyIds: ["task-design", "online-facilitation"] },
+      { id: "t1-capstone", title: "T1 coherent lesson capstone portfolio", order: 4, competencyIds: ["lesson-planning", "task-design"], evidenceRequired: true },
+    ],
+    published: true,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  },
   {
     id: "t1-the-first-coherent-lesson",
     title: "T1: The First Coherent Lesson",
@@ -25,6 +46,9 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "English for educators: B2 → C1",
     description: "Grow professional English through instruction, feedback, meetings, explanation, and academic discussion.",
     track: "english-proficiency",
+    pathway: "both",
+    epgDomain: "Language Proficiency",
+    supportModel: { aiGuided: true, humanMentorReview: true },
     cefrTarget: "C1",
     competencyIds: ["professional-english", "academic-discussion", "feedback-language"],
     modules: [
@@ -42,9 +66,12 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "Pronunciation for clearer instruction",
     description: "Develop intelligible professional speech and learn how to teach pronunciation without accent erasure.",
     track: "teaching-practice",
-    competencyIds: ["pronunciation-pedagogy", "professional-english"],
+    pathway: "both",
+    epgDomain: "Methodology: Phonology & Plurilingualism",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    competencyIds: ["pronunciation-pedagogy", "professional-english", "plurilingual-pedagogy"],
     modules: [
-      { id: "intelligibility", title: "Intelligibility before imitation", order: 1, competencyIds: ["pronunciation-pedagogy"] },
+      { id: "intelligibility", title: "Intelligibility before imitation", order: 1, competencyIds: ["pronunciation-pedagogy", "plurilingual-pedagogy"] },
       { id: "transfer", title: "Spanish-to-English transfer patterns", order: 2, competencyIds: ["pronunciation-pedagogy"] },
       { id: "feedback", title: "Correct without breaking fluency", order: 3, competencyIds: ["pronunciation-pedagogy"], evidenceRequired: true },
       { id: "simulation", title: "Classroom feedback simulation", order: 4, competencyIds: ["professional-english", "pronunciation-pedagogy"], evidenceRequired: true },
@@ -58,10 +85,13 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "Teaching speaking with confidence",
     description: "Design speaking tasks that increase learner talk time, interaction quality, and useful feedback.",
     track: "teaching-practice",
-    competencyIds: ["speaking-instruction", "task-design"],
+    pathway: "practicing",
+    epgDomain: "Methodology: Interaction & Facilitation",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    competencyIds: ["speaking-instruction", "task-design", "online-facilitation"],
     modules: [
       { id: "talk-time", title: "Increase meaningful student talk time", order: 1, competencyIds: ["speaking-instruction"] },
-      { id: "scaffolding", title: "Scaffold interaction without scripting it", order: 2, competencyIds: ["task-design"] },
+      { id: "scaffolding", title: "Scaffold interaction without scripting it", order: 2, competencyIds: ["task-design", "online-facilitation"] },
       { id: "feedback-loop", title: "Build a feedback loop", order: 3, competencyIds: ["speaking-instruction"], evidenceRequired: true },
     ],
     published: true,
@@ -73,9 +103,12 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "Assessment that supports learning",
     description: "Use formative evidence, transparent criteria, and feedback to improve learning while it is happening.",
     track: "assessment",
-    competencyIds: ["assessment-for-learning", "rubric-design"],
+    pathway: "practicing",
+    epgDomain: "Assessment & Mediation",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    competencyIds: ["assessment-for-learning", "rubric-design", "pedagogical-mediation"],
     modules: [
-      { id: "evidence", title: "Choose evidence that matters", order: 1, competencyIds: ["assessment-for-learning"] },
+      { id: "evidence", title: "Choose evidence that matters", order: 1, competencyIds: ["assessment-for-learning", "pedagogical-mediation"] },
       { id: "criteria", title: "Make success criteria usable", order: 2, competencyIds: ["rubric-design"] },
       { id: "feedback-action", title: "Turn feedback into next action", order: 3, competencyIds: ["assessment-for-learning"], evidenceRequired: true },
     ],
@@ -88,10 +121,13 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "AI literacy for language teachers",
     description: "Use AI responsibly for planning, practice, feedback, differentiation, and professional judgment.",
     track: "ai-digital",
-    competencyIds: ["ai-literacy", "digital-pedagogy"],
+    pathway: "both",
+    epgDomain: "Digital Media & AI Governance",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    competencyIds: ["ai-literacy", "digital-pedagogy", "online-facilitation"],
     modules: [
       { id: "ai-judgment", title: "Know what AI should and should not decide", order: 1, competencyIds: ["ai-literacy"] },
-      { id: "workflow", title: "Build a useful classroom AI workflow", order: 2, competencyIds: ["digital-pedagogy"], evidenceRequired: true },
+      { id: "workflow", title: "Build a useful classroom AI workflow", order: 2, competencyIds: ["digital-pedagogy", "online-facilitation"], evidenceRequired: true },
       { id: "evaluation", title: "Evaluate AI output before learners see it", order: 3, competencyIds: ["ai-literacy"], evidenceRequired: true },
     ],
     published: true,
@@ -180,9 +216,12 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "Contrastive phonology & multi-L1 pronunciation pedagogy",
     description: "Diagnose and remediate Spanish-to-English phonological transfer across Dominican, Puerto Rican, Mexican, and Colombian learner profiles with an intelligibility-first methodology.",
     track: "teaching-practice",
-    competencyIds: ["contrastive-phonology", "pronunciation-pedagogy", "l1-transfer-remediation"],
+    pathway: "practicing",
+    epgDomain: "Methodology: Plurilingual & Contrastive Phonology",
+    supportModel: { aiGuided: true, humanMentorReview: true },
+    competencyIds: ["contrastive-phonology", "pronunciation-pedagogy", "l1-transfer-remediation", "plurilingual-pedagogy"],
     modules: [
-      { id: "contrastive-foundations", title: "Principles of contrastive phonological analysis", order: 1, competencyIds: ["contrastive-phonology"] },
+      { id: "contrastive-foundations", title: "Principles of contrastive phonological analysis", order: 1, competencyIds: ["contrastive-phonology", "plurilingual-pedagogy"] },
       { id: "caribbean-dialects", title: "Dominican & Puerto Rican transfer: Coda /s/, lateralization & tap neutralization", order: 2, competencyIds: ["contrastive-phonology"] },
       { id: "continental-dialects", title: "Mexican & Colombian transfer: Consonant retention, /v/ vs /b/, and vowel reduction", order: 3, competencyIds: ["contrastive-phonology"] },
       { id: "remediation-design", title: "Formulating targeted minimal-pair and articulatory drills", order: 4, competencyIds: ["contrastive-phonology", "l1-transfer-remediation"], evidenceRequired: true },
@@ -196,6 +235,9 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     title: "Formative assessment & speaking rubrics design",
     description: "Design transparent, CEFR-calibrated speaking rubrics and diagnostic frameworks for task-based and role-play evaluation.",
     track: "assessment",
+    pathway: "practicing",
+    epgDomain: "Assessment & Rubrics",
+    supportModel: { aiGuided: true, humanMentorReview: true },
     competencyIds: ["assessment-for-learning", "rubric-design", "speaking-evaluation"],
     modules: [
       { id: "rubric-calibration", title: "CEFR-aligned diagnostic descriptors", order: 1, competencyIds: ["rubric-design"] },
@@ -207,6 +249,14 @@ export const TEACH_MVP_COURSES: TeachCourse[] = [
     updatedAt: timestamp,
   },
 ];
+
+export const TEACH_MVP_COURSES: TeachCourse[] = RAW_TEACH_MVP_COURSES.map((course) => ({
+  ...course,
+  modules: course.modules.map((mod) => {
+    const blocks = getTeachModuleBlocks(mod.id);
+    return blocks.length > 0 ? { ...mod, blocks } : mod;
+  }),
+}));
 
 export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
   {

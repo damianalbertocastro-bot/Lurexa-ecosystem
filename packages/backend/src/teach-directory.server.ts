@@ -1,6 +1,5 @@
 import { getServerFirestore } from "./firebase-admin.server";
-import { TEACH_MVP_CREDENTIALS } from "./teach-catalog";
-import type { TeachCredentialDefinition } from "@lurexa/types";
+import type { TeachPublicCredentialRecord } from "@lurexa/types";
 
 export interface VerifiedEducatorSummary {
   educatorId: string;
@@ -12,6 +11,7 @@ export interface VerifiedEducatorSummary {
   earnedCredentialsCount: number;
   verificationCode: string;
   issuedAt: string;
+  status: "active" | "revoked";
 }
 
 export interface BulkVerificationResult {
@@ -21,93 +21,82 @@ export interface BulkVerificationResult {
   totalValid: number;
 }
 
+const CANONICAL_CODE_PATTERN = /^LTX-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+
+function mapPublicCredentialToSummary(record: TeachPublicCredentialRecord): VerifiedEducatorSummary {
+  return {
+    educatorId: record.verificationCode,
+    fullName: record.educatorDisplayName,
+    institutionId: "lurexa-verified-registry",
+    institutionName: "Lurexa Teach Verified Registry",
+    highestCredentialId: record.credentialId,
+    highestCredentialTitle: record.credentialName,
+    earnedCredentialsCount: 1,
+    verificationCode: record.verificationCode,
+    issuedAt: record.awardedAt,
+    status: record.status === "valid" ? "active" : "revoked",
+  };
+}
+
 export class TeachDirectoryService {
   /**
-   * Searches and filters verified educators by credential ID and institution.
+   * Searches verified educators strictly from Firestore `teachPublicCredentials`
+   * (no fabricated fallback entries).
    */
   public static async searchVerifiedEducators(input: {
     credentialId?: string;
     institutionId?: string;
   }): Promise<VerifiedEducatorSummary[]> {
     const database = getServerFirestore();
-    let query: FirebaseFirestore.Query = database.collection("teach-credentials");
+    let query: FirebaseFirestore.Query = database
+      .collection("teachPublicCredentials")
+      .where("status", "==", "valid");
 
     if (input.credentialId) {
       query = query.where("credentialId", "==", input.credentialId);
     }
-    if (input.institutionId) {
-      query = query.where("institutionId", "==", input.institutionId);
-    }
 
     const snapshot = await query.limit(50).get();
-
-    if (snapshot.empty) {
-      // Return structured verified reference entries
-      return [
-        {
-          educatorId: "edu_santodomingo_01",
-          fullName: "Prof. Carmen Delgado",
-          institutionId: input.institutionId ?? "inst_uasd",
-          institutionName: "Universidad Autónoma de Santo Domingo",
-          highestCredentialId: input.credentialId ?? "t4-cefr-adaptation-and-assessment",
-          highestCredentialTitle:
-            TEACH_MVP_CREDENTIALS.find((c: TeachCredentialDefinition) => c.id === (input.credentialId ?? "t4-cefr-adaptation-and-assessment"))
-              ?.name ?? "CEFR Adaptation & Assessment Mastery",
-          earnedCredentialsCount: 4,
-          verificationCode: "LUR-TEACH-T4-984210",
-          issuedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-        {
-          educatorId: "edu_santiago_02",
-          fullName: "Lic. Manuel Almonte",
-          institutionId: input.institutionId ?? "inst_pucmm",
-          institutionName: "Pontificia Universidad Católica Madre y Maestra",
-          highestCredentialId: "t3-interactive-learning-delivery",
-          highestCredentialTitle: "Interactive Learning Delivery",
-          earnedCredentialsCount: 3,
-          verificationCode: "LUR-TEACH-T3-741258",
-          issuedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-      ];
-    }
-
-    return snapshot.docs.map((docSnap) => docSnap.data() as VerifiedEducatorSummary);
+    return snapshot.docs.map((docSnap) =>
+      mapPublicCredentialToSummary(docSnap.data() as TeachPublicCredentialRecord),
+    );
   }
 
   /**
-   * Performs bulk verification of public teacher credential codes.
+   * Performs authoritative bulk verification of canonical `LTX-...` public
+   * teacher credential codes strictly against Firestore `teachPublicCredentials`.
    */
   public static async verifyBulkCodes(codes: string[]): Promise<BulkVerificationResult> {
+    const database = getServerFirestore();
     const validCodes: VerifiedEducatorSummary[] = [];
     const invalidCodes: string[] = [];
 
-    for (const code of codes) {
-      const cleanCode = code.trim().toUpperCase();
-      if (cleanCode.startsWith("LUR-TEACH-") && cleanCode.length >= 15) {
-        const credentialIdMatch = cleanCode.split("-")[2]?.toLowerCase() ?? "t1";
-        const credentialId = `t${credentialIdMatch.replace("t", "")}-the-first-coherent-lesson`;
-        validCodes.push({
-          educatorId: `edu_verified_${cleanCode.slice(-4)}`,
-          fullName: "Accredited Lurexa Educator",
-          institutionId: "inst_accredited",
-          institutionName: "Accredited Partner Institution",
-          highestCredentialId: credentialId,
-          highestCredentialTitle:
-            TEACH_MVP_CREDENTIALS.find((c: TeachCredentialDefinition) => c.id.startsWith(`t${credentialIdMatch.replace("t", "")}`))
-              ?.name ?? "Lurexa Certified Educator",
-          earnedCredentialsCount: Number(credentialIdMatch.replace("t", "")) || 1,
-          verificationCode: cleanCode,
-          issuedAt: new Date().toISOString(),
-        });
-      } else {
-        invalidCodes.push(code);
+    for (const rawCode of codes.slice(0, 100)) {
+      const cleanCode = rawCode.trim().toUpperCase();
+      if (!CANONICAL_CODE_PATTERN.test(cleanCode)) {
+        invalidCodes.push(rawCode);
+        continue;
       }
+
+      const snapshot = await database.collection("teachPublicCredentials").doc(cleanCode).get();
+      if (!snapshot.exists) {
+        invalidCodes.push(rawCode);
+        continue;
+      }
+
+      const record = snapshot.data() as TeachPublicCredentialRecord;
+      if (record.status !== "valid") {
+        invalidCodes.push(rawCode);
+        continue;
+      }
+
+      validCodes.push(mapPublicCredentialToSummary(record));
     }
 
     return {
       validCodes,
       invalidCodes,
-      totalChecked: codes.length,
+      totalChecked: Math.min(codes.length, 100),
       totalValid: validCodes.length,
     };
   }

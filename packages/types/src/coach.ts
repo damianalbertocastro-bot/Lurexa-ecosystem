@@ -5,6 +5,18 @@ export interface CoachSessionFocus {
   cefr?: CefrLevel;
   courseId?: string;
   lessonId?: string;
+  packId?: string;
+  packTitle?: string;
+  scenarioRole?: string;
+  learnerGoal?: string;
+  starterPhrases?: string[];
+  suggestedTurns?: number;
+  learnModuleLink?: string;
+  l1Profile?: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+  accentLocale?: string;
+  accentLabel?: string;
+  speakingRate?: number;
+  twistPrompt?: string;
   goals?: string[];
   pronunciationTargets?: string[];
   fluencyTargets?: string[];
@@ -27,6 +39,7 @@ export interface CoachSession {
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
+  expiresAt?: string;
 }
 
 export interface CoachSessionStartResult {
@@ -43,7 +56,10 @@ export type SpeechSynthesisVoiceId =
   | "en-US-Neural2-F"
   | "en-US-WaveNet-D"
   | "en-US-Standard-C"
-  | "en-US-Journey-F";
+  | "en-US-Journey-F"
+  | "en-GB-Neural2-A"
+  | "en-AU-Neural2-A"
+  | "en-IN-Neural2-A";
 
 export interface SpeechSynthesisConfig {
   voiceId: SpeechSynthesisVoiceId;
@@ -87,7 +103,14 @@ export interface CascadedDialogueTurn {
   sessionId: string;
   learnerTranscript: string;
   coachResponseText: string;
+  coachingCue?: string;
+  recastSuggestion?: string;
+  goalAchieved?: boolean;
+  twistTriggered?: boolean;
+  evaluationSource?: "multimodal_audio" | "transcript_ai" | "deterministic_fallback";
   audioUrl?: string;
+  audioBase64?: string;
+  audioContentType?: string;
   synthesizedVoice: SpeechSynthesisVoiceId;
   latencyMs: number;
   diagnostics?: TurnDiagnosticReport;

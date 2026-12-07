@@ -110,28 +110,51 @@ service cloud.firestore {
     match /retrieval-schedules/{scheduleId} { allow read, write: if false; }
     match /teacher-interventions/{interventionId} { allow read, write: if false; }
 
+    match /studio-knowledge-objects/{objectId} {
+      allow read, write: if false;
+      match /versions/{versionId} { allow read, write: if false; }
+    }
+    match /knowledge-objects/{objectId} { allow read, write: if false; }
+    match /governed-knowledge-objects/{objectId} { allow read, write: if false; }
+    match /teach-profiles/{userId} { allow read, write: if false; }
+
+    function privilegedEducatorFields() {
+      return [
+        "verifiedCefrLevel",
+        "verifiedCompetencies",
+        "status",
+        "approvedBy",
+        "approvedAt",
+        "rejectionReason",
+        "communityContributionScore",
+        "diagnosticPlacement"
+      ];
+    }
+
     match /educatorProfiles/{userId} {
       allow read: if isUser(userId);
       allow create: if isUser(userId)
         && request.resource.data.userId == userId
-        && !request.resource.data.keys().hasAny(["status", "approvedBy", "approvedAt", "rejectionReason", "verifiedCefrLevel", "verifiedCompetencies"]);
+        && !request.resource.data.keys().hasAny(privilegedEducatorFields());
       allow update: if isUser(userId)
         && request.resource.data.userId == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "approvedBy", "approvedAt", "rejectionReason", "verifiedCefrLevel", "verifiedCompetencies"]);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedEducatorFields());
       allow delete: if false;
     }
     match /teachCourses/{courseId} { allow read: if isAuthenticated() && resource.data.published == true; allow write: if false; }
     match /teachEnrollments/{enrollmentId} {
       allow read: if ownsTeachRecord(resource.data);
       allow create: if ownsTeachRecord(request.resource.data)
-        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["active", "in_progress"])
-        && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"]);
+        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["enrolled", "active", "in_progress"])
+        && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"])
+        && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent == 0);
       allow update: if ownsTeachRecord(resource.data)
         && ownsTeachRecord(request.resource.data)
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.courseId == resource.data.courseId
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "completedAt", "credentialAwarded", "verifiedBy"])
-            || request.resource.data.status in ["active", "in_progress"]);
+            || request.resource.data.status in ["enrolled", "active", "in_progress"])
+        && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent < 100);
       allow delete: if false;
     }
     match /teachCommunityPosts/{postId} {

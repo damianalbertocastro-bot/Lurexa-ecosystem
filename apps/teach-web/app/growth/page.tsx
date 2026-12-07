@@ -4,13 +4,16 @@ import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TeachService } from "@lurexa/backend";
-import { getEcosystemUrl } from "@lurexa/config/domains";
 import type { TeachEvidenceSubmission } from "@lurexa/types";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import { TeachShell } from "../components/TeachShell";
 import { TeachPrivate } from "../components/TeachPrivate";
 import { useTeachAuth } from "../components/TeachAuthProvider";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
+
+const learnTeacherDashboardUrl =
+  process.env.NEXT_PUBLIC_LUREXA_TEACHER_URL ?? getEcosystemUrl("learn", "/teacher/dashboard");
 
 interface PathwayTrack {
   id: string;
@@ -36,10 +39,10 @@ function GrowthContent() {
   const { user, profile } = useTeachAuth();
   const search = useSearchParams();
   const [evidence, setEvidence] = useState<TeachEvidenceSubmission[]>([]);
-  const [showForm, setShowForm] = useState(Boolean(search.get("moduleId")));
-  const [title, setTitle] = useState("");
+  const [showForm, setShowForm] = useState(Boolean(search.get("moduleId") || search.get("title")));
+  const [title, setTitle] = useState(search.get("title") ?? "");
   const [description, setDescription] = useState("");
-  const [selectedCompetency, setSelectedCompetency] = useState("speaking-instruction");
+  const [selectedCompetency, setSelectedCompetency] = useState("lesson-planning");
   const [targetTLevel, setTargetTLevel] = useState("T2");
   const [type, setType] = useState<TeachEvidenceSubmission["type"]>("reflection");
   const [resourceUrl, setResourceUrl] = useState("");
@@ -135,7 +138,7 @@ function GrowthContent() {
   const dimensions = [
     [
       "English Proficiency",
-      profile?.cefrLevel ?? "B2",
+      profile?.verifiedCefrLevel ?? profile?.cefrLevel ?? "Unassessed",
       profile?.targetCefrLevel ? `Target CEFR ${profile.targetCefrLevel}` : "Set a target CEFR goal",
     ],
     [
@@ -150,7 +153,7 @@ function GrowthContent() {
     ],
     [
       "Professional Network",
-      String(profile?.communityContributionScore ?? 120),
+      String(profile?.communityContributionScore ?? 0),
       "Community contribution points",
     ],
   ];
@@ -187,7 +190,7 @@ function GrowthContent() {
   };
 
   return (
-    <TeachShell active="Growth">
+    <TeachShell active="Evidence">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           {/* Header & Product Boundary Banner */}
@@ -216,7 +219,7 @@ function GrowthContent() {
                   <p className="mt-0.5 text-[var(--lx-muted)]">Classrooms, assignments, and learner analytics belong to Lurexa Learn.</p>
                 </div>
                 <a
-                  href={getEcosystemUrl("learn", "/teacher/dashboard")}
+                  href={learnTeacherDashboardUrl}
                   className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
                 >
                   Open Learn Classroom →
@@ -241,7 +244,7 @@ function GrowthContent() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">COMPETENCY PROGRESSION</p>
-                <h2 className="mt-1 text-2xl font-black text-[var(--color-brand-navy)]">T1–T5 Educator Growth Tracks</h2>
+                <h2 className="mt-1 text-2xl font-black text-[var(--lx-ink)]">T1–T5 Educator Growth Tracks</h2>
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-bold text-[var(--lx-muted)]">
                 {[1, 2, 3, 4, 5].map((lvl) => (
@@ -380,11 +383,17 @@ function GrowthContent() {
                       onChange={(e) => setSelectedCompetency(e.target.value)}
                       className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 text-sm text-[var(--color-brand-navy)]"
                     >
-                      <option value="speaking-instruction">Speaking Instruction</option>
-                      <option value="pronunciation-pedagogy">Pronunciation Pedagogy</option>
+                      <option value="lesson-planning">T1: Lesson Planning &amp; Staging</option>
+                      <option value="pronunciation-pedagogy">T2: Pronunciation Pedagogy</option>
+                      <option value="speaking-instruction">T3: Speaking Instruction</option>
+                      <option value="assessment-for-learning">T4: Formative Assessment</option>
+                      <option value="ai-literacy">T5: AI Literacy &amp; Digital Pedagogy</option>
+                      <option value="contrastive-phonology">Specialist: Contrastive Multi-L1 Phonology</option>
+                      <option value="industry-pedagogy">Specialist: Industry English (BPO/Tourism/Tech)</option>
+                      <option value="pedagogical-mediation">CEFR Companion: Pedagogical Mediation</option>
+                      <option value="online-facilitation">CEFR Companion: Online Interaction Facilitation</option>
+                      <option value="plurilingual-pedagogy">CEFR Companion: Plurilingual Pedagogy</option>
                       <option value="professional-english">Professional English</option>
-                      <option value="assessment-for-learning">Formative Assessment</option>
-                      <option value="ai-literacy">AI Literacy &amp; Digital Pedagogy</option>
                       <option value="asynchronous-design">Asynchronous Design</option>
                     </select>
                   </label>
@@ -398,6 +407,7 @@ function GrowthContent() {
                     >
                       <option value="reflection">Pedagogical Reflection</option>
                       <option value="artifact">Lesson Artifact / Rubric</option>
+                      <option value="teaching-simulation">AI Classroom Simulation</option>
                       <option value="practice">Recorded Teaching Simulation</option>
                       <option value="peer-contribution">Peer Community Review</option>
                     </select>
@@ -407,7 +417,13 @@ function GrowthContent() {
                 {/* Contextual Guidance Banner */}
                 <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-200">
                   <span className="font-extrabold text-[var(--lx-primary)]">💡 Quality Guidance: </span>
+                  {selectedCompetency === "lesson-planning" && "Document your 5-stage communicative arc, measurable CEFR Can-Do objective, ICQ/CCQ checks, and TTT ≤ 35% pacing."}
                   {selectedCompetency === "pronunciation-pedagogy" && "Highlight L1-transfer diagnostic identification (e.g. Dominican Spanish vowel shifts, consonant cluster epenthesis) and corrective recast feedback."}
+                  {selectedCompetency === "contrastive-phonology" && "Compare phonological transfer across es-DO, es-PR, es-MX, or es-CO cohorts using intelligibility-first minimal pairs."}
+                  {selectedCompetency === "industry-pedagogy" && "Showcase authentic BPO, Tourism, or Software Engineering task design grounded in workplace discourse."}
+                  {selectedCompetency === "pedagogical-mediation" && "Demonstrate how you guide learners to mediate, summarize, or bridge cross-lingual meaning for peers."}
+                  {selectedCompetency === "online-facilitation" && "Show clear digital task framing, breakout monitoring, and multimodal interaction pacing."}
+                  {selectedCompetency === "plurilingual-pedagogy" && "Show how learners leverage their Spanish linguistic repertoire strategically without accent erasure."}
                   {selectedCompetency === "speaking-instruction" && "Focus on communicative fluency, scaffolded turn-taking, and active student retrieval time over passive listening."}
                   {selectedCompetency === "professional-english" && "Demonstrate workplace communicative readiness, executive register shifting, and professional feedback delivery."}
                   {selectedCompetency === "assessment-for-learning" && "Showcase formative exit tickets, rubric alignment, and actionable feedback loops."}
@@ -446,7 +462,7 @@ function GrowthContent() {
                   <p className="text-xs font-bold text-[var(--lx-muted)]">
                     Submissions are logged into your persistent educator record and evaluated against standard rubrics.
                   </p>
-                  <Button type="submit"
+                  <Button
                     disabled={busy || title.trim().length < 5 || description.trim().length < 20}
                     className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-6 text-sm font-extrabold text-white disabled:opacity-50 hover:bg-[var(--lx-primary)] transition"
                   >
@@ -486,7 +502,7 @@ function GrowthContent() {
                             item.status === "verified"
                               ? "bg-[var(--lx-surface)] text-[var(--lx-success)]"
                               : item.status === "rejected"
-                              ? "bg-[var(--lx-destructive)] text-[var(--lx-destructive)]"
+                              ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
                               : "bg-[var(--lx-surface)] text-[var(--lx-primary)]"
                           }`}
                         >

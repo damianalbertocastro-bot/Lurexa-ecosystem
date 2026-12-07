@@ -93,6 +93,8 @@ export interface TeachSpokenTaskInput {
   targetLevel: TeachCefrLevel;
   prompt: string;
   transcript?: string;
+  audioBase64?: string;
+  audioMimeType?: string;
   durationMs: number;
 }
 

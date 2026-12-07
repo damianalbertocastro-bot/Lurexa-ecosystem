@@ -99,23 +99,40 @@ export default function CefrLinterToolPage() {
               </div>
 
               {/* Score Grid */}
-              <div className="grid grid-cols-2 gap-3 text-center">
+              <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">
-                    Complexity Index
+                    Measured CEFR
                   </span>
-                  <p className="mt-1 text-2xl font-black text-[var(--lx-ink)]">
-                    {Math.round(report.syntacticComplexityScore * 100)}/100
+                  <p className="mt-1 text-2xl font-black text-[var(--lx-primary)]">
+                    {report.calculatedCefrScore}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">
-                    CEFR Alignment
+                    Words / Sent
                   </span>
-                  <p className="mt-1 text-2xl font-black text-[var(--lx-primary)]">{targetCefr}</p>
+                  <p className="mt-1 text-2xl font-black text-[var(--lx-ink)]">
+                    {report.averageWordsPerSentence ?? 0}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">
+                    Complexity
+                  </span>
+                  <p className="mt-1 text-2xl font-black text-[var(--lx-ink)]">
+                    {Math.round(report.syntacticComplexityScore * 100)}
+                  </p>
                 </div>
               </div>
+
+              {report.accentErasureFlags && report.accentErasureFlags.length > 0 ? (
+                <div className="rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-xs font-bold text-[var(--lx-destructive)]">
+                  ✕ {report.accentErasureFlags[0]}
+                </div>
+              ) : null}
 
               {/* Vocabulary Frequency Breakdown */}
               <div className="space-y-3">
@@ -146,9 +163,26 @@ export default function CefrLinterToolPage() {
                 </div>
               ) : (
                 <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-xs font-semibold text-[var(--lx-primary)]">
-                  ✓ 100% of vocabulary words fall within or below {targetCefr}.
+                  ✓ Lexical band aligned with {targetCefr}.
                 </div>
               )}
+
+              {/* Multi-L1 Transfer Risks & Recommendations */}
+              {report.detectedL1Risks && report.detectedL1Risks.length > 0 ? (
+                <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-1.5 text-xs">
+                  <span className="font-bold text-[var(--lx-ink)]">Multi-L1 Transfer Signals:</span>
+                  {report.detectedL1Risks.map((risk) => (
+                    <p key={risk} className="text-[11px] text-[var(--lx-muted)]">• {risk}</p>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5 text-xs">
+                <span className="font-bold text-[var(--lx-ink)]">Pedagogical Recommendations</span>
+                {report.recommendations.map((rec) => (
+                  <p key={rec} className="text-[11px] text-[var(--lx-muted)]">→ {rec}</p>
+                ))}
+              </div>
             </Card>
           </div>
         </div>

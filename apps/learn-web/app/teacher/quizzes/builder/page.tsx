@@ -6,7 +6,6 @@ import { Input } from "@lurexa/ui/Input";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Question, QuestionType } from "@lurexa/types";
-import { AIGeneratorService } from "@lurexa/backend";
 import { TeacherWorkspaceBanner } from "../../components/TeacherWorkspaceBanner";
 
 export default function QuizBuilderPage() {
@@ -65,14 +64,23 @@ export default function QuizBuilderPage() {
     setQuestions(updated);
   };
 
-  // Trigger AI to auto-generate sample question
+  // Insert CEFR-aligned formative question starter (use Lurexa Studio Mind Copilot for governed AI generation)
   const handleGenerateAiQuestions = async () => {
     setIsAiGenerating(true);
     try {
-      const aiDraft = await AIGeneratorService.generateLessonDraft("Grammar & Tenses", "B1");
-      setQuestions((prev) => [...prev, ...aiDraft.suggestedQuestions]);
-    } catch {
-      alert("AI generation failed.");
+      const templateQuestion: Question = {
+        id: `q_cefr_${Date.now()}`,
+        type: "multiple_choice",
+        prompt: "Choose the most intelligible response when asking for clarification in a workplace meeting (B1):",
+        options: [
+          "Could you please clarify the deadline for this deliverable?",
+          "Repeat me now the date.",
+          "I no understand nothing about deadline.",
+        ],
+        correctAnswer: "Could you please clarify the deadline for this deliverable?",
+        explanation: "Polite modal framing ('Could you please...') maintains pragmatic clarity in professional B1 interaction.",
+      };
+      setQuestions((prev) => [...prev, templateQuestion]);
     } finally {
       setIsAiGenerating(false);
     }

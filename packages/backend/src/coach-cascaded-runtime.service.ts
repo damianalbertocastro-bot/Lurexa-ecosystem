@@ -22,9 +22,13 @@ export interface FastTurnRequest {
   spokenAudioBase64?: string;
   transcriptText: string;
   activeScenarioPrompt: string;
+  scenarioRole?: string;
   turnIndex: number;
   cefrLevel?: string;
   learnerGoal?: string;
+  l1Profile?: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+  educatorMode?: boolean;
+  twistPrompt?: string;
   transferFocus?: string[];
   recentTurns?: Array<{ sender: "learner" | "coach"; text: string }>;
   /** Server-injected Core-authorized AI executor (e.g., Mind AIGateway). */
@@ -39,20 +43,41 @@ export interface FastTurnResponse {
   source?: "ai_gateway" | "context_fallback";
 }
 
+const L1_PROFILE_LABELS: Record<string, string> = {
+  "es-DO": "Dominican Spanish (es-DO)",
+  "es-PR": "Puerto Rican Spanish (es-PR)",
+  "es-MX": "Mexican Spanish (es-MX)",
+  "es-CO": "Colombian Spanish (es-CO)",
+};
+
 function buildCoachSystemInstruction(request: FastTurnRequest): string {
   const cefr = request.cefrLevel || "A2";
+  const l1Label = L1_PROFILE_LABELS[request.l1Profile ?? "es-DO"] ?? "Spanish";
   const goal = request.learnerGoal ? request.learnerGoal.replace(/_/g, " ") : "natural spoken fluency";
   const focus = request.transferFocus?.length
     ? `Active phonological/intelligibility focus: ${request.transferFocus.join(", ")}.`
     : "Prioritize clear syllable-final consonants and natural stress-timed phrasing.";
 
+  if (request.educatorMode) {
+    return [
+      `You are Lurexa Coach in Educator Professional Mode, supporting an English educator (L1 background: ${l1Label}) strengthening instructional English, classroom modeling clarity, and CEFR ${cefr} professional discourse.`,
+      `Role: ${request.scenarioRole || "Instructional Language Coach & Peer Colleague"}.`,
+      `Scenario: ${request.activeScenarioPrompt}. Goal: ${goal}.`,
+      focus,
+      "Prioritize classroom intelligibility, concise staging, supportive recasting, and professional poise. NEVER optimize for accent erasure.",
+      "Respond in 1-2 natural conversational sentences and invite the educator's next spoken move.",
+    ].join("\n");
+  }
+
   return [
-    "You are Lurexa Coach, an encouraging English speaking and pronunciation coach specializing in Dominican Spanish (es-DO) to English linguistic transfer.",
+    `You are Lurexa Coach, an encouraging English speaking and pronunciation coach specializing in ${l1Label} to English linguistic transfer.`,
+    `In-character partner role: ${request.scenarioRole || "Supportive Conversation Partner"}.`,
     `Learner CEFR level: ${cefr}. Primary goal: ${goal}.`,
     `Active speaking scenario: ${request.activeScenarioPrompt}.`,
     focus,
+    ...(request.twistPrompt ? [`MID-CONVERSATION TWIST TO INTRODUCE NATURALLY NOW: ${request.twistPrompt}`] : []),
     "Prioritize intelligibility, naturalness, fluency, and spoken confidence. NEVER optimize for accent erasure.",
-    "Respond in 1-2 natural conversational sentences that acknowledge what the learner actually said, gently model a natural recast if helpful, and ask one focused follow-up question.",
+    "Respond in 1-2 natural conversational sentences that stay in character, acknowledge what the learner actually said, gently model a natural recast if helpful, and ask one focused follow-up question.",
   ].join("\n");
 }
 

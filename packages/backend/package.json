@@ -25,7 +25,8 @@
     "test:stripe-webhook-signature": "tsx scripts/test-stripe-webhook-signature.ts",
     "test:commercial-capability-authorization": "tsx scripts/test-commercial-capability-authorization.ts",
     "test:commercial-live-acceptance": "tsx scripts/test-commercial-live-acceptance.ts",
-    "test:cefr-modernization": "tsx scripts/verify-cefr-modernization.ts"
+    "test:cefr-modernization": "tsx scripts/verify-cefr-modernization.ts",
+    "test:teach-coach-studio": "tsx scripts/verify-teach-coach-studio-modernization.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1121.0",

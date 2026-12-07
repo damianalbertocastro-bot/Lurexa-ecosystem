@@ -29,8 +29,9 @@ const spokenTaskSchema: z.ZodType<SpokenTaskEvaluationInput> = z.object({
   taskIndex: z.number().int().min(0).max(50),
   targetLevel: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
   prompt: z.string().trim().min(1).max(2_000),
-  transcript: z.string().trim().min(1).max(4_000),
+  transcript: z.string().trim().max(4_000),
   audioBase64: z.string().max(10 * 1024 * 1024).optional(),
+  audioMimeType: z.string().max(128).optional(),
   durationMs: z.number().min(0).max(600_000).optional(),
 });
 
@@ -58,7 +59,7 @@ export async function POST(request: Request): Promise<Response> {
       );
       isAuthenticated = true;
     } catch {
-      // Allow unauthenticated preview / placement diagnostic calculation
+      // Stateless preview calculation only — NEVER persisted to Core Firestore
       actor = {
         uid: "preview-placement-learner",
         email: "placement@lurexa.org",
@@ -88,6 +89,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await CoachPlacementService.evaluateOralPlacement({
       actor,
       tasks: parsed.data.tasks,
+      persistResult: isAuthenticated,
       persistEvidence: isAuthenticated,
     });
 

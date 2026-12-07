@@ -44,7 +44,12 @@ type CoachActionBody = {
     | "recordSelectiveEvidence";
   mode?: "learner" | "educator_professional";
   sessionId?: string;
+  packId?: string;
+  l1Profile?: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+  accentLocale?: string;
   message?: string;
+  audioBase64?: string;
+  audioMimeType?: string;
   audioDurationMs?: number;
   targetCefr?: CefrLevel;
   evidenceSubmission?: CoachSelectiveEvidenceSubmission;
@@ -125,15 +130,14 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       if (
-        body.action === "sendCascadedTurn"
-        || body.action === "getStreamingToken"
+        body.action === "getStreamingToken"
         || body.action === "recordSelectiveEvidence"
       ) {
         throw new Error("This Coach feature requires a signed-in account.");
       }
 
-      if (body.action === "sendTurn") {
-        if (!body.sessionId || !body.message) {
+      if (body.action === "sendTurn" || body.action === "sendCascadedTurn") {
+        if (!body.sessionId || !body.message?.trim()) {
           throw new Error("sessionId and message are required for sending a Coach turn.");
         }
         const result = CoachPlatformService.sendPreviewTurn(preview, {
@@ -141,6 +145,36 @@ export async function POST(request: Request): Promise<Response> {
           message: body.message,
         });
         operation.complete(previewTelemetryContext);
+        if (body.action === "sendCascadedTurn") {
+          const lastCoach = result.session.transcript[result.session.transcript.length - 1];
+          return Response.json(
+            {
+              session: result.session,
+              coachingCue: result.coachingCue,
+              cascadedTurn: {
+                id: `preview_turn_${Date.now()}`,
+                sessionId: result.session.id,
+                learnerTranscript: body.message.trim(),
+                coachResponseText: lastCoach?.text ?? "",
+                coachingCue: result.coachingCue,
+                evaluationSource: "deterministic_fallback",
+                synthesizedVoice: "en-US-Neural2-F",
+                latencyMs: 50,
+                diagnostics: {
+                  turnId: `preview_turn_${Date.now()}`,
+                  intelligibilityScore: Math.round((result.intelligibilityScore ?? 0.85) * 100),
+                  fluencyScore: 80,
+                  alignmentSegments: [],
+                  metrics: { speechOnsetLatencyMs: 0, durationMs: 0, wpm: 0, articulationRate: 0, pauseCount: 0 },
+                  transferFlags: [],
+                  remediationSuggestions: result.coachingCue ? [result.coachingCue] : [],
+                },
+                timestamp: new Date().toISOString(),
+              },
+            },
+            { headers: previewHeaders },
+          );
+        }
         return Response.json(result, { headers: previewHeaders });
       }
 
@@ -215,12 +249,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (body.action === "sendCascadedTurn") {
-      if (!body.sessionId || !body.message) {
-        throw new Error("sessionId and message are required for sending a cascaded Coach turn.");
+      if (!body.sessionId || (!body.message?.trim() && !body.audioBase64)) {
+        throw new Error("sessionId and either message or audioBase64 are required for sending a cascaded Coach turn.");
       }
       const result = await CoachPlatformService.sendCascadedTurn(actor, {
         sessionId: body.sessionId,
-        message: body.message,
+        ...(body.message !== undefined ? { message: body.message } : {}),
+        ...(body.audioBase64 ? { audioBase64: body.audioBase64 } : {}),
+        ...(body.audioMimeType ? { audioMimeType: body.audioMimeType } : {}),
         ...(body.audioDurationMs !== undefined ? { audioDurationMs: body.audioDurationMs } : {}),
       });
       operation.complete(telemetryContext);
@@ -264,8 +300,15 @@ export async function POST(request: Request): Promise<Response> {
 
     const result =
       body.mode === "educator_professional"
-        ? await startEducatorCoachSession(actor)
-        : await CoachPlatformService.startSession(actor);
+        ? await startEducatorCoachSession(actor, {
+            l1Profile: body.l1Profile,
+            accentLocale: body.accentLocale,
+          })
+        : await CoachPlatformService.startSession(actor, {
+            packId: body.packId,
+            l1Profile: body.l1Profile,
+            accentLocale: body.accentLocale,
+          });
     operation.complete(telemetryContext);
     return Response.json(result, { headers: responseHeaders });
   } catch (error) {

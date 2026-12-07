@@ -1,94 +1,110 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { StudioAuthoringService } from "@lurexa/backend";
-import type { CefrLevel, StudioKnowledgeObjectDraftV1 } from "@lurexa/types";
+import type { CefrLevel, StudioKnowledgeObjectV2 } from "@lurexa/types";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
 import { StudioShell } from "../components/StudioShell";
+import { studioAuthenticatedFetch } from "../../lib/authenticated-fetch";
 
 const CEFR_FILTER_OPTIONS: (CefrLevel | "ALL")[] = ["ALL", "PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"];
 
 export default function StudioCatalogPage() {
-  const [objects, setObjects] = useState<StudioKnowledgeObjectDraftV1[]>([]);
+  const [objects, setObjects] = useState<StudioKnowledgeObjectV2[]>([]);
+  const [canReview, setCanReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedCefr, setSelectedCefr] = useState<CefrLevel | "ALL">("ALL");
   const [selectedDomain, setSelectedDomain] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const fetchObjects = () => {
-    let ignore = false;
-    void StudioAuthoringService.listKnowledgeObjects()
-      .then((list) => {
-        if (!ignore) {
-          setObjects(list);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!ignore) {
-          console.error(err);
-          setLoading(false);
-        }
+  const refreshObjects = useCallback(async () => {
+    try {
+      const response = await studioAuthenticatedFetch("/api/knowledge-objects", { method: "GET" });
+      const payload = (await response.json()) as {
+        objects?: StudioKnowledgeObjectV2[];
+        access?: { canReview?: boolean };
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Sign in with an authorized Studio account to view the catalog.");
+      }
+      setObjects(payload.objects ?? []);
+      setCanReview(Boolean(payload.access?.canReview));
+    } catch (err) {
+      setStatusMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Unable to load Knowledge Objects from Core.",
       });
-    return () => {
-      ignore = true;
-    };
-  };
-
-  useEffect(() => {
-    const cancel = fetchObjects();
-    return cancel;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const handleSubmitForReview = async (id: string) => {
-    setStatusMessage(null);
-    try {
-      await StudioAuthoringService.submitForPeerReview(
-        { id: "author-studio-user" } as never,
-        id
-      );
-      setStatusMessage("Knowledge Object submitted for peer curriculum review.");
-      const updated = await StudioAuthoringService.listKnowledgeObjects();
-      setObjects(updated);
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Submission failed.");
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    void studioAuthenticatedFetch("/api/knowledge-objects", { method: "GET" })
+      .then(async (response) => {
+        const payload = (await response.json()) as {
+          objects?: StudioKnowledgeObjectV2[];
+          access?: { canReview?: boolean };
+          error?: string;
+        };
+        if (!active) return;
+        if (!response.ok) {
+          throw new Error(payload.error ?? "Sign in with an authorized Studio account to view the catalog.");
+        }
+        setObjects(payload.objects ?? []);
+        setCanReview(Boolean(payload.access?.canReview));
+      })
+      .catch((err) => {
+        if (!active) return;
+        setStatusMessage({
+          type: "error",
+          text: err instanceof Error ? err.message : "Unable to load Knowledge Objects from Core.",
+        });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const handleApprove = async (id: string) => {
+  const runTransition = async (
+    id: string,
+    action: "submit_review" | "approve" | "publish" | "fork_new_version"
+  ) => {
+    setBusyId(id);
     setStatusMessage(null);
     try {
-      await StudioAuthoringService.approveKnowledgeObject(
-        { id: "lead-curriculum-reviewer" } as never,
-        id,
-        "A1-C2 competency schema and linguistic rubric approved."
-      );
-      setStatusMessage("Knowledge Object verified and moved to Approved state.");
-      const updated = await StudioAuthoringService.listKnowledgeObjects();
-      setObjects(updated);
+      const response = await studioAuthenticatedFetch(`/api/knowledge-objects/${encodeURIComponent(id)}/transition`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const payload = (await response.json()) as { object?: StudioKnowledgeObjectV2; error?: string };
+      if (!response.ok || !payload.object) {
+        throw new Error(payload.error ?? "Status transition denied.");
+      }
+      setStatusMessage({
+        type: "success",
+        text: `Updated "${payload.object.name}" → ${payload.object.status} (v${payload.object.version}).`,
+      });
+      await refreshObjects();
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Approval failed.");
-    }
-  };
-
-  const handlePublish = async (id: string) => {
-    setStatusMessage(null);
-    try {
-      await StudioAuthoringService.publishKnowledgeObject(
-        { id: "lead-curriculum-reviewer", email: "reviewer@lurexa.org" } as never,
-        id
-      );
-      setStatusMessage("Knowledge Object published to immutable production catalog.");
-      const updated = await StudioAuthoringService.listKnowledgeObjects();
-      setObjects(updated);
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Publishing failed.");
+      setStatusMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Transition failed.",
+      });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -100,8 +116,8 @@ export default function StudioCatalogPage() {
       const q = searchQuery.toLowerCase();
       return (
         ko.name.toLowerCase().includes(q) ||
-        ko.pedagogicalObjective.toLowerCase().includes(q) ||
-        ko.activityConfig.promptText.toLowerCase().includes(q)
+        (ko.pedagogicalObjective ?? "").toLowerCase().includes(q) ||
+        (ko.promptPreview ?? "").toLowerCase().includes(q)
       );
     }
     return true;
@@ -110,7 +126,6 @@ export default function StudioCatalogPage() {
   return (
     <StudioShell active="Governed Catalog">
       <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 space-y-8">
-        {/* Header */}
         <section className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--lx-border)] pb-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -124,196 +139,165 @@ export default function StudioCatalogPage() {
               Governed Knowledge Object Catalog
             </h1>
             <p className="text-xs sm:text-sm text-[var(--lx-muted)]">
-              Authoritative, immutable learning assets governed in Lurexa Core and dynamically linked to Learn, Coach, and Teach.
+              Persistent Core Firestore objects with author/reviewer RBAC separation, immutable published snapshots, and live Learn &amp; Coach consumption.
             </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/author"
-              className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-black text-white shadow-xs transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
-            >
-              + Author New Object
-            </Link>
-          </div>
+          <Link
+            href="/author"
+            className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-black text-white shadow-xs transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+          >
+            + Author New Object
+          </Link>
         </section>
 
         {statusMessage && (
-          <div className="animate-spring-pop rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-xs font-bold text-[var(--lx-primary)] shadow-sm">
-            ✓ {statusMessage}
+          <div
+            role="status"
+            className={`rounded-2xl border p-4 text-xs font-bold ${
+              statusMessage.type === "success"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100"
+                : "border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
+            }`}
+          >
+            {statusMessage.text}
           </div>
         )}
 
-        {/* Filter Controls Bar */}
-        <Card className="p-4 sm:p-5 border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]">
+        {/* Filter Bar */}
+        <Card className="p-4 sm:p-5 border-[var(--lx-border)] bg-[var(--lx-surface)]">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label htmlFor="search-catalog" className="text-[11px] font-bold text-[var(--lx-muted)] uppercase tracking-wider">
-                Search Assets
-              </label>
-              <Input
-                id="search-catalog"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, prompt, or objective…"
-                className="mt-1 text-xs"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="filter-cefr" className="text-[11px] font-bold text-[var(--lx-muted)] uppercase tracking-wider">
-                CEFR Level
-              </label>
-              <select
-                id="filter-cefr"
-                value={selectedCefr}
-                onChange={(e) => setSelectedCefr(e.target.value as never)}
-                className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
-              >
-                {CEFR_FILTER_OPTIONS.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl === "ALL" ? "All Levels" : lvl}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-domain" className="text-[11px] font-bold text-[var(--lx-muted)] uppercase tracking-wider">
-                Domain
-              </label>
-              <select
-                id="filter-domain"
-                value={selectedDomain}
-                onChange={(e) => setSelectedDomain(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
-              >
-                <option value="ALL">All Domains</option>
-                <option value="phonology">Phonology</option>
-                <option value="grammar">Grammar</option>
-                <option value="lexicon">Lexicon</option>
-                <option value="pragmatics">Pragmatics</option>
-                <option value="discourse">Discourse</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-status" className="text-[11px] font-bold text-[var(--lx-muted)] uppercase tracking-wider">
-                Status
-              </label>
-              <select
-                id="filter-status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="draft">Draft</option>
-                <option value="in_review">In Review</option>
-                <option value="approved">Approved</option>
-                <option value="published">Published</option>
-              </select>
-            </div>
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, objective, or prompt…"
+              className="text-xs"
+            />
+            <select
+              value={selectedCefr}
+              onChange={(e) => setSelectedCefr(e.target.value as CefrLevel | "ALL")}
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+            >
+              {CEFR_FILTER_OPTIONS.map((lvl) => (
+                <option key={lvl} value={lvl}>CEFR: {lvl}</option>
+              ))}
+            </select>
+            <select
+              value={selectedDomain}
+              onChange={(e) => setSelectedDomain(e.target.value)}
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+            >
+              <option value="ALL">All Domains</option>
+              <option value="phonology">Phonology</option>
+              <option value="grammar">Grammar</option>
+              <option value="lexicon">Lexicon</option>
+              <option value="pragmatics">Pragmatics</option>
+              <option value="discourse">Discourse</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="draft">Draft</option>
+              <option value="in_review">In Review</option>
+              <option value="approved">Approved</option>
+              <option value="published">Published (Immutable)</option>
+            </select>
           </div>
         </Card>
 
-        {/* Knowledge Objects Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {loading ? (
-            <div className="col-span-full py-12 text-center text-xs font-bold text-[var(--lx-muted)]">
-              Loading Knowledge Objects from Core repository…
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-xs font-bold text-[var(--lx-muted)]">
-              No Knowledge Objects match the selected filters.
-            </div>
-          ) : (
-            filtered.map((ko) => (
-              <Card
-                key={ko.id}
-                className="p-6 border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)] hover:border-[var(--lx-primary)] transition-all flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-lg bg-[var(--lx-canvas)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--lx-primary)] border border-[var(--lx-border)]">
-                      {ko.cefrLevel} · {ko.domain}
-                    </span>
-                    <Badge
-                      variant={
-                        ko.status === "published"
-                          ? "success"
-                          : ko.status === "approved"
-                          ? "info"
-                          : ko.status === "in_review"
-                          ? "warning"
-                          : "default"
-                      }
-                      className="text-[10px] uppercase font-bold"
-                    >
-                      {ko.status}
-                    </Badge>
-                  </div>
-
+        {loading ? (
+          <p className="text-xs text-[var(--lx-muted)] animate-pulse">Loading governed Core catalog…</p>
+        ) : filtered.length === 0 ? (
+          <Card className="p-8 text-center border-[var(--lx-border)] bg-[var(--lx-surface)] text-xs text-[var(--lx-muted)]">
+            No governed Knowledge Objects match your current filter. Create one in the Author Workbench.
+          </Card>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {filtered.map((ko) => (
+              <Card key={ko.id} className="p-6 border-[var(--lx-border)] bg-[var(--lx-surface)] space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-bold text-[var(--lx-ink)]">{ko.name}</h3>
-                    <p className="mt-1 text-xs text-[var(--lx-muted)] leading-relaxed line-clamp-2">
-                      {ko.pedagogicalObjective}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-xs font-mono text-[var(--lx-ink)]">
-                    &quot;{ko.activityConfig.promptText}&quot;
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {ko.skills.map((s) => (
-                      <span
-                        key={s}
-                        className="rounded-md bg-[var(--lx-canvas)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-muted)] uppercase border border-[var(--lx-border)]"
-                      >
-                        {s}
-                      </span>
-                    ))}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="info">{ko.cefrLevel}</Badge>
+                      <Badge variant={ko.status === "published" ? "success" : "warning"}>
+                        {ko.status} · v{ko.version}
+                      </Badge>
+                      {ko.activity?.type ? (
+                        <span className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
+                          {ko.activity.type.replaceAll("_", " ")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h2 className="mt-2 text-lg font-black text-[var(--lx-ink)]">{ko.name}</h2>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-[var(--lx-border)]">
-                  <span className="font-mono text-[10px] text-[var(--lx-muted)]">v{ko.version}</span>
-                  {ko.status === "draft" && (
+                <p className="text-xs text-[var(--lx-muted)] leading-5">{ko.pedagogicalObjective}</p>
+                {ko.promptPreview ? (
+                  <p className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-xs text-[var(--lx-ink)]">
+                    “{ko.promptPreview}”
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(ko.l1ProfileIds ?? []).map((l1) => (
+                    <span key={l1} className="rounded bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2 py-0.5 font-mono text-[10px] font-bold">
+                      {l1}
+                    </span>
+                  ))}
+                  {(ko.cefrModes ?? []).map((mode) => (
+                    <span key={mode} className="rounded bg-[var(--lx-primary)]/10 px-2 py-0.5 text-[10px] font-black text-[var(--lx-primary)]">
+                      {mode}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2 border-t border-[var(--lx-border)] pt-3">
+                  {ko.status === "draft" ? (
                     <Button
                       size="sm"
-                      onClick={() => handleSubmitForReview(ko.id)}
-                      className="rounded-lg bg-amber-600 text-white text-[11px] font-bold"
+                      disabled={busyId === ko.id}
+                      onClick={() => void runTransition(ko.id, "submit_review")}
                     >
-                      Submit for Review →
+                      Submit for Review
                     </Button>
-                  )}
-                  {ko.status === "in_review" && (
+                  ) : null}
+                  {ko.status === "in_review" && canReview ? (
                     <Button
                       size="sm"
-                      onClick={() => handleApprove(ko.id)}
-                      className="rounded-lg bg-indigo-600 text-white text-[11px] font-bold"
+                      disabled={busyId === ko.id}
+                      onClick={() => void runTransition(ko.id, "approve")}
                     >
-                      Approve Rubric →
+                      Approve (Reviewer)
                     </Button>
-                  )}
-                  {ko.status === "approved" && (
+                  ) : null}
+                  {(ko.status === "approved" || ko.status === "in_review") && canReview ? (
                     <Button
                       size="sm"
-                      onClick={() => handlePublish(ko.id)}
-                      className="rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
+                      variant="secondary"
+                      disabled={busyId === ko.id}
+                      onClick={() => void runTransition(ko.id, "publish")}
                     >
-                      Publish to Core →
+                      Publish Immutable →
                     </Button>
-                  )}
-                  {ko.status === "published" && (
-                    <span className="text-[10px] font-bold text-emerald-700">✓ Sealed in Core</span>
-                  )}
+                  ) : null}
+                  {ko.status === "published" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busyId === ko.id}
+                      onClick={() => void runTransition(ko.id, "fork_new_version")}
+                    >
+                      Fork New Draft Version
+                    </Button>
+                  ) : null}
                 </div>
               </Card>
-            ))
-          )}
-        </section>
+            ))}
+          </div>
+        )}
       </div>
     </StudioShell>
   );

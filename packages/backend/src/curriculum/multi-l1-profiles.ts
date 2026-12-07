@@ -212,11 +212,11 @@ const DOMINICAN_SPANISH_PROFILE: L1ContrastiveProfile = {
       id: "do-strat-rhotic",
       targetTransferIds: ["do-r-tap-confusion", "do-lambdacism"],
       technique: "Bunched tongue rhotic gliding",
-      description: "Retract tongue body without touching alveolar ridge for pure American /ɹ/.",
-      articulatoryInstructions: "Pull the back of your tongue toward upper molars, lips slightly rounded.",
+      description: "Retract tongue body without touching the alveolar ridge for clear, intelligible English /ɹ/ contrast.",
+      articulatoryInstructions: "Pull the back of your tongue slightly toward upper molars with relaxed lips so /r/ stays distinct from /l/.",
       minimalPairDrills: [
         { wordA: "call", wordB: "car", ipaA: "/kɔːl/", ipaB: "/kɑːr/", contrastFeature: "Lateral /l/ vs Rhotic /ɹ/" },
-        { wordA: "party", wordB: "palty", ipaA: "/ˈpɑːrti/", ipaB: "/ˈpɑːlti/", contrastFeature: "Coda /r/ vs /l/" },
+        { wordA: "forty", wordB: "faulty", ipaA: "/ˈfɔːrti/", ipaB: "/ˈfɔːlti/", contrastFeature: "Coda /r/ vs /l/" },
       ],
     },
     {
@@ -227,7 +227,7 @@ const DOMINICAN_SPANISH_PROFILE: L1ContrastiveProfile = {
       articulatoryInstructions: "Begin breathing out through teeth in a long 'ssss' before saying the rest of the word.",
       minimalPairDrills: [
         { wordA: "estate", wordB: "state", ipaA: "/ɪˈsteɪt/", ipaB: "/steɪt/", contrastFeature: "Epenthetic /e/ vs clean cluster" },
-        { wordA: "escape", wordB: "scape", ipaA: "/ɪˈskeɪp/", ipaB: "/skeɪp/", contrastFeature: "Vowel prefix avoidance" },
+        { wordA: "especial", wordB: "special", ipaA: "/ɪˈspɛʃəl/", ipaB: "/ˈspɛʃəl/", contrastFeature: "Vowel prefix avoidance" },
       ],
     },
   ],

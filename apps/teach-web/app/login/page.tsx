@@ -26,11 +26,37 @@ export default function LoginPage() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const persistEducatorOnboardingProfile = async () => {
+    try {
+      const currentUser = AuthService.getCurrentUser();
+      const token = currentUser ? await currentUser.getIdToken() : null;
+      if (!token) return;
+      await fetch("/api/teach/profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          ...(fullName.trim() ? { displayName: fullName.trim() } : {}),
+          targetCefrLevel: cefrGoal,
+          teachingFocus,
+          accountType,
+        }),
+      });
+    } catch {
+      // Non-blocking profile seed
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setGoogleBusy(true);
     setError("");
     try {
       const { isNewUser } = await AuthService.loginWithGoogle();
+      if (mode === "register" || isNewUser) {
+        await persistEducatorOnboardingProfile();
+      }
       if (mode === "register" || (isNewUser && accountType === "independent")) {
         router.replace("/assessment/diagnostic?onboarding=1");
       } else {
@@ -55,6 +81,7 @@ export default function LoginPage() {
         router.replace("/dashboard");
       } else {
         await AuthService.register(email, password);
+        await persistEducatorOnboardingProfile();
         if (accountType === "independent") {
           router.replace("/assessment/diagnostic?onboarding=1");
         } else {

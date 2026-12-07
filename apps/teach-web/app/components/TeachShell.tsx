@@ -64,7 +64,13 @@ export function TeachShell({ active, children }: { active: string; children: Rea
 
   const visibleNav = [
     ...nav.filter(([label]) => !(user && label === "Home")),
-    ...(isApprover ? [["Approvals 🛡️", "/admin/approvals"] as const] : []),
+    ...(isApprover
+      ? [
+          ["Approvals 🛡️", "/admin/approvals"] as const,
+          ["Review", "/review"] as const,
+          ["Assessors", "/assessment/review"] as const,
+        ]
+      : []),
   ];
 
   return (
@@ -210,7 +216,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
         </nav>
       </header>
 
-      <div className="flex-1 w-full">
+      <div id="main-content" className="flex-1 w-full">
         {children}
         <TeachRelatedExperiences />
       </div>

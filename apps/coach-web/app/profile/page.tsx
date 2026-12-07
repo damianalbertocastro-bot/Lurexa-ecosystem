@@ -12,29 +12,15 @@ import {
   type StandardProfileData,
 } from "@lurexa/ui/StandardProfileView";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
+import { authenticatedFetch } from "../../lib/authenticated-fetch";
 
 export default function CoachProfilePage() {
   const router = useRouter();
   const urls = resolveLurexaPublicUrls();
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const [profileData, setProfileData] = useState<StandardProfileData | null>(null);
-  const [turnsCount] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const guestData = window.sessionStorage.getItem("lurexa.coach.guest-session");
-        if (guestData) {
-          const parsed = JSON.parse(guestData) as { lessonsCompleted?: number };
-          if (parsed.lessonsCompleted) {
-            return parsed.lessonsCompleted * 8;
-          }
-        }
-      } catch {
-        // safe
-      }
-    }
-    return 14;
-  });
-  const [intelligibility] = useState(78);
+  const [sessionsCompleted, setSessionsCompleted] = useState<number>(0);
+  const [intelligibility, setIntelligibility] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -73,6 +59,20 @@ export default function CoachProfilePage() {
               accountTypeLabel: guest ? "GUEST COACH SESSION" : "SPEAKING & PRONUNCIATION PROFILE",
             });
           }
+
+          if (!guest) {
+            const overviewRes = await authenticatedFetch("/api/coach/overview", { method: "GET" });
+            if (overviewRes.ok) {
+              const overview = (await overviewRes.json()) as {
+                summary?: {
+                  totalCompletedSessions?: number;
+                  averageIntelligibility?: number | null;
+                };
+              };
+              setSessionsCompleted(overview.summary?.totalCompletedSessions ?? 0);
+              setIntelligibility(overview.summary?.averageIntelligibility ?? null);
+            }
+          }
         } catch {
           setProfileData({
             id: currentUser.uid,
@@ -93,17 +93,25 @@ export default function CoachProfilePage() {
 
   const handleSaveProfile = async (updated: Partial<StandardProfileData>) => {
     if (!user) return;
-    const result = await UserService.updateUserProfile(user.uid, {
-      displayName: updated.displayName,
-      firstName: updated.firstName,
-      lastName: updated.lastName,
-      phone: updated.phone,
-      targetCefrLevel: updated.targetCefrLevel,
-      primaryGoal: updated.primaryGoal,
-      preferredAccent: updated.preferredAccent,
-      interests: updated.interests,
+    const response = await authenticatedFetch("/api/coach/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: updated.displayName,
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+        phone: updated.phone,
+        targetCefrLevel: updated.targetCefrLevel,
+        primaryGoal: updated.primaryGoal,
+        preferredAccent: updated.preferredAccent,
+        interests: updated.interests,
+      }),
     });
-    setProfileData((prev) => (prev ? { ...prev, ...result } : null));
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      throw new Error(payload.error ?? "Unable to update speaking profile.");
+    }
+    setProfileData((prev) => (prev ? { ...prev, ...updated } : null));
   };
 
   const handleSignOut = async () => {
@@ -141,7 +149,7 @@ export default function CoachProfilePage() {
               icon: "🎙️",
             },
             {
-              label: "Pronunciation Phoneme Calibration",
+              label: "Interactive Multi-L1 Phonetics Lab",
               href: "/pronunciation",
               icon: "🗣️",
             },
@@ -154,13 +162,13 @@ export default function CoachProfilePage() {
           stats={[
             {
               label: "Intelligibility",
-              value: `${intelligibility}%`,
-              description: "Dominican L1 acoustic clarity",
+              value: intelligibility !== null ? `${intelligibility}%` : "Unmeasured",
+              description: "Measured from Core acoustic evidence",
             },
             {
-              label: "Speech Turns",
-              value: turnsCount,
-              description: "Total spoken utterances logged",
+              label: "Sessions Completed",
+              value: sessionsCompleted,
+              description: "Governed Coach sessions logged",
             },
             {
               label: "Target Level",
@@ -169,41 +177,42 @@ export default function CoachProfilePage() {
             },
           ]}
         >
-          {/* Coach Acoustic Metrics Section */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 pt-2">
             <Card
               title="Acoustic Intelligibility"
-              subtitle="Dominican Spanish L1 Speech Model"
+              subtitle="Multi-L1 Spanish Speech Model"
               className="flex flex-col justify-between border-[var(--lx-border)] bg-[var(--lx-surface)]"
             >
               <div className="space-y-3 pt-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-3xl font-black text-black dark:text-white">
-                    {intelligibility}%
+                  <span className="text-3xl font-black text-[var(--lx-ink)]">
+                    {intelligibility !== null ? `${intelligibility}%` : "—"}
                   </span>
-                  <span className="text-xs font-bold text-emerald-600">Communicative Ease</span>
+                  <span className="text-xs font-bold text-emerald-600">
+                    {intelligibility !== null ? "Measured Clarity" : "Take a session to measure"}
+                  </span>
                 </div>
-                <ProgressBar value={intelligibility} />
-                <p className="text-[11px] leading-relaxed text-black dark:text-slate-200 font-medium">
-                  High clarity on vowel centers. Focus on terminal consonant releases (/t/, /d/) and onset s-clusters.
+                <ProgressBar value={intelligibility ?? 0} />
+                <p className="text-[11px] leading-relaxed text-[var(--lx-muted)] font-medium">
+                  Coach focuses on communicative intelligibility and natural rhythm without accent erasure.
                 </p>
               </div>
             </Card>
 
             <Card
-              title="Speech Turns & History"
-              subtitle="Spoken Practice Volume"
+              title="Speaking Sessions & History"
+              subtitle="Governed Practice Volume"
               className="flex flex-col justify-between border-[var(--lx-border)] bg-[var(--lx-surface)]"
             >
               <div className="space-y-3 pt-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-3xl font-black text-black dark:text-white">
-                    {turnsCount}
+                  <span className="text-3xl font-black text-[var(--lx-ink)]">
+                    {sessionsCompleted}
                   </span>
-                  <span className="text-xs font-bold text-[var(--lx-primary)]">Turns Logged</span>
+                  <span className="text-xs font-bold text-[var(--lx-primary)]">Sessions Logged</span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-black dark:text-slate-200 font-medium">
-                  Consistent daily spoken retrieval reinforces neural articulation patterns.
+                <p className="text-[11px] leading-relaxed text-[var(--lx-muted)] font-medium">
+                  Consistent spoken retrieval strengthens articulation clarity across CEFR levels.
                 </p>
                 <Link
                   href="/history"

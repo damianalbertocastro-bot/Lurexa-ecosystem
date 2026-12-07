@@ -35,7 +35,19 @@ const DIAGNOSTIC_PROMPTS: DiagnosticPrompt[] = [
     level: "B1",
     prompt: "In your opinion, what is the best way to learn a new language and why?",
     targetFocus: "Opinion justification, discourse markers ('furthermore', 'in my view'), and natural rhythm.",
-    sampleExpected: "In my opinion, the best way to learn is by practicing daily speaking with native speakers.",
+    sampleExpected: "In my opinion, the best way to learn is by practicing daily speaking in realistic conversations.",
+  },
+  {
+    level: "B2",
+    prompt: "A client asks for a 20% discount on a tight timeline. Explain how you would negotiate a conditional trade-off diplomatically.",
+    targetFocus: "Executive conditionals ('provided that', 'whereas'), hedging, and contrastive stress.",
+    sampleExpected: "Provided that your team commits to an annual plan, we would be prepared to adjust pricing while protecting quality.",
+  },
+  {
+    level: "C1",
+    prompt: "Should institutions prioritize communicative intelligibility over accent conformity in global English? Defend your stance with nuance.",
+    targetFocus: "C1/C2 register control, syntactic variety (inversion/concession), and balanced prosodic cadence.",
+    sampleExpected: "Were institutions to equate intelligibility with accent erasure, they would undermine authentic global communication.",
   },
 ];
 
@@ -52,6 +64,8 @@ interface OralPlacementResult {
   estimatedLevel: CefrLevel;
   overallIntelligibilityScore: number;
   confidence: "low" | "medium" | "high";
+  isProvisional?: boolean;
+  persistedToCore?: boolean;
   taskScores: TaskDiagnosticScore[];
   detectedTransferPatterns: string[];
   recommendedCourseId: string;
@@ -83,11 +97,26 @@ declare global {
   }
 }
 
+function encodeBlobToBase64(blob?: Blob): Promise<string | undefined> {
+  if (!blob || blob.size === 0) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      const base64 = value.includes(",") ? value.split(",")[1] : value;
+      resolve(base64 || undefined);
+    };
+    reader.onerror = () => resolve(undefined);
+    reader.readAsDataURL(blob);
+  });
+}
+
 export default function CoachPlacementPage() {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [recordedBlobs, setRecordedBlobs] = useState<Blob[]>([]);
+  const [durationsMs, setDurationsMs] = useState<number[]>([]);
   const [transcripts, setTranscripts] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,8 +127,7 @@ export default function CoachPlacementPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const activeTranscriptRef = useRef<string>("");
-  const recordingStartedAtRef = useRef<number>(0);
-  const [durationsMs, setDurationsMs] = useState<number[]>([]);
+  const recordStartRef = useRef<number>(0);
 
   const { playClick, playSuccess, playAchievement } = useSoundEffects();
 
@@ -136,6 +164,7 @@ export default function CoachPlacementPage() {
     playClick();
     activeTranscriptRef.current = "";
     chunksRef.current = [];
+    recordStartRef.current = Date.now();
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setError("Audio recording is not supported in this browser. Please use a modern browser with microphone access enabled.");
@@ -146,13 +175,15 @@ export default function CoachPlacementPage() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setError("Microphone permission is required for oral placement. Please allow microphone access in your browser settings and try again.");
+      setIsRecording(false);
+      setError(
+        "Microphone access is required for honest oral placement. Please allow microphone access and try recording again."
+      );
       return;
     }
 
     streamRef.current = stream;
 
-    // Initialize speech recognition only after microphone permission succeeds
     if (typeof window !== "undefined") {
       const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognitionClass) {
@@ -180,7 +211,7 @@ export default function CoachPlacementPage() {
           recognizer.start();
           recognitionRef.current = recognizer;
         } catch {
-          // Fallback to audio blob only
+          // Audio blob will still be evaluated server-side via Gemini multimodal audio
         }
       }
     }
@@ -191,16 +222,15 @@ export default function CoachPlacementPage() {
         ? new MediaRecorder(stream, { mimeType: preferredMimeType })
         : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
-      recordingStartedAtRef.current = Date.now();
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
 
       recorder.onstop = () => {
+        const elapsedMs = Math.max(500, Date.now() - recordStartRef.current);
         const resolvedMime = recorder.mimeType || preferredMimeType || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: resolvedMime });
-        const elapsedMs = Math.max(250, Date.now() - recordingStartedAtRef.current);
         setRecordedBlobs((prev) => {
           const next = [...prev];
           next[currentStep] = blob;
@@ -211,10 +241,9 @@ export default function CoachPlacementPage() {
           next[currentStep] = elapsedMs;
           return next;
         });
-        const currentCapturedTranscript = activeTranscriptRef.current.trim();
         setTranscripts((prev) => {
           const next = [...prev];
-          next[currentStep] = currentCapturedTranscript;
+          next[currentStep] = activeTranscriptRef.current.trim();
           return next;
         });
         stream.getTracks().forEach((t) => t.stop());
@@ -229,7 +258,10 @@ export default function CoachPlacementPage() {
       } catch {
         // safe
       }
-      setError("Could not start audio recording on this device. Please check your microphone and try again.");
+      setIsRecording(false);
+      setError(
+        "Could not start audio recording on this device. Please check your microphone and try again."
+      );
     }
   };
 
@@ -251,21 +283,26 @@ export default function CoachPlacementPage() {
   const finishDiagnostic = useCallback(
     async (overrideTranscripts?: string[]) => {
       const activeTranscripts = overrideTranscripts || transcripts;
-      const hasAnyCapturedResponse = activeTranscripts.some((t) => typeof t === "string" && t.trim().length > 0)
-        || recordedBlobs.some((b) => b && b.size > 0);
-      if (!hasAnyCapturedResponse) {
-        setError("Please record at least one spoken response before completing oral placement.");
+
+      const tasks = await Promise.all(
+        DIAGNOSTIC_PROMPTS.map(async (prompt, idx) => {
+          const audioBase64 = await encodeBlobToBase64(recordedBlobs[idx]);
+          return {
+            taskIndex: idx,
+            targetLevel: prompt.level,
+            prompt: prompt.prompt,
+            transcript: (activeTranscripts[idx] ?? "").trim(),
+            ...(audioBase64 ? { audioBase64, audioMimeType: "audio/webm" } : {}),
+            durationMs: durationsMs[idx] ?? 0,
+          };
+        })
+      );
+
+      const hasAnySpeech = tasks.some((t) => t.transcript.length >= 3 || Boolean(t.audioBase64));
+      if (!hasAnySpeech) {
+        setError("Please record your spoken answer for at least one prompt before finishing placement.");
         return;
       }
-
-      // Build tasks payload with honest captured transcripts and measured durations (never fabricate sample answers)
-      const tasks = DIAGNOSTIC_PROMPTS.map((prompt, idx) => ({
-        taskIndex: idx,
-        targetLevel: prompt.level,
-        prompt: prompt.prompt,
-        transcript: (activeTranscripts[idx] ?? "").trim(),
-        durationMs: durationsMs[idx] ?? 0,
-      }));
 
       // If user is not signed in, save progress and redirect to Log in / Sign up page
       const currentUser = AuthService.getCurrentUser();
@@ -273,7 +310,7 @@ export default function CoachPlacementPage() {
         if (typeof window !== "undefined") {
           window.sessionStorage.setItem(
             "lurexa.coach.pending-placement",
-            JSON.stringify({ tasks, transcripts: activeTranscripts })
+            JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
           );
         }
         router.push("/login?continue=/placement&placementPending=true");
@@ -306,7 +343,7 @@ export default function CoachPlacementPage() {
           if (typeof window !== "undefined") {
             window.sessionStorage.setItem(
               "lurexa.coach.pending-placement",
-              JSON.stringify({ tasks, transcripts: activeTranscripts })
+              JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
             );
           }
           router.push("/login?continue=/placement&placementPending=true");

@@ -62,7 +62,11 @@ check(!/(?:^|[,{]\s*)transcript\s*:/.test(completionPayload), "Coach learner com
 check(completionService.includes('id: `coach_session_completed_${session.id}`'), "Coach learner completion evidence is idempotently keyed by session");
 check(completionService.includes('.where("source.activityId", "==", input.sessionId)'), "Coach completion finds only evidence tied to the completed session for redaction");
 check(completionService.includes('if (value.learnerId !== input.learnerId || value.source?.product !== "coach")'), "Coach evidence redaction verifies learner and product ownership");
-check(completionService.includes('const { learnerForm: _discardedLearnerForm, ...minimizedPayload } = payload'), "Coach completion removes raw learnerForm from persisted turn evidence");
+check(
+  completionService.includes('updates["payload.learnerForm"] = FieldValue.delete()') ||
+    completionService.includes('const { learnerForm: _discardedLearnerForm, ...minimizedPayload } = payload'),
+  "Coach completion removes raw learnerForm from persisted turn evidence",
+);
 check(completionService.includes("transcript: []"), "completed Coach session storage drops the raw transcript");
 check(completionService.indexOf("redactCompletedCoachTurnEvidence") < completionService.lastIndexOf("createProductBridge"), "Coach redacts completed utterance data before issuing the return bridge");
 check(completionService.indexOf("createProductBridge") < completionService.indexOf('status: "completed"'), "Coach is finalized only after the return bridge is created");

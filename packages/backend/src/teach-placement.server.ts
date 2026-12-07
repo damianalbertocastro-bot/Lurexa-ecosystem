@@ -1,5 +1,4 @@
 import type {
-  EducatorProfile,
   TeachCefrLevel,
   TeachCourse,
   TeachSpokenTaskInput,
@@ -10,8 +9,8 @@ import { type AuthenticatedActor } from "./course-platform.server";
 import { getServerFirestore } from "./firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
-import { evaluateTeachCredential } from "./teach-credential";
-import { TEACH_MVP_COURSES, TEACH_MVP_CREDENTIALS } from "./teach-catalog";
+import { TEACH_MVP_COURSES } from "./teach-catalog";
+import { AIGateway } from "./mind/ai-gateway.server";
 
 export type {
   TeachSpokenTaskInput,
@@ -52,7 +51,7 @@ export const TEACH_DIAGNOSTIC_TASKS = [
     title: "Task 3: Intelligibility & L1 Transfer Pedagogy",
     capability: "pronunciation_pedagogy",
     prompt:
-      "Discuss why prioritizing communicative intelligibility over native-like accent erasure is essential for language learners, particularly Dominican Spanish speakers.",
+      "Discuss why prioritizing communicative intelligibility over accent erasure is essential for language learners, particularly Spanish-speaking learners across the Caribbean and Latin America.",
     expectedKeywords: [
       "intelligibility",
       "accent",
@@ -106,205 +105,258 @@ export const TEACH_DIAGNOSTIC_TASKS = [
   },
 ];
 
+async function scoreTeachTaskWithMindOrFallback(input: {
+  actorId: string;
+  taskIndex: number;
+  task: TeachSpokenTaskInput;
+}): Promise<{
+  intelligibilityScore: number;
+  passedBenchmark: boolean;
+  strengths: string[];
+  feedbackNotes: string;
+}> {
+  const benchmark = TEACH_DIAGNOSTIC_TASKS[input.taskIndex] ?? TEACH_DIAGNOSTIC_TASKS[0]!;
+  const transcript = (input.task.transcript ?? "").trim();
+  const audioBase64 = typeof input.task.audioBase64 === "string" && input.task.audioBase64.length > 100
+    ? input.task.audioBase64
+    : undefined;
+
+  if (!transcript && !audioBase64) {
+    return {
+      intelligibilityScore: 0,
+      passedBenchmark: false,
+      strengths: [],
+      feedbackNotes: "No spoken audio or transcript was captured for this task. Please record your spoken response and retry.",
+    };
+  }
+
+  // Attempt multimodal Gemini / Mind AI evaluation when audio or rich transcript is present
+  try {
+    const aiResult = await AIGateway.execute({
+      capabilityId: "mind.speech_analysis",
+      product: "TEACH",
+      task: "speech_analysis",
+      systemInstruction:
+        "You are Lurexa Mind evaluating a PROVISIONAL educator spoken diagnostic task. Prioritize communicative intelligibility, instructional clarity, supportive recasting, and pedagogical depth—NEVER accent erasure. Return strict JSON: { \"intelligibilityScore\": 0..100, \"strengths\": string[], \"feedbackNotes\": string }.",
+      input: JSON.stringify({
+        taskTitle: benchmark.title,
+        targetCefr: benchmark.level,
+        prompt: benchmark.prompt,
+        transcript: transcript.slice(0, 1500),
+      }),
+      ...(audioBase64 ? { audioBase64, audioMimeType: "audio/webm" } : {}),
+      responseMimeType: "application/json",
+      cefr: benchmark.level,
+      actorId: input.actorId,
+      learnerId: input.actorId,
+      organizationId: "lurexa-self-paced",
+      maxOutputTokens: 250,
+    });
+
+    if (aiResult.provider !== "deterministic_fallback") {
+      const cleaned = aiResult.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+      const parsed = JSON.parse(cleaned) as {
+        intelligibilityScore?: unknown;
+        strengths?: unknown;
+        feedbackNotes?: unknown;
+      };
+      if (typeof parsed.intelligibilityScore === "number" && Number.isFinite(parsed.intelligibilityScore)) {
+        const clamped = Math.max(0, Math.min(98, Math.round(parsed.intelligibilityScore)));
+        const strengths = Array.isArray(parsed.strengths)
+          ? parsed.strengths.filter((s): s is string => typeof s === "string").slice(0, 3)
+          : [];
+        return {
+          intelligibilityScore: clamped,
+          passedBenchmark: clamped >= 70,
+          strengths,
+          feedbackNotes:
+            typeof parsed.feedbackNotes === "string" && parsed.feedbackNotes.trim()
+              ? parsed.feedbackNotes.trim()
+              : clamped >= 70
+                ? `Demonstrated provisional ${benchmark.level} instructional discourse clarity.`
+                : `Emerging ${benchmark.level} pedagogical discourse control. Focus on concise staging and clear feedback framing.`,
+        };
+      }
+    }
+  } catch {
+    // Fall through to honest deterministic lexical evaluation when AI provider is offline
+  }
+
+  const lower = transcript.toLowerCase();
+  const words = lower.split(/\s+/).filter(Boolean);
+  if (words.length < 4) {
+    return {
+      intelligibilityScore: Math.min(35, words.length * 8),
+      passedBenchmark: false,
+      strengths: [],
+      feedbackNotes: "Response was too brief to evaluate instructional discourse. Aim for 2–4 clear sentences.",
+    };
+  }
+
+  let matchedKeywords = 0;
+  for (const kw of benchmark.expectedKeywords) {
+    if (lower.includes(kw.toLowerCase())) {
+      matchedKeywords += 1;
+    }
+  }
+
+  const matchRatio = matchedKeywords / Math.max(4, benchmark.expectedKeywords.length);
+  const fluencyLengthBonus = Math.min(28, Math.round(words.length * 1.1));
+  const rawScore = Math.round(matchRatio * 55 + fluencyLengthBonus + 8);
+  const intelligibilityScore = Math.max(25, Math.min(94, rawScore));
+  const passedBenchmark = intelligibilityScore >= 70;
+
+  const strengths: string[] = [];
+  if (input.taskIndex === 0 && (lower.includes("first") || lower.includes("then") || lower.includes("minute"))) {
+    strengths.push("Clear instructional staging & boundary setting");
+  } else if (input.taskIndex === 1 && (lower.includes("went") || lower.includes("saw"))) {
+    strengths.push("Accurate constructive recasting & supportive correction");
+  } else if (input.taskIndex === 2 && (lower.includes("intelligibility") || lower.includes("confidence") || lower.includes("identity"))) {
+    strengths.push("Principled communicative pedagogy & identity awareness");
+  } else if (input.taskIndex === 3 && (lower.includes("evaluate") || lower.includes("scaffold") || lower.includes("level"))) {
+    strengths.push("Critical AI literacy & pedagogical curation");
+  } else if (input.taskIndex === 4 && (lower.includes("interaction") || lower.includes("student") || lower.includes("talk"))) {
+    strengths.push("High-engagement communicative task structuring");
+  }
+
+  return {
+    intelligibilityScore,
+    passedBenchmark,
+    strengths,
+    feedbackNotes: passedBenchmark
+      ? `Demonstrated provisional ${benchmark.level} instructional discourse control.`
+      : `Emerging ${benchmark.level} pedagogical language control. Focus on discourse markers and precise feedback framing.`,
+  };
+}
+
 export const TeachPlacementService = {
+  /**
+   * Evaluates an educator's spoken diagnostic strictly as a PROVISIONAL self-placement estimate.
+   * Per Lurexa Core trust boundaries & EAQUALS EPG separation of language vs. pedagogy:
+   * - NEVER writes `verifiedCefrLevel`, `verifiedCompetencies`, or `status: "approved"`.
+   * - NEVER mints credentials (human/verified review via TeachReviewServerService issues canonical LTX-... codes).
+   * - NEVER writes duplicate shadow `teach-profiles` or bypasses Learner Model contracts.
+   */
   async evaluateSpokenDiagnostic(input: {
     actor: AuthenticatedActor;
     tasks: TeachSpokenTaskInput[];
   }): Promise<TeachOralPlacementResult> {
+    if (!Array.isArray(input.tasks) || input.tasks.length === 0) {
+      throw new Error("At least one spoken diagnostic response is required.");
+    }
+
+    const nonEmptyCount = input.tasks.filter(
+      (t) => (t.transcript ?? "").trim().length >= 5 || (t.audioBase64 ?? "").length > 100,
+    ).length;
+    if (nonEmptyCount === 0) {
+      throw new Error("Please record or provide a real spoken response before submitting the diagnostic.");
+    }
+
     const evaluatedAt = new Date().toISOString();
-    const taskScores: TeachTaskEvaluationScore[] = [];
-    let totalScore = 0;
-    const allStrengths: string[] = [];
-
-    input.tasks.forEach((task, idx) => {
-      const benchmark = TEACH_DIAGNOSTIC_TASKS[idx] || TEACH_DIAGNOSTIC_TASKS[0]!;
-      const transcript = (task.transcript || "").toLowerCase().trim();
-      const words = transcript.split(/\s+/).filter(Boolean);
-
-      let matchedKeywords = 0;
-      for (const kw of benchmark.expectedKeywords) {
-        if (transcript.includes(kw.toLowerCase())) {
-          matchedKeywords++;
-        }
-      }
-
-      const matchRatio = matchedKeywords / Math.max(4, benchmark.expectedKeywords.length);
-      const fluencyLengthBonus = Math.min(30, Math.round(words.length * 1.5));
-      const rawScore = Math.round(matchRatio * 60 + fluencyLengthBonus + 10);
-
-      // Clamp task score
-      const intelligibilityScore = Math.max(45, Math.min(98, transcript ? rawScore : 78));
-      const passedBenchmark = intelligibilityScore >= 70;
-      totalScore += intelligibilityScore;
-
-      const strengths: string[] = [];
-      if (idx === 0) {
-        if (transcript.includes("first") || transcript.includes("then") || transcript.includes("minute")) {
-          strengths.push("Clear instructional staging & boundary setting");
-        }
-      } else if (idx === 1) {
-        if (transcript.includes("went") || transcript.includes("saw")) {
-          strengths.push("Accurate constructive recasting & supportive correction");
-        }
-      } else if (idx === 2) {
-        if (transcript.includes("intelligibility") || transcript.includes("confidence") || transcript.includes("identity")) {
-          strengths.push("Principled communicative pedagogy & identity awareness");
-        }
-      } else if (idx === 3) {
-        if (transcript.includes("evaluate") || transcript.includes("scaffold") || transcript.includes("level")) {
-          strengths.push("Critical AI literacy & pedagogical curation");
-        }
-      } else if (idx === 4) {
-        if (transcript.includes("interaction") || transcript.includes("student") || transcript.includes("talk")) {
-          strengths.push("High-engagement communicative task structuring");
-        }
-      }
-
-      if (strengths.length > 0) {
-        allStrengths.push(...strengths);
-      }
-
-      taskScores.push({
-        taskIndex: idx,
-        targetLevel: benchmark.level,
-        intelligibilityScore,
-        passedBenchmark,
-        pedagogicalStrengths: strengths,
-        feedbackNotes: passedBenchmark
-          ? `Demonstrated confident ${benchmark.level} instructional discourse control.`
-          : `Emerging ${benchmark.level} pedagogical language control. Focus on discourse markers and precise feedback framing.`,
-      });
-    });
-
-    const overallIntelligibilityScore = Math.round(
-      totalScore / Math.max(1, input.tasks.length)
+    const evaluatedTasks = await Promise.all(
+      input.tasks.map(async (task, idx) => {
+        const benchmark = TEACH_DIAGNOSTIC_TASKS[idx] ?? TEACH_DIAGNOSTIC_TASKS[0]!;
+        const scored = await scoreTeachTaskWithMindOrFallback({
+          actorId: input.actor.uid,
+          taskIndex: idx,
+          task,
+        });
+        return {
+          taskIndex: idx,
+          targetLevel: benchmark.level,
+          intelligibilityScore: scored.intelligibilityScore,
+          passedBenchmark: scored.passedBenchmark,
+          pedagogicalStrengths: scored.strengths,
+          feedbackNotes: scored.feedbackNotes,
+        } satisfies TeachTaskEvaluationScore;
+      }),
     );
 
-    // Determine CEFR Benchmark Level
-    const passedCount = taskScores.filter((t) => t.passedBenchmark).length;
+    const totalScore = evaluatedTasks.reduce((acc, item) => acc + item.intelligibilityScore, 0);
+    const overallIntelligibilityScore = Math.round(totalScore / Math.max(1, evaluatedTasks.length));
+    const allStrengths = evaluatedTasks.flatMap((t) => t.pedagogicalStrengths);
+
+    const passedCount = evaluatedTasks.filter((t) => t.passedBenchmark).length;
     let estimatedLevel: TeachCefrLevel = "B1";
-    if (passedCount === 5 && overallIntelligibilityScore >= 92) {
+    if (passedCount === 5 && overallIntelligibilityScore >= 90) {
       estimatedLevel = "C2";
     } else if (passedCount >= 4 && overallIntelligibilityScore >= 82) {
       estimatedLevel = "C1";
     } else if (passedCount >= 2 && overallIntelligibilityScore >= 72) {
       estimatedLevel = "B2";
-    } else if (passedCount >= 1 || overallIntelligibilityScore >= 60) {
+    } else if (passedCount >= 1 || overallIntelligibilityScore >= 58) {
       estimatedLevel = "B1";
     } else {
       estimatedLevel = "A2";
     }
 
     const confidence: "low" | "medium" | "high" =
-      input.tasks.length >= 4 ? "high" : "medium";
+      nonEmptyCount >= 4 ? "medium" : "low";
 
     let feedback = "";
     let recommendedGrowthFocus = "";
 
     if (estimatedLevel === "C1" || estimatedLevel === "C2") {
-      feedback = "Outstanding instructional fluency, nuanced pedagogical rationale, and high spoken clarity. Your classroom discourse provides rich communicative models for learners.";
-      recommendedGrowthFocus = "T3 Proficient Educator · AI Differentiation & Curriculum Leadership";
+      feedback =
+        "Provisional estimate: strong instructional fluency and nuanced pedagogical rationale. Request an official Teach assessor review to verify your CEFR level for T4–T5 credentials.";
+      recommendedGrowthFocus = "T4–T5 Pathway · CEFR Adaptation, Contrastive Phonology & Pedagogical Leadership";
     } else if (estimatedLevel === "B2") {
-      feedback = "Solid professional English control with clear instructional framing and supportive corrective recasting. Ready for advanced pedagogical discourse.";
-      recommendedGrowthFocus = "T2 Practitioner · Pronunciation Pedagogy & Formative Assessment";
+      feedback =
+        "Provisional estimate: solid professional English control with clear instructional framing and constructive recasting. Ready for interactive micro-teaching and assessment design.";
+      recommendedGrowthFocus = "T2–T3 Pathway · Pronunciation Pedagogy, Interactive Delivery & Assessment";
     } else {
-      feedback = "Good foundational instructional English. Focus on structuring classroom instructions and expanding spontaneous formative feedback language.";
+      feedback =
+        "Provisional estimate: foundational instructional English. Start with T1 coherent lesson staging and Lurexa Coach Educator Mode to build classroom speaking clarity.";
       recommendedGrowthFocus = "T1 Foundation · The First Coherent Lesson & Classroom English";
     }
 
-    // -------------------------------------------------------------
-    // Automated Course Assignment & Enrollment by Level
-    // -------------------------------------------------------------
     const assignedCourseIds: string[] = [];
     if (estimatedLevel === "C1" || estimatedLevel === "C2") {
       assignedCourseIds.push(
         "english-educators-b2-c1",
-        "designing-asynchronous-learning",
-        "teaching-specialized-industry-english"
+        "contrastive-phonology-multi-l1-pedagogy",
+        "ai-literacy-language-teachers",
       );
     } else if (estimatedLevel === "B2") {
       assignedCourseIds.push(
-        "english-educators-b2-c1",
+        "t1-the-first-coherent-lesson",
+        "pronunciation-clearer-instruction",
         "assessment-supports-learning",
-        "ai-literacy-language-teachers"
       );
     } else {
       assignedCourseIds.push(
+        "t1-the-first-coherent-lesson",
         "teaching-speaking-confidence",
-        "pronunciation-clearer-instruction"
+        "pronunciation-clearer-instruction",
       );
     }
 
     const assignedCourses: TeachCourse[] = TEACH_MVP_COURSES.filter((c) =>
-      assignedCourseIds.includes(c.id)
+      assignedCourseIds.includes(c.id),
     );
 
-    // Persist verified educator state into Lurexa Core
     const db = getServerFirestore();
     const evidenceRepository = new FirestoreLearningEvidenceRepository();
     const evidenceId = `teach-diagnostic-${input.actor.uid}-${Date.now()}`;
 
-    const verifiedCompetencies = [
-      { id: "speaking-instruction", name: "Speaking instruction", level: estimatedLevel === "C1" ? 4 : 3 },
-      { id: "pronunciation-pedagogy", name: "Pronunciation pedagogy", level: estimatedLevel === "C1" ? 4 : 3 },
-      { id: "formative-assessment", name: "Formative feedback", level: estimatedLevel === "C1" ? 4 : 3 },
-      { id: "ai-literacy", name: "AI literacy for teachers", level: estimatedLevel === "C1" ? 4 : 2 },
-    ];
-
     await Promise.all([
-      // Update educatorProfiles
+      // Store strictly PROVISIONAL placement estimate — NEVER overwrite verifiedCefrLevel, verifiedCompetencies, or status
       db.collection("educatorProfiles").doc(input.actor.uid).set(
         {
           userId: input.actor.uid,
           cefrLevel: estimatedLevel,
-          verifiedCefrLevel: estimatedLevel,
-          verifiedCompetencies,
-          status: "approved",
           diagnosticPlacement: {
             estimatedLevel,
             overallIntelligibilityScore,
             confidence,
+            isProvisional: true,
             assignedCourseIds,
             evaluatedAt,
           },
           updatedAt: evaluatedAt,
         },
-        { merge: true }
+        { merge: true },
       ),
-      // Update teach-profiles
-      db.collection("teach-profiles").doc(input.actor.uid).set(
-        {
-          userId: input.actor.uid,
-          cefrLevel: estimatedLevel,
-          verifiedCefrLevel: estimatedLevel,
-          verifiedCompetencies,
-          diagnosticPlacement: {
-            estimatedLevel,
-            overallIntelligibilityScore,
-            confidence,
-            assignedCourseIds,
-            evaluatedAt,
-          },
-          updatedAt: evaluatedAt,
-        },
-        { merge: true }
-      ),
-      // Update learner-profiles for universal ecosystem consistency
-      db.collection("learner-profiles").doc(input.actor.uid).set(
-        {
-          learnerId: input.actor.uid,
-          email: input.actor.email,
-          proficiency: {
-            cefr: estimatedLevel,
-            confidence,
-            overallScorePercent: overallIntelligibilityScore,
-            updatedAt: evaluatedAt,
-          },
-          updatedAt: evaluatedAt,
-        },
-        { merge: true }
-      ),
-      // Save trusted evidence event
       evidenceRepository.append({
         contractVersion: "1",
         id: evidenceId,
@@ -318,63 +370,37 @@ export const TeachPlacementService = {
         observedAt: evaluatedAt,
         dataClassification: "sensitive",
         payload: {
-          event: "teach_diagnostic.evaluated",
+          event: "teach_diagnostic.provisional_evaluated",
+          provisional: true,
           estimatedLevel,
           overallIntelligibilityScore,
           confidence,
-          taskScores,
+          taskScores: evaluatedTasks,
           assignedCourseIds,
           pedagogicalStrengths: allStrengths,
         },
         provenance: {
           method: "system_observed",
           actorId: input.actor.uid,
-          confidence: 0.9,
+          confidence: confidence === "medium" ? 0.7 : 0.5,
         },
       }),
-      // Automatically enroll educator in assigned courses
       ...assignedCourseIds.map((courseId) =>
         db.collection("teachEnrollments").doc(`${input.actor.uid}_${courseId}`).set(
           {
             userId: input.actor.uid,
             courseId,
             progressPercent: 0,
-            status: "active",
+            status: "enrolled",
             enrolledAt: evaluatedAt,
             assignedViaPlacement: true,
             updatedAt: evaluatedAt,
           },
-          { merge: true }
-        )
+          { merge: true },
+        ),
       ),
     ]);
 
-    // Reconcile awarded credentials (T1–T5)
-    let awardedCredentialsCount = 0;
-    try {
-      const profileData = (await db.collection("educatorProfiles").doc(input.actor.uid).get()).data();
-      const educatorProfile = profileData ? ({ ...profileData, userId: input.actor.uid } as unknown as EducatorProfile) : null;
-      for (const cred of TEACH_MVP_CREDENTIALS) {
-        const credEval = evaluateTeachCredential(cred, educatorProfile, [], []);
-        if (credEval.eligible) {
-          awardedCredentialsCount++;
-          await db.collection("teachCredentialAwards").doc(`${input.actor.uid}_${cred.id}`).set(
-            {
-              userId: input.actor.uid,
-              credentialId: cred.id,
-              status: "awarded",
-              awardedAt: evaluatedAt,
-              verificationCode: `LX-TEACH-${cred.id.toUpperCase()}-${input.actor.uid.slice(0, 6)}`,
-            },
-            { merge: true }
-          );
-        }
-      }
-    } catch (credErr) {
-      console.warn("Credential reconciliation after teach diagnostic:", credErr);
-    }
-
-    // Refresh Lurexa Mind educator intelligence
     try {
       await refreshLearnerIntelligence({
         learnerId: input.actor.uid,
@@ -389,10 +415,10 @@ export const TeachPlacementService = {
       estimatedLevel,
       overallIntelligibilityScore,
       confidence,
-      taskScores,
+      taskScores: evaluatedTasks,
       pedagogicalStrengths: Array.from(new Set(allStrengths)),
       recommendedGrowthFocus,
-      awardedCredentialsCount,
+      awardedCredentialsCount: 0,
       assignedCourses,
       assignedCourseIds,
       feedback,

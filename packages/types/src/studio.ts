@@ -1,4 +1,6 @@
 import type { CefrLevel } from "./learner";
+import type { LearningActivity } from "./course";
+import type { LearningCapability } from "./learning-experience";
 
 export type KnowledgeObjectStatus = "draft" | "in_review" | "approved" | "published" | "archived";
 
@@ -15,6 +17,9 @@ export type EnglishSkill =
   | "vocabulary"
   | "grammar"
   | "phonetics";
+
+export type StudioCefrCompanionMode = "MED" | "ONLINE" | "PLURI";
+export type StudioL1ProfileCode = "es-DO" | "es-PR" | "es-MX" | "es-CO";
 
 export interface StudioKnowledgeObjectDraftV1 {
   contractVersion: "1";
@@ -47,6 +52,49 @@ export interface StudioKnowledgeObjectDraftV1 {
   updatedAt: string;
 }
 
+/**
+ * Canonical Studio V2 Knowledge Object contract.
+ * Wraps playable Learn `LearningActivity` (all 10 types) and/or `LearningCapability` (all 3 kinds),
+ * multi-L1 contrastive metadata, CEFR Companion Volume modes, and AGENTS.md AI-content declarations.
+ */
+export type StudioVisibilityScope = "organization" | "platform_global";
+
+export interface StudioKnowledgeObjectV2 {
+  contractVersion: "2";
+  id: string;
+  organizationId: string;
+  visibilityScope?: StudioVisibilityScope;
+  name: string;
+  version: string;
+  status: KnowledgeObjectStatus;
+  cefrLevel: CefrLevel;
+  domain: "phonology" | "grammar" | "lexicon" | "pragmatics" | "discourse";
+  skills: EnglishSkill[];
+  competencyIds: string[];
+  canDoStatement: string;
+  pacingMode: "core" | "extended" | "both";
+  coreEstimatedMinutes: number;
+  culturalContext: "dominican" | "caribbean" | "latin_american" | "global";
+  l1ProfileIds: StudioL1ProfileCode[];
+  cefrModes: StudioCefrCompanionMode[];
+  // Mandatory AGENTS.md AI-content / pedagogical declarations
+  pedagogicalObjective: string;
+  expectedLearnerAction: string;
+  feedbackBehavior: string;
+  evidencePurpose: "diagnostic" | "practice" | "mastery_check" | "remediation";
+  // Playable payload consumed directly by Learn & Coach
+  activity?: LearningActivity;
+  capability?: LearningCapability;
+  promptPreview: string;
+  l1TransferNotes?: string;
+  authorUid: string;
+  reviewerUid?: string;
+  reviewNotes?: string;
+  publishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CefrLinguisticValidationReportV1 {
   totalWords: number;
   targetCefr: CefrLevel;
@@ -60,6 +108,10 @@ export interface CefrLinguisticValidationReportV1 {
   };
   outOfLevelWords: string[];
   syntacticComplexityScore: number; // 0.0 - 1.0
+  averageWordsPerSentence?: number;
+  detectedL1Risks?: string[];
+  accentErasureFlags?: string[];
+  answerIntegrityIssues?: string[];
   isApproved: boolean;
   recommendations: string[];
 }

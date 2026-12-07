@@ -88,13 +88,23 @@ export default async function CoachPackRunnerPage({
             </div>
           </div>
 
-          {/* Target Phonetics */}
+          {/* Target Phonetics & Prosodic Skills */}
           <div className="mt-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-2">Target Phonemes:</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-2">Target Phonemes &amp; Prosodic Focus:</p>
             <div className="flex flex-wrap gap-2">
-              {pack.targetPhonemes.map((ph: string) => (
-                <PhoneticChip key={ph} ipa={`/${ph}/`} example={ph} category="consonant" textColor="black" />
-              ))}
+              {pack.targetPhonemes.map((ph: string) => {
+                const isProsodicTag = ph.length > 6 || ph.includes("-");
+                return isProsodicTag ? (
+                  <span
+                    key={ph}
+                    className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1 text-xs font-bold text-[var(--lx-ink)]"
+                  >
+                    {ph.replace(/-/g, " ")}
+                  </span>
+                ) : (
+                  <PhoneticChip key={ph} ipa={`/${ph}/`} example={ph} category="consonant" />
+                );
+              })}
             </div>
           </div>
 
@@ -113,11 +123,11 @@ export default async function CoachPackRunnerPage({
           {/* Launch Action */}
           <div className="mt-8 pt-4 flex items-center justify-between">
             <Link
-              href="/studio"
+              href={`/practice?packId=${encodeURIComponent(pack.id)}`}
               className="rounded-2xl bg-gradient-to-r from-[var(--lx-accent)] to-[var(--lx-accent)] px-8 py-3.5 text-xs font-black uppercase tracking-wider text-[var(--color-brand-navy)] shadow-md hover:opacity-90 transition active:scale-95 flex items-center gap-2"
             >
               <span>🎙️</span>
-              <span>Launch Practice Studio</span>
+              <span>Launch Speaking Studio</span>
             </Link>
           </div>
         </section>
