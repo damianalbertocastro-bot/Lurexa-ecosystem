@@ -144,7 +144,7 @@ export default function AdminBillingPage() {
   const synchronizedInvoices = accounts.reduce((sum, account) => sum + account.invoices.length, 0);
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
@@ -169,8 +169,8 @@ export default function AdminBillingPage() {
       <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
         {error ? (
           <Card title="Billing synchronization notice">
-            <p className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
-            <Button className="mt-3" variant="secondary" onClick={() => void loadBillingData()}>Retry</Button>
+            <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
+            <Button type="button" className="mt-3" variant="secondary" onClick={() => void loadBillingData()}>Retry</Button>
           </Card>
         ) : null}
 
@@ -180,7 +180,7 @@ export default function AdminBillingPage() {
               <p className="text-sm font-bold text-[var(--lx-ink)]">{migratedCount} of {accounts.length} accounts expose a canonical migration record.</p>
               <p className="mt-1 text-xs text-[var(--lx-muted)]">The migration preserves the legacy source marker and does not invent provider invoices, prices, or payment methods.</p>
             </div>
-            <Button variant="primary" onClick={() => void migrateLegacyBilling()} isLoading={migrating}>
+            <Button type="button" variant="primary" onClick={() => void migrateLegacyBilling()} isLoading={migrating}>
               Migrate Legacy Billing
             </Button>
           </div>
@@ -205,10 +205,11 @@ export default function AdminBillingPage() {
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Input
               type="text"
+              aria-label="Search organization or billing email"
               placeholder="Search organization or billing email…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full max-w-sm rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--lx-ink)] outline-none"
+              className="w-full max-w-sm rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-1"
             />
             <div className="flex gap-1.5">
               {["all", "campus", "business"].map((model) => (

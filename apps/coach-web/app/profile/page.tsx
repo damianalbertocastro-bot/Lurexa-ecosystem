@@ -114,7 +114,7 @@ export default function CoachProfilePage() {
   if (loading) {
     return (
       <CoachShell active="Profile">
-        <main className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-16 text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
           <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">Loading speaking profile...</p>
         </main>

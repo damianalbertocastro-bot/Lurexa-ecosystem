@@ -1,23 +1,32 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Inter } from "next/font/google";
 import { ToastProvider } from "@lurexa/ui/Toast";
-import { PwaOfflineSyncProvider } from "@lurexa/ui/PwaOfflineSyncProvider";
+import { CoachPwaSyncProvider } from "./components/CoachPwaSyncProvider";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
+import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-geist-sans",
+});
 
 export const viewport: Viewport = {
   themeColor: "#071d67",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
+const COACH_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? "https://coach.lurexa.org";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(COACH_ORIGIN),
   title: {
     default: "Lurexa Coach | AI English Speaking & Pronunciation Studio",
     template: "%s | Lurexa Coach",
@@ -37,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className="antialiased" suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -48,12 +57,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
-          <PwaOfflineSyncProvider>
+          <WebVitalsReporter surface="coach-web" endpoint="/api/telemetry/web-vitals" />
+          <CoachPwaSyncProvider>
             <ToastProvider>
               {children}
               <EcosystemSupportWidget />
             </ToastProvider>
-          </PwaOfflineSyncProvider>
+          </CoachPwaSyncProvider>
         </I18nProvider>
       </body>
     </html>

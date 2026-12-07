@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AuthService } from "@lurexa/backend";
 import { Card } from "@lurexa/ui/card";
 import { Badge } from "@lurexa/ui/Badge";
-import { Button } from "@lurexa/ui/button";
 import { InsightShell } from "./components/InsightShell";
 
 interface LiveInstitutionalAnalytics {
@@ -123,8 +122,11 @@ export default function InsightOverviewPage() {
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Lurexa Insight never renders unauthenticated or fabricated cohort metrics. Sign in with an authorized organization manager, teacher, or admin account to inspect live cohort intelligence.
             </p>
-            <Link href="/login">
-              <Button type="button">Sign in to Lurexa Insight →</Button>
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              Sign in to Lurexa Insight →
             </Link>
           </Card>
         ) : error ? (

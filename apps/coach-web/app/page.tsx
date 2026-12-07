@@ -39,7 +39,7 @@ export default function CoachHomePage() {
 
   return (
     <CoachShell active="Home" inverse>
-      <main className="text-[var(--lx-ink)]">
+      <main id="main-content" tabIndex={-1} className="text-[var(--lx-ink)]">
         {/* Hero Section */}
         <section className="relative overflow-hidden bg-slate-950 text-white">
           {/* Ambient Lighting Spheres */}

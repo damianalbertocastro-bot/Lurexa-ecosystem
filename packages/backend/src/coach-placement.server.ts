@@ -20,6 +20,8 @@ export interface SpokenTaskEvaluationInput {
 export interface CoachOralPlacementInput {
   actor: AuthenticatedActor;
   tasks: SpokenTaskEvaluationInput[];
+  /** When false (unauthenticated preview), evaluates in-memory without writing to Firestore or Mind. */
+  persistEvidence?: boolean;
 }
 
 export interface TaskDiagnosticScore {
@@ -225,6 +227,10 @@ export class CoachPlacementService {
       feedback,
       evaluatedAt: now,
     };
+
+    if (input.persistEvidence === false) {
+      return result;
+    }
 
     // Persist trusted placement evidence and updated profile in Core
     try {

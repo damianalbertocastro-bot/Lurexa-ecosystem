@@ -1,5 +1,5 @@
 "use client";
-
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TeachMindService, TeachService } from "@lurexa/backend";
 import type { TeachEnrollment, TeachEvidenceSubmission, TeachRecommendation } from "@lurexa/types";
@@ -98,7 +98,7 @@ export default function DashboardPage() {
   return (
     <TeachShell active="Dashboard">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
               <div className="flex items-center gap-2">
@@ -123,18 +123,18 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <a
+              <Link
                 href="/assessment/diagnostic"
                 className="inline-flex min-h-12 items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 text-sm font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
               >
                 🎙️ Oral Diagnostic (T-PDA)
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/courses"
                 className="inline-flex min-h-12 items-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-sm font-extrabold text-white shadow-md hover:brightness-105"
               >
                 Continue learning →
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -153,12 +153,12 @@ export default function DashboardPage() {
                     Take the 5-task Diagnostic Assessment to test instructional staging, formative error recasting, Dominican L1 transfer pedagogy, and AI literacy. Courses will be automatically assigned to your level.
                   </p>
                 </div>
-                <a
+                <Link
                   href="/assessment/diagnostic"
                   className="inline-flex min-h-12 items-center rounded-2xl bg-cyan-400 px-6 text-sm font-black text-slate-950 shadow-md transition hover:bg-cyan-300 active:scale-95"
                 >
                   Start Educator Placement Test →
-                </a>
+                </Link>
               </div>
             </section>
           )}
@@ -198,7 +198,7 @@ export default function DashboardPage() {
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 text-sm">
                 <b>{activeEnrollment ? `${activeEnrollment.progressPercent}% complete` : "No active enrollment"}</b>
-                <a href="/courses" className="font-extrabold text-[var(--lx-secondary)]">Browse learning →</a>
+                <Link href="/courses" className="font-extrabold text-[var(--lx-secondary)]">Browse learning →</Link>
               </div>
             </article>
 
@@ -248,9 +248,9 @@ export default function DashboardPage() {
                   No evidence yet. Submit a classroom artifact, reflection, practice simulation, or eligible peer contribution from your growth profile.
                 </p>
               )}
-              <a href="/growth" className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
+              <Link href="/growth" className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
                 Manage evidence →
-              </a>
+              </Link>
             </article>
 
             <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 shadow-[var(--lx-card-shadow)]">
@@ -259,9 +259,9 @@ export default function DashboardPage() {
               <p className="mt-4 text-sm leading-6 text-[var(--lx-muted)]">
                 Join topic-focused circles, exchange classroom evidence, and build a professional record that can support selected competency requirements.
               </p>
-              <a href="/community" className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
+              <Link href="/community" className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
                 Go to community →
-              </a>
+              </Link>
             </article>
           </section>
         </main>

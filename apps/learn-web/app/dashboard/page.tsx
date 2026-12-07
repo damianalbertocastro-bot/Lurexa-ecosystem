@@ -348,7 +348,7 @@ export default function StudentDashboardPage() {
         <SignatureExperiencePanel enabled={Boolean(currentUser)} />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          <main className="space-y-8 lg:col-span-2">
+          <main id="main-content" tabIndex={-1} className="space-y-8 lg:col-span-2">
             {nextAction && recommendation && (
               <Card
                 className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"

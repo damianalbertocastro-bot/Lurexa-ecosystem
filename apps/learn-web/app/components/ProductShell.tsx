@@ -180,7 +180,7 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
           </nav>
         </div>
       </header>
-      <main className={isLearnerSpace ? "pb-20 md:pb-0" : ""}>{children}</main>
+      <main id="main-content" tabIndex={-1} className={isLearnerSpace ? "pb-20 md:pb-0" : ""}>{children}</main>
       {isLearnerSpace && <LearnerMobileBottomBar />}
       <CommandPalette
         isOpen={commandPaletteOpen}

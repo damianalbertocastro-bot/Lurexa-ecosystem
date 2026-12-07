@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { stripLocaleFromPathname } from "@lurexa/i18n";
 import { RelatedExperiences, type RelatedExperience } from "@lurexa/ui/RelatedExperiences";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
@@ -11,7 +12,7 @@ const adminUrl = getEcosystemUrl("admin");
 
 export function DocsRelatedExperiences() {
   const pathname = usePathname();
-  if (pathname !== "/") return null;
+  if (stripLocaleFromPathname(pathname) !== "/") return null;
 
   const items: RelatedExperience[] = [
     { kind: "ecosystem", title: "Lurexa ecosystem", description: "Move from source-of-truth documentation into the complete product family and understand where each capability becomes a real experience.", href: ecosystemUrl, badge: "Start here", cta: "Explore Lurexa" },

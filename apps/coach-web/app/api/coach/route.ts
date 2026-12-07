@@ -10,7 +10,7 @@ import {
 import { startEducatorCoachSession } from "@lurexa/backend/educator-coach.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   extractClientIp,
   rateLimitHeaders,
@@ -86,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
       actorId = preview.uid;
 
       const clientIp = extractClientIp(request);
-      const previewLimitDecision = checkRateLimit(
+      const previewLimitDecision = await checkDistributedRateLimit(
         COACH_PREVIEW_RATE_LIMIT,
         `${preview.uid}:${clientIp}`,
       );
@@ -170,7 +170,7 @@ export async function POST(request: Request): Promise<Response> {
     const actor = await CoursePlatformService.authenticate(authHeader);
     actorId = actor.uid;
 
-    const authLimitDecision = checkRateLimit(
+    const authLimitDecision = await checkDistributedRateLimit(
       COACH_AUTH_RATE_LIMIT,
       buildRateLimitKey({ actorId: actor.uid, request }),
     );

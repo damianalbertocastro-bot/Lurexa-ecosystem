@@ -110,7 +110,12 @@ for (const name of deploymentLayerNames) {
 }
 if (!failures.some((item) => item.includes("Shared layer") || item.includes("shared layer"))) pass("deployment shared layers match the typed registry");
 
-const webPage = read("apps/web/app/page.tsx");
+const webPage = [
+  read("apps/web/app/page.tsx"),
+  fs.existsSync(path.join(root, "apps/web/app/components/HomeClient.tsx"))
+    ? read("apps/web/app/components/HomeClient.tsx")
+    : "",
+].join("\n");
 const orderMatch = webPage.match(/const productOrder = \[([^\]]+)\] satisfies LurexaProductId\[\]/s);
 if (!orderMatch) {
   fail("Ecosystem landing productOrder is missing or no longer typed with LurexaProductId[]");
@@ -150,8 +155,8 @@ if (!failures.some((item) => item.includes("RelatedExperience") || item.includes
 }
 
 const mobileDeployment = deployment.deployments.find((item) => item.id === "mobile");
-if (!mobileDeployment || mobileDeployment.product !== "Lurexa Learn" || mobileDeployment.status !== "non-vercel") {
-  fail("Mobile must remain a non-Vercel Lurexa Learn surface until an explicit product decision changes it");
+if (!mobileDeployment || mobileDeployment.product !== "Lurexa Learn" || mobileDeployment.status !== "non-worker" || mobileDeployment.cloudflareWorker !== null) {
+  fail("Mobile must remain a non-worker Lurexa Learn surface until an explicit product decision changes it");
 } else {
   pass("mobile remains a Lurexa Learn surface rather than a parallel product");
 }

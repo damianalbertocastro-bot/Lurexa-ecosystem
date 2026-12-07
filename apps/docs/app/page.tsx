@@ -17,7 +17,7 @@ const principles = [
 ];
 
 export default function DocumentationHome() {
-  return <DocsShell><main>
+  return <DocsShell><main id="main-content" tabIndex={-1}>
     <section className="relative overflow-hidden border-b border-[var(--lx-border)] bg-white">
       <div className="absolute -left-28 top-20 h-80 w-80 rounded-full bg-[var(--lx-primary)]/10 blur-3xl"/><div className="absolute -right-28 top-0 h-96 w-96 rounded-full bg-[var(--lx-accent)]/10 blur-3xl"/>
       <div className="relative mx-auto grid max-w-[1480px] gap-12 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.15fr_.85fr] lg:items-center">

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --color-background-primary: #ffffff;
   --color-background-secondary: #f4f7ff;
   --color-text-primary: #0a1c55;
@@ -28,19 +29,19 @@
   --lx-card-hover-shadow: 0 18px 38px rgba(32, 52, 128, 0.11);
   --lx-focus-ring: #1d5add;
 
-  /* Semantic Status Tokens (Light) */
-  --lx-success: #10b981;
-  --lx-success-surface: rgba(16, 185, 129, 0.12);
-  --lx-warning: #f59e0b;
-  --lx-warning-surface: rgba(245, 158, 11, 0.12);
-  --lx-destructive: #ef4444;
-  --lx-destructive-hover: #dc2626;
-  --lx-destructive-surface: rgba(239, 68, 68, 0.12);
-  --lx-info: #0ea5e9;
-  --lx-info-surface: rgba(14, 165, 233, 0.12);
+  /* Semantic Status Tokens (Light — WCAG 2.2 AA >= 4.5:1 with white foreground) */
+  --lx-success: #047857;
+  --lx-success-surface: rgba(4, 120, 87, 0.12);
+  --lx-warning: #b45309;
+  --lx-warning-surface: rgba(180, 83, 9, 0.12);
+  --lx-destructive: #dc2626;
+  --lx-destructive-hover: #b91c1c;
+  --lx-destructive-surface: rgba(220, 38, 38, 0.12);
+  --lx-info: #0369a1;
+  --lx-info-surface: rgba(3, 105, 161, 0.12);
 
   --font-family-sans: var(--font-geist-sans, 'Inter', system-ui, -apple-system, sans-serif);
-  --font-family-mono: monospace;
+  --font-family-mono: var(--font-geist-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
@@ -83,6 +84,7 @@
 
 [data-theme="dark"],
 .dark {
+  color-scheme: dark;
   --color-background-primary: #0a1128;
   --color-background-secondary: #0f1938;
   --color-text-primary: #f0f4ff;
@@ -91,7 +93,7 @@
   --color-border-default: rgba(255, 255, 255, 0.12);
   --color-border-focus: #7c4dff;
 
-  --color-brand-navy: #f0f4ff;
+  /* Keep --color-brand-navy fixed (#0a1c55) so navy banners/code blocks & buttons never invert to white-on-white; use --lx-ink for dark-mode text */
   --color-brand-accent-cyan: #22d3ee;
   --color-brand-accent-violet-deep: #b388ff;
   --color-brand-accent-blue-deep: #5c9aff;
@@ -109,15 +111,15 @@
   --lx-card-hover-shadow: 0 20px 42px rgba(0, 0, 0, 0.55);
   --lx-focus-ring: #3b82f6;
 
-  /* Semantic Status Tokens (Dark) */
-  --lx-success: #34d399;
+  /* Semantic Status Tokens (Dark — AA >= 4.5:1 for white foreground buttons/badges) */
+  --lx-success: #047857;
   --lx-success-surface: rgba(52, 211, 153, 0.16);
-  --lx-warning: #fbbf24;
+  --lx-warning: #b45309;
   --lx-warning-surface: rgba(251, 191, 36, 0.16);
-  --lx-destructive: #f87171;
-  --lx-destructive-hover: #fb923c;
+  --lx-destructive: #dc2626;
+  --lx-destructive-hover: #b91c1c;
   --lx-destructive-surface: rgba(248, 113, 113, 0.18);
-  --lx-info: #38bdf8;
+  --lx-info: #0369a1;
   --lx-info-surface: rgba(56, 189, 248, 0.16);
 }
 
@@ -239,6 +241,49 @@
   animation: lx-float 3s ease-in-out infinite;
 }
 
+@keyframes lx-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes lx-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes lx-toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.animate-slide-in-right {
+  animation: lx-slide-in-right 0.35s ease-out both;
+}
+
+.animate-slide-out-right {
+  animation: lx-slide-out-right 0.25s ease-in both;
+}
+
+.animate-toast-progress {
+  animation: lx-toast-progress linear both;
+}
+
 /* ── Accessibility: Reduced Motion Compliance (WCAG 2.1 AA) ── */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -253,32 +298,37 @@
   .animate-spring-pop,
   .animate-pulse-glow,
   .animate-shimmer,
-  .animate-float {
+  .animate-float,
+  .animate-slide-in-right,
+  .animate-slide-out-right,
+  .animate-toast-progress {
     animation: none !important;
   }
 }
 
 /* ── Accessibility: Skip to Content Link ── */
-.skip-link {
-  position: absolute;
-  top: -100px;
-  left: 1rem;
-  z-index: 9999;
-  background: var(--lx-primary);
-  color: #ffffff;
-  padding: 0.75rem 1.25rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: var(--lx-card-hover-shadow);
-  transition: top 0.2s ease-in-out;
-}
+@layer components {
+  .skip-link {
+    position: absolute;
+    top: -100px;
+    left: 1rem;
+    z-index: 9999;
+    background: var(--lx-primary);
+    color: #ffffff;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: var(--lx-card-hover-shadow);
+    transition: top 0.2s ease-in-out;
+  }
 
-.skip-link:focus {
-  top: 1rem;
-  outline: 3px solid var(--lx-accent);
-  outline-offset: 2px;
+  .skip-link:focus {
+    top: 1rem;
+    outline: 3px solid var(--lx-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* ── Mobile & Tablet Safe Area / Touch Utility Standards ── */

@@ -2,7 +2,7 @@ import { Skeleton } from "@lurexa/ui/Skeleton";
 
 export default function TeachDashboardLoading() {
   return (
-    <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8 animate-fade-in">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 space-y-8 animate-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div className="space-y-2">
           <Skeleton variant="line" className="h-3 w-32" />

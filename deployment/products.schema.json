@@ -3,10 +3,11 @@
   "$id": "https://lurexa.example/schemas/deployment-products.schema.json",
   "title": "Lurexa deployment product manifest",
   "type": "object",
-  "required": ["team", "repository", "productionBranch", "deployments", "futureProducts", "sharedLayers"],
+  "required": ["team", "repository", "hostingPlatform", "productionBranch", "deployments", "futureProducts", "sharedLayers"],
   "properties": {
     "team": { "type": "string" },
     "repository": { "type": "string" },
+    "hostingPlatform": { "type": "string", "enum": ["cloudflare-workers"] },
     "productionBranch": { "type": "string" },
     "principles": { "type": "object" },
     "deployments": {
@@ -20,11 +21,11 @@
           "surface": { "type": "string" },
           "workspace": { "type": "string" },
           "rootDirectory": { "type": "string" },
-          "vercelProject": { "type": ["string", "null"] },
-          "existingVercelProject": { "type": ["string", "null"] },
+          "cloudflareWorker": { "type": ["string", "null"] },
+          "customDomain": { "type": ["string", "null"] },
           "status": {
             "type": "string",
-            "enum": ["declared", "provisioned", "preview-ready", "production-live", "shared-deployment", "non-vercel", "retired"]
+            "enum": ["declared", "provisioned", "preview-ready", "production-live", "shared-deployment", "non-worker", "retired"]
           }
         },
         "additionalProperties": false

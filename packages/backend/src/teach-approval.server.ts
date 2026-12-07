@@ -4,14 +4,17 @@ import type { EducatorProfile, EducatorApprovalStatus } from "@lurexa/types";
 
 export class TeachApprovalService {
   /**
-   * Evaluates if an actor is authorized to approve teacher access requests.
-   * Authorized: superusers, system admins, or campus org owners/admins.
+   * Evaluates if an actor is authorized to approve platform-wide educator access requests.
+   * Restricted strictly to verified platform super_admins / admins (prevents cross-tenant
+   * takeover or global educatorProfiles PII enumeration via self-created free organizations).
    */
   public static async isAuthorizedApprover(actor: AuthenticatedActor): Promise<boolean> {
+    if (actor.role === "super_admin" || actor.role === "admin" || actor.role === "superuser") {
+      return true;
+    }
+
     try {
       const database = getServerFirestore();
-      
-      // Check if actor has super_admin or admin claim in user profile
       const userDoc = await database.collection("users").doc(actor.uid).get();
       if (userDoc.exists) {
         const role = userDoc.data()?.role;
@@ -19,20 +22,7 @@ export class TeachApprovalService {
           return true;
         }
       }
-
-      // Check if actor is owner or admin of any organization / campus
-      const memberships = await database
-        .collection("user-memberships")
-        .doc(actor.uid)
-        .collection("organizations")
-        .get();
-      
-      const hasOrgAdminRole = memberships.docs.some((doc) => {
-        const role = doc.data()?.role;
-        return role === "owner" || role === "admin";
-      });
-
-      return hasOrgAdminRole;
+      return false;
     } catch {
       return false;
     }
@@ -144,7 +134,12 @@ export class TeachApprovalService {
       if (process.env.NODE_ENV !== "production" && (msg.includes("credentials") || msg.includes("default credentials"))) {
         return defaultApprovedProfile;
       }
-      return defaultApprovedProfile;
+      return {
+        ...defaultApprovedProfile,
+        status: "pending_approval",
+        approvedBy: undefined,
+        approvedAt: undefined,
+      };
     }
   }
 

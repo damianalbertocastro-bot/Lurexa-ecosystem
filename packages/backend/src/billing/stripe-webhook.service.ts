@@ -145,7 +145,8 @@ export async function processStripeWebhook(payload: string, signature: string): 
   const verified = await stripeBillingProvider.verifyWebhook(payload, signature);
   const event = verified.rawEvent as StripeEvent;
   const eventMetadata = metadataOf(event.data.object);
-  const organizationId = stringValue(eventMetadata.organizationId);
+  const rawOrgId = stringValue(eventMetadata.organizationId);
+  const organizationId = rawOrgId && !rawOrgId.includes("/") && !rawOrgId.includes("..") ? rawOrgId : undefined;
   const eventCreatedAt = providerEventCreatedAt(event);
   const normalized: BillingWebhookEvent = stripeBillingProvider.normalizeWebhookEvent({
     eventId: verified.eventId,
@@ -157,6 +158,17 @@ export async function processStripeWebhook(payload: string, signature: string): 
 
   const database = getServerFirestore();
   const eventRef = database.collection("billing_webhook_events").doc(normalized.id);
+
+  // Fast-path idempotency guard before outbound Stripe API calls to prevent replay amplification.
+  const precheckEvent = await eventRef.get();
+  if (precheckEvent.exists && (precheckEvent.data()?.status === "processed" || !precheckEvent.data()?.status)) {
+    return {
+      duplicate: true,
+      eventId: verified.eventId,
+      eventType: verified.eventType,
+      entitlementSynchronized: true,
+    };
+  }
 
   let subscription: CommercialSubscription | null = null;
   if (event.type.startsWith("customer.subscription.") || event.type === "checkout.session.completed") {
@@ -293,11 +305,12 @@ export async function processStripeWebhook(payload: string, signature: string): 
         const snapshot = { ...buildEntitlement(subscription, entitlement), updatedAt: new Date().toISOString() };
         transaction.set(entitlementRef, snapshot, { merge: true });
 
-        // Compatibility projection only. Runtime authorization must move to billing_entitlements.
+        const isRevoked = snapshot.status === "revoked";
+        // Compatibility projection only. Runtime authorization checks billing_entitlements first.
         transaction.set(database.collection("users").doc(subscription.userId), {
-          subscriptionTier: subscription.tier,
-          subscribedProduct: subscription.product ?? null,
-          subscriptionProduct: subscription.product ?? null,
+          subscriptionTier: isRevoked ? "free" : subscription.tier,
+          subscribedProduct: isRevoked ? null : (subscription.product ?? null),
+          subscriptionProduct: isRevoked ? null : (subscription.product ?? null),
           subscriptionSource: "core_billing",
           updatedAt: new Date().toISOString(),
         }, { merge: true });

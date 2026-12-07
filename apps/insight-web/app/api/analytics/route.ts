@@ -2,7 +2,7 @@ import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import {
   buildRateLimitKey,
-  checkRateLimit,
+  checkDistributedRateLimit,
   createRateLimitExceededResponse,
   rateLimitHeaders,
 } from "@lurexa/backend/core/rate-limit.server";
@@ -28,7 +28,7 @@ export interface LiveInstitutionalAnalyticsPayload {
 export async function GET(request: Request) {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const limit = checkRateLimit(
+    const limit = await checkDistributedRateLimit(
       { namespace: "insight-analytics", limit: 30, windowMs: 60_000 },
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
@@ -71,9 +71,7 @@ export async function GET(request: Request) {
     }
 
     if (!authorizedOrgId) {
-      const userSnap = await database.collection("users").doc(actor.uid).get();
-      const userRole = typeof userSnap.data()?.role === "string" ? userSnap.data()?.role : "";
-      if (userRole === "super_admin" && requestedOrgId) {
+      if (actor.role === "super_admin" && requestedOrgId) {
         authorizedOrgId = requestedOrgId;
       } else {
         return Response.json(
@@ -163,8 +161,10 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to load institutional analytics.";
-    const status = message === "Authentication is required." ? 401 : 400;
-    return Response.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message === "Authentication is required.") {
+      return Response.json({ error: "Authentication is required." }, { status: 401 });
+    }
+    return Response.json({ error: "Unable to load institutional analytics." }, { status: 500 });
   }
 }

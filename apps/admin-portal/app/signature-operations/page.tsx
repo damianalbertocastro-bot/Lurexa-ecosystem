@@ -52,7 +52,7 @@ export default function SignatureOperationsPage() {
     ? Math.round((rollup.bridge.resolved / rollup.bridge.created) * 100)
     : null;
 
-  return <main className="min-h-screen bg-[var(--lx-surface)] text-[var(--color-brand-navy)]">
+  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-surface)] text-[var(--color-brand-navy)]">
     <header className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10"><div className="flex flex-wrap items-center justify-between gap-4"><ProductMark product="admin" inverse /><Link href="/" className="rounded-xl border border-white/20 px-4 py-2 text-sm font-extrabold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Platform operations</Link></div><p className="mt-10 text-[10px] font-extrabold tracking-[.2em] text-[var(--lx-accent)]">SIGNATURE OPERATIONS</p><h1 className="mt-3 text-4xl font-extrabold tracking-[-.055em] sm:text-5xl lg:text-6xl">Measure the experience layer<br />without tracking learners.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-indigo-100">Identity-free operational telemetry for projection health, latency, and Product Bridge continuity.</p></div>
     </header>

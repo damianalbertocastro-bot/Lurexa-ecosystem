@@ -62,6 +62,13 @@ export function I18nProvider({
     }
   }, [initialLocale]);
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("lang", locale);
+      document.documentElement.setAttribute("dir", getLocaleInfo(locale).dir);
+    }
+  }, [locale]);
+
   const setLocale = useCallback(
     (nextLocale: SupportedLocale, options?: { refresh?: boolean }) => {
       if (!isSupportedLocale(nextLocale)) return;
@@ -83,6 +90,7 @@ export function I18nProvider({
           // ignore
         }
         document.documentElement.setAttribute("lang", nextLocale);
+        document.documentElement.setAttribute("dir", getLocaleInfo(nextLocale).dir);
       }
 
       if (options?.refresh && typeof window !== "undefined") {

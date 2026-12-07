@@ -42,7 +42,7 @@ const surfaces = [
 
 export default function CampusWorkspacePage() {
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-5 py-10 text-[var(--color-brand-navy)] sm:px-10">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-5 py-10 text-[var(--color-brand-navy)] sm:px-10">
       <section className="mx-auto max-w-6xl">
         <div className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] p-8 text-white shadow-xl sm:p-12">
           <span className="inline-flex rounded-full bg-white/10 px-3 py-1.5 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-accent)]">

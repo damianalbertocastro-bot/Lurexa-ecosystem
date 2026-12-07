@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TeachService } from "@lurexa/backend";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import type { TeachEvidenceSubmission } from "@lurexa/types";
 import { TeachShell } from "../components/TeachShell";
 import { TeachPrivate } from "../components/TeachPrivate";
@@ -188,7 +189,7 @@ function GrowthContent() {
   return (
     <TeachShell active="Growth">
       <TeachPrivate>
-        <main className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           {/* Header & Product Boundary Banner */}
           <section className="grid gap-7 lg:grid-cols-[1fr_.75fr] lg:items-end">
             <div>
@@ -200,7 +201,7 @@ function GrowthContent() {
                   T1–T5 Growth Framework
                 </span>
               </div>
-              <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl text-[var(--color-brand-navy)]">
+              <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl text-[var(--lx-ink)]">
                 One evolving record of the educator you are becoming.
               </h1>
             </div>
@@ -211,11 +212,11 @@ function GrowthContent() {
               {/* Clean Single-Identity Bridge to Learn Classroom */}
               <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-xs text-[var(--lx-ink)] flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <b className="font-bold text-[var(--color-brand-navy)]">Need to manage your student classes?</b>
+                  <b className="font-bold text-[var(--lx-ink)]">Need to manage your student classes?</b>
                   <p className="mt-0.5 text-[var(--lx-muted)]">Classrooms, assignments, and learner analytics belong to Lurexa Learn.</p>
                 </div>
                 <a
-                  href="/teacher/dashboard"
+                  href={getEcosystemUrl("learn", "/teacher/dashboard")}
                   className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
                 >
                   Open Learn Classroom →
@@ -229,7 +230,7 @@ function GrowthContent() {
             {dimensions.map(([name, value, detail]) => (
               <article key={name} className="rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm">
                 <p className="text-[10px] font-extrabold uppercase tracking-[.15em] text-[var(--lx-muted)]">{name}</p>
-                <b className="mt-3 block text-2xl tracking-[-.04em] text-[var(--color-brand-navy)]">{value}</b>
+                <b className="mt-3 block text-2xl tracking-[-.04em] text-[var(--lx-ink)]">{value}</b>
                 <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">{detail}</p>
               </article>
             ))}
@@ -445,7 +446,7 @@ function GrowthContent() {
                   <p className="text-xs font-bold text-[var(--lx-muted)]">
                     Submissions are logged into your persistent educator record and evaluated against standard rubrics.
                   </p>
-                  <Button
+                  <Button type="submit"
                     disabled={busy || title.trim().length < 5 || description.trim().length < 20}
                     className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-6 text-sm font-extrabold text-white disabled:opacity-50 hover:bg-[var(--lx-primary)] transition"
                   >

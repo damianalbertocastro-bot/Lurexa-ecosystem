@@ -112,7 +112,7 @@ export default function SpecializedTracksPage() {
         );
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-8">
         {/* Header Banner */}
         <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white shadow-xl sm:p-12">
@@ -127,15 +127,17 @@ export default function SpecializedTracksPage() {
               Targeted communicative fluency, domain vocabulary, authentic client role-plays, and intelligibility refinement tailored for Dominican professionals.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link href="/dashboard">
-                <Button variant="secondary" size="sm">
-                  ← Back to Dashboard
-                </Button>
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-9 items-center justify-center rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] focus-visible:ring-offset-2"
+              >
+                ← Back to Dashboard
               </Link>
-              <Link href="/billing">
-                <Button variant="primary" size="sm">
-                  Manage Subscription &amp; Plans →
-                </Button>
+              <Link
+                href="/billing"
+                className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] focus-visible:ring-offset-2"
+              >
+                Manage Subscription &amp; Plans →
               </Link>
             </div>
           </div>
@@ -280,24 +282,18 @@ export default function SpecializedTracksPage() {
                     </ul>
                   </div>
 
-                  {/* Action Button */}
+                  {/* Action Link */}
                   <div className="pt-2">
-                    {access.isUnlocked ? (
-                      <Link href={access.actionHref} className="block w-full">
-                        <Button variant="primary" className="w-full">
-                          {access.actionText}
-                        </Button>
-                      </Link>
-                    ) : (
-                      <Link href={access.actionHref} className="block w-full">
-                        <Button
-                          variant={access.status === "locked_level" ? "secondary" : "primary"}
-                          className="w-full"
-                        >
-                          {access.actionText}
-                        </Button>
-                      </Link>
-                    )}
+                    <Link
+                      href={access.actionHref}
+                      className={`inline-flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 ${
+                        !access.isUnlocked && access.status === "locked_level"
+                          ? "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
+                          : "bg-[var(--lx-primary)] text-white shadow-sm hover:opacity-95"
+                      }`}
+                    >
+                      {access.actionText}
+                    </Link>
                   </div>
                 </div>
               </Card>

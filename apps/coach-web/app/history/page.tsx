@@ -4,7 +4,7 @@ import { CoachShell } from "../components/CoachShell";
 export default function HistoryPage() {
   return (
     <CoachShell active="History">
-      <main className="mx-auto max-w-[1120px] px-5 py-14 sm:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1120px] px-5 py-14 sm:px-8">
         <p className="text-[11px] font-black tracking-[.18em] text-[var(--lx-primary)]">MEMORY WITHOUT SURVEILLANCE</p>
         <h1 className="mt-4 text-4xl font-black tracking-[-.055em] sm:text-6xl">
           Coach history should preserve learning value, not raw conversations forever.
