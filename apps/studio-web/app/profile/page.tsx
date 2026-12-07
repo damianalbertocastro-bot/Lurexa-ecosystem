@@ -31,7 +31,6 @@ export default function StudioProfilePage() {
               avatarUrl: profile.avatarUrl,
               headline: "Curriculum Architect · Lurexa Studio",
               targetCefrLevel: profile.targetCefrLevel || "C1",
-              currentCefrLevel: "C2",
               primaryGoal: profile.primaryGoal || "curriculum_design",
               interests: profile.interests || ["CEFR Alignment", "Task Design", "Phonetics"],
               role: profile.role || "author",
@@ -43,8 +42,6 @@ export default function StudioProfilePage() {
               email: user.email || "",
               displayName: user.displayName || "Content Author",
               headline: "Curriculum Architect · Lurexa Studio",
-              targetCefrLevel: "C1",
-              currentCefrLevel: "C2",
               primaryGoal: "curriculum_design",
               interests: ["CEFR Alignment", "Task Design", "Phonetics"],
               role: "author",
@@ -57,26 +54,12 @@ export default function StudioProfilePage() {
             email: user.email || "",
             displayName: user.displayName || "Content Author",
             headline: "Curriculum Architect · Lurexa Studio",
-            targetCefrLevel: "C1",
-            currentCefrLevel: "C2",
             role: "author",
             accountTypeLabel: "STUDIO AUTHOR WORKSPACE",
           });
         }
       } else {
-        // Fallback for unauthenticated/demo Studio author
-        setProfileData({
-          id: "author-demo",
-          email: "author@lurexa.internal",
-          displayName: "Curriculum Designer",
-          headline: "Author & Pedagogical Content Architect",
-          targetCefrLevel: "C2",
-          currentCefrLevel: "C2",
-          primaryGoal: "pedagogy_authoring",
-          interests: ["A1-C2 Progression", "Dominican Spanish Transfer", "Spoken Interaction"],
-          role: "author",
-          accountTypeLabel: "STUDIO AUTHOR WORKSPACE",
-        });
+        setProfileData(null);
       }
       setLoading(false);
     });
@@ -120,7 +103,24 @@ export default function StudioProfilePage() {
     );
   }
 
-  if (!profileData) return null;
+  if (!profileData) {
+    return (
+      <StudioShell active="Profile">
+        <main className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
+          <h1 className="text-2xl font-black text-[var(--lx-ink)]">Sign in to Lurexa Studio</h1>
+          <p className="text-sm text-[var(--lx-muted)]">
+            Studio authoring requires an authenticated Lurexa educator, author, reviewer, or admin identity.
+          </p>
+          <a
+            href="/login"
+            className="inline-flex rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-black text-white"
+          >
+            Sign In to Studio →
+          </a>
+        </main>
+      </StudioShell>
+    );
+  }
 
   const teachUrl = getEcosystemUrl("teach");
   const learnUrl = getEcosystemUrl("learn");

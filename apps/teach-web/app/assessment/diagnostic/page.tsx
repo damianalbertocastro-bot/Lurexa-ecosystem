@@ -194,11 +194,10 @@ export default function TeachDiagnosticPage() {
           next[currentStep] = blob;
           return next;
         });
-        const currentCapturedTranscript =
-          activeTranscriptRef.current.trim() || currentTask.sampleExpected;
+        const captured = activeTranscriptRef.current.trim();
         setTranscripts((prev) => {
           const next = [...prev];
-          next[currentStep] = currentCapturedTranscript;
+          next[currentStep] = captured;
           return next;
         });
         stream.getTracks().forEach((t) => t.stop());
@@ -207,21 +206,10 @@ export default function TeachDiagnosticPage() {
       recorder.start();
       setIsRecording(true);
     } catch {
-      // Simulation fallback for headless test environments
-      setIsRecording(true);
-      setTimeout(() => {
-        setIsRecording(false);
-        setRecordedBlobs((prev) => {
-          const next = [...prev];
-          next[currentStep] = new Blob(["mock-audio"], { type: "audio/webm" });
-          return next;
-        });
-        setTranscripts((prev) => {
-          const next = [...prev];
-          next[currentStep] = currentTask.sampleExpected;
-          return next;
-        });
-      }, 2500);
+      setIsRecording(false);
+      setError(
+        "Microphone access is unavailable in this browser. Please grant microphone permissions or enter your spoken response transcript below to evaluate honestly."
+      );
     }
   };
 
@@ -248,6 +236,20 @@ export default function TeachDiagnosticPage() {
     }
   };
 
+  const blobToBase64 = (blob?: Blob): Promise<string | undefined> => {
+    if (!blob || blob.size === 0) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = typeof reader.result === "string" ? reader.result : "";
+        const base64 = res.includes(",") ? res.split(",")[1] : res;
+        resolve(base64 || undefined);
+      };
+      reader.onerror = () => resolve(undefined);
+      reader.readAsDataURL(blob);
+    });
+  };
+
   const finishDiagnostic = async () => {
     if (!user) return;
     setAnalyzing(true);
@@ -256,13 +258,19 @@ export default function TeachDiagnosticPage() {
 
     try {
       const token = await user.getIdToken();
-      const tasks = TEACH_TASKS.map((task, idx) => ({
-        taskIndex: idx,
-        targetLevel: task.level,
-        prompt: task.prompt,
-        transcript: transcripts[idx] || task.sampleExpected,
-        durationMs: 5000,
-      }));
+      const tasks = await Promise.all(
+        TEACH_TASKS.map(async (task, idx) => {
+          const audioBase64 = await blobToBase64(recordedBlobs[idx]);
+          return {
+            taskIndex: idx,
+            targetLevel: task.level,
+            prompt: task.prompt,
+            transcript: (transcripts[idx] ?? "").trim(),
+            ...(audioBase64 ? { audioBase64 } : {}),
+            durationMs: Math.max(1000, Math.round(((recordedBlobs[idx]?.size ?? 0) / 4000) * 1000)),
+          };
+        })
+      );
 
       const response = await fetch("/api/teach/diagnostic", {
         method: "POST",

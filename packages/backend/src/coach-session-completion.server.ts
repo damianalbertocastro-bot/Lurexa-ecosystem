@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import type { CoachSession, CoachSessionEndResult } from "@lurexa/types";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getServerFirestore } from "./firebase-admin.server";
@@ -33,10 +34,15 @@ async function redactCompletedCoachTurnEvidence(input: { learnerId: string; sess
     if (value.learnerId !== input.learnerId || value.source?.product !== "coach") return [];
     if (typeof value.payload !== "object" || value.payload === null || Array.isArray(value.payload)) return [];
     const payload = value.payload as Record<string, unknown>;
-    if (!("learnerForm" in payload)) return [];
-    const { learnerForm: _discardedLearnerForm, ...minimizedPayload } = payload;
-    void _discardedLearnerForm;
-    return [snapshot.ref.set({ payload: minimizedPayload }, { merge: true })];
+    const updates: Record<string, unknown> = {};
+    if ("learnerForm" in payload) {
+      updates["payload.learnerForm"] = FieldValue.delete();
+    }
+    if ("spokenText" in payload) {
+      updates["payload.spokenText"] = FieldValue.delete();
+    }
+    if (Object.keys(updates).length === 0) return [];
+    return [snapshot.ref.update(updates)];
   });
   await Promise.all(writes);
 }

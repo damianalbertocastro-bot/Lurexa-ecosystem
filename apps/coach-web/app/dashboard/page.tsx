@@ -16,13 +16,37 @@ import type { CefrLevel } from "@lurexa/types";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 
+interface OverviewRecommendation {
+  phoneme: string;
+  ipa: string;
+  targetPattern: string;
+  reason: string;
+  suggestedWords: string[];
+  estimatedMinutes: number;
+  priority: "urgent" | "high" | "normal";
+}
+
+interface CoachOverviewPayload {
+  learnerContext?: {
+    proficiency?: { cefr?: CefrLevel };
+  };
+  dailyRecommendations?: OverviewRecommendation[];
+  summary?: {
+    totalCompletedSessions: number;
+    masteredCount: number;
+    practicingCount: number;
+    strugglingCount: number;
+    averageIntelligibility: number | null;
+  };
+}
+
 const COACH_TOUR_STEPS: WelcomeTourStep[] = [
   {
     title: "Welcome to Lurexa Coach",
     badge: "Speaking Intelligence",
     icon: "🎙️",
     description:
-      "Coach is your low-pressure environment for spoken English practice, real-time waveform feedback, and conversational confidence.",
+      "Coach is your low-pressure environment for spoken English practice, real-time audio feedback, and conversational confidence.",
     tip: "You can practice freely at your own pace without fear of making mistakes.",
   },
   {
@@ -34,28 +58,28 @@ const COACH_TOUR_STEPS: WelcomeTourStep[] = [
     tip: "Focus on clear syllable stress and consonant releases rather than sounding like a native speaker.",
   },
   {
-    title: "Dominican Spanish Transfer Focus",
+    title: "Multi-L1 Spanish Transfer Focus",
     badge: "L1 Adaptation",
-    icon: "🇩🇴",
+    icon: "🌎",
     description:
-      "Targeted support designed for Hispanic and Dominican Spanish speakers—addressing /s/ cluster onsets, final consonant codas, and vowel durations.",
-    tip: "Check out the Pronunciation section to drill specific phoneme contrasts like /b/ vs /v/ and /ʃ/ vs /tʃ/.",
+      "Targeted support for Dominican, Puerto Rican, Mexican, and Colombian Spanish speakers—addressing /s/ cluster onsets, final consonant codas, and vowel contrasts.",
+    tip: "Open the Pronunciation Lab to train minimal pairs with neural audio across US, UK, AU, and IN accents.",
   },
   {
     title: "Spaced-Repetition Speech Queue",
     badge: "Long-Term Retention",
     icon: "⚡",
     description:
-      "Coach retains your acoustic history and surfaces phonemes and speech patterns just before you forget them for maximum memory retention.",
-    tip: "Complete 10 minutes of daily speaking to maintain your active momentum.",
+      "Coach tracks minimized Core evidence and surfaces phonemes just before you forget them.",
+    tip: "Complete a short spoken session each day to build real mastery telemetry.",
   },
   {
     title: "Unified Ecosystem Progress",
     badge: "Single Learner Model",
     icon: "🔗",
     description:
-      "Every speech turn directly informs your Lurexa Learner Model in Core. Your lessons in Learn and speaking in Coach adapt in perfect harmony.",
-    tip: "You're ready to start! Jump into a practice pack or quick conversation studio.",
+      "Every completed Coach session updates your governed Learner Model in Core so Learn and Coach adapt together.",
+    tip: "Choose any A1–C2 Speaking Pack or launch the Speaking Studio to start!",
   },
 ];
 
@@ -68,7 +92,8 @@ export default function CoachDashboardPage() {
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | "ALL">("ALL");
   const urls = resolveLurexaPublicUrls();
   const [learnerCefr, setLearnerCefr] = useState<CefrLevel>("A1");
-  const [intelligibilityScore, setIntelligibilityScore] = useState<number>(75);
+  const [overview, setOverview] = useState<CoachOverviewPayload | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
   const [isTourOpen, setIsTourOpen] = useState(false);
 
   useEffect(() => {
@@ -88,37 +113,28 @@ export default function CoachDashboardPage() {
         }
       }
 
-      if (user || guestStatus) {
+      if (user && !guestStatus) {
         try {
           const hasSeenTour = localStorage.getItem(COACH_TOUR_STORAGE_KEY);
-          if (!hasSeenTour && !guestStatus) {
-            setIsTourOpen(true);
-          }
+          if (!hasSeenTour) setIsTourOpen(true);
         } catch {
-          // Ignore localStorage errors
+          // ignore
         }
 
         try {
-          const response = await authenticatedFetch("/api/coach", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ action: "startSession" }),
-          });
+          const response = await authenticatedFetch("/api/coach/overview", { method: "GET" });
           if (response.ok) {
-            const data = await response.json();
+            const data = (await response.json()) as CoachOverviewPayload;
+            setOverview(data);
             if (data.learnerContext?.proficiency?.cefr) {
-              setLearnerCefr(data.learnerContext.proficiency.cefr as CefrLevel);
-            }
-            if (data.learnerContext?.proficiency?.intelligibilityScore) {
-              setIntelligibilityScore(data.learnerContext.proficiency.intelligibilityScore);
+              setLearnerCefr(data.learnerContext.proficiency.cefr);
             }
           }
         } catch {
-          // Fallback to initial local state
+          // Honest empty overview fallback
         }
       }
+      setLoadingOverview(false);
     });
 
     return () => unsubscribe();
@@ -137,20 +153,27 @@ export default function CoachDashboardPage() {
       ? COACH_PRACTICE_PACKS
       : COACH_PRACTICE_PACKS.filter((p: CoachPracticePack) => p.cefrLevel === selectedLevel);
 
+  const summary = overview?.summary;
+  const recommendations = overview?.dailyRecommendations ?? [];
+  const totalTrackedSounds =
+    (summary?.masteredCount ?? 0) + (summary?.practicingCount ?? 0) + (summary?.strugglingCount ?? 0);
+  const masteredPct = totalTrackedSounds > 0 ? Math.round(((summary?.masteredCount ?? 0) / totalTrackedSounds) * 100) : 0;
+  const practicingPct = totalTrackedSounds > 0 ? Math.round(((summary?.practicingCount ?? 0) / totalTrackedSounds) * 100) : 0;
+  const strugglingPct = totalTrackedSounds > 0 ? Math.round(((summary?.strugglingCount ?? 0) / totalTrackedSounds) * 100) : 0;
+
   return (
     <CoachShell active="Dashboard">
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 space-y-8">
-        {/* Guest Demo Banner */}
         {isGuest && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/50 p-4 text-xs font-semibold text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-fade-slide-up">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/50 p-4 text-xs font-semibold text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
             <div>
               <span className="font-black text-amber-800 dark:text-amber-300 block text-sm">
-                🚀 Guest Demo Account ({guestLessonsCompleted >= 1 ? "0" : "1"} Free Lesson Remaining)
+                🚀 Guest Demo Account ({guestLessonsCompleted >= 1 ? "0" : "1"} Free Session Remaining)
               </span>
               <span>
                 {guestLessonsCompleted >= 1
-                  ? "You have completed your 1 free demo lesson. Create a full account or choose a plan for unlimited access."
-                  : "Enjoy 1 interactive speaking workout or practice pack. Sign up to save your universal progress and unlock unlimited practice."}
+                  ? "You have completed your free demo session. Create an account to save your Learner Model and unlock all 48 CEFR A1–C2 packs."
+                  : "Enjoy 1 interactive speaking session. Sign up to save your Core evidence and unlock unlimited A1–C2 speaking practice."}
               </span>
             </div>
             <Button
@@ -164,27 +187,28 @@ export default function CoachDashboardPage() {
           </div>
         )}
 
-        {/* Hero Banner with Unified Progress Radar */}
+        {/* Hero Banner */}
         <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--lx-primary)] to-[var(--color-brand-navy)] p-7 text-white shadow-xl sm:p-9">
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2 max-w-xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-cyan-200 backdrop-blur-md">
                 <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 animate-pulse" />
-                Adaptive Dominican Speaking Studio
+                Adaptive Speaking &amp; Pronunciation Studio
               </span>
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
                 Master English Spoken Fluency.
               </h1>
               <p className="text-xs sm:text-sm text-indigo-100 font-medium leading-relaxed">
-                Acoustic intelligence, phonemic contrast drills, and conversational ease tailored for Dominican Spanish speakers.
+                48 CEFR A1–C2 speaking packs, multi-L1 Spanish contrastive feedback, and dual-mode voice coaching grounded in intelligibility.
               </p>
             </div>
 
-            {/* Live Progress KPIs */}
             <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/10 p-4 backdrop-blur-xl border border-white/15">
               <div className="text-center px-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">DAILY RETENTION</p>
-                <p className="text-xl sm:text-2xl font-black text-white">🔥 Active</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">SESSIONS</p>
+                <p className="text-xl sm:text-2xl font-black text-white">
+                  {summary?.totalCompletedSessions ?? 0}
+                </p>
               </div>
               <div className="h-8 w-px bg-white/20" />
               <div className="text-center px-2">
@@ -194,56 +218,73 @@ export default function CoachDashboardPage() {
               <div className="h-8 w-px bg-white/20" />
               <div className="text-center px-2">
                 <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">INTELLIGIBILITY</p>
-                <p className="text-xl sm:text-2xl font-black text-emerald-300">{intelligibilityScore}%</p>
+                <p className="text-xl sm:text-2xl font-black text-emerald-300">
+                  {summary?.averageIntelligibility !== null && summary?.averageIntelligibility !== undefined
+                    ? `${summary.averageIntelligibility}%`
+                    : "Unmeasured"}
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Action Grid: Recommended Session & Retention Spectrum */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          {/* Main Area: Daily Spaced-Repetition Queue & Practice Packs */}
           <section className="space-y-8 lg:col-span-2">
-            {/* Daily Recommended Session Card */}
+            {/* Real Core-Backed Daily Spaced-Repetition Queue */}
             <Card
               className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-md"
               title="Today's Recommended Speaking Review"
-              subtitle="Daily Spaced-Repetition Queue · 10 Minutes"
-              action={<Badge variant="info">Priority Queue</Badge>}
+              subtitle="Governed Spaced-Repetition Queue from Core Evidence"
+              action={<Badge variant="info">{recommendations.length > 0 ? `${recommendations.length} Targets` : "Ready"}</Badge>}
             >
               <div className="space-y-4 pt-2">
-                <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900/60 dark:bg-rose-950/40">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
-                      🔴 High-Priority Remediation (1-Day Interval)
-                    </span>
-                    <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">Accuracy: 58%</span>
-                  </div>
-                  <p className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
-                    Initial /s/ Clusters without Prosthetic /e/ (es-DO Epenthesis)
+                {loadingOverview ? (
+                  <p className="text-xs text-[var(--lx-muted)] animate-pulse">
+                    Loading your governed Core speaking evidence…
                   </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <PhoneticChip ipa="/st-/" example="student" category="cluster" />
-                    <PhoneticChip ipa="/sp-/" example="speak" category="cluster" />
-                    <PhoneticChip ipa="/sk-/" example="school" category="cluster" />
+                ) : recommendations.length > 0 ? (
+                  recommendations.map((rec) => (
+                    <div
+                      key={`${rec.phoneme}-${rec.targetPattern}`}
+                      className={`rounded-2xl border p-4 ${
+                        rec.priority === "urgent"
+                          ? "border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/40"
+                          : rec.priority === "high"
+                            ? "border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/40"
+                            : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-[var(--lx-ink)]">
+                          {rec.priority === "urgent" ? "🔴 Priority Remediation" : rec.priority === "high" ? "🟡 Consolidation" : "🟢 Maintenance"} · {rec.estimatedMinutes} min
+                        </span>
+                        <span className="text-xs font-mono font-bold text-[var(--lx-primary)]">
+                          {rec.ipa}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm font-bold text-[var(--lx-ink)]">
+                        {rec.targetPattern}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--lx-muted)]">{rec.reason}</p>
+                      {rec.suggestedWords.length > 0 ? (
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {rec.suggestedWords.map((word) => (
+                            <PhoneticChip key={word} ipa={rec.ipa} example={word} category="cluster" />
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 text-xs leading-6 text-[var(--lx-muted)]">
+                    <p className="font-bold text-[var(--lx-ink)]">
+                      No speaking evidence recorded yet — no fabricated scores shown.
+                    </p>
+                    <p className="mt-1">
+                      Complete your first Speaking Studio turn or take the A1–C2 Oral Diagnostic to populate your personalized spaced-repetition queue from real Core evidence.
+                    </p>
                   </div>
-                </div>
-
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/40">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                      🟡 Emerging Consolidation (3-Day Interval)
-                    </span>
-                    <span className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">Accuracy: 74%</span>
-                  </div>
-                  <p className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
-                    Past Regular -ed Endings (/t/, /d/, /ɪd/)
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <PhoneticChip ipa="/-t/" example="walked" category="consonant" textColor="white" />
-                    <PhoneticChip ipa="/-ɪd/" example="decided" category="consonant" textColor="white" />
-                  </div>
-                </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button
@@ -251,13 +292,13 @@ export default function CoachDashboardPage() {
                     onClick={() => handleStartSession("/practice")}
                     className="bg-[var(--lx-primary)] hover:bg-[var(--lx-primary)]"
                   >
-                    Start Today&apos;s Speaking Session 🎙️
+                    Open Speaking Studio 🎙️
                   </Button>
                   <Button
                     variant="secondary"
                     onClick={() => router.push("/pronunciation")}
                   >
-                    Explore Phonetics Map →
+                    Open Interactive Phonetics Lab →
                   </Button>
                 </div>
               </div>
@@ -267,15 +308,14 @@ export default function CoachDashboardPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-black tracking-tight text-[var(--color-brand-navy)]">
-                    Speaking Practice Packs
+                  <h2 className="text-xl font-black tracking-tight text-[var(--lx-ink)]">
+                    Speaking Practice Packs ({filteredPacks.length})
                   </h2>
-                  <p className="text-xs font-medium text-slate-500">
-                    Targeted oral simulations across all CEFR proficiency levels
+                  <p className="text-xs font-medium text-[var(--lx-muted)]">
+                    48 playable oral roleplays across CEFR A1–C2 with real multimodal voice evaluation
                   </p>
                 </div>
 
-                {/* Level Filter Tabs */}
                 <div className="flex flex-wrap gap-1.5">
                   {(["ALL", "A1", "A2", "B1", "B2", "C1", "C2"] as const).map((lvl) => (
                     <Button
@@ -285,7 +325,7 @@ export default function CoachDashboardPage() {
                       className={`rounded-xl px-3 py-1 text-xs font-black transition ${
                         selectedLevel === lvl
                           ? "bg-[var(--lx-primary)] text-white shadow-sm"
-                          : "bg-white dark:bg-slate-900 text-slate-950 dark:text-white border border-slate-300 dark:border-slate-700 hover:border-[var(--lx-primary)]"
+                          : "bg-[var(--lx-surface)] text-[var(--lx-ink)] border border-[var(--lx-border)] hover:border-[var(--lx-primary)]"
                       }`}
                     >
                       {lvl}
@@ -294,38 +334,41 @@ export default function CoachDashboardPage() {
                 </div>
               </div>
 
-              {/* Grid of Packs */}
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 {filteredPacks.map((pack: CoachPracticePack) => (
                   <Card
                     key={pack.id}
-                    className="border-0 bg-white shadow-lg shadow-slate-200/60 transition-all hover:shadow-xl flex flex-col justify-between"
+                    className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm transition-all hover:shadow-md flex flex-col justify-between"
                     title={pack.title}
                     subtitle={pack.subtitle}
-                    action={
-                      <Badge variant="info">
-                        {pack.cefrLevel}
-                      </Badge>
-                    }
+                    action={<Badge variant="info">{pack.cefrLevel}</Badge>}
                   >
                     <div className="space-y-4 pt-2 flex-1 flex flex-col justify-between">
-                      <p className="text-xs leading-relaxed text-black dark:text-white font-medium line-clamp-2">
+                      <p className="text-xs leading-relaxed text-[var(--lx-ink)] font-medium line-clamp-2">
                         {pack.description}
                       </p>
 
-                      <div className="space-y-2 border-t border-slate-100 pt-3">
-                        <div className="flex items-center justify-between text-[11px] text-black dark:text-white font-bold">
-                          <span>Partner: <strong className="text-black dark:text-white">{pack.scenarioRole}</strong></span>
+                      <div className="space-y-2 border-t border-[var(--lx-border)] pt-3">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--lx-muted)] font-bold">
+                          <span>Partner: <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong></span>
                           <span>{pack.suggestedTurns} Turns</span>
                         </div>
 
-                        <Button
-                          variant="primary"
-                          className="w-full"
-                          onClick={() => handleStartSession(`/packs/${pack.id}`)}
-                        >
-                          Launch Pack 🎙️
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="primary"
+                            className="flex-1"
+                            onClick={() => handleStartSession(`/practice?packId=${encodeURIComponent(pack.id)}`)}
+                          >
+                            Start Speaking 🎙️
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => router.push(`/packs/${pack.id}`)}
+                          >
+                            Brief
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </Card>
@@ -334,54 +377,60 @@ export default function CoachDashboardPage() {
             </div>
           </section>
 
-          {/* Sidebar: Mastery Spectrum, Placement & Connected Bridges */}
+          {/* Sidebar */}
           <aside className="space-y-6 lg:col-span-1">
-            {/* Phoneme Mastery Spectrum Card */}
             <Card
-              className="border-0 bg-white shadow-lg shadow-slate-200/60"
+              className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm"
               title="Phoneme Health & Retention"
-              subtitle="Spaced-Repetition Review Curves"
+              subtitle="Live Core Evidence Distribution"
             >
               <div className="space-y-4 pt-2">
-                <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span className="text-emerald-700">🟢 Mastered (14-day cycle)</span>
-                    <span className="font-mono">24 Sounds</span>
-                  </div>
-                  <ProgressBar value={65} />
-                </div>
+                {totalTrackedSounds > 0 ? (
+                  <>
+                    <div>
+                      <div className="flex justify-between text-xs font-bold mb-1">
+                        <span className="text-emerald-700 dark:text-emerald-400">🟢 Mastered (14-day cycle)</span>
+                        <span className="font-mono">{summary?.masteredCount ?? 0} Sounds</span>
+                      </div>
+                      <ProgressBar value={masteredPct} />
+                    </div>
 
-                <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span className="text-amber-700">🟡 Emerging (3-day cycle)</span>
-                    <span className="font-mono">8 Sounds</span>
-                  </div>
-                  <ProgressBar value={22} />
-                </div>
+                    <div>
+                      <div className="flex justify-between text-xs font-bold mb-1">
+                        <span className="text-amber-700 dark:text-amber-400">🟡 Practicing (3-day cycle)</span>
+                        <span className="font-mono">{summary?.practicingCount ?? 0} Sounds</span>
+                      </div>
+                      <ProgressBar value={practicingPct} />
+                    </div>
 
-                <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span className="text-rose-700">🔴 Struggling (1-day cycle)</span>
-                    <span className="font-mono">4 Sounds</span>
-                  </div>
-                  <ProgressBar value={13} />
-                </div>
+                    <div>
+                      <div className="flex justify-between text-xs font-bold mb-1">
+                        <span className="text-rose-700 dark:text-rose-400">🔴 Struggling (1-day cycle)</span>
+                        <span className="font-mono">{summary?.strugglingCount ?? 0} Sounds</span>
+                      </div>
+                      <ProgressBar value={strugglingPct} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-[var(--lx-muted)] leading-relaxed">
+                    Your phoneme retention bars appear automatically once you complete your first scored speaking session.
+                  </p>
+                )}
 
-                <div className="rounded-2xl bg-slate-50 p-3 text-[11px] text-slate-600 leading-relaxed border border-slate-200/70">
-                  <strong className="text-slate-800">Pedagogical Guardrail:</strong> Coach targets phonemes that materially improve communicative intelligibility without accent erasure.
+                <div className="rounded-2xl bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)] leading-relaxed border border-[var(--lx-border)]">
+                  <strong className="text-[var(--lx-ink)]">Pedagogical Guardrail:</strong> Coach targets phonemes that materially improve communicative intelligibility without accent erasure.
                 </div>
               </div>
             </Card>
 
-            {/* Oral Diagnostic / Placement Card */}
             <Card
-              className="border-0 bg-white shadow-lg shadow-slate-200/60"
+              className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm"
               title="Oral Speaking Diagnostic"
-              subtitle="Calibrate your CEFR oral profile"
+              subtitle="Calibrate your CEFR A1–C2 oral profile"
             >
               <div className="space-y-3 pt-2">
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Take an adaptive 3-minute oral diagnostic to assess your pronunciation, fluency, and conversational spontaneity across A1–C1.
+                <p className="text-xs text-[var(--lx-muted)] leading-relaxed">
+                  Take a 5-prompt oral diagnostic across A1–C2 with real microphone recording to get a provisional speaking placement.
                 </p>
                 <Button
                   variant="primary"
@@ -393,7 +442,6 @@ export default function CoachDashboardPage() {
               </div>
             </Card>
 
-            {/* Cross-Product Bridge Card with Visual Logos */}
             <Card
               className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-md"
               title="Connected Lurexa Workspace"
@@ -402,51 +450,44 @@ export default function CoachDashboardPage() {
               <div className="space-y-3 pt-2">
                 <a
                   href={urls.learn}
-                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-indigo-400 dark:hover:border-indigo-500"
+                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-indigo-400"
                 >
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs transition group-hover:scale-105">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs">
                     <ProductMark product="learn" compact size="sm" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-black text-[var(--lx-ink)] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Open Learn ↗</p>
-                    </div>
+                    <p className="text-xs font-black text-[var(--lx-ink)]">Open Learn ↗</p>
                     <p className="mt-0.5 text-[11px] text-[var(--lx-muted)] truncate">Resume interactive curriculum and lessons.</p>
                   </div>
                 </a>
 
                 <a
                   href={urls.teach}
-                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-violet-400 dark:hover:border-violet-500"
+                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-violet-400"
                 >
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs transition group-hover:scale-105">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs">
                     <ProductMark product="teach" compact size="sm" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-black text-[var(--lx-ink)] group-hover:text-violet-600 dark:group-hover:text-violet-400 transition">Open Teach ↗</p>
-                    </div>
+                    <p className="text-xs font-black text-[var(--lx-ink)]">Open Teach ↗</p>
                     <p className="mt-0.5 text-[11px] text-[var(--lx-muted)] truncate">Educator training &amp; CEFR growth.</p>
                   </div>
                 </a>
 
                 <a
                   href={urls.ecosystem}
-                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-teal-400 dark:hover:border-teal-500"
+                  className="group flex items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 transition hover:bg-[var(--lx-surface)] hover:border-teal-400"
                 >
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs transition group-hover:scale-105">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] shadow-xs">
                     <MasterMark compact size="sm" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-black text-[var(--lx-ink)] group-hover:text-teal-600 dark:group-hover:text-teal-400 transition">All Lurexa products ↗</p>
-                    </div>
+                    <p className="text-xs font-black text-[var(--lx-ink)]">All Lurexa products ↗</p>
                     <p className="mt-0.5 text-[11px] text-[var(--lx-muted)] truncate">Platform tools, docs, and services.</p>
                   </div>
                 </a>
               </div>
             </Card>
-
           </aside>
         </div>
       </main>

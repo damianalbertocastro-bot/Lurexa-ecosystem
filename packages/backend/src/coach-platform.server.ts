@@ -20,11 +20,59 @@ import { CoachCascadedRuntimeService } from "./coach-cascaded-runtime.service";
 import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 import { BusinessUsageService } from "./business-usage.server";
 import { AIGateway } from "./mind/ai-gateway.server";
+import { CoachCatalogService } from "./coach-catalog";
+import { SpeechGateway } from "./speech-gateway.server";
+import {
+  CoachHistorySequencerService,
+  type PhonemePracticeRecord,
+} from "./coach-history-sequencer.server";
+import { resolveCefrSpeakingRate } from "./curriculum/curriculum-utils";
 
 export interface CoachTurnResult {
   session: CoachSession;
   coachingCue?: string;
   intelligibilityScore?: number;
+}
+
+export interface CoachOverviewPhonemeMastery {
+  phoneme: string;
+  masteryStatus: "struggling" | "practicing" | "mastered";
+  averageAccuracy: number;
+  totalAttempts: number;
+  nextScheduledReviewAt: string;
+}
+
+export interface CoachOverviewRecommendation {
+  phoneme: string;
+  ipa: string;
+  targetPattern: string;
+  reason: string;
+  suggestedWords: string[];
+  estimatedMinutes: number;
+  priority: "urgent" | "high" | "normal";
+}
+
+export interface CoachOverviewResult {
+  learnerContext: CoachSessionStartResult["learnerContext"];
+  phonemeMastery: CoachOverviewPhonemeMastery[];
+  dailyRecommendations: CoachOverviewRecommendation[];
+  recentSessions: Array<{
+    id: string;
+    mode: "learner" | "educator_professional";
+    cefr: string;
+    packId?: string;
+    packTitle?: string;
+    status: "active" | "completed";
+    updatedAt: string;
+    completedAt?: string;
+  }>;
+  summary: {
+    totalCompletedSessions: number;
+    masteredCount: number;
+    practicingCount: number;
+    strugglingCount: number;
+    averageIntelligibility: number | null;
+  };
 }
 
 function buildOpeningMessage(result: CoachSessionStartResult["learnerContext"]): string {
@@ -251,7 +299,191 @@ export const CoachPlatformService = {
     return { session: completedSession };
   },
 
-  async startSession(actor: AuthenticatedActor): Promise<CoachSessionStartResult> {
+  async getOverview(actor: AuthenticatedActor): Promise<CoachOverviewResult> {
+    let scopedContext: CoachSessionStartResult["learnerContext"] = {
+      learnerId: actor.uid,
+      generatedAt: new Date().toISOString(),
+      proficiency: { cefr: "A1" },
+    };
+    try {
+      const scoped = await getScopedLearnerContext({
+        actorId: actor.uid,
+        request: {
+          contractVersion: "1",
+          learnerId: actor.uid,
+          requestingProduct: "coach",
+          purpose: "coach_session_adaptation",
+          domains: ["proficiency", "curriculum", "grammar", "vocabulary", "pronunciation", "fluency", "goal", "recommendation"],
+        },
+      });
+      scopedContext = scoped.context;
+    } catch {
+      // Offline / dev fallback
+    }
+
+    const recentSessions: CoachOverviewResult["recentSessions"] = [];
+    const phonemeMap = new Map<
+      string,
+      {
+        phoneme: string;
+        category: string;
+        attempts: number;
+        scoreSum: number;
+        lastPracticedAt: string;
+      }
+    >();
+    let intelligibilitySum = 0;
+    let intelligibilityCount = 0;
+
+    try {
+      const database = getServerFirestore();
+      const [sessionsSnap, evidenceSnap] = await Promise.all([
+        database
+          .collection("coach-sessions")
+          .where("learnerId", "==", actor.uid)
+          .limit(20)
+          .get(),
+        database
+          .collection("learning-evidence")
+          .where("learnerId", "==", actor.uid)
+          .limit(100)
+          .get(),
+      ]);
+
+      for (const docSnap of sessionsSnap.docs) {
+        const s = docSnap.data() as CoachSession;
+        recentSessions.push({
+          id: s.id,
+          mode: s.mode === "educator_professional" ? "educator_professional" : "learner",
+          cefr: s.focus?.cefr ?? "A1",
+          ...(s.focus?.packId ? { packId: s.focus.packId } : {}),
+          ...(s.focus?.packTitle ? { packTitle: s.focus.packTitle } : {}),
+          status: s.status,
+          updatedAt: s.updatedAt,
+          ...(s.completedAt ? { completedAt: s.completedAt } : {}),
+        });
+      }
+      recentSessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+      for (const docSnap of evidenceSnap.docs) {
+        const ev = docSnap.data() as LearningEvidence;
+        if (ev.source?.product !== "coach") continue;
+        const payload = (ev.payload ?? {}) as Record<string, unknown>;
+        const rawScore = payload.intelligibilityScore;
+        if (typeof rawScore === "number" && Number.isFinite(rawScore)) {
+          const normalized = rawScore <= 1 ? Math.round(rawScore * 100) : Math.round(rawScore);
+          intelligibilitySum += normalized;
+          intelligibilityCount += 1;
+        }
+
+        const deviations = Array.isArray(payload.phonemeDeviations)
+          ? (payload.phonemeDeviations as Array<{ phoneme?: string; category?: string; score?: number }>)
+          : [];
+        for (const item of deviations) {
+          const phoneme = item.phoneme || "/s/";
+          const category = item.category || "coda_weakening";
+          const score = typeof item.score === "number" ? (item.score <= 1 ? item.score * 100 : item.score) : 72;
+          const prev = phonemeMap.get(phoneme) ?? {
+            phoneme,
+            category,
+            attempts: 0,
+            scoreSum: 0,
+            lastPracticedAt: ev.observedAt,
+          };
+          prev.attempts += 1;
+          prev.scoreSum += score;
+          if (ev.observedAt > prev.lastPracticedAt) prev.lastPracticedAt = ev.observedAt;
+          phonemeMap.set(phoneme, prev);
+        }
+
+        const flags = Array.isArray(payload.transferFlags)
+          ? payload.transferFlags.filter((f): f is string => typeof f === "string")
+          : [];
+        for (const flag of flags) {
+          const prev = phonemeMap.get(flag) ?? {
+            phoneme: flag,
+            category: flag,
+            attempts: 0,
+            scoreSum: 0,
+            lastPracticedAt: ev.observedAt,
+          };
+          prev.attempts += 1;
+          prev.scoreSum += typeof rawScore === "number" ? (rawScore <= 1 ? rawScore * 100 : rawScore) : 68;
+          if (ev.observedAt > prev.lastPracticedAt) prev.lastPracticedAt = ev.observedAt;
+          phonemeMap.set(flag, prev);
+        }
+      }
+    } catch {
+      // Dev fallback
+    }
+
+    const practiceRecords: PhonemePracticeRecord[] = Array.from(phonemeMap.values()).map((entry) => {
+      const avg = Math.round(entry.scoreSum / Math.max(1, entry.attempts));
+      const successfulAttempts = Math.round((avg / 100) * entry.attempts);
+      return CoachHistorySequencerService.calculatePhonemeStatus({
+        phonemeTargetId: entry.phoneme,
+        phonemeSymbol: entry.phoneme,
+        description: entry.category,
+        totalAttempts: entry.attempts,
+        successfulAttempts,
+        lastPracticedAt: entry.lastPracticedAt,
+      });
+    });
+
+    const phonemeMastery: CoachOverviewPhonemeMastery[] = practiceRecords.map((rec) => ({
+      phoneme: rec.phonemeSymbol,
+      masteryStatus: rec.masteryStatus === "emerging" ? "practicing" : rec.masteryStatus,
+      averageAccuracy: Math.round(rec.accuracyRate * 100),
+      totalAttempts: rec.totalAttempts,
+      nextScheduledReviewAt: rec.nextScheduledReviewAt,
+    }));
+
+    const plan = CoachHistorySequencerService.generatePracticePlan(actor.uid, practiceRecords);
+    const dailyRecommendations: CoachOverviewRecommendation[] = [
+      ...plan.urgentRemediationTargets.map((rec) => ({
+        phoneme: rec.phonemeSymbol,
+        ipa: rec.phonemeSymbol.startsWith("/") ? rec.phonemeSymbol : `/${rec.phonemeSymbol}/`,
+        targetPattern: rec.description,
+        reason: `${Math.round(rec.accuracyRate * 100)}% accuracy across ${rec.totalAttempts} attempt(s) — recommended ${rec.recommendedDrillType.replaceAll("_", " ")}.`,
+        suggestedWords: [],
+        estimatedMinutes: 3,
+        priority: (rec.masteryStatus === "struggling" ? "urgent" : "high") as "urgent" | "high" | "normal",
+      })),
+      ...plan.maintenanceTargets.map((rec) => ({
+        phoneme: rec.phonemeSymbol,
+        ipa: rec.phonemeSymbol.startsWith("/") ? rec.phonemeSymbol : `/${rec.phonemeSymbol}/`,
+        targetPattern: rec.description,
+        reason: `Maintenance review (${Math.round(rec.accuracyRate * 100)}% accuracy).`,
+        suggestedWords: [],
+        estimatedMinutes: 2,
+        priority: "normal" as const,
+      })),
+    ];
+
+    return {
+      learnerContext: scopedContext,
+      phonemeMastery,
+      dailyRecommendations,
+      recentSessions: recentSessions.slice(0, 10),
+      summary: {
+        totalCompletedSessions: recentSessions.filter((s) => s.status === "completed").length,
+        masteredCount: phonemeMastery.filter((p) => p.masteryStatus === "mastered").length,
+        practicingCount: phonemeMastery.filter((p) => p.masteryStatus === "practicing").length,
+        strugglingCount: phonemeMastery.filter((p) => p.masteryStatus === "struggling").length,
+        averageIntelligibility:
+          intelligibilityCount > 0 ? Math.round(intelligibilitySum / intelligibilityCount) : null,
+      },
+    };
+  },
+
+  async startSession(
+    actor: AuthenticatedActor,
+    options?: {
+      packId?: string;
+      l1Profile?: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+      accentLocale?: string;
+    },
+  ): Promise<CoachSessionStartResult> {
     let scopedContext: CoachSessionStartResult["learnerContext"] = {
       learnerId: actor.uid,
       generatedAt: new Date().toISOString(),
@@ -273,24 +505,81 @@ export const CoachPlatformService = {
       // Graceful in dev
     }
 
+    const selectedPack = options?.packId ? CoachCatalogService.getPackById(options.packId) : undefined;
+    const cefr: CefrLevel = selectedPack?.cefrLevel ?? scopedContext.proficiency?.cefr ?? "A1";
+    const allowedL1 = new Set(["es-DO", "es-PR", "es-MX", "es-CO"]);
+    const l1Profile = (
+      options?.l1Profile && allowedL1.has(options.l1Profile) ? options.l1Profile : "es-DO"
+    ) as "es-DO" | "es-PR" | "es-MX" | "es-CO";
+
+    const allowedAccents: Record<string, string> = {
+      "en-US": "US English (en-US)",
+      "en-GB": "British English (en-GB)",
+      "en-AU": "Australian English (en-AU)",
+      "en-IN": "Indian English (en-IN)",
+    };
+    const accentLocale =
+      options?.accentLocale && allowedAccents[options.accentLocale]
+        ? options.accentLocale
+        : "en-US";
+    const accentLabel = allowedAccents[accentLocale] ?? "US English (en-US)";
+    const speakingRate = resolveCefrSpeakingRate(cefr);
+
     const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const sessionId = `coach_session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const openingText = selectedPack
+      ? selectedPack.openingLine
+      : buildOpeningMessage(scopedContext);
+
     const session: CoachSession = {
       id: sessionId,
       learnerId: actor.uid,
+      mode: "learner",
       status: "active",
       focus: {
-        ...(scopedContext.proficiency?.cefr ? { cefr: scopedContext.proficiency.cefr } : {}),
+        cefr,
+        l1Profile,
+        accentLocale,
+        accentLabel,
+        speakingRate,
+        ...(selectedPack
+          ? {
+              packId: selectedPack.id,
+              packTitle: selectedPack.title,
+              scenarioRole: selectedPack.scenarioRole,
+              learnerGoal: selectedPack.learnerGoal,
+              starterPhrases: selectedPack.starterPhrases,
+              suggestedTurns: selectedPack.suggestedTurns,
+              ...(selectedPack.learnModuleLink ? { learnModuleLink: selectedPack.learnModuleLink } : {}),
+              twistPrompt: `Introduce one realistic unexpected follow-up detail or polite constraint that fits "${selectedPack.title}" so the learner adapts spontaneously.`,
+            }
+          : {}),
         ...(scopedContext.curriculum?.courseId ? { courseId: scopedContext.curriculum.courseId } : {}),
         ...(scopedContext.curriculum?.lessonId ? { lessonId: scopedContext.curriculum.lessonId } : {}),
-        ...(scopedContext.goals?.length ? { goals: scopedContext.goals } : {}),
-        ...(scopedContext.activeTargets?.pronunciation?.length ? { pronunciationTargets: scopedContext.activeTargets.pronunciation } : {}),
+        ...(selectedPack
+          ? { goals: [selectedPack.learnerGoal] }
+          : scopedContext.goals?.length
+            ? { goals: scopedContext.goals }
+            : {}),
+        ...(selectedPack?.targetPhonemes?.length
+          ? {
+              pronunciationTargets: [
+                ...(selectedPack.l1InterferenceFocus ? [selectedPack.l1InterferenceFocus] : []),
+                ...selectedPack.targetPhonemes,
+              ],
+            }
+          : scopedContext.activeTargets?.pronunciation?.length
+            ? { pronunciationTargets: scopedContext.activeTargets.pronunciation }
+            : {}),
         ...(scopedContext.activeTargets?.fluency?.length ? { fluencyTargets: scopedContext.activeTargets.fluency } : {}),
         ...(scopedContext.recommendations?.length ? { recommendedActions: scopedContext.recommendations } : {}),
       },
-      transcript: [{ sender: "coach", text: buildOpeningMessage(scopedContext), timestamp: now }],
+      transcript: [{ sender: "coach", text: openingText, timestamp: now }],
       createdAt: now,
       updatedAt: now,
+      expiresAt,
     };
 
     devCoachSessionStore.set(session.id, { ...session });
@@ -313,7 +602,7 @@ export const CoachPlatformService = {
   async sendTurn(actor: AuthenticatedActor, input: { sessionId: string; message: string; audioDurationMs?: number }): Promise<CoachTurnResult> {
     const message = input.message.trim();
     if (!message) throw new Error("A message is required to continue the Coach conversation.");
-    
+
     let session: CoachSession | null = devCoachSessionStore.get(input.sessionId) ?? null;
     try {
       const database = getServerFirestore();
@@ -328,6 +617,24 @@ export const CoachPlatformService = {
     if (!session) session = devCoachSessionStore.get(input.sessionId) ?? null;
     if (!session) throw new Error("Coach session not found.");
     if (session.learnerId !== actor.uid) throw new Error("You do not have access to this Coach session.");
+
+    // Enforce quota BEFORE persisting or generating turn
+    const businessUsageApplied = await BusinessUsageService.consumeIfBusiness({
+      learnerId: actor.uid,
+      aiTurns: 1,
+      product: "COACH",
+    });
+    if (!businessUsageApplied) {
+      const quotaCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
+        actorId: actor.uid,
+        usageType: "ai_turns",
+        unitsToConsume: 1,
+      });
+      if (!quotaCheck.allowed) {
+        throw new Error(quotaCheck.message || "Monthly AI conversation quota exceeded.");
+      }
+    }
+
     const now = new Date().toISOString();
     const { reply, coachingCue, intelligibilityScore, detectedPatternId } = generateCoachResponse(message, session.focus?.cefr ?? "A1");
     const updatedTranscript = [
@@ -345,42 +652,23 @@ export const CoachPlatformService = {
       // Dev fallback
     }
 
-    const businessUsageApplied = await BusinessUsageService.consumeIfBusiness({
-      learnerId: actor.uid,
-      aiTurns: 1,
-      product: "COACH",
-    });
-    if (!businessUsageApplied) {
-      const quotaCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
-        actorId: actor.uid,
-        usageType: "ai_turns",
-        unitsToConsume: 1,
-      });
-      if (!quotaCheck.allowed) {
-        throw new Error(quotaCheck.message || "Monthly AI conversation quota exceeded.");
-      }
-    }
-
-    // Educator-professional Coach is intentionally excluded from the ordinary
-    // learner evidence/intelligence pipeline. Live feedback still uses the
-    // local linguistic decision above, but persistent evidence is minimized at
-    // completion into the professional evidence namespace only.
     if (session.mode !== "educator_professional") {
       try {
         const evidenceRepository = new FirestoreLearningEvidenceRepository();
         const intelligenceService = new LinguisticIntelligenceService();
+        const l1Variety = (session.focus?.l1Profile?.split("-")[1] ?? "DO") as "DO" | "PR" | "MX" | "CO";
         const decision = intelligenceService.decideIntervention(
           {
             learnerId: actor.uid,
             taskMode: "guided_conversation",
             sessionGoal: "conversation",
-            l1Profile: { language: "es", variety: "DO", useForTransferHypotheses: true },
+            l1Profile: { language: "es", variety: l1Variety, useForTransferHypotheses: true },
             cefr: (session.focus?.cefr as CefrLevel | undefined) ?? "A1",
           },
           {
             domain: "pronunciation",
             patternId: detectedPatternId,
-            learnerForm: message,
+            learnerForm: "[minimized]",
             communicativeImpact: detectedPatternId ? "CI2" : "CI1",
             communicationBreakdown: false,
             currentTarget: Boolean(detectedPatternId),
@@ -388,10 +676,10 @@ export const CoachPlatformService = {
             learnerSelfCorrected: false,
           },
         );
-        const payload: LinguisticEvidencePayload = {
+        // Privacy-minimized evidence: never persist raw learner utterances in learning-evidence
+        const payload: Omit<LinguisticEvidencePayload, "learnerForm"> & { intelligibilityScore: number } = {
           patternId: detectedPatternId ?? "DO-ENG-GEN-001",
           domain: "pronunciation",
-          learnerForm: message,
           intendedMeaning: "Spoken communicative turn in Coach session",
           communicativeImpact: detectedPatternId ? "CI2" : "CI1",
           recurrence: "R1_REPEATED_SAME_SESSION",
@@ -400,6 +688,7 @@ export const CoachPlatformService = {
           correctionTiming: decision.timing,
           selfCorrected: false,
           retrySuccessful: intelligibilityScore > 0.8,
+          intelligibilityScore: Math.round(intelligibilityScore * 100),
         };
         await evidenceRepository.append({
           contractVersion: "1",
@@ -409,9 +698,9 @@ export const CoachPlatformService = {
           source: { product: "coach", activityId: session.id },
           type: "pronunciation_observation",
           observedAt: now,
-          dataClassification: "sensitive",
+          dataClassification: "standard",
           payload,
-          provenance: { method: "system_observed", actorId: actor.uid, confidence: 0.9 },
+          provenance: { method: "system_observed", actorId: actor.uid, confidence: 0.85 },
         });
         void refreshLearnerIntelligence({ learnerId: actor.uid, organizationId: "lurexa-self-paced" }).catch((refreshErr) => {
           console.warn("Learner intelligence refresh deferred:", refreshErr);
@@ -428,13 +717,24 @@ export const CoachPlatformService = {
     actor: AuthenticatedActor,
     input: {
       sessionId: string;
-      message: string;
+      message?: string;
       audioBase64?: string;
+      audioMimeType?: string;
       audioDurationMs?: number;
     }
-  ): Promise<{ session: CoachSession; cascadedTurn: CascadedDialogueTurn }> {
-    const message = input.message.trim();
-    if (!message) throw new Error("A message is required to continue the Coach conversation.");
+  ): Promise<{
+    session: CoachSession;
+    cascadedTurn: CascadedDialogueTurn;
+    coachingCue?: string;
+  }> {
+    let message = (input.message ?? "").trim();
+    const audioBase64 =
+      typeof input.audioBase64 === "string" && input.audioBase64.length > 100
+        ? input.audioBase64
+        : undefined;
+    if (!message && !audioBase64) {
+      throw new Error("A spoken recording or message is required to continue the Coach conversation.");
+    }
 
     let session: CoachSession | null = devCoachSessionStore.get(input.sessionId) ?? null;
     try {
@@ -451,25 +751,21 @@ export const CoachPlatformService = {
     if (!session) throw new Error("Coach session not found.");
     if (session.learnerId !== actor.uid) throw new Error("You do not have access to this Coach session.");
 
-    const voiceMinutes = input.audioDurationMs && input.audioDurationMs > 0
-      ? Math.ceil(input.audioDurationMs / 60000)
-      : 0;
-    const businessUsageApplied = await BusinessUsageService.consumeIfBusiness({
-      learnerId: actor.uid,
-      aiTurns: 1,
-      voiceMinutes,
-      product: "COACH",
-    });
-    if (!businessUsageApplied) {
-      const quotaCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
-        actorId: actor.uid,
-        usageType: "ai_turns",
-        unitsToConsume: 1,
+    const resolvedOrgId =
+      (await BusinessUsageService.getLearnerOrganizationId(actor.uid)) ?? "lurexa-self-paced";
+    const voiceMinutes =
+      input.audioDurationMs && input.audioDurationMs > 0
+        ? Math.ceil(input.audioDurationMs / 60000)
+        : 0;
+
+    // Charge voice minutes ONCE (AIGateway enforces ai_turns quota once — eliminating double billing)
+    if (voiceMinutes > 0) {
+      const businessVoiceApplied = await BusinessUsageService.consumeIfBusiness({
+        learnerId: actor.uid,
+        voiceMinutes,
+        product: "COACH",
       });
-      if (!quotaCheck.allowed) {
-        throw new Error(quotaCheck.message || "Monthly AI conversation quota exceeded.");
-      }
-      if (voiceMinutes > 0) {
+      if (!businessVoiceApplied) {
         const voiceCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
           actorId: actor.uid,
           usageType: "voice_minutes",
@@ -481,20 +777,95 @@ export const CoachPlatformService = {
       }
     }
 
-    // 1. Stage 1: Fast Turn loop via Core-authorized OpenRouter-primary Mind AIGateway
-    const focusGoal = session.focus?.goals?.[0];
+    let evaluationSource: CascadedDialogueTurn["evaluationSource"] = "transcript_ai";
+    let multimodalIntelligibility: number | undefined;
+    let multimodalRecast: string | undefined;
+    let multimodalFlags: string[] = [];
+    let multimodalTips: string[] = [];
+
+    // 1. Optional Stage 0: Multimodal Gemini Audio Evaluation when real recorded audio is submitted
+    if (audioBase64) {
+      try {
+        const audioEval = await AIGateway.execute({
+          capabilityId: "mind.speech_analysis",
+          product: "COACH",
+          task: "speech_analysis",
+          systemInstruction: `You are Lurexa Coach's acoustic & intelligibility analyzer for a ${session.focus?.l1Profile ?? "es-DO"} speaker at CEFR ${session.focus?.cefr ?? "A2"}. Transcribe what the learner actually said, evaluate intelligibility (0-100), detect genuine phonological/prosodic transfer flags (e.g. s_cluster_epenthesis, coda_weakening, interdental_stopping, vowel_contrast), and offer one warm natural recast (NEVER accent erasure). Return strict JSON: { "transcript": string, "intelligibilityScore": number, "transferFlags": string[], "recastSuggestion": string, "tip": string }.`,
+          input: JSON.stringify({
+            cefr: session.focus?.cefr ?? "A2",
+            l1Profile: session.focus?.l1Profile ?? "es-DO",
+            hintTranscript: message || null,
+            scenario: session.focus?.packTitle ?? session.focus?.goals?.[0] ?? "Speaking practice",
+          }),
+          audioBase64,
+          audioMimeType: input.audioMimeType ?? "audio/webm",
+          responseMimeType: "application/json",
+          cefr: session.focus?.cefr ?? "A2",
+          actorId: actor.uid,
+          learnerId: actor.uid,
+          organizationId: resolvedOrgId,
+          maxOutputTokens: 280,
+        });
+
+        if (audioEval.provider !== "deterministic_fallback") {
+          const cleaned = audioEval.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+          const parsed = JSON.parse(cleaned) as {
+            transcript?: unknown;
+            intelligibilityScore?: unknown;
+            transferFlags?: unknown;
+            recastSuggestion?: unknown;
+            tip?: unknown;
+          };
+          if (typeof parsed.transcript === "string" && parsed.transcript.trim()) {
+            message = parsed.transcript.trim();
+          }
+          if (typeof parsed.intelligibilityScore === "number" && Number.isFinite(parsed.intelligibilityScore)) {
+            multimodalIntelligibility = Math.max(25, Math.min(98, Math.round(parsed.intelligibilityScore)));
+          }
+          if (Array.isArray(parsed.transferFlags)) {
+            multimodalFlags = parsed.transferFlags.filter((f): f is string => typeof f === "string").slice(0, 3);
+          }
+          if (typeof parsed.recastSuggestion === "string" && parsed.recastSuggestion.trim()) {
+            multimodalRecast = parsed.recastSuggestion.trim();
+          }
+          if (typeof parsed.tip === "string" && parsed.tip.trim()) {
+            multimodalTips = [parsed.tip.trim()];
+          }
+          evaluationSource = "multimodal_audio";
+        }
+      } catch {
+        // Continue with transcript-grounded evaluation
+      }
+    }
+
+    if (!message) {
+      message = "[Spoken voice response]";
+    }
+
+    // 2. Stage 1: Conversational Fast Turn via Core-authorized Mind AIGateway
+    const priorLearnerTurns = session.transcript.filter((t) => t.sender === "learner").length;
+    const learnerTurnNumber = priorLearnerTurns + 1;
+    const twistTriggered = Boolean(session.focus?.twistPrompt && learnerTurnNumber === 3);
+
+    const focusGoal = session.focus?.learnerGoal || session.focus?.goals?.[0];
     const focusScenario =
+      session.focus?.packTitle ||
       session.focus?.recommendedActions?.[0]?.label ||
       focusGoal ||
       (session.focus?.cefr ? `${session.focus.cefr} interactive speaking practice` : "Interactive English speaking practice");
+
     const fastTurn = await CoachCascadedRuntimeService.executeFastTurn({
       sessionId: session.id,
       learnerId: actor.uid,
       transcriptText: message,
       activeScenarioPrompt: focusScenario,
+      scenarioRole: session.focus?.scenarioRole,
       turnIndex: session.transcript.length,
       cefrLevel: session.focus?.cefr,
       learnerGoal: focusGoal,
+      l1Profile: session.focus?.l1Profile ?? "es-DO",
+      educatorMode: session.mode === "educator_professional",
+      ...(twistTriggered ? { twistPrompt: session.focus?.twistPrompt } : {}),
       transferFocus: session.focus?.pronunciationTargets,
       recentTurns: session.transcript.slice(-6).map((turn) => ({
         sender: turn.sender === "learner" ? "learner" : "coach",
@@ -510,31 +881,96 @@ export const CoachPlatformService = {
           maxOutputTokens: 220,
           actorId: actor.uid,
           learnerId: actor.uid,
-          organizationId: "individual",
+          organizationId: resolvedOrgId,
           cefr: session.focus?.cefr,
         });
-        return result.provider === "deterministic_fallback" ? null : result.text;
+        if (result.provider === "deterministic_fallback") {
+          if (evaluationSource !== "multimodal_audio") {
+            evaluationSource = "deterministic_fallback";
+          }
+          return null;
+        }
+        return result.text;
       },
     });
 
-    // 2. Stage 2: Deep Turn Intelligibility & Dominican Transfer Diagnostics (honest transcript/duration grounded)
-    const deepDiagnostic = CoachCascadedRuntimeService.analyzeDeepTurnDiagnostics(
+    // 3. Stage 2: Deep Turn Diagnostics (merges multimodal audio analysis when available)
+    const baseDiagnostic = CoachCascadedRuntimeService.analyzeDeepTurnDiagnostics(
       fastTurn.turnId,
       message,
       { durationMs: input.audioDurationMs ?? Math.round(voiceMinutes * 60_000) }
     );
+    const deepDiagnostic = {
+      ...baseDiagnostic,
+      intelligibilityScore: multimodalIntelligibility ?? baseDiagnostic.intelligibilityScore,
+      transferFlags: Array.from(new Set([...multimodalFlags, ...baseDiagnostic.transferFlags])),
+      remediationSuggestions: Array.from(
+        new Set([...multimodalTips, ...baseDiagnostic.remediationSuggestions]),
+      ),
+    };
+
+    // 4. Stage 3: Synthesize Coach's spoken reply via SpeechGateway (CEFR-calibrated rate + global accent)
+    let replyAudioBase64: string | undefined;
+    let replyAudioContentType: string | undefined;
+    const accentLocale = session.focus?.accentLocale || "en-US";
+    const speakingRate = session.focus?.speakingRate ?? resolveCefrSpeakingRate(session.focus?.cefr ?? "A2");
+    try {
+      const cefrForRate = session.focus?.cefr && session.focus.cefr !== "PRE_A1" ? session.focus.cefr : "A2";
+      const tts = await SpeechGateway.synthesize({
+        capabilityId: "coach_cascaded_voice_reply",
+        text: fastTurn.replyText,
+        locale: accentLocale,
+        cefrLevel: cefrForRate,
+        speakingRate,
+        actorId: actor.uid,
+        learnerId: actor.uid,
+        organizationId: resolvedOrgId,
+        product: "COACH",
+      });
+      replyAudioBase64 = Buffer.from(tts.bytes).toString("base64");
+      replyAudioContentType = tts.contentType;
+    } catch {
+      // Non-blocking: UI displays reply text gracefully when TTS provider keys are absent in local dev
+    }
+
+    const suggestedTurns = session.focus?.suggestedTurns ?? 4;
+    const goalAchieved =
+      learnerTurnNumber >= suggestedTurns && deepDiagnostic.intelligibilityScore >= 70;
+    const coachingCue =
+      deepDiagnostic.remediationSuggestions[0] ??
+      (goalAchieved
+        ? "Great job hitting your scenario goal! Finish the session to lock in your summary and review cards."
+        : undefined);
+
+    const voiceId =
+      accentLocale === "en-GB"
+        ? "en-GB-Neural2-A"
+        : accentLocale === "en-AU"
+          ? "en-AU-Neural2-A"
+          : accentLocale === "en-IN"
+            ? "en-IN-Neural2-A"
+            : "en-US-Neural2-F";
 
     const now = new Date().toISOString();
-    const cascadedTurn = CoachCascadedRuntimeService.createTurnRecord(
+    const baseRecord = CoachCascadedRuntimeService.createTurnRecord(
       fastTurn.turnId,
       session.id,
       message,
       fastTurn.replyText,
       fastTurn.latencyMs,
-      "en-US-Neural2-F",
+      voiceId,
       deepDiagnostic,
       fastTurn.audioUrl
     );
+    const cascadedTurn: CascadedDialogueTurn = {
+      ...baseRecord,
+      ...(coachingCue ? { coachingCue } : {}),
+      ...(multimodalRecast ? { recastSuggestion: multimodalRecast } : {}),
+      goalAchieved,
+      twistTriggered,
+      evaluationSource,
+      ...(replyAudioBase64 ? { audioBase64: replyAudioBase64, audioContentType: replyAudioContentType } : {}),
+    };
 
     const updatedTranscript = [
       ...session.transcript,
@@ -551,7 +987,50 @@ export const CoachPlatformService = {
       // Dev fallback
     }
 
-    return { session: updatedSession, cascadedTurn };
+    // 5. Append privacy-minimized Core LearningEvidence (NO raw learner transcript!)
+    if (session.mode !== "educator_professional") {
+      try {
+        const evidenceRepository = new FirestoreLearningEvidenceRepository();
+        await evidenceRepository.append({
+          contractVersion: "1",
+          id: `coach_cascaded_${actor.uid}_${Date.now()}`,
+          learnerId: actor.uid,
+          organizationId: resolvedOrgId,
+          source: {
+            product: "coach",
+            activityId: session.id,
+            ...(session.focus?.packId ? { lessonId: session.focus.packId } : {}),
+          },
+          type: "pronunciation_observation",
+          observedAt: now,
+          dataClassification: "standard",
+          payload: {
+            event: "coach.cascaded_turn_evaluated",
+            cefrLevel: session.focus?.cefr ?? "A2",
+            packId: session.focus?.packId ?? null,
+            l1Profile: session.focus?.l1Profile ?? "es-DO",
+            intelligibilityScore: deepDiagnostic.intelligibilityScore,
+            fluencyScore: deepDiagnostic.fluencyScore,
+            transferFlags: deepDiagnostic.transferFlags,
+            retrySuccessful: deepDiagnostic.intelligibilityScore >= 78,
+            goalAchieved,
+            evaluationSource,
+          },
+          provenance: {
+            method: "system_observed",
+            actorId: actor.uid,
+            confidence: evaluationSource === "multimodal_audio" ? 0.9 : 0.78,
+          },
+        });
+        void refreshLearnerIntelligence({ learnerId: actor.uid, organizationId: resolvedOrgId }).catch(() => {
+          // Non-blocking
+        });
+      } catch (evidenceError) {
+        console.warn("Deferred Coach turn evidence persistence:", evidenceError);
+      }
+    }
+
+    return { session: updatedSession, cascadedTurn, ...(coachingCue ? { coachingCue } : {}) };
   },
 
   async createStreamingToken(
@@ -573,9 +1052,16 @@ export const CoachPlatformService = {
     if (session.learnerId !== actor.uid) throw new Error("You do not have access to this Coach session.");
 
     const cefr = input.targetCefr || session.focus?.cefr || "A1";
+    const l1Code = session.focus?.l1Profile ?? "es-DO";
+    const l1Name =
+      l1Code === "es-PR"
+        ? "Puerto Rican Spanish"
+        : l1Code === "es-MX"
+          ? "Mexican Spanish"
+          : l1Code === "es-CO"
+            ? "Colombian Spanish"
+            : "Dominican Spanish";
 
-    // Streaming is an entitlement boundary. Business contracts use the pooled
-    // voice allowance; individual tiers use the existing streaming capability.
     const organizationId = await BusinessUsageService.getLearnerOrganizationId(actor.uid);
     const businessContract = organizationId ? await BusinessUsageService.getContract(organizationId) : null;
     if (businessContract) {
@@ -596,7 +1082,11 @@ export const CoachPlatformService = {
         throw new Error(streamingCheck.message || "Streaming audio is not available.");
       }
     }
-    const systemInstruction = `You are Lurexa Coach, an empathetic, encouraging spoken English coach specialized for Dominican and Caribbean Spanish speakers learning English. Your goal is natural communicative competence and intelligible pronunciation at CEFR ${cefr}. Never mock or seek accent erasure; focus on phonemic intelligibility (e.g. word-initial /s/ clusters like 'study' without epenthetic 'e', and clear coda consonants). Keep your turns short (1-2 sentences), conversational, and prompt the learner to speak.`;
+
+    const systemInstruction =
+      session.mode === "educator_professional"
+        ? `You are Lurexa Coach in Educator Professional Mode supporting an English educator (${l1Name} background) at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Instructional Coach"}. Focus on clear classroom instructions, ICQs/CCQs, and supportive recasting—never accent erasure. Keep spoken turns concise (1-2 sentences).`
+        : `You are Lurexa Coach, an empathetic spoken English partner for a ${l1Name} (${l1Code}) speaker at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Conversation Partner"}. Scenario: ${session.focus?.packTitle ?? "Everyday Speaking"}. Learner goal: ${session.focus?.learnerGoal ?? "Build spoken clarity and confidence"}. Prioritize intelligibility and naturalness—NEVER optimize for accent erasure. Keep spoken turns concise (1-2 sentences) and prompt the learner to speak.`;
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
@@ -666,6 +1156,7 @@ export const CoachPlatformService = {
     const evidenceId = `ev-coach-phoneme-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date().toISOString();
 
+    // Privacy boundary: NEVER persist raw spokenText into long-term learning-evidence
     const evidenceRecord: LearningEvidence = {
       id: evidenceId,
       contractVersion: "1",
@@ -675,6 +1166,7 @@ export const CoachPlatformService = {
       observedAt: now,
       source: {
         product: "coach" as const,
+        ...(submission.sessionId ? { activityId: submission.sessionId } : {}),
       },
       provenance: {
         actorId: actor.uid,
@@ -694,7 +1186,6 @@ export const CoachPlatformService = {
           sampleWord: p.sampleWord,
           targetWord: p.targetWord,
         })),
-        spokenText: submission.spokenText || undefined,
         backgroundNoiseDetected: submission.backgroundNoiseDetected ?? false,
       },
     };

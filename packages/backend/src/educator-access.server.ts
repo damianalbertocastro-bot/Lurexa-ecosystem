@@ -229,6 +229,7 @@ export async function getEducatorBenefitEntitlements(
   }
 
   const isDevEducator =
+    process.env.NODE_ENV !== "production" &&
     !suspended &&
     (userId.toLowerCase().includes("teacher") ||
       userId.toLowerCase().includes("educator") ||

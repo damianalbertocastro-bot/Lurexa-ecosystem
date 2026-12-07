@@ -7,7 +7,7 @@ import { getEcosystemUrl } from "@lurexa/config/domains";
 const ecosystemUrl = getEcosystemUrl("root");
 const teacherWorkspaceUrl = process.env.NEXT_PUBLIC_LUREXA_TEACHER_URL ?? getEcosystemUrl("learn", "/teacher/dashboard");
 const docsUrl = getEcosystemUrl("docs");
-const coachUrl = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? getEcosystemUrl("learn", "/coach");
+const coachUrl = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? getEcosystemUrl("coach", "/educator");
 const campusUrl = process.env.NEXT_PUBLIC_LUREXA_CAMPUS_URL ?? ecosystemUrl;
 
 export function TeachRelatedExperiences() {

@@ -64,6 +64,15 @@ function CourseBuilderContent() {
   const [lessonsByModule, setLessonsByModule] = useState<Record<string, Lesson[]>>({});
   const [isSavingLesson, setIsSavingLesson] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [studioObjects, setStudioObjects] = useState<Array<{
+    id: string;
+    name: string;
+    cefrLevel: string;
+    pedagogicalObjective: string;
+    competencyIds?: string[];
+    promptPreview?: string;
+    activity?: Record<string, unknown>;
+  }>>([]);
 
   useEffect(() => {
     return AuthService.onUserChanged(async (user) => {
@@ -71,6 +80,15 @@ function CourseBuilderContent() {
       const memberships = await OrganizationService.getMembershipsForUser(user.uid);
       const membership = memberships.find((item) => ["owner", "admin", "teacher"].includes(item.role));
       if (membership) setTeacherContext({ orgId: membership.orgId, userId: user.uid });
+      try {
+        const res = await authenticatedFetch("/api/studio/published");
+        if (res.ok) {
+          const data = (await res.json()) as { objects?: typeof studioObjects };
+          setStudioObjects(data.objects ?? []);
+        }
+      } catch {
+        // Optional published Studio catalog hydration
+      }
     });
   }, []);
 
@@ -127,6 +145,26 @@ function CourseBuilderContent() {
     setCapabilityDrafts([]);
   }
 
+  function importStudioObject(obj: (typeof studioObjects)[number]) {
+    const act = (obj.activity ?? {}) as Record<string, unknown>;
+    const newDraft: ActivityDraft = {
+      id: crypto.randomUUID(),
+      order: activityDrafts.length + 10,
+      type: (typeof act.type === "string" ? act.type : "short_response") as ActivityDraft["type"],
+      stage: "GUIDED_PRACTICE",
+      title: obj.name,
+      instructions: typeof act.instructions === "string" ? act.instructions : obj.pedagogicalObjective,
+      prompt: typeof act.prompt === "string" ? act.prompt : obj.promptPreview ?? obj.pedagogicalObjective,
+      options: Array.isArray(act.options) ? act.options.map(String).join("\n") : "",
+      correctAnswers: Array.isArray(act.correctAnswers) ? act.correctAnswers.map(String).join("\n") : "",
+      explanation: typeof act.explanation === "string" ? act.explanation : "",
+      competencyIds: (obj.competencyIds ?? []).join(", ") || `EN.${obj.cefrLevel}.STUDIO`,
+      estimatedMinutes: 4,
+      preservedRaw: act.type ? act : undefined,
+    };
+    setActivityDrafts((prev) => [...prev, newDraft]);
+  }
+
   async function handleCreateCourse(event: React.FormEvent) {
     event.preventDefault();
     setLoading(true);
@@ -153,8 +191,16 @@ function CourseBuilderContent() {
         data: { text: lessonContent.trim() },
         order: 1,
       };
-      const contentBlocks = [textBlock, ...buildActivityBlocks(activityDrafts), ...buildLearningCapabilityBlocks(capabilityDrafts)]
-        .sort((first, second) => first.order - second.order);
+      // Preserve any non-text, non-interactive blocks (e.g. vocabulary, video, audio) untouched
+      const preservedOtherBlocks = (editingLesson?.contentBlocks ?? []).filter(
+        (block) => block.type !== "text" && block.type !== "interactive"
+      );
+      const contentBlocks = [
+        textBlock,
+        ...preservedOtherBlocks,
+        ...buildActivityBlocks(activityDrafts),
+        ...buildLearningCapabilityBlocks(capabilityDrafts),
+      ].sort((first, second) => first.order - second.order);
       const estimatedMinutes = Math.max(5, Math.round(
         3
         + activityDrafts.reduce((sum, item) => sum + item.estimatedMinutes, 0)
@@ -301,6 +347,27 @@ function CourseBuilderContent() {
             Lesson content
             <textarea className="mt-1 w-full rounded-xl border border-[var(--lx-border)] p-3 text-[var(--color-brand-navy)]" value={lessonContent} onChange={(event) => setLessonContent(event.target.value)} rows={8} required />
           </label>
+
+          {studioObjects.length > 0 ? (
+            <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 space-y-2">
+              <p className="text-xs font-bold text-[var(--color-brand-navy)]">
+                Import Published Lurexa Studio Knowledge Object ({studioObjects.length} available)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {studioObjects.slice(0, 6).map((obj) => (
+                  <Button
+                    key={obj.id}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => importStudioObject(obj)}
+                  >
+                    + [{obj.cefrLevel}] {obj.name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <LearningActivityEditor drafts={activityDrafts} onChange={setActivityDrafts} />
           <LearningCapabilityEditor drafts={capabilityDrafts} onChange={setCapabilityDrafts} />

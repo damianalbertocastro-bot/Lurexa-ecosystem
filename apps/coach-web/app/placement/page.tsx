@@ -35,7 +35,19 @@ const DIAGNOSTIC_PROMPTS: DiagnosticPrompt[] = [
     level: "B1",
     prompt: "In your opinion, what is the best way to learn a new language and why?",
     targetFocus: "Opinion justification, discourse markers ('furthermore', 'in my view'), and natural rhythm.",
-    sampleExpected: "In my opinion, the best way to learn is by practicing daily speaking with native speakers.",
+    sampleExpected: "In my opinion, the best way to learn is by practicing daily speaking in realistic conversations.",
+  },
+  {
+    level: "B2",
+    prompt: "A client asks for a 20% discount on a tight timeline. Explain how you would negotiate a conditional trade-off diplomatically.",
+    targetFocus: "Executive conditionals ('provided that', 'whereas'), hedging, and contrastive stress.",
+    sampleExpected: "Provided that your team commits to an annual plan, we would be prepared to adjust pricing while protecting quality.",
+  },
+  {
+    level: "C1",
+    prompt: "Should institutions prioritize communicative intelligibility over accent conformity in global English? Defend your stance with nuance.",
+    targetFocus: "C1/C2 register control, syntactic variety (inversion/concession), and balanced prosodic cadence.",
+    sampleExpected: "Were institutions to equate intelligibility with accent erasure, they would undermine authentic global communication.",
   },
 ];
 
@@ -52,6 +64,8 @@ interface OralPlacementResult {
   estimatedLevel: CefrLevel;
   overallIntelligibilityScore: number;
   confidence: "low" | "medium" | "high";
+  isProvisional?: boolean;
+  persistedToCore?: boolean;
   taskScores: TaskDiagnosticScore[];
   detectedTransferPatterns: string[];
   recommendedCourseId: string;
@@ -83,11 +97,26 @@ declare global {
   }
 }
 
+function encodeBlobToBase64(blob?: Blob): Promise<string | undefined> {
+  if (!blob || blob.size === 0) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      const base64 = value.includes(",") ? value.split(",")[1] : value;
+      resolve(base64 || undefined);
+    };
+    reader.onerror = () => resolve(undefined);
+    reader.readAsDataURL(blob);
+  });
+}
+
 export default function CoachPlacementPage() {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [recordedBlobs, setRecordedBlobs] = useState<Blob[]>([]);
+  const [durationsMs, setDurationsMs] = useState<number[]>([]);
   const [transcripts, setTranscripts] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +127,7 @@ export default function CoachPlacementPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const activeTranscriptRef = useRef<string>("");
+  const recordStartRef = useRef<number>(0);
 
   const { playClick, playSuccess, playAchievement } = useSoundEffects();
 
@@ -119,8 +149,8 @@ export default function CoachPlacementPage() {
     playClick();
     activeTranscriptRef.current = "";
     chunksRef.current = [];
+    recordStartRef.current = Date.now();
 
-    // Initialize speech recognition if supported
     if (typeof window !== "undefined") {
       const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognitionClass) {
@@ -148,7 +178,7 @@ export default function CoachPlacementPage() {
           recognizer.start();
           recognitionRef.current = recognizer;
         } catch {
-          // Fallback to audio blob only
+          // Audio blob will still be evaluated server-side via Gemini multimodal audio
         }
       }
     }
@@ -164,17 +194,21 @@ export default function CoachPlacementPage() {
       };
 
       recorder.onstop = () => {
+        const elapsedMs = Math.max(500, Date.now() - recordStartRef.current);
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
         setRecordedBlobs((prev) => {
           const next = [...prev];
           next[currentStep] = blob;
           return next;
         });
-        const currentCapturedTranscript =
-          activeTranscriptRef.current.trim() || currentPrompt.sampleExpected;
+        setDurationsMs((prev) => {
+          const next = [...prev];
+          next[currentStep] = elapsedMs;
+          return next;
+        });
         setTranscripts((prev) => {
           const next = [...prev];
-          next[currentStep] = currentCapturedTranscript;
+          next[currentStep] = activeTranscriptRef.current.trim();
           return next;
         });
         stream.getTracks().forEach((t) => t.stop());
@@ -183,21 +217,10 @@ export default function CoachPlacementPage() {
       recorder.start();
       setIsRecording(true);
     } catch {
-      // Fallback simulation for headless/unsupported test environments
-      setIsRecording(true);
-      setTimeout(() => {
-        setIsRecording(false);
-        setRecordedBlobs((prev) => {
-          const next = [...prev];
-          next[currentStep] = new Blob(["mock-audio"], { type: "audio/webm" });
-          return next;
-        });
-        setTranscripts((prev) => {
-          const next = [...prev];
-          next[currentStep] = currentPrompt.sampleExpected;
-          return next;
-        });
-      }, 2500);
+      setIsRecording(false);
+      setError(
+        "Microphone access is required for honest oral placement. Please allow microphone access and try recording again."
+      );
     }
   };
 
@@ -220,14 +243,25 @@ export default function CoachPlacementPage() {
     async (overrideTranscripts?: string[]) => {
       const activeTranscripts = overrideTranscripts || transcripts;
 
-      // Build tasks payload
-      const tasks = DIAGNOSTIC_PROMPTS.map((prompt, idx) => ({
-        taskIndex: idx,
-        targetLevel: prompt.level,
-        prompt: prompt.prompt,
-        transcript: activeTranscripts[idx] || prompt.sampleExpected,
-        durationMs: 4000,
-      }));
+      const tasks = await Promise.all(
+        DIAGNOSTIC_PROMPTS.map(async (prompt, idx) => {
+          const audioBase64 = await encodeBlobToBase64(recordedBlobs[idx]);
+          return {
+            taskIndex: idx,
+            targetLevel: prompt.level,
+            prompt: prompt.prompt,
+            transcript: (activeTranscripts[idx] ?? "").trim(),
+            ...(audioBase64 ? { audioBase64, audioMimeType: "audio/webm" } : {}),
+            durationMs: durationsMs[idx] ?? 0,
+          };
+        })
+      );
+
+      const hasAnySpeech = tasks.some((t) => t.transcript.length >= 3 || Boolean(t.audioBase64));
+      if (!hasAnySpeech) {
+        setError("Please record your spoken answer for at least one prompt before finishing placement.");
+        return;
+      }
 
       // If user is not signed in, save progress and redirect to Log in / Sign up page
       const currentUser = AuthService.getCurrentUser();
@@ -235,7 +269,7 @@ export default function CoachPlacementPage() {
         if (typeof window !== "undefined") {
           window.sessionStorage.setItem(
             "lurexa.coach.pending-placement",
-            JSON.stringify({ tasks, transcripts: activeTranscripts })
+            JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
           );
         }
         router.push("/login?continue=/placement&placementPending=true");
@@ -268,7 +302,7 @@ export default function CoachPlacementPage() {
           if (typeof window !== "undefined") {
             window.sessionStorage.setItem(
               "lurexa.coach.pending-placement",
-              JSON.stringify({ tasks, transcripts: activeTranscripts })
+              JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
             );
           }
           router.push("/login?continue=/placement&placementPending=true");
@@ -279,7 +313,7 @@ export default function CoachPlacementPage() {
         setAnalyzing(false);
       }
     },
-    [transcripts, router, playAchievement]
+    [transcripts, recordedBlobs, durationsMs, router, playAchievement]
   );
 
   useEffect(() => {

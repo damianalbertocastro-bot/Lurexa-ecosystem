@@ -1,17 +1,10 @@
-import { ReactNode, Suspense } from "react";
-import { AuthGuard } from "../components/AuthGuard";
-import { ProductShell } from "../components/ProductShell";
-import { CoachBridgeArrival } from "./CoachBridgeArrival";
+import { ReactNode } from "react";
 
+/**
+ * Thin redirect wrapper for legacy `/coach` routes in `learn-web`.
+ * Intentionally does NOT mount `CoachBridgeArrival` so single-use product bridge
+ * tokens are forwarded intact to `apps/coach-web` instead of being consumed prematurely.
+ */
 export default function CoachLayout({ children }: { children: ReactNode }) {
-  return (
-    <AuthGuard>
-      <ProductShell area="Practice space" product="coach" homeHref="/coach">
-        <Suspense fallback={null}>
-          <CoachBridgeArrival />
-        </Suspense>
-        {children}
-      </ProductShell>
-    </AuthGuard>
-  );
+  return <>{children}</>;
 }

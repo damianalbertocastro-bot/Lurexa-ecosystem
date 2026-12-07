@@ -67,9 +67,13 @@ const learnOnboardingPath = path.resolve("apps/learn-web/app/(auth)/onboarding/p
 const learnOnboardingContent = fs.existsSync(learnOnboardingPath) ? fs.readFileSync(learnOnboardingPath, "utf8") : "";
 check("learn-web onboarding includes native Spanish dialect selection", learnOnboardingContent.includes("dialectOptions") && learnOnboardingContent.includes("es-DO"));
 
-// 5. Coach Studio Multi-L1 Integration
-const coachStudioPath = path.resolve("apps/coach-web/app/studio/page.tsx");
-const coachStudioContent = fs.existsSync(coachStudioPath) ? fs.readFileSync(coachStudioPath, "utf8") : "";
+// 5. Coach Canonical Speaking Studio & Phonetics Lab Multi-L1 Integration
+const coachPracticePath = path.resolve("apps/coach-web/app/practice/page.tsx");
+const coachPronPath = path.resolve("apps/coach-web/app/pronunciation/page.tsx");
+const coachStudioContent =
+  (fs.existsSync(coachPracticePath) ? fs.readFileSync(coachPracticePath, "utf8") : "") +
+  "\n" +
+  (fs.existsSync(coachPronPath) ? fs.readFileSync(coachPronPath, "utf8") : "");
 check("coach-web studio imports L1_CONTRASTIVE_PROFILES", coachStudioContent.includes("L1_CONTRASTIVE_PROFILES"));
 check("coach-web studio renders dialect selector and minimal pair drills", coachStudioContent.includes("selectedL1") && coachStudioContent.includes("minimalPairDrills"));
 

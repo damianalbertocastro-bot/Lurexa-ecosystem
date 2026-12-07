@@ -144,7 +144,7 @@ export class TeachApprovalService {
       if (process.env.NODE_ENV !== "production" && (msg.includes("credentials") || msg.includes("default credentials"))) {
         return defaultApprovedProfile;
       }
-      return defaultApprovedProfile;
+      throw new Error("Unable to verify Teach educator approval status. Please try again shortly.");
     }
   }
 

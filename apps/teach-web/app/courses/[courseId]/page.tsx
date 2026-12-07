@@ -1,71 +1,134 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { TeachService } from "@lurexa/backend";
-import type { TeachCourse, TeachEnrollment } from "@lurexa/types";
+import type {
+  TeachCourse,
+  TeachEnrollment,
+  TeachModuleInteractiveBlock,
+} from "@lurexa/types";
 import { TeachShell } from "../../components/TeachShell";
 import { TeachPrivate } from "../../components/TeachPrivate";
 import { useTeachAuth } from "../../components/TeachAuthProvider";
+import { ClassroomSimulatorPanel } from "../../components/ClassroomSimulatorPanel";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
 import { useConfetti } from "@lurexa/ui/useConfetti";
 import { Button } from "@lurexa/ui/button";
+import { teachAuthenticatedFetch } from "../../../lib/authenticated-fetch";
 
-export default function CourseRuntimePage() {
-  const params = useParams<{ courseId: string }>();
+export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseId?: string }) {
+  const params = useParams<{ courseId?: string }>();
+  const resolvedCourseId = forcedCourseId ?? params?.courseId ?? "";
   const { user } = useTeachAuth();
   const { playSuccess, playAchievement } = useSoundEffects();
   const { triggerConfetti } = useConfetti();
+
   const [course, setCourse] = useState<TeachCourse | null>(null);
   const [enrollment, setEnrollment] = useState<TeachEnrollment | null>(null);
+  const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [awardNotice, setAwardNotice] = useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
+  const [stageOrderInputs, setStageOrderInputs] = useState<Record<string, string>>({});
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    if (!user || !params.courseId) return;
+    if (!user || !resolvedCourseId) return;
     (async () => {
       try {
         const [nextCourse, enrollments] = await Promise.all([
-          TeachService.getCourse(params.courseId),
+          TeachService.getCourse(resolvedCourseId),
           TeachService.listEnrollments(user.uid),
         ]);
         setCourse(nextCourse);
-        setEnrollment(enrollments.find((item) => item.courseId === params.courseId) ?? null);
+        setEnrollment(enrollments.find((item) => item.courseId === resolvedCourseId) ?? null);
+        if (nextCourse?.modules.length) {
+          const sorted = [...nextCourse.modules].sort((a, b) => a.order - b.order);
+          setActiveModuleId(sorted[0]?.id ?? null);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to load this course.");
       } finally {
         setLoading(false);
       }
     })();
-  }, [user, params.courseId]);
+  }, [user, resolvedCourseId]);
 
   const completed = useMemo(() => new Set(enrollment?.completedModuleIds ?? []), [enrollment]);
 
-  const ensureEnrollment = async () => {
-    if (!user || !course) return null;
-    if (enrollment) return enrollment;
-    const next = await TeachService.enroll(user.uid, course.id);
-    setEnrollment(next);
-    return next;
+  const playTeachAudio = async (
+    text: string,
+    accentLocale: "en-US" | "en-GB" | "en-AU" | "en-IN",
+    blockId: string,
+    slow = false
+  ) => {
+    setPlayingAudioId(blockId);
+    setError("");
+    try {
+      const response = await teachAuthenticatedFetch("/api/teach/audio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, accentLocale, slow }),
+      });
+      const payload = (await response.json()) as {
+        audioBase64?: string;
+        contentType?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.audioBase64) {
+        throw new Error(payload.error ?? "Neural classroom audio is currently unavailable.");
+      }
+      if (audioRef.current) audioRef.current.pause();
+      const audio = new Audio(`data:${payload.contentType ?? "audio/mpeg"};base64,${payload.audioBase64}`);
+      audioRef.current = audio;
+      await audio.play();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to play classroom audio.");
+    } finally {
+      setPlayingAudioId(null);
+    }
   };
 
   const toggleModule = async (moduleId: string) => {
     if (!course) return;
     setSaving(moduleId);
     setError("");
+    setAwardNotice(null);
+    const isCompleting = !completed.has(moduleId);
+
     try {
-      const current = await ensureEnrollment();
-      if (!current) return;
-      const ids = new Set(current.completedModuleIds);
-      const isCompleting = !ids.has(moduleId);
-      if (ids.has(moduleId)) ids.delete(moduleId); else ids.add(moduleId);
-      const nextIds = Array.from(ids);
-      await TeachService.updateEnrollmentProgress(current.id, nextIds, course.modules.length);
-      const progressPercent = Math.round((nextIds.length / course.modules.length) * 100);
-      setEnrollment({ ...current, completedModuleIds: nextIds, progressPercent, status: progressPercent === 100 ? "completed" : "active", updatedAt: new Date().toISOString() });
+      const response = await teachAuthenticatedFetch("/api/teach/course-progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: course.id,
+          moduleId,
+          completed: isCompleting,
+        }),
+      });
+      const payload = (await response.json()) as {
+        enrollment?: TeachEnrollment;
+        newlyAwardedCredentials?: Array<{ credentialId: string; verificationCode?: string }>;
+        error?: string;
+      };
+      if (!response.ok || !payload.enrollment) {
+        throw new Error(payload.error ?? "Progress could not be saved.");
+      }
+
+      setEnrollment(payload.enrollment);
+      if (payload.newlyAwardedCredentials && payload.newlyAwardedCredentials.length > 0) {
+        const codes = payload.newlyAwardedCredentials
+          .map((c) => `${c.credentialId}${c.verificationCode ? ` (${c.verificationCode})` : ""}`)
+          .join(", ");
+        setAwardNotice(`Credential automatically awarded via Core: ${codes}`);
+      }
       if (isCompleting) {
-        if (progressPercent === 100) {
+        if (payload.enrollment.progressPercent === 100) {
           playAchievement();
           triggerConfetti();
         } else {
@@ -79,5 +142,391 @@ export default function CourseRuntimePage() {
     }
   };
 
-  return <TeachShell active="Learn"><TeachPrivate><main className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">{loading ? <div role="status" className="py-20 text-center text-sm font-bold text-[var(--lx-muted)]">Loading course…</div> : !course ? <div className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8"><h1 className="text-2xl font-black">Course not found</h1><a href="/courses" className="mt-4 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">Back to professional learning →</a></div> : <><section className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-7 text-white sm:p-10"><p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-accent)]">{course.track.replaceAll("-", " ")}</p><h1 className="mt-3 max-w-4xl text-4xl font-black tracking-[-.055em] sm:text-6xl">{course.title}</h1><p className="mt-5 max-w-3xl text-base leading-7 text-indigo-100">{course.description}</p><div className="mt-8"><div className="h-3 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[var(--lx-accent)]" style={{width:`${enrollment?.progressPercent ?? 0}%`}}/></div><p className="mt-2 text-sm font-extrabold text-indigo-100">{enrollment?.progressPercent ?? 0}% complete</p></div></section>{error && <p role="alert" className="mt-5 rounded-2xl bg-[var(--lx-destructive)] p-4 text-sm font-bold text-[var(--lx-destructive)]">{error}</p>}<section className="mt-7 grid gap-5 lg:grid-cols-[1fr_.36fr]"><article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7"><p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">LEARNING SEQUENCE</p><h2 className="mt-2 text-2xl font-black">Modules and evidence</h2>{course.modules.sort((a,b)=>a.order-b.order).map((module)=><div key={module.id} className="mt-6 border-t border-[var(--lx-border)] pt-6"><div className="flex items-start gap-4"><Button type="button" onClick={()=>toggleModule(module.id)} disabled={saving===module.id} aria-pressed={completed.has(module.id)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black ${completed.has(module.id)?"border-[var(--lx-success)] bg-[var(--lx-surface)] text-[var(--lx-success)]":"border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-primary)]"}`}>{saving===module.id?"…":completed.has(module.id)?"✓":module.order}</Button><div className="min-w-0"><h3 className="text-lg font-black">{module.title}</h3><p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">{module.description || "Learn the concept, apply it to educator practice, and record meaningful evidence when required."}</p>{module.evidenceRequired && <a href={`/growth?courseId=${course.id}&moduleId=${module.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">Submit evidence for this module →</a>}</div></div></div>)}</article><aside className="space-y-5"><article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6"><p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">CAPABILITIES</p><div className="mt-4 flex flex-wrap gap-2">{course.competencyIds.map((item)=><span key={item} className="rounded-full bg-[var(--lx-surface)] px-3 py-2 text-xs font-extrabold text-[var(--lx-primary)]">{item.replaceAll("-", " ")}</span>)}</div></article><article className="rounded-[28px] bg-[var(--lx-warning)] p-6"><p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-warning)]">COMPLETION RULE</p><p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">Module completion tracks participation. Evidence-required modules still need appropriate portfolio evidence before they can support a credential.</p></article></aside></section></>}</main></TeachPrivate></TeachShell>;
+  const renderBlock = (block: TeachModuleInteractiveBlock, moduleId: string) => {
+    if (block.type === "concept_brief") {
+      return (
+        <div key={block.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-black text-[var(--lx-ink)]">{block.title}</h4>
+            {block.cefrCompanionFocus ? (
+              <span className="rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-black text-[var(--lx-primary)]">
+                CEFR Companion · {block.cefrCompanionFocus}
+              </span>
+            ) : null}
+          </div>
+          <p className="text-xs leading-6 text-[var(--lx-muted)]">{block.summary}</p>
+          <ul className="space-y-1.5 text-xs text-[var(--lx-ink)]">
+            {block.keyTakeaways.map((point) => (
+              <li key={point} className="flex gap-2">
+                <span className="text-[var(--lx-primary)] font-black">•</span>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    if (block.type === "classroom_audio_model") {
+      return (
+        <div key={block.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
+                CLASSROOM AUDIO MODEL · {block.accentLocale}
+              </p>
+              <h4 className="text-sm font-black text-[var(--lx-ink)]">{block.title}</h4>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={playingAudioId !== null}
+                onClick={() => void playTeachAudio(block.transcript, block.accentLocale, block.id, false)}
+              >
+                {playingAudioId === block.id ? "Playing…" : "🔊 Listen (1.0×)"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={playingAudioId !== null}
+                onClick={() => void playTeachAudio(block.transcript, block.accentLocale, `${block.id}-slow`, true)}
+              >
+                0.8× Slow
+              </Button>
+            </div>
+          </div>
+          <blockquote className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3.5 text-xs italic text-[var(--lx-ink)]">
+            “{block.transcript}”
+          </blockquote>
+          <p className="text-xs text-[var(--lx-muted)]">
+            <strong>Notice:</strong> {block.noticePrompt}
+          </p>
+        </div>
+      );
+    }
+
+    if (block.type === "error_diagnosis_drill") {
+      const pickedId = selectedOptions[block.id];
+      const picked = block.options.find((o) => o.id === pickedId);
+      return (
+        <div key={block.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-3">
+          <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
+            PEDAGOGICAL DIAGNOSIS DRILL · {block.learnerProfile}
+          </p>
+          <h4 className="text-sm font-black text-[var(--lx-ink)]">{block.title}</h4>
+          <p className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs font-semibold text-[var(--lx-ink)]">
+            Classroom Moment: “{block.learnerUtterance}”
+          </p>
+          <p className="text-xs font-bold text-[var(--lx-muted)]">{block.prompt}</p>
+          <div className="space-y-2">
+            {block.options.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSelectedOptions((prev) => ({ ...prev, [block.id]: opt.id }))}
+                className={`w-full rounded-xl border p-3 text-left text-xs font-semibold transition ${
+                  pickedId === opt.id
+                    ? opt.isCorrect
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100"
+                      : "border-rose-500 bg-rose-50 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100"
+                    : "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {picked ? (
+            <p className="rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] p-3 text-xs font-medium text-[var(--lx-ink)]">
+              <strong>{picked.isCorrect ? "✓ Strong Pedagogical Choice:" : "⚠ Reconsider:"}</strong> {picked.rationale}
+            </p>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (block.type === "l1_contrastive_lab") {
+      return (
+        <div key={block.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-3">
+          <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
+            MULTI-L1 CONTRASTIVE PHONOLOGY LAB · {block.l1Code}
+          </p>
+          <h4 className="text-sm font-black text-[var(--lx-ink)]">{block.title}</h4>
+          <p className="text-xs text-[var(--lx-muted)]">{block.featureName}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void playTeachAudio(block.wordA, "en-US", `${block.id}-a`)}
+            >
+              🔊 {block.wordA} ({block.ipaA})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void playTeachAudio(block.wordB, "en-US", `${block.id}-b`)}
+            >
+              🔊 {block.wordB} ({block.ipaB})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void playTeachAudio(`${block.wordA}. ${block.wordB}.`, "en-US", `${block.id}-ab`, true)}
+            >
+              Slow Contrast (0.8×)
+            </Button>
+          </div>
+          <p className="rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] p-3 text-xs text-[var(--lx-ink)]">
+            <strong>Classroom Coaching Cue:</strong> {block.teachingCue}
+          </p>
+        </div>
+      );
+    }
+
+    if (block.type === "lesson_stage_builder") {
+      return (
+        <div key={block.id} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-3">
+          <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
+            LESSON STAGE BUILDER · CEFR {block.targetCefr}
+          </p>
+          <h4 className="text-sm font-black text-[var(--lx-ink)]">{block.title}</h4>
+          <p className="text-xs text-[var(--lx-muted)]">{block.scenario}</p>
+          <div className="flex flex-wrap gap-2">
+            {block.requiredStages.map((stage, i) => (
+              <span
+                key={stage}
+                className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1 text-xs font-bold text-[var(--lx-ink)]"
+              >
+                {i + 1}. {stage}
+              </span>
+            ))}
+          </div>
+          <textarea
+            rows={2}
+            value={stageOrderInputs[block.id] ?? ""}
+            onChange={(e) => setStageOrderInputs((prev) => ({ ...prev, [block.id]: e.target.value }))}
+            placeholder={`Draft your CCQ (e.g. "${block.exampleCcq}") and how you keep TTT ≤ 35%…`}
+            className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs text-[var(--lx-ink)]"
+          />
+        </div>
+      );
+    }
+
+    if (block.type === "micro_teaching_sim") {
+      return (
+        <ClassroomSimulatorPanel
+          key={block.id}
+          courseId={course?.id}
+          moduleId={moduleId}
+          scenarioId={block.scenarioId}
+          learnerPersona={block.learnerPersona}
+          learnerL1={block.learnerL1}
+          targetCefr={block.targetCefr}
+          openingLearnerUtterance={block.openingLearnerUtterance}
+          teacherGoal={block.teacherGoal}
+          competencyIds={course?.competencyIds}
+          evidenceTitle={`${course?.title ?? "Teach"} — ${block.title}`}
+        />
+      );
+    }
+
+    return null;
+  };
+
+  const sortedModules = useMemo(
+    () => (course ? [...course.modules].sort((a, b) => a.order - b.order) : []),
+    [course]
+  );
+
+  return (
+    <TeachShell active="Learning">
+      <TeachPrivate>
+        <main id="main-content" className="mx-auto max-w-[1220px] px-5 py-10 sm:px-8">
+          {loading ? (
+            <div role="status" className="py-20 text-center text-sm font-bold text-[var(--lx-muted)]">
+              Loading interactive course…
+            </div>
+          ) : !course ? (
+            <div className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8">
+              <h1 className="text-2xl font-black">Course not found</h1>
+              <Link href="/courses" className="mt-4 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">
+                Back to professional learning →
+              </Link>
+            </div>
+          ) : (
+            <>
+              <section className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-7 text-white sm:p-10">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-accent)]">
+                  <span>{course.track.replaceAll("-", " ")}</span>
+                  {course.epgDomain ? <span>· {course.epgDomain}</span> : null}
+                  {course.pathway ? <span>· {course.pathway} pathway</span> : null}
+                </div>
+                <h1 className="mt-3 max-w-4xl text-3xl font-black tracking-[-.045em] sm:text-5xl">
+                  {course.title}
+                </h1>
+                <p className="mt-4 max-w-3xl text-sm leading-7 text-indigo-100">{course.description}</p>
+                <div className="mt-6">
+                  <div className="h-3 overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full bg-[var(--lx-accent)] transition-all"
+                      style={{ width: `${enrollment?.progressPercent ?? 0}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-indigo-100">
+                    <span>{enrollment?.progressPercent ?? 0}% complete (Server-Governed Core Enrollment)</span>
+                    {course.id === "t1-the-first-coherent-lesson" ? (
+                      <Link
+                        href="/courses/t1-the-first-coherent-lesson/capstone"
+                        className="rounded-xl bg-white px-4 py-1.5 text-xs font-black text-[var(--color-brand-navy)]"
+                      >
+                        Open T1 Capstone Defense →
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+
+              {error ? (
+                <p
+                  role="alert"
+                  className="mt-5 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive)]"
+                >
+                  {error}
+                </p>
+              ) : null}
+
+              {awardNotice ? (
+                <p
+                  role="status"
+                  className="mt-5 rounded-2xl border border-emerald-400 bg-emerald-50 p-4 text-sm font-bold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                >
+                  🎉 {awardNotice}
+                </p>
+              ) : null}
+
+              <section className="mt-7 grid gap-6 lg:grid-cols-[1fr_.34fr]">
+                <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-7 space-y-6">
+                  <div>
+                    <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">
+                      INTERACTIVE LEARNING SEQUENCE
+                    </p>
+                    <h2 className="mt-1 text-2xl font-black text-[var(--lx-ink)]">
+                      Modules, Drills &amp; Classroom Simulations
+                    </h2>
+                  </div>
+
+                  {sortedModules.map((module) => {
+                    const isExpanded = activeModuleId === module.id;
+                    const isDone = completed.has(module.id);
+                    return (
+                      <div key={module.id} className="border-t border-[var(--lx-border)] pt-6 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="flex items-start gap-4 flex-1 min-w-0">
+                            <Button
+                              type="button"
+                              onClick={() => void toggleModule(module.id)}
+                              disabled={saving === module.id}
+                              aria-pressed={isDone}
+                              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black ${
+                                isDone
+                                  ? "border-[var(--lx-success)] bg-emerald-500/10 text-[var(--lx-success)]"
+                                  : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
+                              }`}
+                            >
+                              {saving === module.id ? "…" : isDone ? "✓" : module.order}
+                            </Button>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
+                                className="text-left group"
+                              >
+                                <h3 className="text-lg font-black text-[var(--lx-ink)] group-hover:text-[var(--lx-primary)]">
+                                  {module.title}
+                                </h3>
+                              </button>
+                              <p className="mt-1 text-xs leading-6 text-[var(--lx-muted)]">
+                                {module.description ||
+                                  "Complete the interactive drills and micro-teaching practice below, then mark this module complete."}
+                              </p>
+                            </div>
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
+                          >
+                            {isExpanded ? "Hide Activities" : `Open Activities (${module.blocks?.length ?? 0})`}
+                          </Button>
+                        </div>
+
+                        {isExpanded && module.blocks && module.blocks.length > 0 ? (
+                          <div className="space-y-4 pl-0 sm:pl-14">
+                            {module.blocks.map((block) => renderBlock(block, module.id))}
+                            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                              <Button
+                                type="button"
+                                disabled={saving === module.id}
+                                onClick={() => void toggleModule(module.id)}
+                              >
+                                {isDone ? "✓ Module Completed (Click to undo)" : "Mark Module Complete →"}
+                              </Button>
+                              {module.evidenceRequired ? (
+                                <Link
+                                  href={`/growth?courseId=${course.id}&moduleId=${module.id}`}
+                                  className="text-xs font-extrabold text-[var(--lx-secondary)] hover:underline"
+                                >
+                                  Or upload external portfolio artifact →
+                                </Link>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </article>
+
+                <aside className="space-y-5">
+                  <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+                    <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">
+                      EDUCATOR CAPABILITIES
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {course.competencyIds.map((item) => (
+                        <span
+                          key={item}
+                          className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)]"
+                        >
+                          {item.replaceAll("-", " ")}
+                        </span>
+                      ))}
+                    </div>
+                  </article>
+
+                  <article className="rounded-[28px] border border-amber-300 bg-[var(--lx-warning-surface)] p-6">
+                    <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-warning)]">
+                      COMPLETION &amp; CREDENTIAL RULE
+                    </p>
+                    <p className="mt-3 text-xs leading-6 text-[var(--lx-ink)]">
+                      Module completion is recorded through Core&apos;s server API and automatically checks credential eligibility. Evidence-required credentials still require human mentor verification of submitted portfolio evidence — automated simulations never self-certify.
+                    </p>
+                  </article>
+                </aside>
+              </section>
+            </>
+          )}
+        </main>
+      </TeachPrivate>
+    </TeachShell>
+  );
+}
+
+export default function CourseRuntimePage() {
+  return <InteractiveTeachCoursePlayer />;
 }

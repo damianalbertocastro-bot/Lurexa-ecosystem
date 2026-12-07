@@ -46,6 +46,103 @@ export interface EducatorProfile {
   updatedAt: string;
 }
 
+export type TeachCoursePathway = "formation" | "practicing" | "both";
+
+export interface TeachSupportModel {
+  aiGuided: boolean;
+  humanMentorReview: boolean;
+}
+
+export type TeachModuleInteractiveBlock =
+  | {
+      id: string;
+      type: "concept_brief";
+      title: string;
+      summary: string;
+      keyTakeaways: string[];
+      cefrCompanionFocus?: "MED" | "ONLINE" | "PLURI" | "INTERACTION";
+    }
+  | {
+      id: string;
+      type: "classroom_audio_model";
+      title: string;
+      speakerRole: string;
+      accentLocale: "en-US" | "en-GB" | "en-AU" | "en-IN";
+      transcript: string;
+      noticePrompt: string;
+    }
+  | {
+      id: string;
+      type: "error_diagnosis_drill";
+      title: string;
+      learnerProfile: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+      learnerUtterance: string;
+      prompt: string;
+      options: Array<{ id: string; label: string; isCorrect: boolean; rationale: string }>;
+    }
+  | {
+      id: string;
+      type: "l1_contrastive_lab";
+      title: string;
+      l1Code: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+      featureName: string;
+      wordA: string;
+      wordB: string;
+      ipaA: string;
+      ipaB: string;
+      teachingCue: string;
+    }
+  | {
+      id: string;
+      type: "lesson_stage_builder";
+      title: string;
+      scenario: string;
+      targetCefr: TeachCefrLevel;
+      requiredStages: string[];
+      exampleCcq: string;
+    }
+  | {
+      id: string;
+      type: "micro_teaching_sim";
+      title: string;
+      scenarioId: string;
+      learnerPersona: string;
+      learnerL1: "es-DO" | "es-PR" | "es-MX" | "es-CO";
+      targetCefr: TeachCefrLevel;
+      openingLearnerUtterance: string;
+      teacherGoal: string;
+    }
+  | {
+      id: string;
+      type: "reflection_check";
+      title: string;
+      prompt: string;
+      minChars: number;
+      competencyId: string;
+    };
+
+export interface ClassroomSimulationRubric {
+  tttRatioPercent: number;
+  sttRatioPercent: number;
+  icqCcqScore: number;
+  recastQualityScore: number;
+  l1AwarenessScore: number;
+  intelligibilityFirstScore: number;
+  overallScore: number;
+  strengths: string[];
+  nextMoves: string[];
+  evaluationSource: "mind_ai" | "deterministic_fallback";
+}
+
+export interface ClassroomSimulationTurn {
+  sender: "teacher" | "student";
+  speakerName: string;
+  text: string;
+  timestamp: string;
+  audioBase64?: string;
+  audioContentType?: string;
+}
+
 export interface TeachCourseModule {
   id: string;
   title: string;
@@ -53,6 +150,7 @@ export interface TeachCourseModule {
   order: number;
   competencyIds: string[];
   evidenceRequired?: boolean;
+  blocks?: TeachModuleInteractiveBlock[];
 }
 
 export interface TeachCourse {
@@ -60,6 +158,9 @@ export interface TeachCourse {
   title: string;
   description: string;
   track: "english-proficiency" | "teaching-practice" | "assessment" | "ai-digital" | "course-design";
+  pathway?: TeachCoursePathway;
+  epgDomain?: string;
+  supportModel?: TeachSupportModel;
   cefrTarget?: TeachCefrLevel;
   competencyIds: string[];
   modules: TeachCourseModule[];
@@ -80,6 +181,16 @@ export interface TeachEnrollment {
   completedAt?: string;
 }
 
+export interface TeachCommunityReply {
+  id: string;
+  userId: string;
+  authorName: string;
+  glow: string;
+  grow: string;
+  nextMove: string;
+  createdAt: string;
+}
+
 export interface TeachCommunityPost {
   id: string;
   userId: string;
@@ -89,6 +200,7 @@ export interface TeachCommunityPost {
   body: string;
   tags: string[];
   evidenceEligible?: boolean;
+  replies?: TeachCommunityReply[];
   createdAt: string;
   updatedAt: string;
 }
@@ -98,7 +210,7 @@ export interface TeachEvidenceSubmission {
   userId: string;
   title: string;
   description: string;
-  type: "artifact" | "reflection" | "practice" | "peer-contribution";
+  type: "artifact" | "reflection" | "practice" | "peer-contribution" | "teaching-simulation";
   competencyIds: string[];
   courseId?: string;
   moduleId?: string;

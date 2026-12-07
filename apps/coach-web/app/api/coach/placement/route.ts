@@ -24,12 +24,14 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     let actor: AuthenticatedActor;
+    let isAuthenticated = false;
     try {
       actor = await CoursePlatformService.authenticate(
         request.headers.get("authorization")
       );
+      isAuthenticated = true;
     } catch {
-      // Allow unauthenticated preview / placement diagnostic calculation
+      // Stateless preview calculation only — NEVER persisted to Core Firestore
       actor = {
         uid: "preview-placement-learner",
         email: "placement@lurexa.org",
@@ -48,6 +50,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await CoachPlacementService.evaluateOralPlacement({
       actor,
       tasks: body.tasks,
+      persistResult: isAuthenticated,
     });
 
     operation.complete({

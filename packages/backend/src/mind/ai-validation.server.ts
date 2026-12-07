@@ -119,6 +119,8 @@ export function classifyMindAiTier(task: string, hasAudio = false): MindAiModelT
   switch (task) {
     case "conversational_roleplay":
     case "conversational_tutor":
+    case "coach_cascaded_turn":
+    case "teach_classroom_simulation":
       return "interactive";
     case "vocabulary_generation":
     case "learner_summary":
@@ -280,7 +282,11 @@ export function validateMindAiResponse(input: {
     issues.push("internal_detail_leak");
   }
 
-  const isTutorTask = input.task === "conversational_tutor" || input.task === "conversational_roleplay";
+  const isTutorTask =
+    input.task === "conversational_tutor" ||
+    input.task === "conversational_roleplay" ||
+    input.task === "coach_cascaded_turn" ||
+    input.task === "teach_classroom_simulation";
   if (isTutorTask && input.cefr?.toUpperCase() === "A1") {
     const sentenceCount = text
       .split(/[.!?]+/)
