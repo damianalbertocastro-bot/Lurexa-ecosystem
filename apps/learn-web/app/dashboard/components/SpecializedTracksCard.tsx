@@ -163,9 +163,11 @@ export const SpecializedTracksCard: React.FC<SpecializedTracksCardProps> = ({
           </Link>
         ))}
       </div>
-      <p className="mt-3 text-[11px] text-[var(--lx-muted)]">
-        Coming in Wave 2: {CAREER_TRACK_ROADMAP_PREVIEWS.map((item) => item.title).join(" & ")}.
-      </p>
+      {CAREER_TRACK_ROADMAP_PREVIEWS.length > 0 ? (
+        <p className="mt-3 text-[11px] text-[var(--lx-muted)]">
+          Coming soon: {CAREER_TRACK_ROADMAP_PREVIEWS.map((item) => item.title).join(" & ")}.
+        </p>
+      ) : null}
     </Card>
   );
 };

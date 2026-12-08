@@ -210,11 +210,35 @@ try {
     "learner clients cannot manufacture trusted Mind recommendations"
   );
 
+  const learnerProfileId = owner.localId;
+  const billingEntitlementId = `ent_${owner.localId}`;
+  await database.collection("learner-profiles").doc(learnerProfileId).set({
+    learnerId: owner.localId,
+    nativeDialect: "es-DO",
+    selectedSpecializedTrackId: "track-bpo-call-center",
+    careerReadinessPassedTrackIds: [],
+    updatedAt: now,
+  });
+  await database.collection("learners").doc(owner.localId).set({
+    id: owner.localId,
+    cefrLevel: "A1",
+    updatedAt: now,
+  });
+  await database.collection("billing_entitlements").doc(billingEntitlementId).set({
+    userId: owner.localId,
+    tier: "basic",
+    status: "active",
+    updatedAt: now,
+  });
+
   for (const [collection, id, description] of [
     ["learn-tutor-sessions", tutorSessionId, "server-owned tutor sessions"],
     ["spoken-evidence", spokenEvidenceId, "spoken evidence records"],
     ["retrieval-schedules", retrievalId, "retrieval schedules"],
     ["teacher-interventions", interventionId, "teacher intervention records"],
+    ["learner-profiles", learnerProfileId, "Core learner-profiles (Career Track test-outs & Plus selection)"],
+    ["learners", owner.localId, "Core learner proficiency records"],
+    ["billing_entitlements", billingEntitlementId, "Core billing entitlement records"],
   ]) {
     assertStatus(
       await firestoreRequest(owner.idToken, "GET", collection, id),
@@ -228,7 +252,7 @@ try {
     );
   }
 
-  console.log("Learn progress/evidence/Mind/adaptation Firestore rule checks passed.");
+  console.log("Learn progress/evidence/Mind/adaptation/Career-Track Firestore rule checks passed.");
 } finally {
   await database.terminate();
   await deleteApp(app);

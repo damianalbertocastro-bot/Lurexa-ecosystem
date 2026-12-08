@@ -24,20 +24,16 @@ const PLACEHOLDER_REGEX = /\[(?:Company|verb\+ing|Tech A|Tech B|Role|Name|Produc
 const ACCENT_ERASURE_REGEX = /\b(?:native[- ]like accent|eliminate (?:your )?accent|sound like a native|erase (?:your )?accent|drop your accent)\b/i;
 
 describe("Career & Industry Tracks catalog, slugs, and pedagogy integrity", () => {
-  it("publishes 4 Wave-1 Career Tracks (24 modules) and 2 honest Wave-2 coming-soon previews", () => {
-    assert.equal(SPECIALIZED_INDUSTRY_TRACKS.length, 4);
+  it("publishes 6 live Career Tracks (36 modules) after Wave 2 graduation", () => {
+    assert.equal(SPECIALIZED_INDUSTRY_TRACKS.length, 6);
     for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
       assert.equal(track.modules.length, 6, `${track.id} must have 6 deeply authored modules`);
       assert.equal(track.readinessCheck.length, 4, `${track.id} must have 4 readiness test-out questions`);
     }
-    assert.equal(CAREER_TRACK_ROADMAP_PREVIEWS.length, 2);
-    for (const preview of CAREER_TRACK_ROADMAP_PREVIEWS) {
-      assert.equal(preview.status, "coming_soon");
-      assert.equal(preview.wave, "Wave 2");
-    }
+    assert.equal(CAREER_TRACK_ROADMAP_PREVIEWS.length, 0);
   });
 
-  it("resolves canonical region-neutral slugs, course IDs, and all legacy DR slug aliases with zero 404s", () => {
+  it("resolves canonical region-neutral slugs, course IDs, and all legacy DR/Wave-2 slug aliases with zero 404s", () => {
     const cases: Array<[string, string]> = [
       ["career-bpo-cx-support", "track-bpo-call-center"],
       ["bpo-call-center-english-do", "track-bpo-call-center"],
@@ -51,6 +47,12 @@ describe("Career & Industry Tracks catalog, slugs, and pedagogy integrity", () =
       ["english-for-software-engineering", "track-software-engineering"],
       ["career-remote-ops-b2b-sales", "track-remote-ops-b2b-sales"],
       ["remote-ops-b2b-sales", "track-remote-ops-b2b-sales"],
+      ["career-healthcare-medical-tourism", "track-healthcare-medical-tourism"],
+      ["healthcare-medical-tourism", "track-healthcare-medical-tourism"],
+      ["roadmap-healthcare-medical-tourism", "track-healthcare-medical-tourism"],
+      ["career-logistics-supply-chain", "track-logistics-supply-chain"],
+      ["logistics-supply-chain", "track-logistics-supply-chain"],
+      ["roadmap-logistics-supply-chain", "track-logistics-supply-chain"],
     ];
 
     for (const [input, expectedId] of cases) {
@@ -71,13 +73,13 @@ describe("Career & Industry Tracks catalog, slugs, and pedagogy integrity", () =
     assert.equal(compareCefrRank("C1", "B1") > 0, true);
 
     assert.equal(getTracksForCefrLevel("A1").length, 0);
-    assert.equal(getTracksForCefrLevel("A2").length, 2);
-    assert.equal(getTracksForCefrLevel("B1").length, 4);
-    assert.equal(getTracksForCefrLevel("B2").length, 4);
-    assert.equal(getTracksForCefrLevel("C2").length, 4);
+    assert.equal(getTracksForCefrLevel("A2").length, 3);
+    assert.equal(getTracksForCefrLevel("B1").length, 6);
+    assert.equal(getTracksForCefrLevel("B2").length, 6);
+    assert.equal(getTracksForCefrLevel("C2").length, 6);
   });
 
-  it("contains zero bracketed placeholder templates and zero accent-erasure language across all 24 authored modules", () => {
+  it("contains zero bracketed placeholder templates and zero accent-erasure language across all 36 authored modules", () => {
     for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
       for (const mod of track.modules) {
         assert.ok(mod.vocabularyItems.length >= 4, `${mod.id} must have >= 4 authored vocabularyItems`);
@@ -103,9 +105,9 @@ describe("Career & Industry Tracks catalog, slugs, and pedagogy integrity", () =
 });
 
 describe("Career Track Runtime Lesson Builder, Mind recommendations, and Coach Packs", () => {
-  it("builds 24 playable 7-block lessons with clean competency IDs (no spaces or ampersands)", () => {
+  it("builds 36 playable 7-block lessons with clean competency IDs (no spaces or ampersands)", () => {
     const bundles = buildAllSpecializedTrackBundles("es-DO");
-    assert.equal(bundles.length, 4);
+    assert.equal(bundles.length, 6);
 
     for (const bundle of bundles) {
       assert.equal(bundle.lessons.length, 6);
@@ -127,10 +129,14 @@ describe("Career Track Runtime Lesson Builder, Mind recommendations, and Coach P
 
     const legacyBundle = buildSpecializedTrackCourseBundle("bpo-call-center-english-do", "es-MX");
     assert.equal(legacyBundle?.course.id, "track-bpo-call-center");
+    const healthcareBundle = buildSpecializedTrackCourseBundle("career-healthcare-medical-tourism", "es-CO");
+    assert.equal(healthcareBundle?.course.id, "track-healthcare-medical-tourism");
+    const logisticsBundle = buildSpecializedTrackCourseBundle("career-logistics-supply-chain", "es-DO");
+    assert.equal(logisticsBundle?.course.id, "track-logistics-supply-chain");
   });
 
-  it("derives 24 Career Track Coach speaking packs resolvable via CoachCatalogService.getPackById", () => {
-    assert.equal(CAREER_TRACK_COACH_PACKS.length, 24);
+  it("derives 36 Career Track Coach speaking packs resolvable via CoachCatalogService.getPackById", () => {
+    assert.equal(CAREER_TRACK_COACH_PACKS.length, 36);
     for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
       const packsForTrack = CoachCatalogService.getCareerTrackPacks(track.slug);
       assert.equal(packsForTrack.length, 6, `${track.slug} must have 6 Coach speaking packs`);
@@ -152,7 +158,7 @@ describe("Career Track Runtime Lesson Builder, Mind recommendations, and Coach P
       identifiedDominicanTransfers: ["coda_weakening"],
       priorityReinforcements: ["speaking"],
     });
-    assert.equal(rec.recommendedCareerTracks.length, 4);
+    assert.equal(rec.recommendedCareerTracks.length, 6);
     for (const item of rec.recommendedCareerTracks) {
       const resolved = getTrackBySlug(item.slug);
       assert.ok(resolved, `Mind recommended unresolvable slug: ${item.slug}`);

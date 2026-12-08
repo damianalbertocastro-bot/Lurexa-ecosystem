@@ -13,7 +13,7 @@ import {
 import { getServerFirestore } from "./firebase-admin.server";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
-export const SPECIALIZED_TRACK_BUNDLE_VERSION = "career-tracks-v2";
+export const SPECIALIZED_TRACK_BUNDLE_VERSION = "career-tracks-v3";
 
 const materializedTrackVersions = new Set<string>();
 
