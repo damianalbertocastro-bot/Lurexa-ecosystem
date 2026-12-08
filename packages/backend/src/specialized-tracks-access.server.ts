@@ -145,7 +145,7 @@ export function evaluateSpecializedTrackAccess(input: {
         badgeVariant: "success",
         reason: passedReadiness && !meetsCefr
           ? "Unlocked via Career Readiness Test-Out as your active Plus Career Track."
-          : "Active in your Plus plan (1 Career Track included; switch anytime or upgrade to Ultra for all 4).",
+          : `Active in your Plus plan (1 Career Track included; switch anytime or upgrade to Ultra for all ${SPECIALIZED_INDUSTRY_TRACKS.length}).`,
         actionText: "Open Track & Lessons →",
         actionHref: `/learn/tracks/${input.track.slug}`,
         canTakeReadinessTest: false,
@@ -159,7 +159,7 @@ export function evaluateSpecializedTrackAccess(input: {
       status: "locked_tier",
       badgeLabel: "Switch Plus Track or Ultra",
       badgeVariant: "info",
-      reason: "Plus includes 1 active Career Track at a time. Select this as your active Plus track or upgrade to Ultra to unlock all 4 simultaneously.",
+      reason: `Plus includes 1 active Career Track at a time. Select this as your active Plus track or upgrade to Ultra to unlock all ${SPECIALIZED_INDUSTRY_TRACKS.length} simultaneously.`,
       actionText: "Upgrade to Ultra for All Tracks →",
       actionHref: "/billing?recommendedTier=ULTRA",
       canTakeReadinessTest: false,
@@ -174,7 +174,7 @@ export function evaluateSpecializedTrackAccess(input: {
     status: "locked_tier",
     badgeLabel: "Plus & Ultra Plan",
     badgeVariant: "warning",
-    reason: "Career & Industry Tracks are included with Plus (1 active track) or Ultra (all 4 tracks + unlimited Coach simulations).",
+    reason: `Career & Industry Tracks are included with Plus (1 active track) or Ultra (all ${SPECIALIZED_INDUSTRY_TRACKS.length} tracks + unlimited Coach simulations).`,
     actionText: "View Plans & Upgrade →",
     actionHref: "/billing?recommendedTier=PLUS",
     canTakeReadinessTest: false,

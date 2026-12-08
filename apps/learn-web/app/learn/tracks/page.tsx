@@ -220,7 +220,7 @@ export default function SpecializedTracksPage() {
               Workplace English built for Dominican &amp; LATAM careers.
             </h1>
             <p className="text-sm leading-relaxed text-indigo-100 sm:text-base">
-              Playable workplace simulations across BPO &amp; Tech Support, Luxury Hospitality, Nearshore Software Engineering, and Remote Operations &amp; B2B Sales—with SpeechGateway audio, L1 intelligibility drills, written ticket replies, and Lurexa Coach voice role-plays.
+              Playable workplace simulations across BPO &amp; Tech Support, Luxury Hospitality, Nearshore Software Engineering, Remote Operations &amp; B2B Sales, Bilingual Healthcare &amp; Medical Tourism, and Global Logistics &amp; Free-Zone Trade—with SpeechGateway audio, L1 intelligibility drills, written ticket replies, and Lurexa Coach voice role-plays.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
@@ -262,10 +262,10 @@ export default function SpecializedTracksPage() {
                 ) : null}
                 <span className="text-xs text-[var(--lx-muted)] ml-1">
                   {learner.hasBusinessLearnAccess || learner.effectiveTier.toUpperCase() === "ULTRA"
-                    ? "All 4 live Career Tracks unlocked (subject to CEFR or Readiness Test-Out)."
+                    ? `All ${items.length} live Career Tracks unlocked (subject to CEFR or Readiness Test-Out).`
                     : learner.effectiveTier.toUpperCase() === "PLUS"
-                      ? "Plus includes 1 active Career Track at a time—switch anytime below or upgrade to Ultra for all 4."
-                      : "Upgrade to Plus (1 active track) or Ultra (all 4 tracks) to unlock full interactive lessons."}
+                      ? `Plus includes 1 active Career Track at a time—switch anytime below or upgrade to Ultra for all ${items.length}.`
+                      : `Upgrade to Plus (1 active track) or Ultra (all ${items.length} tracks) to unlock full interactive lessons.`}
                 </span>
               </div>
             ) : (
@@ -450,43 +450,45 @@ export default function SpecializedTracksPage() {
           ))}
         </section>
 
-        {/* Transparent Wave 2 Roadmap Previews */}
-        <section className="space-y-4 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-extrabold tracking-tight text-[var(--lx-ink)]">
-                Wave 2 Roadmap — Coming Soon
-              </h2>
-              <p className="text-xs text-[var(--lx-muted)]">
-                Upcoming high-demand regional industry tracks currently in curriculum authoring. Previewed transparently—never billed or marked playable until all 6 modules and Coach voice packs pass QA.
-              </p>
+        {/* Transparent Roadmap Previews (shown only when upcoming waves exist) */}
+        {roadmapPreviews.length > 0 ? (
+          <section className="space-y-4 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold tracking-tight text-[var(--lx-ink)]">
+                  Upcoming Roadmap — Coming Soon
+                </h2>
+                <p className="text-xs text-[var(--lx-muted)]">
+                  Upcoming high-demand regional industry tracks currently in curriculum authoring. Previewed transparently—never billed or marked playable until all 6 modules and Coach voice packs pass QA.
+                </p>
+              </div>
+              <Badge variant="default">In Authoring</Badge>
             </div>
-            <Badge variant="default">In Authoring</Badge>
-          </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {roadmapPreviews.map((preview) => (
-              <Card
-                key={preview.id}
-                className="border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)]/70"
-                title={preview.title}
-                subtitle={preview.titleEs}
-                action={<Badge variant="default">Coming Soon · {preview.wave}</Badge>}
-              >
-                <div className="space-y-3 pt-1">
-                  <p className="text-xs leading-5 text-[var(--lx-muted)]">
-                    {preview.description}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="default">{preview.targetIndustry}</Badge>
-                    <Badge variant="default">Planned CEFR {preview.minimumCefrLevel}–{preview.targetCefrLevel}</Badge>
-                    <Badge variant="default">{preview.plannedModulesCount} Planned Modules</Badge>
+            <div className="grid gap-4 md:grid-cols-2">
+              {roadmapPreviews.map((preview) => (
+                <Card
+                  key={preview.id}
+                  className="border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)]/70"
+                  title={preview.title}
+                  subtitle={preview.titleEs}
+                  action={<Badge variant="default">Coming Soon · {preview.wave}</Badge>}
+                >
+                  <div className="space-y-3 pt-1">
+                    <p className="text-xs leading-5 text-[var(--lx-muted)]">
+                      {preview.description}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="default">{preview.targetIndustry}</Badge>
+                      <Badge variant="default">Planned CEFR {preview.minimumCefrLevel}–{preview.targetCefrLevel}</Badge>
+                      <Badge variant="default">{preview.plannedModulesCount} Planned Modules</Badge>
+                    </div>
                   </div>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
+                </Card>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </main>
   );

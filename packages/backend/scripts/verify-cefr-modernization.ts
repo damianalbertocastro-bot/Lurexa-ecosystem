@@ -177,7 +177,7 @@ async function run() {
 
   // 6. Playable Career & Industry Tracks & Multi-L1 Profiles
   const trackBundles = buildAllSpecializedTrackBundles("es-DO");
-  assert.ok(trackBundles.length >= 4, `Expected >= 4 Career & Industry Tracks (got ${trackBundles.length})`);
+  assert.ok(trackBundles.length >= 6, `Expected >= 6 Career & Industry Tracks (got ${trackBundles.length})`);
   let totalTrackLessons = 0;
   for (const tb of trackBundles) {
     assert.equal(tb.lessons.length, 6, `Track ${tb.track.id} must have 6 playable lessons`);
@@ -189,14 +189,14 @@ async function run() {
   assert.equal(L1_CONTRASTIVE_PROFILES.length, 4, "All 4 regional Spanish L1 profiles (es-DO, es-PR, es-MX, es-CO) must be active");
   console.log(`✓ Career & Industry Tracks (${trackBundles.length} tracks, ${totalTrackLessons} playable lessons) & 4 Spanish L1 profiles verified`);
 
-  // 7. Coach Packs (48 core A1–C2 packs + 24 Career Track packs = 72 total live packs)
+  // 7. Coach Packs (48 core A1–C2 packs + 36 Career Track packs = 84 total live packs)
   for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
     assert.equal(CoachCatalogService.getPacksByLevel(level).length, 8, `Coach must have 8 ${level} core packs`);
   }
   assert.equal(CoachCatalogService.getCorePacks().length, 48, "Coach catalog must publish 48 core CEFR packs across A1–C2");
-  assert.equal(CoachCatalogService.getCareerTrackPacks().length, 24, "Coach catalog must publish 24 Career Track speaking packs (4 tracks × 6 modules)");
-  assert.equal(CoachCatalogService.getAllPacks().length, 72, "Coach catalog must publish 72 total packs (48 core + 24 Career Track)");
-  console.log("✓ Coach Catalog verified: 48 core A1–C2 packs + 24 Career Track speaking packs (72 live packs)");
+  assert.equal(CoachCatalogService.getCareerTrackPacks().length, 36, "Coach catalog must publish 36 Career Track speaking packs (6 tracks × 6 modules)");
+  assert.equal(CoachCatalogService.getAllPacks().length, 84, "Coach catalog must publish 84 total packs (48 core + 36 Career Track)");
+  console.log("✓ Coach Catalog verified: 48 core A1–C2 packs + 36 Career Track speaking packs (84 live packs)");
 
   // 8. Teach Catalog & Credential Integrity
   const teachCourseIds = new Set(TEACH_MVP_COURSES.map((c) => c.id));

@@ -1,10 +1,14 @@
 import type { CefrLevel } from "@lurexa/types";
+import { HEALTHCARE_MEDICAL_TOURISM_TRACK } from "./tracks/healthcare-medical-tourism.track";
+import { LOGISTICS_SUPPLY_CHAIN_TRACK } from "./tracks/logistics-supply-chain.track";
 
 export type CareerTrackIndustryCode =
   | "BPO"
   | "HOSPITALITY"
   | "SOFTWARE_TECH"
-  | "REMOTE_OPS_SALES";
+  | "REMOTE_OPS_SALES"
+  | "HEALTHCARE"
+  | "LOGISTICS_TRADE";
 
 export interface TrackVocabularyItem {
   term: string;
@@ -128,36 +132,11 @@ export interface CareerTrackRoadmapPreview {
   status: "coming_soon";
 }
 
-export const CAREER_TRACK_ROADMAP_PREVIEWS: CareerTrackRoadmapPreview[] = [
-  {
-    id: "roadmap-healthcare-medical-tourism",
-    slug: "career-healthcare-medical-tourism",
-    title: "Bilingual Healthcare, Medical Tourism & Telehealth Support",
-    titleEs: "Inglés para Salud Bilingüe, Turismo Médico y Telemedicina",
-    targetIndustry: "Healthcare & Medical Tourism",
-    minimumCefrLevel: "B1",
-    targetCefrLevel: "B2",
-    description:
-      "Patient intake, appointment triage, dental and surgical tourism coordination, HIPAA-safe communication, and US insurance verification for bilingual clinics across LATAM.",
-    plannedModulesCount: 6,
-    wave: "Wave 2",
-    status: "coming_soon",
-  },
-  {
-    id: "roadmap-logistics-supply-chain",
-    slug: "career-logistics-supply-chain",
-    title: "Global Logistics, Supply Chain & Free-Zone Trade",
-    titleEs: "Inglés para Logística Global, Cadena de Suministro y Zonas Francas",
-    targetIndustry: "Logistics & Free-Zone Trade",
-    minimumCefrLevel: "A2",
-    targetCefrLevel: "B1",
-    description:
-      "Cross-border freight dispatch, customs clearance notices, bill-of-lading verification, warehouse SLA alerts, and vendor escalation for Caribbean and LATAM trade hubs.",
-    plannedModulesCount: 6,
-    wave: "Wave 2",
-    status: "coming_soon",
-  },
-];
+/**
+ * Upcoming Wave-3+ roadmap previews. Wave-2 tracks (Bilingual Healthcare & Medical Tourism
+ * and Global Logistics & Free-Zone Trade) have graduated into live SPECIALIZED_INDUSTRY_TRACKS.
+ */
+export const CAREER_TRACK_ROADMAP_PREVIEWS: CareerTrackRoadmapPreview[] = [];
 
 const CEFR_RANK: Record<string, number> = {
   PRE_A1: 0,
@@ -3467,6 +3446,8 @@ export const SPECIALIZED_INDUSTRY_TRACKS: SpecializedIndustryTrack[] = [
   TOURISM_HOSPITALITY_TRACK,
   SOFTWARE_ENGINEERING_TRACK,
   REMOTE_OPS_B2B_SALES_TRACK,
+  HEALTHCARE_MEDICAL_TOURISM_TRACK,
+  LOGISTICS_SUPPLY_CHAIN_TRACK,
 ];
 
 export function resolveSpecializedTrack(idOrSlug: string): SpecializedIndustryTrack | undefined {

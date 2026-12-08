@@ -104,6 +104,9 @@ service cloud.firestore {
     match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
     match /learner-insights/{insightId} { allow read, write: if false; }
+    match /learner-profiles/{learnerId} { allow read, write: if false; }
+    match /learners/{learnerId} { allow read, write: if false; }
+    match /billing_entitlements/{entitlementId} { allow read, write: if false; }
     match /coach-sessions/{sessionId} { allow read, write: if false; }
     match /learn-tutor-sessions/{sessionId} { allow read, write: if false; }
     match /spoken-evidence/{evidenceId} { allow read, write: if false; }
