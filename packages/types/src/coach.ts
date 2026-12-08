@@ -12,6 +12,7 @@ export interface CoachSessionFocus {
   starterPhrases?: string[];
   suggestedTurns?: number;
   learnModuleLink?: string;
+  returnPath?: string;
   l1Profile?: "es-DO" | "es-PR" | "es-MX" | "es-CO";
   accentLocale?: string;
   accentLabel?: string;

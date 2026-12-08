@@ -12,6 +12,7 @@ import {
   CefrLevel,
   DominicanTransferCategory,
 } from "@lurexa/types";
+import { SPECIALIZED_INDUSTRY_TRACKS } from "./curriculum/specialized-tracks";
 
 export interface LearnerMindStateContext {
   userId: string;
@@ -386,7 +387,7 @@ export class MindRecommendationService {
       });
     }
 
-    // 3. Specialized Career Tracks
+    // 3. Specialized Career & Industry Tracks (derived directly from canonical catalog)
     const cefrRank: Record<CefrLevel, number> = { PRE_A1: 0, A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
     const currentRank = cefrRank[cefrLevel] ?? 1;
 
@@ -396,29 +397,16 @@ export class MindRecommendationService {
       minimumLevel: string;
       slug: string;
       status: "unlocked" | "target";
-    }[] = [
-      {
-        title: "BPO & Call Center English",
-        industry: "Customer Operations",
-        minimumLevel: "A2",
-        slug: "bpo-call-center-english",
-        status: currentRank >= 2 ? "unlocked" : "target",
-      },
-      {
-        title: "Tourism & Hospitality English",
-        industry: "Hospitality & Tourism",
-        minimumLevel: "A2",
-        slug: "tourism-hospitality-english",
-        status: currentRank >= 2 ? "unlocked" : "target",
-      },
-      {
-        title: "English for Software Engineering",
-        industry: "Technology & Software",
-        minimumLevel: "B1",
-        slug: "english-for-software-engineering",
-        status: currentRank >= 3 ? "unlocked" : "target",
-      },
-    ];
+    }[] = SPECIALIZED_INDUSTRY_TRACKS.map((track) => {
+      const minRank = cefrRank[track.minimumCefrLevel] ?? 2;
+      return {
+        title: track.title,
+        industry: track.targetIndustry,
+        minimumLevel: track.minimumCefrLevel,
+        slug: track.slug,
+        status: currentRank >= minRank ? "unlocked" : "target",
+      };
+    });
 
     // 4. Recommended Tier & Synergy
     let recommendedTier: "BASIC" | "PLUS" | "ULTRA" = "PLUS";
@@ -426,7 +414,7 @@ export class MindRecommendationService {
     let synergyBenefits: string[] = [
       "120 minutes/month of Coach AI spoken practice",
       "Real-time acoustic waveform & phonetic alignment visualizer",
-      "Access to all unlocked Specialized Career Tracks",
+      "Access to 1 active Career & Industry Track (switchable anytime)",
       "Automatic error synchronization into Learn review cards",
     ];
 

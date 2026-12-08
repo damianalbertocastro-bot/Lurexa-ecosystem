@@ -111,6 +111,14 @@ export async function endCoachSession(actor: AuthenticatedActor, input: { sessio
 
   await redactCompletedCoachTurnEvidence({ learnerId: actor.uid, sessionId: session.id });
 
+  const safeTrackReturnPath =
+    !educatorMode
+    && typeof session.focus.returnPath === "string"
+    && session.focus.returnPath.startsWith("/learn/tracks/")
+    && !session.focus.returnPath.includes("..")
+      ? session.focus.returnPath
+      : "/dashboard";
+
   const returnBridge = await createProductBridge({
     actorId: actor.uid,
     learnerId: actor.uid,
@@ -118,7 +126,7 @@ export async function endCoachSession(actor: AuthenticatedActor, input: { sessio
     source: "coach",
     destination: educatorMode ? "teach" : "learn",
     purpose: educatorMode ? "professional_growth" : "return_to_learning",
-    destinationRef: educatorMode ? "/growth-plan" : "/dashboard",
+    destinationRef: educatorMode ? "/growth-plan" : safeTrackReturnPath,
     contextRef: educatorMode ? `educator-coach-session:${session.id}` : `coach-session:${session.id}`,
     singleUse: true,
   });

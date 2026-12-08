@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { PhoneticChip } from "@lurexa/ui/PhoneticChip";
-import { COACH_PRACTICE_PACKS, CoachCatalogService, type CoachPracticePack } from "@lurexa/backend";
+import { CoachCatalogService, type CoachPracticePack } from "@lurexa/backend";
 
 export function generateStaticParams() {
-  return COACH_PRACTICE_PACKS.map((pack: CoachPracticePack) => ({
+  return CoachCatalogService.getAllPacks().map((pack: CoachPracticePack) => ({
     packId: pack.id,
   }));
 }

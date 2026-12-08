@@ -1,4 +1,5 @@
 import type { CefrLevel, CoachTaskMode } from "@lurexa/types";
+import { SPECIALIZED_INDUSTRY_TRACKS, resolveSpecializedTrack } from "./curriculum/specialized-tracks";
 
 export interface CoachPracticePack {
   id: string;
@@ -16,6 +17,10 @@ export interface CoachPracticePack {
   suggestedTurns: number;
   starterPhrases: string[];
   learnModuleLink?: string;
+  trackId?: string;
+  trackSlug?: string;
+  industry?: string;
+  twistPrompt?: string;
   isPublished: boolean;
 }
 
@@ -1112,9 +1117,50 @@ export const COACH_PRACTICE_PACKS: CoachPracticePack[] = [
   },
 ];
 
+export const CAREER_TRACK_COACH_PACKS: CoachPracticePack[] = SPECIALIZED_INDUSTRY_TRACKS.flatMap((track) =>
+  track.modules.map((mod) => {
+    const roleplay = mod.rolePlayScenarios[0]!;
+    return {
+      id: `coach-track-${mod.id}`,
+      cefrLevel: track.minimumCefrLevel,
+      title: `${track.targetIndustry}: ${mod.title}`,
+      subtitle: `${track.title} · Module ${mod.order}`,
+      description: `${mod.mission} (${roleplay.setting})`,
+      mode: "professional_communication" as const,
+      targetCompetencies: mod.competencyIds,
+      targetPhonemes: [mod.minimalPair.wordA, mod.minimalPair.wordB],
+      l1InterferenceFocus: `${mod.minimalPair.contrastFeature} — ${mod.minimalPair.tip}`,
+      scenarioRole: roleplay.roles[1] ?? "International Client",
+      learnerGoal: roleplay.objectives.join("; "),
+      openingLine: roleplay.openingLine,
+      suggestedTurns: 5,
+      starterPhrases: mod.grammarStructures.slice(0, 4),
+      learnModuleLink: `${track.id}/${mod.id}-lesson`,
+      trackId: track.id,
+      trackSlug: track.slug,
+      industry: track.targetIndustry,
+      twistPrompt: roleplay.twistPrompt,
+      isPublished: true,
+    };
+  }),
+);
+
 export class CoachCatalogService {
   public static getAllPacks(): CoachPracticePack[] {
+    return [...COACH_PRACTICE_PACKS, ...CAREER_TRACK_COACH_PACKS].filter((p) => p.isPublished);
+  }
+
+  public static getCorePacks(): CoachPracticePack[] {
     return COACH_PRACTICE_PACKS.filter((p) => p.isPublished);
+  }
+
+  public static getCareerTrackPacks(trackIdOrSlug?: string): CoachPracticePack[] {
+    if (!trackIdOrSlug) {
+      return CAREER_TRACK_COACH_PACKS.filter((p) => p.isPublished);
+    }
+    const resolved = resolveSpecializedTrack(trackIdOrSlug);
+    if (!resolved) return [];
+    return CAREER_TRACK_COACH_PACKS.filter((p) => p.trackId === resolved.id && p.isPublished);
   }
 
   public static getPacksByLevel(level: CefrLevel): CoachPracticePack[] {
@@ -1122,6 +1168,9 @@ export class CoachCatalogService {
   }
 
   public static getPackById(packId: string): CoachPracticePack | undefined {
-    return COACH_PRACTICE_PACKS.find((p) => p.id === packId);
+    return (
+      COACH_PRACTICE_PACKS.find((p) => p.id === packId)
+      ?? CAREER_TRACK_COACH_PACKS.find((p) => p.id === packId)
+    );
   }
 }

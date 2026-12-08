@@ -38,11 +38,7 @@ export const RequiredLearningCapabilityService = {
     activityId: string;
   }): Promise<{ completed: true; activityId: string }> {
     const capability = await resolveModelListeningCapability(input);
-    const database = getServerFirestore();
-    const courseSnapshot = await database.collection("courses").doc(input.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) throw new Error("Course organization is unavailable.");
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(input.actor, input.courseId);
 
     const observedAt = new Date().toISOString();
     const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -55,7 +51,7 @@ export const RequiredLearningCapabilityService = {
       organizationId,
       source: {
         product: "learn",
-        courseId: input.courseId,
+        courseId: course.id,
         lessonId: input.lessonId,
         activityId: capability.id,
       },
@@ -76,7 +72,7 @@ export const RequiredLearningCapabilityService = {
 
     await CoursePlatformService.recordCapabilityCompletion(
       input.actor,
-      input.courseId,
+      course.id,
       input.lessonId,
       capability.id,
       "model_listening",
@@ -91,14 +87,10 @@ export const RequiredLearningCapabilityService = {
   },
 
   async assertCompleted(actor: AuthenticatedActor, courseId: string, lessonId: string): Promise<void> {
-    const { lesson } = await CoursePlatformService.getLesson(actor, courseId, lessonId);
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(actor, courseId);
+    const { lesson } = await CoursePlatformService.getLesson(actor, course.id, lessonId);
     const capabilities = readRequiredCapabilities(lesson);
     if (!capabilities.length) return;
-
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) throw new Error("Course organization is unavailable.");
 
     const evidenceSnapshot = await getServerFirestore().collection("learning-evidence")
       .where("learnerId", "==", actor.uid)
@@ -107,7 +99,7 @@ export const RequiredLearningCapabilityService = {
 
     const missing = capabilities.filter((capability) => !evidenceSnapshot.docs.some((snapshot) => {
       const data = snapshot.data();
-      return sourceMatches(data, courseId, lessonId, capability.id) && evidenceCompletesCapability(capability, data);
+      return sourceMatches(data, course.id, lessonId, capability.id) && evidenceCompletesCapability(capability, data);
     }));
 
     if (missing.length) {

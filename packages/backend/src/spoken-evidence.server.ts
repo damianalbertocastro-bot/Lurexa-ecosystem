@@ -261,8 +261,7 @@ export const SpokenEvidenceService = {
       throw new Error("Audio duration is outside the trusted activity limits.");
     }
 
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
+    const { course } = await CoursePlatformService.resolveAuthorizedCourse(input.actor, input.courseId);
 
     const id = `spoken_${input.actor.uid}_${input.lessonId}_${input.activityId}_${Date.now()}`.replace(
       /[^a-zA-Z0-9._-]/g,
@@ -271,7 +270,7 @@ export const SpokenEvidenceService = {
     const storagePath = [
       "spoken-evidence",
       safeSegment(input.actor.uid),
-      safeSegment(input.courseId),
+      safeSegment(course.id),
       safeSegment(input.lessonId),
       safeSegment(input.activityId),
       `${safeSegment(id)}.${extensionFor(normalizedContentType)}`,
@@ -284,7 +283,7 @@ export const SpokenEvidenceService = {
         expiresInSeconds: 900,
         metadata: {
           learnerId: input.actor.uid,
-          courseId: input.courseId,
+          courseId: course.id,
           lessonId: input.lessonId,
           activityId: input.activityId,
           evidencePurpose: capability.evidencePurpose,
@@ -331,12 +330,7 @@ export const SpokenEvidenceService = {
       throw new Error("Audio recording must be between 1 byte and 8 MB.");
     }
 
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) {
-      throw new Error("Course organization is unavailable.");
-    }
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(actor, input.courseId);
 
     // If R2 is configured, verify the object actually exists before writing metadata
     if (isR2Configured()) {
@@ -356,7 +350,7 @@ export const SpokenEvidenceService = {
     const record: SpokenEvidenceRecord = {
       id: input.evidenceId,
       learnerId: actor.uid,
-      courseId: input.courseId,
+      courseId: course.id,
       lessonId: input.lessonId,
       activityId: input.activityId,
       storagePath: input.storagePath,
@@ -382,7 +376,7 @@ export const SpokenEvidenceService = {
     // 2. Mark activity completion in CoursePlatform
     await CoursePlatformService.recordCapabilityCompletion(
       actor,
-      input.courseId,
+      course.id,
       input.lessonId,
       input.activityId,
       "recorded_speaking"
@@ -397,7 +391,7 @@ export const SpokenEvidenceService = {
       organizationId,
       source: {
         product: "learn",
-        courseId: input.courseId,
+        courseId: course.id,
         lessonId: input.lessonId,
         activityId: input.activityId,
       },
@@ -453,10 +447,7 @@ export const SpokenEvidenceService = {
       throw new Error("Audio duration is outside the trusted activity limits.");
     }
 
-    const courseSnapshot = await getServerFirestore().collection("courses").doc(input.courseId).get();
-    if (!courseSnapshot.exists) throw new Error("Course not found.");
-    const organizationId = courseSnapshot.data()?.orgId;
-    if (typeof organizationId !== "string" || !organizationId) throw new Error("Course organization is unavailable.");
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(input.actor, input.courseId);
 
     const bytes = Buffer.from(await input.audio.arrayBuffer());
 
@@ -476,7 +467,7 @@ export const SpokenEvidenceService = {
     const storagePath = [
       "spoken-evidence",
       safeSegment(input.actor.uid),
-      safeSegment(input.courseId),
+      safeSegment(course.id),
       safeSegment(input.lessonId),
       safeSegment(input.activityId),
       `${safeSegment(id)}.${extensionFor(normalizedContentType)}`,
@@ -489,7 +480,7 @@ export const SpokenEvidenceService = {
         cacheControl: "private, max-age=0, no-store",
         metadata: {
           learnerId: input.actor.uid,
-          courseId: input.courseId,
+          courseId: course.id,
           lessonId: input.lessonId,
           activityId: input.activityId,
           evidencePurpose: capability.evidencePurpose,
@@ -500,7 +491,7 @@ export const SpokenEvidenceService = {
     const record: SpokenEvidenceRecord = {
       id,
       learnerId: input.actor.uid,
-      courseId: input.courseId,
+      courseId: course.id,
       lessonId: input.lessonId,
       activityId: input.activityId,
       storagePath,
@@ -524,7 +515,7 @@ export const SpokenEvidenceService = {
 
     await CoursePlatformService.recordCapabilityCompletion(
       input.actor,
-      input.courseId,
+      course.id,
       input.lessonId,
       input.activityId,
       "recorded_speaking",
@@ -538,7 +529,7 @@ export const SpokenEvidenceService = {
       organizationId,
       source: {
         product: "learn",
-        courseId: input.courseId,
+        courseId: course.id,
         lessonId: input.lessonId,
         activityId: input.activityId,
       },
