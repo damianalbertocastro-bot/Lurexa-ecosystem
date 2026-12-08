@@ -4,6 +4,19 @@ export type LegacySubscriptionTier = "BASIC" | "PLUS" | "ULTRA";
 export type SubscriptionTier = CanonicalSubscriptionTier | LegacySubscriptionTier;
 export type TierIdentifier = "basic" | "plus" | "ultra" | "business";
 
+export type CommercialPlanKey =
+  | "basic"
+  | "learn_plus"
+  | "coach_plus"
+  | "ultra"
+  | "guided_pod"
+  | "guided_1on1_tactical"
+  | "guided_1on1_intensive"
+  | "school_student_upgrade"
+  | "teach_starter"
+  | "teach_pro"
+  | "business";
+
 export type ProductEntryPoint =
   | "LEARN"
   | "COACH"
@@ -48,6 +61,12 @@ export type EntitlementCapability =
   | "cross_product_sync"
   | "offline_learning"
   | "capstone_evaluation"
+  | "teach_starter_access"
+  | "teach_pro_access"
+  | "teach_simulator"
+  | "educator_teach_grant"
+  | "career_tracks_full"
+  | "career_tracks_coach_bpo_hospitality"
   | "groups"
   | "assignments"
   | "analytics"
@@ -67,14 +86,20 @@ export interface ResolvedEntitlements {
   capabilities: EntitlementCapability[];
   monthlyAiTurns: number;
   monthlyVoiceMinutes: number;
+  monthlyLiveVoiceMinutes?: number;
+  chirp3HdVoiceMinutes?: number;
   offlineModulesAllowed: number;
   streamingAudioEnabled: boolean;
+  allowCrossProductSync?: boolean;
+  planKey?: CommercialPlanKey;
   source: "individual_tier" | "business_contract";
 }
 
 export interface BusinessUsageAllowance {
   monthlyAiTurns: number;
   monthlyVoiceMinutes: number;
+  monthlyLiveVoiceMinutes?: number;
+  chirp3HdVoiceMinutes?: number;
   learnerOrSeatAllowance?: number;
 }
 
@@ -102,18 +127,6 @@ export interface BusinessContract {
   usageAllowance?: BusinessUsageAllowance;
 }
 
-export interface ProductScopedVoiceEntitlement {
-  product: ProductEntryPoint;
-  provider: "elevenlabs";
-  included: boolean;
-}
-
-/** Plus includes premium ElevenLabs only for the subscribed eligible product. */
-export const PLUS_ELEVENLABS_ENTITLEMENTS: ProductScopedVoiceEntitlement[] = [
-  { product: "LEARN", provider: "elevenlabs", included: true },
-  { product: "COACH", provider: "elevenlabs", included: true },
-];
-
 export interface PlanQuotas {
   maxAiTurns: number;
   maxVoiceMinutes: number;
@@ -123,6 +136,8 @@ export interface PlanQuotas {
   tier?: SubscriptionTier;
   monthlyAiTurns: number;
   monthlyVoiceMinutes: number;
+  monthlyLiveVoiceMinutes?: number;
+  chirp3HdVoiceMinutes?: number;
   offlineModulesAllowed: number;
   streamingAudioEnabled: boolean;
   universalLearnerModelSync: boolean;
@@ -139,6 +154,8 @@ const BASIC_QUOTAS: PlanQuotas = {
   allowOfflineCaching: false,
   monthlyAiTurns: 40,
   monthlyVoiceMinutes: 15,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
   offlineModulesAllowed: 0,
   streamingAudioEnabled: false,
   universalLearnerModelSync: false,
@@ -146,36 +163,159 @@ const BASIC_QUOTAS: PlanQuotas = {
   premiumVoiceProducts: [],
 };
 
-const PLUS_QUOTAS: PlanQuotas = {
+const LEARN_PLUS_QUOTAS: PlanQuotas = {
   tier: "plus",
-  maxAiTurns: 200,
-  maxVoiceMinutes: 120,
+  maxAiTurns: 1000,
+  maxVoiceMinutes: 60,
   allowCrossProductSync: false,
   allowCapstones: false,
   allowOfflineCaching: true,
-  monthlyAiTurns: 200,
-  monthlyVoiceMinutes: 120,
+  monthlyAiTurns: 1000,
+  monthlyVoiceMinutes: 60,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
   offlineModulesAllowed: 1,
   streamingAudioEnabled: false,
   universalLearnerModelSync: false,
   cohortAnalyticsEnabled: false,
-  premiumVoiceProducts: ["LEARN", "COACH"],
+  premiumVoiceProducts: [],
+};
+
+const COACH_PLUS_QUOTAS: PlanQuotas = {
+  tier: "plus",
+  maxAiTurns: 300,
+  maxVoiceMinutes: 180,
+  allowCrossProductSync: false,
+  allowCapstones: false,
+  allowOfflineCaching: false,
+  monthlyAiTurns: 300,
+  monthlyVoiceMinutes: 180,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 180,
+  offlineModulesAllowed: 0,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: false,
+  cohortAnalyticsEnabled: false,
+  premiumVoiceProducts: ["COACH"],
+};
+
+/** Legacy Plus compatibility entry preserving monotonic basic < plus < ultra invariants. */
+const PLUS_QUOTAS: PlanQuotas = {
+  tier: "plus",
+  maxAiTurns: 1000,
+  maxVoiceMinutes: 180,
+  allowCrossProductSync: false,
+  allowCapstones: false,
+  allowOfflineCaching: true,
+  monthlyAiTurns: 1000,
+  monthlyVoiceMinutes: 180,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 180,
+  offlineModulesAllowed: 1,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: false,
+  cohortAnalyticsEnabled: false,
+  premiumVoiceProducts: ["COACH"],
 };
 
 const ULTRA_QUOTAS: PlanQuotas = {
   tier: "ultra",
-  maxAiTurns: 1000,
-  maxVoiceMinutes: 300,
+  maxAiTurns: 2500,
+  maxVoiceMinutes: 360,
   allowCrossProductSync: true,
   allowCapstones: true,
   allowOfflineCaching: true,
-  monthlyAiTurns: 1000,
-  monthlyVoiceMinutes: 300,
+  monthlyAiTurns: 2500,
+  monthlyVoiceMinutes: 360,
+  monthlyLiveVoiceMinutes: 60,
+  chirp3HdVoiceMinutes: 180,
   offlineModulesAllowed: 999,
   streamingAudioEnabled: true,
   universalLearnerModelSync: true,
   cohortAnalyticsEnabled: false,
-  premiumVoiceProducts: ["LEARN", "COACH"],
+  premiumVoiceProducts: ["COACH"],
+};
+
+const SCHOOL_STUDENT_UPGRADE_QUOTAS: PlanQuotas = {
+  maxAiTurns: 1000,
+  maxVoiceMinutes: 150,
+  allowCrossProductSync: true,
+  allowCapstones: false,
+  allowOfflineCaching: true,
+  monthlyAiTurns: 1000,
+  monthlyVoiceMinutes: 150,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
+  offlineModulesAllowed: 999,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: true,
+  cohortAnalyticsEnabled: false,
+  premiumVoiceProducts: [],
+};
+
+const TEACH_STARTER_QUOTAS: PlanQuotas = {
+  maxAiTurns: 25,
+  maxVoiceMinutes: 0,
+  allowCrossProductSync: false,
+  allowCapstones: false,
+  allowOfflineCaching: false,
+  monthlyAiTurns: 25,
+  monthlyVoiceMinutes: 0,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
+  offlineModulesAllowed: 0,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: false,
+  cohortAnalyticsEnabled: false,
+  premiumVoiceProducts: [],
+};
+
+const TEACH_PRO_QUOTAS: PlanQuotas = {
+  maxAiTurns: 1000,
+  maxVoiceMinutes: 60,
+  allowCrossProductSync: false,
+  allowCapstones: false,
+  allowOfflineCaching: false,
+  monthlyAiTurns: 1000,
+  monthlyVoiceMinutes: 60,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
+  offlineModulesAllowed: 0,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: false,
+  cohortAnalyticsEnabled: false,
+  premiumVoiceProducts: [],
+};
+
+const BUSINESS_DEFAULT_QUOTAS: PlanQuotas = {
+  maxAiTurns: 0,
+  maxVoiceMinutes: 0,
+  allowCrossProductSync: false,
+  allowCapstones: false,
+  allowOfflineCaching: false,
+  monthlyAiTurns: 0,
+  monthlyVoiceMinutes: 0,
+  monthlyLiveVoiceMinutes: 0,
+  chirp3HdVoiceMinutes: 0,
+  offlineModulesAllowed: 0,
+  streamingAudioEnabled: false,
+  universalLearnerModelSync: false,
+  cohortAnalyticsEnabled: true,
+  premiumVoiceProducts: [],
+};
+
+export const V2_PLAN_QUOTAS: Record<CommercialPlanKey, PlanQuotas> = {
+  basic: BASIC_QUOTAS,
+  learn_plus: LEARN_PLUS_QUOTAS,
+  coach_plus: COACH_PLUS_QUOTAS,
+  ultra: ULTRA_QUOTAS,
+  guided_pod: { ...ULTRA_QUOTAS },
+  guided_1on1_tactical: { ...ULTRA_QUOTAS },
+  guided_1on1_intensive: { ...ULTRA_QUOTAS },
+  school_student_upgrade: SCHOOL_STUDENT_UPGRADE_QUOTAS,
+  teach_starter: TEACH_STARTER_QUOTAS,
+  teach_pro: TEACH_PRO_QUOTAS,
+  business: BUSINESS_DEFAULT_QUOTAS,
 };
 
 export const DEFAULT_TIER_QUOTAS: Record<SubscriptionTier, PlanQuotas> = {
@@ -212,12 +352,12 @@ export const LUREXA_PRICING_PLANS: Record<
     priceMonthly: 0,
     annualPriceMonthly: 0,
     billingPeriod: "/mo",
-    description: "Core foundational lessons and placement for individual learners.",
+    description: "Core foundational lessons, placement, and intro speaking practice for individual learners.",
     features: [
-      "English A1 Foundation modules",
+      "English A1 Foundation trial modules",
       "Adaptive placement diagnostic",
-      "Spaced-retrieval review checks",
-      "Basic Coach speaking studio (5 mins/day)",
+      "40 AI tutor turns/mo",
+      "15 voice minutes/mo (Google Cloud TTS Neural2)",
     ],
     highlighted: false,
     ctaText: "Get Started Free →",
@@ -227,41 +367,190 @@ export const LUREXA_PRICING_PLANS: Record<
     id: "plus",
     name: "Lurexa Plus",
     badge: "MOST POPULAR",
-    priceMonthly: 9.99,
-    annualPriceMonthly: 8.25,
+    priceMonthly: 12.99,
+    annualPriceMonthly: 10.83,
     billingPeriod: "/mo",
     description:
-      "Dedicated single-product mastery with premium voice for the subscribed product.",
+      "Dedicated single-product mastery: choose Learn Plus ($12.99/mo · RD$430/mo) or Coach Plus ($14.99/mo · RD$490/mo).",
     features: [
-      "Full single-product access (Learn Plus or Coach Plus)",
-      "120 voice practice minutes/mo",
-      "Premium ElevenLabs voice for the subscribed product",
-      "1 module offline caching",
-      "Targeted error remediation drills",
+      "Learn Plus: 1,000 AI turns/mo, 60 Google Neural2 voice mins/mo & 1 offline module",
+      "Coach Plus: 300 AI turns/mo, 180 Google Cloud TTS Chirp 3: HD voice mins/mo",
+      "Coach Plus includes BPO & Hospitality speaking packs",
+      "Targeted Dominican-to-English transfer remediation drills",
     ],
     highlighted: true,
-    ctaText: "Start 7-Day Free Trial →",
+    ctaText: "Choose Learn or Coach Plus →",
     ctaHref: "/register?plan=plus",
   },
   ultra: {
     id: "ultra",
     name: "Lurexa Ultra",
     badge: "ALL ACCESS",
-    priceMonthly: 19.99,
-    annualPriceMonthly: 16.58,
+    priceMonthly: 24.99,
+    annualPriceMonthly: 20.83,
     billingPeriod: "/mo",
     description:
-      "Full Learn + Coach experience with deeper cross-product adaptation and premium AI/speech.",
+      "Full Learn + Coach access with all 6 Career Tracks, Google Cloud TTS Chirp 3: HD + Neural2, and Gemini Live real-time voice.",
     features: [
-      "Full Learn + Coach access",
-      "300+ voice minutes/mo with low-latency streaming",
+      "Full Learn + Coach access + all 6 Career & Industry Tracks",
+      "2,500 AI turns/mo & 360 voice mins/mo (180m Chirp 3: HD + 180m Neural2)",
+      "Up to 60 mins/mo Gemini Live real-time conversational voice",
       "Universal Learner Model: real-time Coach ↔ Learn error sync",
-      "Unlimited offline module downloads & background sync",
-      "B1/B2 Capstone Project evaluation",
+      "Unlimited offline module downloads & B1/B2 Capstone evaluation",
     ],
     highlighted: false,
     ctaText: "Upgrade to Ultra →",
     ctaHref: "/register?plan=ultra",
+  },
+};
+
+export const V2_FX_DOP_PER_USD = 61.42;
+
+export interface V2PppPricingEntry {
+  planKey: CommercialPlanKey;
+  name: string;
+  products: ProductEntryPoint[];
+  drMonthlyDop: number | null;
+  drAnnualMonthlyDop: number | null;
+  usMonthlyUsd: number | null;
+  usAnnualMonthlyUsd: number | null;
+  pricingModel: "free" | "subscription" | "institutional_addon" | "contract_quote";
+  speechSummary: string;
+  summary: string;
+}
+
+export const V2_PPP_PRICING_CATALOG: Record<CommercialPlanKey, V2PppPricingEntry> = {
+  basic: {
+    planKey: "basic",
+    name: "Lurexa Basic",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 0,
+    drAnnualMonthlyDop: 0,
+    usMonthlyUsd: 0,
+    usAnnualMonthlyUsd: 0,
+    pricingModel: "free",
+    speechSummary: "Google Cloud TTS Neural2 (15 mins/mo)",
+    summary: "Free diagnostic placement, A1 trial modules, 40 AI turns/mo, and 15 Neural2 voice mins/mo.",
+  },
+  learn_plus: {
+    planKey: "learn_plus",
+    name: "Lurexa Learn Plus",
+    products: ["LEARN"],
+    drMonthlyDop: 430,
+    drAnnualMonthlyDop: 358,
+    usMonthlyUsd: 12.99,
+    usAnnualMonthlyUsd: 10.83,
+    pricingModel: "subscription",
+    speechSummary: "Google Cloud TTS Neural2 (60 mins/mo)",
+    summary: "Full structured A1–C2 Learn curriculum, 1,000 AI turns/mo, 60 Neural2 voice mins/mo, and 1 offline module.",
+  },
+  coach_plus: {
+    planKey: "coach_plus",
+    name: "Lurexa Coach Plus",
+    products: ["COACH"],
+    drMonthlyDop: 490,
+    drAnnualMonthlyDop: 408,
+    usMonthlyUsd: 14.99,
+    usAnnualMonthlyUsd: 12.49,
+    pricingModel: "subscription",
+    speechSummary: "Google Cloud TTS Chirp 3: HD (180 mins/mo)",
+    summary: "Full Coach speaking studio, 300 AI turns/mo, 180 Chirp 3: HD voice mins/mo, and BPO & Hospitality Coach packs.",
+  },
+  ultra: {
+    planKey: "ultra",
+    name: "Lurexa Ultra",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 800,
+    drAnnualMonthlyDop: 667,
+    usMonthlyUsd: 24.99,
+    usAnnualMonthlyUsd: 20.83,
+    pricingModel: "subscription",
+    speechSummary: "180m Chirp 3: HD + 180m Neural2 + up to 60m/mo Gemini Live",
+    summary: "Full Learn + Coach, all 6 Career Tracks, 2,500 AI turns/mo, 360 voice mins/mo, 60m Gemini Live, cross-product sync, and unlimited offline.",
+  },
+  guided_pod: {
+    planKey: "guided_pod",
+    name: "Lurexa Guided Pod",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 2400,
+    drAnnualMonthlyDop: 2000,
+    usMonthlyUsd: 59,
+    usAnnualMonthlyUsd: 49,
+    pricingModel: "subscription",
+    speechSummary: "Full Ultra speech quotas + live small-group instructor pods",
+    summary: "All Lurexa Ultra capabilities paired with weekly live small-group speaking pods.",
+  },
+  guided_1on1_tactical: {
+    planKey: "guided_1on1_tactical",
+    name: "Lurexa Guided 1-on-1 Tactical",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 4200,
+    drAnnualMonthlyDop: 3500,
+    usMonthlyUsd: 99,
+    usAnnualMonthlyUsd: 82.5,
+    pricingModel: "subscription",
+    speechSummary: "Full Ultra speech quotas + 1-on-1 tactical human coaching",
+    summary: "All Lurexa Ultra capabilities paired with scheduled 1-on-1 tactical human sessions.",
+  },
+  guided_1on1_intensive: {
+    planKey: "guided_1on1_intensive",
+    name: "Lurexa Guided 1-on-1 Intensive",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 7800,
+    drAnnualMonthlyDop: 6500,
+    usMonthlyUsd: 179,
+    usAnnualMonthlyUsd: 149,
+    pricingModel: "subscription",
+    speechSummary: "Full Ultra speech quotas + intensive 1-on-1 human coaching",
+    summary: "All Lurexa Ultra capabilities paired with high-frequency 1-on-1 human coaching.",
+  },
+  school_student_upgrade: {
+    planKey: "school_student_upgrade",
+    name: "School Student Upgrade",
+    products: ["LEARN", "COACH"],
+    drMonthlyDop: 300,
+    drAnnualMonthlyDop: 250,
+    usMonthlyUsd: null,
+    usAnnualMonthlyUsd: null,
+    pricingModel: "institutional_addon",
+    speechSummary: "Google Cloud TTS Neural2 Cascaded (150 mins/mo; no Gemini Live)",
+    summary: "Affordable DR student add-on: Learn + Coach, all 6 Career Tracks, cross-product sync, unlimited offline caching, 1,000 AI turns/mo, and 150 Neural2 voice mins/mo.",
+  },
+  teach_starter: {
+    planKey: "teach_starter",
+    name: "Lurexa Teach Starter",
+    products: ["TEACH"],
+    drMonthlyDop: 0,
+    drAnnualMonthlyDop: 0,
+    usMonthlyUsd: 0,
+    usAnnualMonthlyUsd: 0,
+    pricingModel: "free",
+    speechSummary: "No paid speech allowance (25 AI simulator turns/mo)",
+    summary: "Free educator entry tier for Lurexa Teach professional development and classroom simulator intro.",
+  },
+  teach_pro: {
+    planKey: "teach_pro",
+    name: "Lurexa Teach Pro",
+    products: ["TEACH"],
+    drMonthlyDop: 550,
+    drAnnualMonthlyDop: 458,
+    usMonthlyUsd: 14.99,
+    usAnnualMonthlyUsd: 12.49,
+    pricingModel: "subscription",
+    speechSummary: "Google Cloud TTS Neural2 (60 mins/mo)",
+    summary: "Full Lurexa Teach professional development, 1,000 AI turns/mo, 60 Neural2 voice mins/mo, and educator credential tracks.",
+  },
+  business: {
+    planKey: "business",
+    name: "Lurexa Business",
+    products: ["LEARN", "COACH", "TEACH", "ADMIN", "INSIGHT", "STUDIO"],
+    drMonthlyDop: null,
+    drAnnualMonthlyDop: null,
+    usMonthlyUsd: null,
+    usAnnualMonthlyUsd: null,
+    pricingModel: "contract_quote",
+    speechSummary: "Pooled contract usage allowance",
+    summary: "Institutional and workforce organization contracts with pooled usage, SSO, cohorts, analytics, and custom curricula.",
   },
 };
 

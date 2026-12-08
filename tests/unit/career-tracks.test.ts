@@ -18,7 +18,10 @@ import {
   buildSpecializedTrackCourseBundle,
   isSpecializedTrackCourseId,
 } from "../../packages/backend/src/specialized-tracks-runtime.server";
-import { evaluateSpecializedTrackAccess } from "../../packages/backend/src/specialized-tracks-access.server";
+import {
+  evaluateCoachCareerPackAccess,
+  evaluateSpecializedTrackAccess,
+} from "../../packages/backend/src/specialized-tracks-access.server";
 
 const PLACEHOLDER_REGEX = /\[(?:Company|verb\+ing|Tech A|Tech B|Role|Name|Product)\]/i;
 const ACCENT_ERASURE_REGEX = /\b(?:native[- ]like accent|eliminate (?:your )?accent|sound like a native|erase (?:your )?accent|drop your accent)\b/i;
@@ -198,7 +201,7 @@ describe("Core Career Track Access Policy & Career Readiness Test-Out Grading", 
     assert.equal(unlockedViaReadiness.unlockedViaReadinessTest, true);
   });
 
-  it("enforces BASIC locked, PLUS single selectable track, ULTRA all tracks, and Business contract all tracks", () => {
+  it("enforces Owner Decision A1: BASIC and PLUS/LEARN_PLUS locked; ULTRA, GUIDED, SCHOOL_STUDENT_UPGRADE, and Business unlock all 6 tracks", () => {
     const basicEval = evaluateSpecializedTrackAccess({
       track: bpoTrack,
       cefrLevel: "B1",
@@ -211,7 +214,7 @@ describe("Core Career Track Access Policy & Career Readiness Test-Out Grading", 
     assert.equal(basicEval.status, "locked_tier");
     assert.equal(basicEval.canSelectAsPlusTrack, false);
 
-    const plusActive = evaluateSpecializedTrackAccess({
+    const plusLegacyEval = evaluateSpecializedTrackAccess({
       track: bpoTrack,
       cefrLevel: "B1",
       effectiveTier: "PLUS",
@@ -220,40 +223,155 @@ describe("Core Career Track Access Policy & Career Readiness Test-Out Grading", 
       selectedPlusTrackId: bpoTrack.id,
       passedReadinessTrackIds: [],
     });
-    assert.equal(plusActive.isUnlocked, true);
+    assert.equal(plusLegacyEval.isUnlocked, false);
+    assert.equal(plusLegacyEval.status, "locked_tier");
+    assert.equal(plusLegacyEval.canSelectAsPlusTrack, false);
 
-    const plusOther = evaluateSpecializedTrackAccess({
+    const learnPlusEval = evaluateSpecializedTrackAccess({
       track: softwareTrack,
       cefrLevel: "B1",
       effectiveTier: "PLUS",
       subscribedProduct: "LEARN",
+      planKey: "learn_plus",
       hasBusinessLearnAccess: false,
-      selectedPlusTrackId: bpoTrack.id,
+      selectedPlusTrackId: softwareTrack.id,
       passedReadinessTrackIds: [],
     });
-    assert.equal(plusOther.isUnlocked, false);
-    assert.equal(plusOther.status, "locked_tier");
-    assert.equal(plusOther.canSelectAsPlusTrack, true);
+    assert.equal(learnPlusEval.isUnlocked, false);
+    assert.equal(learnPlusEval.status, "locked_tier");
+    assert.equal(learnPlusEval.canSelectAsPlusTrack, false);
 
-    const ultraAll = evaluateSpecializedTrackAccess({
-      track: softwareTrack,
-      cefrLevel: "B1",
-      effectiveTier: "ULTRA",
-      hasBusinessLearnAccess: false,
-      selectedPlusTrackId: bpoTrack.id,
-      passedReadinessTrackIds: [],
-    });
-    assert.equal(ultraAll.isUnlocked, true);
+    const fullAccessProfiles = [
+      {
+        label: "ULTRA",
+        effectiveTier: "ULTRA" as const,
+        planKey: "ultra",
+        hasBusinessLearnAccess: false,
+      },
+      {
+        label: "GUIDED (guided_pod)",
+        effectiveTier: "ULTRA" as const,
+        planKey: "guided_pod",
+        hasBusinessLearnAccess: false,
+      },
+      {
+        label: "SCHOOL_STUDENT_UPGRADE",
+        effectiveTier: "PLUS" as const,
+        planKey: "school_student_upgrade",
+        hasBusinessLearnAccess: false,
+      },
+      {
+        label: "Business Learn contract",
+        effectiveTier: "BASIC" as const,
+        planKey: "basic",
+        hasBusinessLearnAccess: true,
+      },
+    ];
 
-    const businessAll = evaluateSpecializedTrackAccess({
-      track: softwareTrack,
-      cefrLevel: "B1",
-      effectiveTier: "BASIC",
-      hasBusinessLearnAccess: true,
-      selectedPlusTrackId: bpoTrack.id,
-      passedReadinessTrackIds: [],
-    });
-    assert.equal(businessAll.isUnlocked, true);
+    for (const profile of fullAccessProfiles) {
+      for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
+        const evaluation = evaluateSpecializedTrackAccess({
+          track,
+          cefrLevel: "B2",
+          effectiveTier: profile.effectiveTier,
+          planKey: profile.planKey,
+          hasBusinessLearnAccess: profile.hasBusinessLearnAccess,
+          passedReadinessTrackIds: [],
+        });
+        assert.equal(
+          evaluation.isUnlocked,
+          true,
+          `${profile.label} must unlock ${track.id}`,
+        );
+        assert.equal(evaluation.status, "unlocked");
+      }
+    }
+  });
+
+  it("evaluates evaluateCoachCareerPackAccess per Owner Decision A1 (Coach Plus BPO+Hospitality, Ultra/Guided/School/Business all 6, Basic/Learn Plus locked)", () => {
+    const coachPlusIncluded = ["track-bpo-call-center", "track-tourism-hospitality"] as const;
+    const coachPlusLocked = [
+      "track-software-engineering",
+      "track-remote-ops-b2b-sales",
+      "track-healthcare-medical-tourism",
+      "track-logistics-supply-chain",
+    ] as const;
+
+    for (const trackId of coachPlusIncluded) {
+      const byPlanKey = evaluateCoachCareerPackAccess({
+        trackId,
+        effectiveTier: "PLUS",
+        subscribedProduct: "COACH",
+        planKey: "coach_plus",
+      });
+      assert.equal(byPlanKey.isUnlocked, true, `coach_plus must unlock ${trackId}`);
+
+      const byProductScope = evaluateCoachCareerPackAccess({
+        trackId,
+        effectiveTier: "PLUS",
+        subscribedProduct: "COACH",
+      });
+      assert.equal(byProductScope.isUnlocked, true, `PLUS+COACH must unlock ${trackId}`);
+    }
+
+    for (const trackId of coachPlusLocked) {
+      const byPlanKey = evaluateCoachCareerPackAccess({
+        trackId,
+        effectiveTier: "PLUS",
+        subscribedProduct: "COACH",
+        planKey: "coach_plus",
+      });
+      assert.equal(byPlanKey.isUnlocked, false, `coach_plus must lock ${trackId}`);
+      assert.equal(byPlanKey.upgradePlanKey, "ultra");
+    }
+
+    const fullCoachProfiles = [
+      { label: "ULTRA", effectiveTier: "ULTRA", planKey: "ultra", hasBusinessCoachAccess: false },
+      { label: "GUIDED", effectiveTier: "ULTRA", planKey: "guided_pod", hasBusinessCoachAccess: false },
+      {
+        label: "SCHOOL_STUDENT_UPGRADE",
+        effectiveTier: "PLUS",
+        planKey: "school_student_upgrade",
+        hasBusinessCoachAccess: false,
+      },
+      { label: "Business (COACH)", effectiveTier: "BASIC", planKey: "basic", hasBusinessCoachAccess: true },
+    ];
+
+    for (const profile of fullCoachProfiles) {
+      for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
+        const res = evaluateCoachCareerPackAccess({
+          trackId: track.id,
+          effectiveTier: profile.effectiveTier,
+          planKey: profile.planKey,
+          hasBusinessCoachAccess: profile.hasBusinessCoachAccess,
+        });
+        assert.equal(res.isUnlocked, true, `${profile.label} must unlock Coach pack for ${track.id}`);
+      }
+    }
+
+    for (const track of SPECIALIZED_INDUSTRY_TRACKS) {
+      const basicRes = evaluateCoachCareerPackAccess({
+        trackId: track.id,
+        effectiveTier: "BASIC",
+        planKey: "basic",
+      });
+      assert.equal(basicRes.isUnlocked, false, `BASIC must lock Coach pack for ${track.id}`);
+
+      const learnPlusByKey = evaluateCoachCareerPackAccess({
+        trackId: track.id,
+        effectiveTier: "PLUS",
+        subscribedProduct: "LEARN",
+        planKey: "learn_plus",
+      });
+      assert.equal(learnPlusByKey.isUnlocked, false, `LEARN_PLUS (planKey) must lock Coach pack for ${track.id}`);
+
+      const learnPlusByProduct = evaluateCoachCareerPackAccess({
+        trackId: track.id,
+        effectiveTier: "PLUS",
+        subscribedProduct: "LEARN",
+      });
+      assert.equal(learnPlusByProduct.isUnlocked, false, `LEARN_PLUS (subscribedProduct) must lock Coach pack for ${track.id}`);
+    }
   });
 
   it("sanitizes readiness quiz for clients and grades >= 75% as pass", () => {

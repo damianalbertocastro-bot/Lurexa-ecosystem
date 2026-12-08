@@ -7,7 +7,7 @@ import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 import { resolveAuthorizedCapability } from "./capability-enforcement.server";
 import { resolveCefrSpeakingRate } from "./curriculum/curriculum-utils";
 
-type SpeechProvider = "standard" | "elevenlabs";
+export type SpeechProvider = "google_chirp3_hd" | "google_neural2";
 
 export interface SpeechGatewayInput {
   product: "LEARN" | "COACH" | "TEACH" | "ADMIN" | "STUDIO" | "INSIGHT";
@@ -26,7 +26,7 @@ export interface SpeechGatewayInput {
 
 type SpeechRequest = SpeechGatewayInput;
 
-const LOCALE_DEFAULT_VOICES: Record<string, { primary: string; secondary: string }> = {
+export const NEURAL2_DEFAULT_VOICES: Record<string, { primary: string; secondary: string }> = {
   "en-US": { primary: "en-US-Neural2-F", secondary: "en-US-Neural2-D" },
   "en-GB": { primary: "en-GB-Neural2-A", secondary: "en-GB-Neural2-B" },
   "en-AU": { primary: "en-AU-Neural2-A", secondary: "en-AU-Neural2-B" },
@@ -35,6 +35,39 @@ const LOCALE_DEFAULT_VOICES: Record<string, { primary: string; secondary: string
   "es-DO": { primary: "es-US-Neural2-A", secondary: "es-US-Neural2-B" },
   "es-ES": { primary: "es-ES-Neural2-A", secondary: "es-ES-Neural2-B" },
 };
+
+export const CHIRP3_HD_DEFAULT_VOICES: Record<string, { primary: string; secondary: string }> = {
+  "en-US": { primary: "en-US-Chirp3-HD-Aoede", secondary: "en-US-Chirp3-HD-Charon" },
+  "en-GB": { primary: "en-GB-Chirp3-HD-Aoede", secondary: "en-GB-Chirp3-HD-Charon" },
+  "en-AU": { primary: "en-AU-Chirp3-HD-Aoede", secondary: "en-AU-Chirp3-HD-Charon" },
+  "en-IN": { primary: "en-IN-Chirp3-HD-Aoede", secondary: "en-IN-Chirp3-HD-Charon" },
+  "es-US": { primary: "es-US-Chirp3-HD-Aoede", secondary: "es-US-Chirp3-HD-Charon" },
+  "es-DO": { primary: "es-US-Chirp3-HD-Aoede", secondary: "es-US-Chirp3-HD-Charon" },
+  "es-ES": { primary: "es-ES-Chirp3-HD-Aoede", secondary: "es-ES-Chirp3-HD-Charon" },
+};
+
+/**
+ * Pure speech provider selector for Commercial v2.0:
+ * - Single-speaker synthesis within a plan's Chirp 3: HD monthly allowance (Coach Plus mins 1–180,
+ *   Ultra/Guided mins 1–180) uses `google_chirp3_hd`.
+ * - Ultra/Guided mins 181–360 automatically step down to `google_neural2`.
+ * - Multi-speaker SSML, Basic, Learn Plus, School Student Upgrade, and Teach Pro always use `google_neural2`.
+ */
+export function selectSpeechProvider(input: {
+  chirp3HdVoiceMinutes: number;
+  voiceMinutesUsedBefore: number;
+  isMultiSpeakerSsml: boolean;
+}): SpeechProvider {
+  if (
+    !input.isMultiSpeakerSsml
+    && Number.isFinite(input.chirp3HdVoiceMinutes)
+    && input.chirp3HdVoiceMinutes > 0
+    && input.voiceMinutesUsedBefore < input.chirp3HdVoiceMinutes
+  ) {
+    return "google_chirp3_hd";
+  }
+  return "google_neural2";
+}
 
 function escapeXmlForSsml(raw: string): string {
   return raw
@@ -68,7 +101,7 @@ function buildMultiSpeakerSsml(
         voiceName = existing;
       } else {
         const turnLocale = turn.locale?.trim() || fallbackLocale;
-        const pool = LOCALE_DEFAULT_VOICES[turnLocale] ?? {
+        const pool = NEURAL2_DEFAULT_VOICES[turnLocale] ?? {
           primary: fallbackPrimaryVoice,
           secondary: fallbackSecondaryVoice,
         };
@@ -82,7 +115,7 @@ function buildMultiSpeakerSsml(
   return `<speak>${fragments.join('<break time="350ms"/>')}</speak>`;
 }
 
-function standardClient(): TextToSpeechClient | null {
+function googleTtsClient(): TextToSpeechClient | null {
   const raw = getRawServiceAccountJson();
   if (!raw) return null;
   try {
@@ -111,14 +144,6 @@ export const SpeechGateway = {
       product: input.product,
       capability,
     });
-    const premiumVoiceAllowed =
-      entitlements.capabilities.includes("premium_voice")
-      && (input.capabilityId === "coach.premium_voice" || input.capabilityId === "learn.curriculum_audio");
-    const provider: SpeechProvider = premiumVoiceAllowed ? "elevenlabs" : "standard";
-
-    if (input.provider && input.provider !== provider) {
-      throw new Error("Requested speech provider is not permitted by the resolved entitlement.");
-    }
 
     const durationMinutes = Math.max(0.01, input.text.trim().length / 900);
     const businessApplied = await BusinessUsageService.consumeIfBusiness({
@@ -127,13 +152,37 @@ export const SpeechGateway = {
       voiceMinutes: durationMinutes,
       product: input.product,
     });
+
+    let voiceMinutesUsedBefore = 0;
+    let chirp3HdAllowance =
+      capability.speechProvider === "google_chirp3_hd"
+        ? (entitlements.chirp3HdVoiceMinutes ?? 0)
+        : 0;
+
     if (!businessApplied) {
       const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
         actorId: input.learnerId,
+        product: input.product,
+        organizationId: input.organizationId,
         usageType: "voice_minutes",
         unitsToConsume: durationMinutes,
       });
       if (!quota.allowed) throw new Error(quota.message || "Voice usage quota exceeded.");
+      voiceMinutesUsedBefore = quota.voiceMinutesUsedBefore ?? Math.max(0, quota.currentUsage - durationMinutes);
+      if (capability.speechProvider === "google_chirp3_hd" && typeof quota.chirp3HdVoiceMinutes === "number") {
+        chirp3HdAllowance = quota.chirp3HdVoiceMinutes;
+      }
+    }
+
+    const isMultiSpeakerSsml = Boolean(input.speakers && input.speakers.length > 1);
+    const provider = selectSpeechProvider({
+      chirp3HdVoiceMinutes: chirp3HdAllowance,
+      voiceMinutesUsedBefore,
+      isMultiSpeakerSsml,
+    });
+
+    if (input.provider && input.provider !== provider) {
+      throw new Error("Requested speech provider is not permitted by the resolved entitlement.");
     }
 
     const resolvedSpeakingRate = clampSpeakingRate(
@@ -142,71 +191,55 @@ export const SpeechGateway = {
         : resolveCefrSpeakingRate(input.cefrLevel),
     );
 
-    if (provider === "elevenlabs") {
-      const key = process.env.ELEVENLABS_API_KEY?.trim();
-      const voiceId = process.env.LUREXA_ELEVENLABS_VOICE_ID?.trim();
-      if (!key || !voiceId) throw new Error("ElevenLabs is entitled but not configured for this runtime.");
+    const client = googleTtsClient();
+    if (!client) throw new Error("Google Cloud TTS provider is not configured for this runtime.");
 
-      const elevenText = input.speakers && input.speakers.length > 0
-        ? input.speakers.map((turn) => turn.text.trim()).filter(Boolean).join(" ... ")
-        : input.text.trim();
-
-      const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "xi-api-key": key },
-        body: JSON.stringify({
-          text: elevenText,
-          model_id: process.env.LUREXA_ELEVENLABS_MODEL_ID?.trim() || "eleven_multilingual_v2",
-          voice_settings: {
-            stability: 0.55,
-            similarity_boost: 0.78,
-            speed: resolvedSpeakingRate,
-          },
-        }),
-      });
-      if (!response.ok) throw new Error(`ElevenLabs request failed (${response.status}).`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      await UsageLedgerService.record({
-        product: input.product,
-        capabilityId: input.capabilityId,
-        provider,
-        organizationId: input.organizationId,
-        userId: input.learnerId,
-        entitlementSource: businessApplied ? "business_contract" : "individual_or_explicit",
-        usage: { voiceMinutes: durationMinutes },
-        providerModel: process.env.LUREXA_ELEVENLABS_MODEL_ID?.trim() || "eleven_multilingual_v2",
-      });
-      return { bytes: bytes.buffer, contentType: "audio/mpeg", provider };
-    }
-
-    const client = standardClient();
-    if (!client) throw new Error("Standard speech provider is not configured for this runtime.");
     const languageCode = input.locale?.trim() || "en-US";
-    const localeVoices = LOCALE_DEFAULT_VOICES[languageCode] ?? LOCALE_DEFAULT_VOICES["en-US"]!;
-    const voiceName = input.voice?.trim()
-      || (languageCode === "en-US" ? process.env.LUREXA_LEARN_TTS_VOICE?.trim() : undefined)
-      || localeVoices.primary;
-    const synthesisInput = input.speakers && input.speakers.length > 1
-      ? {
-          ssml: buildMultiSpeakerSsml(
-            input.speakers,
-            languageCode,
-            voiceName,
-            localeVoices.secondary,
-          ),
-        }
-      : { text: input.text.trim() };
+    const apiLanguageCode = languageCode === "es-DO" ? "es-US" : languageCode;
+
+    let voiceName: string;
+    let synthesisInput: { text: string } | { ssml: string };
+
+    if (provider === "google_chirp3_hd") {
+      const chirpVoices = CHIRP3_HD_DEFAULT_VOICES[languageCode] ?? CHIRP3_HD_DEFAULT_VOICES["en-US"]!;
+      voiceName =
+        input.voice?.trim()
+        || (languageCode === "en-US" ? process.env.LUREXA_COACH_CHIRP3_VOICE?.trim() : undefined)
+        || chirpVoices.primary;
+      synthesisInput = { text: input.text.trim() };
+    } else {
+      const requestedVoice = input.voice?.trim();
+      if (requestedVoice && /chirp3/i.test(requestedVoice)) {
+        throw new Error("Requested Chirp 3: HD voice is not permitted by the resolved speech provider.");
+      }
+      const neuralVoices = NEURAL2_DEFAULT_VOICES[languageCode] ?? NEURAL2_DEFAULT_VOICES["en-US"]!;
+      voiceName =
+        requestedVoice
+        || (languageCode === "en-US" ? process.env.LUREXA_LEARN_TTS_VOICE?.trim() : undefined)
+        || neuralVoices.primary;
+      synthesisInput = isMultiSpeakerSsml
+        ? {
+            ssml: buildMultiSpeakerSsml(
+              input.speakers!,
+              languageCode,
+              voiceName,
+              neuralVoices.secondary,
+            ),
+          }
+        : { text: input.text.trim() };
+    }
 
     const [response] = await client.synthesizeSpeech({
       input: synthesisInput,
-      voice: { languageCode: languageCode === "es-DO" ? "es-US" : languageCode, name: voiceName },
+      voice: { languageCode: apiLanguageCode, name: voiceName },
       audioConfig: { audioEncoding: "MP3", speakingRate: resolvedSpeakingRate },
     });
-    if (!response.audioContent) throw new Error("Standard speech provider returned no audio.");
+    if (!response.audioContent) throw new Error("Google Cloud TTS provider returned no audio.");
 
     const bytes = typeof response.audioContent === "string"
       ? Uint8Array.from(Buffer.from(response.audioContent, "base64"))
       : Uint8Array.from(response.audioContent);
+
     await UsageLedgerService.record({
       product: input.product,
       capabilityId: input.capabilityId,
@@ -215,7 +248,9 @@ export const SpeechGateway = {
       userId: input.learnerId,
       entitlementSource: businessApplied ? "business_contract" : "individual_or_explicit",
       usage: { voiceMinutes: durationMinutes },
+      providerModel: voiceName,
     });
+
     return { bytes: bytes.buffer, contentType: "audio/mpeg", provider };
   },
 };

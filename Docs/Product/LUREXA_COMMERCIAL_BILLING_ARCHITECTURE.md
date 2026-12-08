@@ -1,11 +1,11 @@
 # Lurexa Commercial Billing Architecture
 
-Status: implementation design baseline
-Date: 2026-09-23
+**Status:** Reconciled to Commercial Strategy v2.0 (2026-12-08) — see [LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md](../Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md)  
+**Original Baseline Date:** 2026-09-23
 
 ## Purpose
 
-This document defines the boundary between Lurexa commercial truth, runtime entitlement, usage accounting, and external payment processing.
+This document defines the boundary between Lurexa commercial truth, runtime entitlement, usage accounting, and external payment rails.
 
 ## Commercial authority
 
@@ -18,29 +18,32 @@ Lurexa Core is authoritative for:
 - organization/tenant scope;
 - usage attribution and reconciliation.
 
-A payment provider is not an authorization authority.
+A payment provider (Paddle, legacy Stripe, or manual bank transfer receipt) is not an authorization authority.
 
 The required flow is:
 
-Customer/payment event -> Core billing state -> entitlement resolution -> capability authorization -> product runtime.
+`Customer/payment event (Paddle v2 Webhook OR Admin-Verified DR Bank Transfer) -> Core billing state -> entitlement resolution -> capability authorization -> product runtime`
 
-## Individual subscriptions
+## Individual, Guided, School Upgrade & Teach subscriptions
 
-Canonical individual tiers are:
+Canonical consumer & educator commercial offers (v2.0):
 
-- Basic
-- Plus
-- Ultra
+- **Basic** (Free — 15 Cascaded min/mo, `Neural2`)
+- **Learn Plus / Coach Plus** (Asymmetric Dual-Door PPP + 7-Day Trial — Google Cloud TTS `Chirp 3: HD` / `Neural2`; Career Tracks locked on Learn Plus; BPO & Hospitality Coach packs surfaced in Coach Plus)
+- **Lurexa Ultra** (Full Learn + Coach + all 6 live Career Tracks + 300 Cascaded min/mo w/ min-180 step-down + `<= 60 min/mo` PCM16 Gemini Live)
+- **Lurexa Guided** (`Pod`, `1:1 Tactical`, `1:1 Intensive`) & **Modular Human Credits**
+- **School Student Upgrade** (`RD$300/mo`, 150 Cascaded min/mo, all 6 live Career Tracks)
+- **Lurexa Teach** (`Teach Starter`, `Teach Pro`, `Teach for Schools`, plus `educator.teach_grant`)
 
-Individual pricing is defined by `LUREXA_PRICING_PLANS`.
+> **Superseded v1 voice policy:** Legacy product-scoped and cross-product ElevenLabs consumer entitlements are superseded and **prohibited in live consumer tiers**.
 
-Plus premium ElevenLabs is product-scoped: Learn Plus receives premium voice for Learn; Coach Plus receives premium voice for Coach.
+Individual pricing is resolved server-side from canonical Core pricing tables (`packages/types/src/subscription.ts` + Paddle Billing v2 / DR PPP tariffs).
 
-Ultra provides full Learn + Coach access and deeper cross-product capabilities. Ultra does not automatically grant Teach, Studio, or future-product access.
+Ultra provides full Learn + Coach + Career Tracks access and deeper cross-product capabilities. Ultra does not automatically grant Teach, Studio, Insight, live Guided sessions, or future-product access.
 
 ## Business
 
-Business is an organization contract for small and medium organizations.
+Business (`Lurexa Business / School`) is an organization contract for small and medium organizations, schools, and employers.
 
 The commercial unit is:
 
@@ -66,9 +69,14 @@ The billing domain separates:
 6. payment;
 7. refund/adjustment.
 
-## Payment-provider boundary
+## Payment-provider boundary (v2.0 Dual-Rail Billing)
 
-Stripe is the current payment-provider boundary, with the provider adapter, signed webhook runtime, canonical synchronization and test-mode lifecycle harness now implemented.
+**Authoritative v2.0 Production Rails (superseding Stripe-only target):**
+
+1. **Paddle Billing v2 (Merchant of Record):** Primary card/international subscription, trial, global tax/VAT, and customer-portal rail (`Paddle-Signature` verified webhooks → Core billing state).
+2. **DR Local Bank Transfer + WhatsApp (0% Fee):** Local Dominican Republic `RD$` transfer rail backed by environment-driven DR bank configuration (`pending_verification` invoice → WhatsApp receipt submission → Admin approval in `apps/admin-portal` → atomic Core entitlement activation).
+
+*Legacy baseline note:* The repository currently contains an earlier Stripe adapter/webhook baseline (`packages/backend/src/billing/stripe*.ts`) documented in the historical sections below; under Commercial Strategy v2.0, Stripe is superseded by Dual-Rail Billing (`Paddle Billing v2` + `DR Local Bank Transfer`) and scheduled for migration/retirement in Sprint 2 (`REM-05`).
 
 Provider events must be idempotently processed and translated into Core billing state.
 

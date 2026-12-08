@@ -9,6 +9,7 @@ import { Input } from "@lurexa/ui/Input";
 import { SkillRadarChart } from "@lurexa/ui/SkillRadarChart";
 import type { TeacherInterventionBrief, TeacherInterventionResponse } from "@lurexa/types";
 import { authenticatedFetch } from "../../../../lib/authenticated-fetch";
+import { ThinkingBubblesPanel } from "../../components/ThinkingBubblesPanel";
 import { A1CapstoneReviewPanel } from "./A1CapstoneReviewPanel";
 
 const priorities: TeacherInterventionResponse["priority"][] = [
@@ -109,6 +110,12 @@ export default function StudentInterventionPage() {
           </div>
           <Button variant="secondary" onClick={() => router.push("/teacher/insights")}>Back to insights</Button>
         </div>
+
+        <ThinkingBubblesPanel
+          learnerId={studentId}
+          organizationId={brief?.organizationId}
+          courseId={brief?.courseId}
+        />
 
         {!brief ? (
           <Card title="Build evidence brief" subtitle="Uses the learner's most recent course that you are authorized to teach">

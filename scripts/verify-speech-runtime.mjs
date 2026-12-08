@@ -39,6 +39,18 @@ if (route.includes("resolveLearningCapability")) {
   fail("Learn audio route must delegate capability resolution to the server audio service instead of duplicating it.");
 }
 
+const speechGateway = read("packages/backend/src/speech-gateway.server.ts");
+const capabilityRegistry = read("packages/types/src/capability-registry.ts");
+
+if (/elevenlabs/i.test(speechGateway) || /elevenlabs/i.test(capabilityRegistry)) {
+  fail("SpeechGateway and CAPABILITY_REGISTRY must not reference retired v1 ElevenLabs providers.");
+}
+for (const token of ["selectSpeechProvider", "google_chirp3_hd", "google_neural2"]) {
+  if (!speechGateway.includes(token)) {
+    fail(`SpeechGateway missing Commercial v2.0 Google TTS routing token: ${token}`);
+  }
+}
+
 if (failures.length) {
   console.error("\nSpeech runtime verification failed:");
   for (const message of failures) console.error(`- ${message}`);
@@ -49,4 +61,5 @@ pass("synthetic audio is non-production only");
 pass("speech provider failures are typed and observable");
 pass("Learn audio API exposes truthful provider failure semantics");
 pass("audio capability resolution has a single server-owned path");
+pass("SpeechGateway v2.0 enforces Google Cloud TTS (Chirp 3: HD + Neural2) with zero ElevenLabs");
 console.log("\nLurexa speech runtime verification passed.");

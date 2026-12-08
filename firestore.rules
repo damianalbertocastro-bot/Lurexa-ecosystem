@@ -20,6 +20,7 @@ service cloud.firestore {
         "isTeacher",
         "isEducator",
         "subscriptionTier",
+        "planKey",
         "subscribedProduct",
         "subscriptionProduct",
         "subscriptionSource",
@@ -30,6 +31,9 @@ service cloud.firestore {
         "activeEntitlements",
         "billingCustomerId",
         "stripeCustomerId",
+        "paddleCustomerId",
+        "paddleSubscriptionId",
+        "humanCredits",
         "educatorQualificationStatus"
       ];
     }
@@ -40,6 +44,9 @@ service cloud.firestore {
         "billing",
         "status",
         "stripeCustomerId",
+        "paddleCustomerId",
+        "paddleSubscriptionId",
+        "humanCredits",
         "billingCustomerId",
         "activeEntitlements",
         "seatQuota",
@@ -107,6 +114,18 @@ service cloud.firestore {
     match /learner-profiles/{learnerId} { allow read, write: if false; }
     match /learners/{learnerId} { allow read, write: if false; }
     match /billing_entitlements/{entitlementId} { allow read, write: if false; }
+    match /billing_subscriptions/{subscriptionId} { allow read, write: if false; }
+    match /billing_invoices/{invoiceId} { allow read, write: if false; }
+    match /billing_payments/{paymentId} { allow read, write: if false; }
+    match /billing_webhook_events/{eventId} { allow read, write: if false; }
+    match /billing_manual_grants_audit/{auditId} { allow read, write: if false; }
+    match /usage-ledgers/{ledgerId} { allow read, write: if false; }
+    match /business-usage/{usageId} { allow read, write: if false; }
+    match /human_credits/{creditId} { allow read, write: if false; }
+    match /teacher_payout_ledger/{payoutId} { allow read, write: if false; }
+    match /scheduling/{scheduleId} { allow read, write: if false; }
+    match /mind-suggestions/{suggestionId} { allow read, write: if false; }
+    match /mind_suggestion_calibration/{calibrationId} { allow read, write: if false; }
     match /coach-sessions/{sessionId} { allow read, write: if false; }
     match /learn-tutor-sessions/{sessionId} { allow read, write: if false; }
     match /spoken-evidence/{evidenceId} { allow read, write: if false; }

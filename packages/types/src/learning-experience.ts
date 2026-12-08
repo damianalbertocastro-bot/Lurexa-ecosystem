@@ -225,6 +225,15 @@ export interface TeacherInterventionBrief {
   };
   createdAt: string;
   response?: TeacherInterventionResponse;
+  /** Human-Overrides-AI authority fields (backward-compatible optional extensions). */
+  authority?: "human_teacher";
+  overrideStatus?: "active" | "resolved";
+  expiresAfterSessions?: number;
+  sessionsElapsed?: number;
+  teacherInterventionNote?: string;
+  targetPhonemesOrPatterns?: string[];
+  pinnedUnitOrModuleId?: string;
+  resolvedAt?: string;
 }
 
 export interface TeacherInterventionResponse {
@@ -235,4 +244,52 @@ export interface TeacherInterventionResponse {
   expertEscalationRequested: boolean;
   expertEscalationReason?: string;
   respondedAt: string;
+}
+
+export type MindSuggestionSourceType =
+  | "homework"
+  | "spoken_evidence"
+  | "pre_class_brief"
+  | "intervention";
+
+export type MindSuggestionStatus =
+  | "pending"
+  | "accepted"
+  | "edited_and_pinned"
+  | "dismissed";
+
+export interface MindSuggestion {
+  id: string;
+  learnerId: string;
+  organizationId: string;
+  courseId?: string;
+  sourceType: MindSuggestionSourceType;
+  sourceRecordId?: string;
+  title: string;
+  diagnosticSummary: string;
+  suggestedTeacherNote: string;
+  suggestedActionLabel: string;
+  targetSkill?: string;
+  l1TransferPattern?: string;
+  confidence: "low" | "medium" | "high";
+  visibility: "teacher_only";
+  status: MindSuggestionStatus;
+  createdAt: string;
+  resolvedAt?: string;
+  resolvedByTeacherId?: string;
+  editedNote?: string;
+  linkedInterventionId?: string;
+}
+
+export interface MindSuggestionCalibrationRecord {
+  id: string;
+  suggestionId: string;
+  learnerId: string;
+  organizationId: string;
+  teacherActorId: string;
+  action: "accept" | "edit" | "dismiss";
+  wasEdited: boolean;
+  targetSkill?: string;
+  l1TransferPattern?: string;
+  createdAt: string;
 }

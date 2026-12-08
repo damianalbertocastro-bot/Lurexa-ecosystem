@@ -52,8 +52,31 @@ describe("@lurexa/i18n URL-prefixed locale helpers & copy parity", () => {
       assert.ok(es[key].length > 5, `es.${key} should be non-empty`);
       assert.ok(fr[key].length > 5, `fr.${key} should be non-empty`);
     }
-    assert.match(en.dualF3, /300/);
-    assert.match(es.dualF3, /300/);
-    assert.match(fr.dualF3, /300/);
+    assert.match(en.dualF3, /360/);
+    assert.match(es.dualF3, /360/);
+    assert.match(fr.dualF3, /360/);
+
+    const forbiddenPatterns: Array<[string, RegExp]> = [
+      ["5 mins/day", /5\s*mins?\/day/i],
+      ["5 min/día", /5\s*mins?\/d[ií]a/i],
+      ["5 min/jour", /5\s*mins?\/jour/i],
+      ["ElevenLabs", /elevenlabs/i],
+      ["Teach Plus", /teach\s+plus/i],
+    ];
+
+    for (const [locale, pricingCopy] of [
+      ["en", en],
+      ["es", es],
+      ["fr", fr],
+    ] as const) {
+      const serialized = JSON.stringify(pricingCopy);
+      for (const [label, regex] of forbiddenPatterns) {
+        assert.equal(
+          regex.test(serialized),
+          false,
+          `${locale}.landing.pricing must not contain retired v1 copy "${label}"`,
+        );
+      }
+    }
   });
 });

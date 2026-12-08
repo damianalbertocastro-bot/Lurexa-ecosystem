@@ -11,6 +11,7 @@ import {
   DEFAULT_TIER_QUOTAS,
   CefrLevel,
   DominicanTransferCategory,
+  type TeacherInterventionBrief,
 } from "@lurexa/types";
 import { SPECIALIZED_INDUSTRY_TRACKS } from "./curriculum/specialized-tracks";
 
@@ -22,6 +23,8 @@ export interface LearnerMindStateContext {
   coachMinutesUsedThisMonth: number;
   identifiedDominicanTransfers: DominicanTransferCategory[];
   enrolledProductCount: number;
+  /** Active human teacher overrides that supersede automated Mind heuristics. */
+  activeTeacherOverrides?: TeacherInterventionBrief[];
 }
 
 export interface CrossProductPrescription {
@@ -30,6 +33,27 @@ export interface CrossProductPrescription {
   title: string;
   reasoning: string;
   suggestedKnowledgeObjectId?: string;
+  authority?: "human_teacher" | "mind_ai";
+  interventionId?: string;
+}
+
+function selectActiveHumanOverrides(
+  overrides?: readonly TeacherInterventionBrief[],
+): TeacherInterventionBrief[] {
+  if (!Array.isArray(overrides) || overrides.length === 0) return [];
+  return overrides
+    .filter((item) => {
+      if (item.authority !== "human_teacher") return false;
+      if (item.overrideStatus !== "active") return false;
+      const elapsed = typeof item.sessionsElapsed === "number" ? item.sessionsElapsed : 0;
+      const limit = typeof item.expiresAfterSessions === "number" ? item.expiresAfterSessions : 3;
+      return elapsed < limit;
+    })
+    .sort((first, second) => {
+      const firstTs = first.response?.respondedAt ?? first.createdAt ?? "";
+      const secondTs = second.response?.respondedAt ?? second.createdAt ?? "";
+      return secondTs.localeCompare(firstTs);
+    });
 }
 
 export class MindRecommendationService {
@@ -67,7 +91,7 @@ export class MindRecommendationService {
         entryPoint: "LEARN",
         synergyBenefits: [
           "Universal Learner Model: real-time Coach ↔ Learn error sync",
-          "300+ voice minutes/mo with low-latency streaming",
+          "360 voice minutes/mo including up to 60 mins of live audio",
           "Unlimited offline module downloads & background sync",
           "B1/B2 Capstone Project evaluation",
         ],
@@ -101,9 +125,33 @@ export class MindRecommendationService {
 
   /**
    * Synthesizes cross-product learning prescriptions from Learner Model evidence.
+   * Active Human Teacher Overrides strictly take precedence over automated AI heuristics.
    */
   public static generatePrescriptions(context: LearnerMindStateContext): CrossProductPrescription[] {
     const prescriptions: CrossProductPrescription[] = [];
+
+    // 0. Highest precedence: Authoritative Human Teacher Overrides
+    const activeOverrides = selectActiveHumanOverrides(context.activeTeacherOverrides);
+    for (const override of activeOverrides) {
+      const note = (override.teacherInterventionNote || override.response?.teacherNote || "").trim();
+      const action = (override.response?.recommendedAction || note || "Teacher-pinned practice").trim();
+      const isSpokenOrPhonetics =
+        override.response?.priority === "pronunciation"
+        || override.response?.priority === "fluency"
+        || Boolean(override.targetPhonemesOrPatterns?.length);
+
+      prescriptions.push({
+        targetProduct: isSpokenOrPhonetics ? "coach" : "learn",
+        actionType: isSpokenOrPhonetics ? "speaking_simulation" : "lesson_drill",
+        title: `Teacher Priority: ${action}`,
+        reasoning: note
+          ? `Pinned by your teacher (overrides automated AI heuristics): ${note}`
+          : "Pinned by your teacher to take precedence over automated Mind heuristics.",
+        ...(override.pinnedUnitOrModuleId ? { suggestedKnowledgeObjectId: override.pinnedUnitOrModuleId } : {}),
+        authority: "human_teacher",
+        interventionId: override.id,
+      });
+    }
 
     // Prescription 1: Coach speaking drill if Dominican transfer identified
     if (context.identifiedDominicanTransfers.includes("coda_weakening")) {
@@ -113,6 +161,7 @@ export class MindRecommendationService {
         title: "Workplace Dialogue: Final Consonant Articulation",
         reasoning: "Mind detected frequent deletion of final /s/ and /t/ in conversational speaking. Complete a 5-minute targeted voice drill.",
         suggestedKnowledgeObjectId: "KO-PHON-CODA-001",
+        authority: "mind_ai",
       });
     }
 
@@ -123,6 +172,7 @@ export class MindRecommendationService {
         title: "Vowel Onset Control: Initial /s/-clusters",
         reasoning: "Acoustic logs indicate prothesis /e/ before /st-/ and /sp-/ words. Practice continuous voicing transitions.",
         suggestedKnowledgeObjectId: "KO-PHON-EPEN-002",
+        authority: "mind_ai",
       });
     }
 
@@ -133,6 +183,7 @@ export class MindRecommendationService {
       title: `Next CEFR Milestone: ${context.cefrLevel} Integrative Capstone`,
       reasoning: "Advance your core competency tree with structured vocabulary and grammar exercises.",
       suggestedKnowledgeObjectId: `KO-CURR-${context.cefrLevel}-001`,
+      authority: "mind_ai",
     });
 
     return prescriptions;
@@ -166,6 +217,25 @@ export class MindRecommendationService {
       phoneticTarget?: string;
       explanation: string;
     }[] = [];
+
+    // 0. Highest precedence: Pinned Human Teacher Overrides
+    const activeOverrides = selectActiveHumanOverrides(context.activeTeacherOverrides);
+    for (const override of activeOverrides) {
+      const note = (override.teacherInterventionNote || override.response?.teacherNote || "").trim();
+      const action = (override.response?.recommendedAction || note).trim();
+      if (!action) continue;
+      reviewCards.push({
+        cardId: `rc_teacher_override_${context.userId}_${override.id}`,
+        sourceProduct: "coach",
+        targetProduct: "learn",
+        prompt: `(${context.cefrLevel} · Teacher Priority) ${action}`,
+        answer: note || action,
+        phoneticTarget: override.targetPhonemesOrPatterns?.length
+          ? `Teacher focus patterns: ${override.targetPhonemesOrPatterns.join(", ")}`
+          : undefined,
+        explanation: "Pinned directly by your human teacher (takes precedence over automated Mind review cards).",
+      });
+    }
 
     // 1. Priority: Dynamic cards directly grounded in actual observed Coach utterances
     if (Array.isArray(context.observedUtterances)) {
@@ -271,6 +341,7 @@ export class MindRecommendationService {
     identifiedDominicanTransfers: DominicanTransferCategory[];
     priorityReinforcements: string[];
     goal?: string;
+    activeTeacherOverrides?: TeacherInterventionBrief[];
   }): {
     cefrLevel: CefrLevel;
     primaryCourse: {
@@ -352,8 +423,22 @@ export class MindRecommendationService {
       },
     };
 
-    // 2. Targeted Coach drills
+    // 2. Targeted Coach drills (Human Teacher Overrides take highest precedence)
     const coachDrills: { title: string; focus: string; actionHref: string; reason: string }[] = [];
+    const activeOverrides = selectActiveHumanOverrides(input.activeTeacherOverrides);
+    for (const override of activeOverrides) {
+      const note = (override.teacherInterventionNote || override.response?.teacherNote || "").trim();
+      const action = (override.response?.recommendedAction || note).trim();
+      if (!action) continue;
+      const focusPattern = override.targetPhonemesOrPatterns?.[0];
+      coachDrills.push({
+        title: `Teacher Priority: ${action}`,
+        focus: focusPattern ? `Human Teacher Override · ${focusPattern}` : "Human Teacher Override",
+        actionHref: focusPattern ? `/coach?focus=${encodeURIComponent(focusPattern)}` : "/coach",
+        reason: note || "Pinned by your teacher to supersede automated AI heuristics.",
+      });
+    }
+
     if (identifiedDominicanTransfers.includes("s_cluster_epenthesis")) {
       coachDrills.push({
         title: "Initial /s/-Cluster Direct Onset",
