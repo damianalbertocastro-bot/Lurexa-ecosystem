@@ -16,7 +16,7 @@ const nextConfig = {
     "@lurexa/sdk",
   ],
   async headers() {
-    return createLurexaSecurityHeaders({ allowStripe: true });
+    return createLurexaSecurityHeaders({ allowPaddle: true });
   },
 };
 
