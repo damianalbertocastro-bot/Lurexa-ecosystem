@@ -6,6 +6,7 @@ import { AuthService } from "@lurexa/backend";
 import { Card } from "@lurexa/ui/card";
 import { Badge } from "@lurexa/ui/Badge";
 import { InsightShell } from "./components/InsightShell";
+import { CohortPhonemicHeatmapPanel } from "./components/CohortPhonemicHeatmapPanel";
 
 interface LiveInstitutionalAnalytics {
   organizationId: string;
@@ -24,6 +25,7 @@ interface LiveInstitutionalAnalytics {
 
 export default function InsightOverviewPage() {
   const [analytics, setAnalytics] = useState<LiveInstitutionalAnalytics | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export default function InsightOverviewPage() {
     const unsubscribe = AuthService.onUserChanged(async (user) => {
       if (!user) {
         setAnalytics(null);
+        setAuthToken(null);
         setAuthRequired(true);
         setError(null);
         setLoading(false);
@@ -43,6 +46,7 @@ export default function InsightOverviewPage() {
       setError(null);
       try {
         const token = await user.getIdToken();
+        setAuthToken(token);
         const res = await fetch("/api/analytics", {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -228,6 +232,11 @@ export default function InsightOverviewPage() {
                 )}
               </Card>
             </section>
+
+            <CohortPhonemicHeatmapPanel
+              organizationId={analytics.organizationId}
+              authToken={authToken}
+            />
           </>
         ) : null}
       </div>

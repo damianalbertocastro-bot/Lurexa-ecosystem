@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["sharp"],
   transpilePackages: ["@lurexa/ui", "@lurexa/i18n"],
   async headers() {
-    return createLurexaSecurityHeaders();
+    return createLurexaSecurityHeaders({ allowPaddle: true });
   },
 };
 

@@ -1,11 +1,19 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import { TEACH_MVP_COURSES } from "@lurexa/backend";
+import {
+  evaluateTeachModuleAccess,
+  resolveTeachCommercialAccess,
+} from "@lurexa/backend/teach-entitlements.server";
 import { TeachReviewServerService } from "@lurexa/backend/teach-review.server";
 import type { TeachEnrollment } from "@lurexa/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const privateNoStoreHeaders = {
+  "Cache-Control": "private, no-store, max-age=0",
+};
 
 interface CourseProgressBody {
   courseId?: string;
@@ -14,18 +22,64 @@ interface CourseProgressBody {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  let actor: Awaited<ReturnType<typeof CoursePlatformService.authenticate>>;
   try {
-    const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+  } catch {
+    return Response.json(
+      { error: "Authentication is required." },
+      { status: 401, headers: privateNoStoreHeaders },
+    );
+  }
+
+  try {
     const body = (await request.json()) as CourseProgressBody;
 
     const courseId = body.courseId?.trim();
     if (!courseId) {
-      return Response.json({ error: "courseId is required." }, { status: 400 });
+      return Response.json(
+        { error: "courseId is required." },
+        { status: 400, headers: privateNoStoreHeaders },
+      );
     }
 
     const course = TEACH_MVP_COURSES.find((c) => c.id === courseId);
     if (!course) {
-      return Response.json({ error: "Teach course not found." }, { status: 404 });
+      return Response.json(
+        { error: "Teach course not found." },
+        { status: 404, headers: privateNoStoreHeaders },
+      );
+    }
+
+    const validModuleIds = new Set(course.modules.map((m) => m.id));
+    if (body.moduleId && !validModuleIds.has(body.moduleId)) {
+      return Response.json(
+        { error: "Invalid moduleId for this course." },
+        { status: 400, headers: privateNoStoreHeaders },
+      );
+    }
+
+    const access = await resolveTeachCommercialAccess({
+      userId: actor.uid,
+      email: actor.email,
+    });
+    const moduleDecision = evaluateTeachModuleAccess({
+      tier: access.tier,
+      courseId,
+      moduleId: body.moduleId ?? course.modules[0]?.id ?? "",
+      courseModules: course.modules,
+    });
+    if (!moduleDecision.allowed) {
+      return Response.json(
+        {
+          error:
+            moduleDecision.reason
+            ?? "Upgrade to Lurexa Teach Pro (or verify an educator grant) to unlock this module.",
+          code: "teach_pro_required",
+          requiredPlan: "teach_pro",
+        },
+        { status: 403, headers: privateNoStoreHeaders },
+      );
     }
 
     const db = getServerFirestore();
@@ -47,13 +101,22 @@ export async function POST(request: Request): Promise<Response> {
           updatedAt: now,
         };
 
-    const validModuleIds = new Set(course.modules.map((m) => m.id));
-    const nextCompleted = new Set(existing.completedModuleIds.filter((id) => validModuleIds.has(id)));
+    const nextCompleted = new Set(
+      existing.completedModuleIds.filter((id) => {
+        if (!validModuleIds.has(id)) return false;
+        if (access.tier === "teach_starter") {
+          return evaluateTeachModuleAccess({
+            tier: access.tier,
+            courseId,
+            moduleId: id,
+            courseModules: course.modules,
+          }).allowed;
+        }
+        return true;
+      }),
+    );
 
     if (body.moduleId) {
-      if (!validModuleIds.has(body.moduleId)) {
-        return Response.json({ error: "Invalid moduleId for this course." }, { status: 400 });
-      }
       if (body.completed === false) {
         nextCompleted.delete(body.moduleId);
       } else {
@@ -84,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
       try {
         reconciliation = await TeachReviewServerService.reconcileEducatorState(
           actor.uid,
-          "system:teach-course-completion"
+          "system:teach-course-completion",
         );
       } catch {
         // Non-blocking reconciliation
@@ -95,12 +158,16 @@ export async function POST(request: Request): Promise<Response> {
       {
         enrollment: updated,
         newlyAwardedCredentials: reconciliation?.newlyAwardedCredentials ?? [],
+        blockedByCommercialTier: reconciliation?.blockedByCommercialTier ?? false,
+        commercialGateNote: reconciliation?.commercialGateNote,
       },
-      { status: 200, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+      { status: 200, headers: privateNoStoreHeaders },
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update course progress.";
-    const status = message === "Authentication is required." ? 401 : 400;
-    return Response.json({ error: message }, { status });
+    return Response.json(
+      { error: message },
+      { status: 400, headers: privateNoStoreHeaders },
+    );
   }
 }

@@ -8,6 +8,7 @@ import {
 import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
+import { resolveTeachCommercialAccess } from "@lurexa/backend/teach-entitlements.server";
 import { resolveLurexaPublicUrls } from "@lurexa/config";
 import type {
   CanonicalSubscriptionTier,
@@ -82,6 +83,11 @@ const AUTHORITATIVE_PRICE_METADATA: Record<PaddleCommercialPriceKey, Authoritati
   guided_1on1_intensive_us_monthly: { planKey: "guided_1on1_intensive", tier: "ultra", product: "LEARN" },
   teach_pro_us_monthly: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
   teach_pro_us_annual: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
+  teach_pro_us_monthly_ultra25: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
+  teach_pro_us_annual_ultra25: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
+  teach_pro_dr_quarterly: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
+  teach_pro_dr_annual: { planKey: "teach_pro", tier: "plus", product: "TEACH" },
+  teach_capstone_review_us: { product: "TEACH" },
   async_review_pack_us: {
     product: "LEARN",
     creditGrant: { creditType: "async_review", quantity: 4, expiresInDays: 90 },
@@ -118,7 +124,10 @@ function buildAllowedOrigins(): Set<string> {
 
   const publicUrls = resolveLurexaPublicUrls();
   for (const url of Object.values(publicUrls)) {
-    if (typeof url === "string" && (url.startsWith("https://") || url.startsWith("http://"))) {
+    const isAllowedScheme =
+      typeof url === "string"
+      && (url.startsWith("https://") || (process.env.NODE_ENV !== "production" && url.startsWith("http://")));
+    if (isAllowedScheme) {
       try {
         allowed.add(new URL(url).origin);
       } catch {
@@ -222,6 +231,29 @@ export async function POST(request: Request): Promise<Response> {
       { error: error instanceof Error ? error.message : "Selected plan is ineligible for Paddle checkout." },
       { status: 400, headers: privateNoStoreHeaders },
     );
+  }
+
+  if (priceKey === "teach_pro_us_monthly_ultra25" || priceKey === "teach_pro_us_annual_ultra25") {
+    try {
+      const teachAccess = await resolveTeachCommercialAccess({
+        userId: actor.uid,
+        email: actor.email ?? undefined,
+      });
+      if (!teachAccess.ultraBridgeDiscountEligible) {
+        return Response.json(
+          {
+            error: "The 25% Ultra Bridge Discount requires an active Ultra or Guided learner plan at CEFR B1+.",
+            code: "ultra_discount_ineligible",
+          },
+          { status: 403, headers: privateNoStoreHeaders },
+        );
+      }
+    } catch {
+      return Response.json(
+        { error: "Unable to verify Ultra Bridge Discount eligibility right now." },
+        { status: 503, headers: privateNoStoreHeaders },
+      );
+    }
   }
 
   if (!process.env.PADDLE_API_KEY?.trim()) {

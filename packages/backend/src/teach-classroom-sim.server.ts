@@ -5,6 +5,8 @@ import type {
   TeachEvidenceSubmission,
 } from "@lurexa/types";
 import { AIGateway } from "./mind/ai-gateway.server";
+import { BusinessUsageService } from "./business-usage.server";
+import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 import { SpeechGateway } from "./speech-gateway.server";
 import { getServerFirestore } from "./firebase-admin.server";
 import { getProfileByL1Code } from "./curriculum/multi-l1-profiles";
@@ -114,6 +116,36 @@ export const TeachClassroomSimService = {
     const teacherMessage = input.teacherMessage.trim();
     if (teacherMessage.length < 10) {
       throw new Error("Please write a realistic teacher response (at least 10 characters) to continue the simulation.");
+    }
+
+    const resolvedOrgId =
+      input.organizationId && input.organizationId !== "org-teach"
+        ? input.organizationId
+        : undefined;
+
+    const businessApplied = await BusinessUsageService.consumeIfBusiness({
+      learnerId: input.userId,
+      organizationId: resolvedOrgId,
+      aiTurns: 1,
+      product: "TEACH",
+    });
+
+    if (!businessApplied) {
+      const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
+        actorId: input.userId,
+        product: "TEACH",
+        organizationId: resolvedOrgId,
+        usageType: "ai_turns",
+        unitsToConsume: 1,
+      });
+      if (!quota.allowed) {
+        throw new Error(
+          quota.quotaExceeded
+            ? `Monthly Teach Classroom Simulator turn limit reached (${quota.currentUsage}/${quota.limit} on ${quota.planKey ?? "teach_starter"} plan). Upgrade to Lurexa Teach Pro for 1,000 turns/month.`
+            : quota.message
+              || "Monthly Teach Classroom Simulator turn limit reached. Upgrade to Lurexa Teach Pro for 1,000 turns/month.",
+        );
+      }
     }
 
     const l1Profile = getProfileByL1Code(input.learnerL1);

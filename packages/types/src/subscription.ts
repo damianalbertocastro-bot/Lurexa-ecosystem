@@ -101,6 +101,9 @@ export interface BusinessUsageAllowance {
   monthlyLiveVoiceMinutes?: number;
   chirp3HdVoiceMinutes?: number;
   learnerOrSeatAllowance?: number;
+  perSeatMonthlyAiTurns?: number;
+  perSeatMonthlyVoiceMinutes?: number;
+  perSeatMonthlyLiveVoiceMinutes?: number;
 }
 
 export interface BusinessUsageRecord {

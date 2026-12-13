@@ -124,6 +124,7 @@ service cloud.firestore {
     match /billing_manual_grants_audit/{auditId} { allow read, write: if false; }
     match /usage-ledgers/{ledgerId} { allow read, write: if false; }
     match /business-usage/{usageId} { allow read, write: if false; }
+    match /business-usage-seats/{seatUsageId} { allow read, write: if false; }
     match /human_credits/{creditId} { allow read, write: if false; }
     match /human_credit_ledger/{entryId} { allow read, write: if false; }
     match /teacher_payout_ledger/{payoutId} { allow read, write: if false; }
@@ -151,6 +152,7 @@ service cloud.firestore {
     function privilegedEducatorFields() {
       return [
         "verifiedCefrLevel",
+        "cefrLevel",
         "verifiedCompetencies",
         "status",
         "approvedBy",
@@ -177,12 +179,14 @@ service cloud.firestore {
       allow create: if ownsTeachRecord(request.resource.data)
         && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["enrolled", "active", "in_progress"])
         && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"])
+        && (!("completedModuleIds" in request.resource.data) || request.resource.data.completedModuleIds.size() == 0)
         && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent == 0);
       allow update: if ownsTeachRecord(resource.data)
         && ownsTeachRecord(request.resource.data)
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.courseId == resource.data.courseId
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "completedAt", "credentialAwarded", "verifiedBy"])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["completedModuleIds", "completedAt", "credentialAwarded", "verifiedBy"])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status"])
             || request.resource.data.status in ["enrolled", "active", "in_progress"])
         && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent < 100);
       allow delete: if false;
