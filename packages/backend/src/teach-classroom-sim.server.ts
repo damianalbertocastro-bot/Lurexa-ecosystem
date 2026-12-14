@@ -5,6 +5,8 @@ import type {
   TeachEvidenceSubmission,
 } from "@lurexa/types";
 import { AIGateway } from "./mind/ai-gateway.server";
+import { BusinessUsageService } from "./business-usage.server";
+import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
 import { SpeechGateway } from "./speech-gateway.server";
 import { getServerFirestore } from "./firebase-admin.server";
 import { getProfileByL1Code } from "./curriculum/multi-l1-profiles";
@@ -116,6 +118,36 @@ export const TeachClassroomSimService = {
       throw new Error("Please write a realistic teacher response (at least 10 characters) to continue the simulation.");
     }
 
+    const resolvedOrgId =
+      input.organizationId && input.organizationId !== "org-teach"
+        ? input.organizationId
+        : undefined;
+
+    const businessApplied = await BusinessUsageService.consumeIfBusiness({
+      learnerId: input.userId,
+      organizationId: resolvedOrgId,
+      aiTurns: 1,
+      product: "TEACH",
+    });
+
+    if (!businessApplied) {
+      const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
+        actorId: input.userId,
+        product: "TEACH",
+        organizationId: resolvedOrgId,
+        usageType: "ai_turns",
+        unitsToConsume: 1,
+      });
+      if (!quota.allowed) {
+        throw new Error(
+          quota.quotaExceeded
+            ? `Monthly Teach Classroom Simulator turn limit reached (${quota.currentUsage}/${quota.limit} on ${quota.planKey ?? "teach_starter"} plan). Upgrade to Lurexa Teach Pro for 1,000 turns/month.`
+            : quota.message
+              || "Monthly Teach Classroom Simulator turn limit reached. Upgrade to Lurexa Teach Pro for 1,000 turns/month.",
+        );
+      }
+    }
+
     const l1Profile = getProfileByL1Code(input.learnerL1);
     const baselineRubric = computeDeterministicRubric(input.history, teacherMessage, input.learnerL1);
     let rubric: ClassroomSimulationRubric = baselineRubric;
@@ -147,12 +179,13 @@ export const TeachClassroomSimService = {
 
     try {
       const aiRes = await AIGateway.execute({
-        capabilityId: "teach_classroom_simulation",
+        capabilityId: "teach.classroom_simulator",
         product: "TEACH",
         task: "teach_classroom_simulation",
         actorId: input.userId,
         learnerId: input.userId,
-        organizationId: input.organizationId ?? "org-teach",
+        organizationId: resolvedOrgId ?? "individual",
+        quotaAlreadyConsumed: true,
         cefr: input.targetCefr,
         systemInstruction:
           "You are Lurexa Mind's Bidirectional AI Classroom Simulator for Lurexa Teach. Reply in character as the simulated learner and return a strict JSON pedagogical rubric.",
@@ -200,10 +233,10 @@ export const TeachClassroomSimService = {
     try {
       const tts = await SpeechGateway.synthesize({
         product: "TEACH",
-        capabilityId: "teach_classroom_sim_audio",
+        capabilityId: "teach.classroom_sim_audio",
         actorId: input.userId,
         learnerId: input.userId,
-        organizationId: input.organizationId ?? "org-teach",
+        organizationId: resolvedOrgId ?? "individual",
         text: studentReplyText,
         locale: "en-US",
         speakingRate: input.targetCefr === "A1" ? 0.88 : input.targetCefr === "A2" ? 0.94 : 1.0,

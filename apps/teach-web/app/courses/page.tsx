@@ -3,10 +3,20 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TeachService } from "@lurexa/backend";
 import type { EducatorProfile, TeachCourse, TeachEnrollment } from "@lurexa/types";
+import { Badge } from "@lurexa/ui/Badge";
+import { Button } from "@lurexa/ui/button";
 import { TeachShell } from "../components/TeachShell";
 import { TeachPrivate } from "../components/TeachPrivate";
 import { useTeachAuth } from "../components/TeachAuthProvider";
-import { Button } from "@lurexa/ui/button";
+import { teachAuthenticatedFetch } from "../../lib/authenticated-fetch";
+
+const TEACH_STARTER_PREVIEW_COURSE_ID = "t1-the-first-coherent-lesson";
+
+type TeachCommercialTier =
+  | "teach_starter"
+  | "teach_pro"
+  | "teach_for_schools"
+  | "educator_teach_grant";
 
 const filters = ["all", "english-proficiency", "teaching-practice", "assessment", "ai-digital", "course-design"] as const;
 const filterLabel: Record<(typeof filters)[number], string> = { all: "For you", "english-proficiency": "English growth", "teaching-practice": "Teaching practice", assessment: "Assessment", "ai-digital": "Technology", "course-design": "Course design" };
@@ -17,6 +27,8 @@ export default function CoursesPage() {
   const [enrollments, setEnrollments] = useState<TeachEnrollment[]>([]);
   const [filter, setFilter] = useState<(typeof filters)[number]>("all");
   const [profile, setProfile] = useState<EducatorProfile | null>(null);
+  const [commercialTier, setCommercialTier] = useState<TeachCommercialTier>("teach_starter");
+  const [ultraDiscountEligible, setUltraDiscountEligible] = useState(false);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -25,7 +37,13 @@ export default function CoursesPage() {
     (async () => {
       try {
         const nextCourses = await TeachService.listPublishedCourses();
-        setCourses(nextCourses);
+        const seen = new Set<string>();
+        const uniqueCourses = nextCourses.filter((course) => {
+          if (seen.has(course.id)) return false;
+          seen.add(course.id);
+          return true;
+        });
+        setCourses(uniqueCourses);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to load professional learning.");
       }
@@ -34,19 +52,41 @@ export default function CoursesPage() {
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
     (async () => {
       try {
-        const [nextEnrollments, nextProfile] = await Promise.all([
+        const [nextEnrollments, nextProfile, entitlementsRes] = await Promise.all([
           TeachService.listEnrollments(user.uid).catch(() => []),
           TeachService.getEducatorProfile(user.uid).catch(() => null),
+          teachAuthenticatedFetch("/api/teach/entitlements", { cache: "no-store" }).catch(() => null),
         ]);
+        if (!active) return;
         setEnrollments(nextEnrollments);
         setProfile(nextProfile);
+        if (entitlementsRes && entitlementsRes.ok) {
+          const payload = (await entitlementsRes.json()) as {
+            access?: {
+              tier?: TeachCommercialTier;
+              ultraBridgeDiscountEligible?: boolean;
+            };
+          };
+          if (!active) return;
+          if (payload.access?.tier) {
+            setCommercialTier(payload.access.tier);
+          }
+          setUltraDiscountEligible(payload.access?.ultraBridgeDiscountEligible === true);
+        }
       } catch {
         // user-specific data fallbacks
       }
     })();
+    return () => {
+      active = false;
+    };
   }, [user]);
+
+  const effectiveTier: TeachCommercialTier = user ? commercialTier : "teach_starter";
+  const isStarter = effectiveTier === "teach_starter";
 
   const visible = useMemo(() => {
     if (filter === "all") {
@@ -79,7 +119,7 @@ export default function CoursesPage() {
   };
 
   return (
-    <TeachShell active="Learn">
+    <TeachShell active="Learning">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           <section className="grid gap-7 lg:grid-cols-[1fr_.8fr] lg:items-end">
@@ -89,6 +129,28 @@ export default function CoursesPage() {
             </div>
             <p className="max-w-xl text-base leading-7 text-[var(--lx-muted)]">Every learning path connects knowledge to practice, reflection, evidence, and the educator profile. Enrollment and progress now persist to your Lurexa account.</p>
           </section>
+
+          {isStarter ? (
+            <section className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-[var(--lx-card-shadow)]">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="warning">Teach Starter</Badge>
+                  {ultraDiscountEligible ? (
+                    <Badge variant="success">25% Ultra Bridge Discount Unlocked</Badge>
+                  ) : null}
+                </div>
+                <p className="text-sm font-bold text-[var(--lx-ink)]">
+                  T1 Module 1 is unlocked as your free Starter Preview. Upgrade to Lurexa Teach Pro to unlock T1 Modules 2–4, all 6 PD courses, and verified LTX credentials.
+                </p>
+              </div>
+              <Link
+                href="/billing"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
+              >
+                Upgrade to Teach Pro →
+              </Link>
+            </section>
+          ) : null}
 
           {error && <p role="alert" className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-slate-900 shadow-xs dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-100">{error}</p>}
           
@@ -103,16 +165,35 @@ export default function CoursesPage() {
           <section className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((course, i) => {
               const enrollment = enrollmentFor(course.id);
+              const isT1 = course.id === TEACH_STARTER_PREVIEW_COURSE_ID;
+              const isLockedByStarter = isStarter && !isT1;
+
               return (
-                <article key={course.id} className="group flex min-h-[310px] flex-col rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[var(--lx-card-shadow)] transition hover:-translate-y-1 hover:shadow-[0_20px_38px_rgba(32,52,128,.1)]">
-                  <div className={`h-2 w-16 rounded-full ${i % 3 === 0 ? "bg-[var(--lx-primary)]" : i % 3 === 1 ? "bg-[var(--lx-secondary)]" : "bg-[var(--lx-accent)]"}`} />
-                  <p className="mt-6 text-[10px] font-extrabold uppercase tracking-[.15em] text-[var(--lx-muted)]">{filterLabel[course.track]}</p>
+                <article key={course.id} className="group flex min-h-[320px] flex-col rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[var(--lx-card-shadow)] transition hover:-translate-y-1 hover:shadow-[0_20px_38px_rgba(32,52,128,.1)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`h-2 w-16 rounded-full ${i % 3 === 0 ? "bg-[var(--lx-primary)]" : i % 3 === 1 ? "bg-[var(--lx-secondary)]" : "bg-[var(--lx-accent)]"}`} />
+                    {isStarter && isT1 ? (
+                      <Badge variant="info">Starter Preview</Badge>
+                    ) : isLockedByStarter ? (
+                      <Badge variant="warning">🔒 Teach Pro</Badge>
+                    ) : null}
+                  </div>
+                  <p className="mt-5 text-[10px] font-extrabold uppercase tracking-[.15em] text-[var(--lx-muted)]">{filterLabel[course.track]}</p>
                   <h2 className="mt-2 text-2xl font-black tracking-[-.04em]">{course.title}</h2>
                   <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">{course.description}</p>
+                  {isStarter && isT1 ? (
+                    <p className="mt-3 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-semibold text-[var(--lx-muted)]">
+                      Module 1 is included in <strong className="text-[var(--lx-ink)]">Starter Preview</strong>. Modules 2–{course.modules.length} unlock with{" "}
+                      <Link href="/billing" className="font-extrabold text-[var(--lx-primary)] underline">
+                        Teach Pro
+                      </Link>
+                      .
+                    </p>
+                  ) : null}
                   <div className="mt-auto pt-6">
-                    {enrollment && (
+                    {enrollment && !isLockedByStarter && (
                       <div className="mb-4">
-                        <div className="h-2 overflow-hidden rounded-full bg-[var(--lx-surface)]">
+                        <div className="h-2 overflow-hidden rounded-full bg-[var(--lx-canvas)]">
                           <div className="h-full rounded-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-accent)]" style={{ width: `${enrollment.progressPercent}%` }} />
                         </div>
                         <p className="mt-2 text-xs font-extrabold text-[var(--lx-muted)]">{enrollment.progressPercent}% complete</p>
@@ -120,10 +201,17 @@ export default function CoursesPage() {
                     )}
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-bold text-[var(--lx-muted)]">{course.modules.length} modules</span>
-                      {enrollment ? (
-                        <Link href={`/courses/${course.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-surface)] px-4 text-sm font-extrabold text-[var(--lx-primary)]">Continue →</Link>
+                      {isLockedByStarter ? (
+                        <Link
+                          href="/billing"
+                          className="inline-flex min-h-11 items-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-4 text-xs font-extrabold text-white shadow-xs transition hover:opacity-90"
+                        >
+                          Upgrade to Teach Pro →
+                        </Link>
+                      ) : enrollment ? (
+                        <Link href={`/courses/${course.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-canvas)] px-4 text-sm font-extrabold text-[var(--lx-primary)]">Continue →</Link>
                       ) : (
-                        <Button disabled={busyCourse === course.id} onClick={() => enroll(course.id)} className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-60">{busyCourse === course.id ? "Enrolling…" : "Enroll"}</Button>
+                        <Button disabled={busyCourse === course.id} onClick={() => enroll(course.id)} className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-60">{busyCourse === course.id ? "Enrolling…" : isStarter && isT1 ? "Start Preview" : "Enroll"}</Button>
                       )}
                     </div>
                   </div>

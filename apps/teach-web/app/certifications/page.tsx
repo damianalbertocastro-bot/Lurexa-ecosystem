@@ -3,12 +3,37 @@
 import { useEffect, useState } from "react";
 import { evaluateTeachCredential, TeachService } from "@lurexa/backend";
 import type { TeachCredentialAward, TeachCredentialDefinition, TeachEnrollment, TeachEvidenceSubmission } from "@lurexa/types";
+import Link from "next/link";
+import { Badge } from "@lurexa/ui/Badge";
+import { Button } from "@lurexa/ui/Button";
 import { TeachShell } from "../components/TeachShell";
 import { TeachPrivate } from "../components/TeachPrivate";
 import { useTeachAuth } from "../components/TeachAuthProvider";
+import { teachAuthenticatedFetch } from "../../lib/authenticated-fetch";
 
-import Link from "next/link";
-import { Button } from "@lurexa/ui/Button";
+type TeachCommercialTier =
+  | "teach_starter"
+  | "teach_pro"
+  | "teach_for_schools"
+  | "educator_teach_grant";
+
+function getCredentialCefrPill(credential: TeachCredentialDefinition): {
+  label: string;
+  variant: "default" | "warning" | "info";
+} {
+  const cefrRequirement = credential.requirements.find((req) => req.type === "cefr-level");
+  const level = cefrRequirement?.cefrLevel;
+  if (level === "C1") {
+    return { label: "C1 Required", variant: "info" };
+  }
+  if (level === "C2") {
+    return { label: "C2 Required", variant: "info" };
+  }
+  if (level === "B2") {
+    return { label: "B2+ Required", variant: "warning" };
+  }
+  return { label: "B1+ Pre-Service", variant: "default" };
+}
 
 export default function CertificationsPage() {
   const { user, profile } = useTeachAuth();
@@ -16,25 +41,53 @@ export default function CertificationsPage() {
   const [awards, setAwards] = useState<TeachCredentialAward[]>([]);
   const [enrollments, setEnrollments] = useState<TeachEnrollment[]>([]);
   const [evidence, setEvidence] = useState<TeachEvidenceSubmission[]>([]);
+  const [commercialTier, setCommercialTier] = useState<TeachCommercialTier>("teach_starter");
+  const [ultraDiscountEligible, setUltraDiscountEligible] = useState(false);
   const [error, setError] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
     Promise.all([
       TeachService.listCredentialDefinitions(),
       TeachService.listCredentialAwards(user.uid),
       TeachService.listEnrollments(user.uid),
       TeachService.listEvidence(user.uid),
+      teachAuthenticatedFetch("/api/teach/entitlements", { cache: "no-store" }).catch(() => null),
     ])
-      .then(([a, b, c, d]) => {
+      .then(async ([a, b, c, d, entitlementsRes]) => {
+        if (!active) return;
         setDefinitions(a);
         setAwards(b);
         setEnrollments(c);
         setEvidence(d);
+        if (entitlementsRes && entitlementsRes.ok) {
+          const payload = (await entitlementsRes.json()) as {
+            access?: {
+              tier?: TeachCommercialTier;
+              ultraBridgeDiscountEligible?: boolean;
+            };
+          };
+          if (!active) return;
+          if (payload.access?.tier) {
+            setCommercialTier(payload.access.tier);
+          }
+          setUltraDiscountEligible(payload.access?.ultraBridgeDiscountEligible === true);
+        }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Credentials could not be loaded."));
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Credentials could not be loaded.");
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [user]);
+
+  const effectiveTier: TeachCommercialTier = user ? commercialTier : "teach_starter";
+  const isStarter = effectiveTier === "teach_starter";
 
   const copyShareLink = async (code: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -74,6 +127,35 @@ export default function CertificationsPage() {
             </p>
           </section>
 
+          {isStarter ? (
+            <section className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[var(--lx-card-shadow)]">
+              <div className="max-w-3xl space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="warning">Teach Starter</Badge>
+                  {ultraDiscountEligible ? (
+                    <Badge variant="success">25% Ultra Bridge Discount Unlocked</Badge>
+                  ) : null}
+                </div>
+                <h2 className="text-lg font-black text-[var(--lx-ink)]">
+                  Upgrade to Teach Pro to issue verified public LTX-... credentials
+                </h2>
+                <p className="text-xs leading-6 text-[var(--lx-muted)]">
+                  On Teach Starter you can preview CEFR requirements and track eligibility transparently. Activate{" "}
+                  <strong className="text-[var(--lx-ink)]">Lurexa Teach Pro</strong>,{" "}
+                  <strong className="text-[var(--lx-ink)]">Teach for Schools</strong>, or a{" "}
+                  <strong className="text-[var(--lx-ink)]">Verified Educator Grant</strong> to mint public{" "}
+                  <code className="font-mono font-bold text-[var(--lx-primary)]">LTX-...</code> verification codes and LinkedIn certificates.
+                </p>
+              </div>
+              <Link
+                href="/billing"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
+              >
+                Upgrade to Teach Pro →
+              </Link>
+            </section>
+          ) : null}
+
           {error && (
             <p role="alert" className="mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-bold text-rose-800">
               {error}
@@ -86,6 +168,7 @@ export default function CertificationsPage() {
               const result = evaluateTeachCredential(credential, profile, enrollments, evidence);
               const met = result.requirements.filter((item) => item.met).length;
               const verificationCode = awarded?.verificationCode ?? awarded?.id ?? `LX-${credential.id.toUpperCase()}`;
+              const cefrPill = getCredentialCefrPill(credential);
 
               return (
                 <article
@@ -95,7 +178,7 @@ export default function CertificationsPage() {
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-4">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
                       <span
                         className={`grid h-14 w-14 place-items-center rounded-2xl text-xl font-black ${
                           awarded
@@ -107,17 +190,20 @@ export default function CertificationsPage() {
                       >
                         {awarded ? "🎖️" : "✦"}
                       </span>
-                      <span
-                        className={`rounded-full px-3 py-1.5 text-xs font-extrabold border ${
-                          awarded
-                            ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                            : result.eligible
-                            ? "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
-                            : "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]"
-                        }`}
-                      >
-                        {awarded ? "✓ Awarded & Verified" : result.eligible ? "★ Ready to Award" : "In Progress"}
-                      </span>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Badge variant={cefrPill.variant}>{cefrPill.label}</Badge>
+                        <span
+                          className={`rounded-full px-3 py-1.5 text-xs font-extrabold border ${
+                            awarded
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                              : result.eligible
+                              ? "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
+                              : "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]"
+                          }`}
+                        >
+                          {awarded ? "✓ Awarded & Verified" : result.eligible ? "★ Ready to Award" : "In Progress"}
+                        </span>
+                      </div>
                     </div>
 
                     <h2 className="mt-6 text-2xl font-black tracking-[-.04em] text-[var(--color-brand-navy)]">
@@ -142,6 +228,10 @@ export default function CertificationsPage() {
                       <div className="mt-4 space-y-2">
                         {credential.requirements.map((requirement) => {
                           const state = result.requirements.find((item) => item.requirementId === requirement.id)?.met;
+                          const label =
+                            requirement.type === "cefr-level" && requirement.cefrLevel
+                              ? `CEFR level (${requirement.cefrLevel === "B2" ? "B2+" : requirement.cefrLevel})`
+                              : requirement.type.replaceAll("-", " ");
                           return (
                             <div
                               key={requirement.id}
@@ -157,7 +247,7 @@ export default function CertificationsPage() {
                                 {state ? "✓" : "·"}
                               </span>
                               <span className="text-sm font-bold capitalize text-[var(--color-brand-navy)]">
-                                {requirement.type.replaceAll("-", " ")}
+                                {label}
                               </span>
                             </div>
                           );
@@ -165,9 +255,23 @@ export default function CertificationsPage() {
                       </div>
 
                       {result.eligible && !awarded && (
-                        <p className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-bold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800">
-                          All requirements are satisfied. The credential is queued for trusted administrative issuance.
-                        </p>
+                        isStarter ? (
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-[var(--lx-warning-surface)] p-4 text-xs font-bold text-[var(--lx-ink)]">
+                            <span>
+                              All requirements are satisfied! Upgrade to Lurexa Teach Pro to mint your verified LTX credential code.
+                            </span>
+                            <Link
+                              href="/billing"
+                              className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-[var(--lx-primary)] px-3.5 text-xs font-extrabold text-white"
+                            >
+                              Upgrade to Teach Pro →
+                            </Link>
+                          </div>
+                        ) : (
+                          <p className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-bold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800">
+                            All requirements are satisfied. The credential is queued for trusted administrative issuance.
+                          </p>
+                        )
                       )}
                     </div>
                   </div>

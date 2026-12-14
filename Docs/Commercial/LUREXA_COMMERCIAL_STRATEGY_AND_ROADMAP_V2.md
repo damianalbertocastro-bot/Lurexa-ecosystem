@@ -327,3 +327,36 @@ To protect the 12-week solo + AI-agent delivery schedule, the following items ar
 6. **No expansion to non-Spanish L1 target markets** until Dominican Republic beachhead conversion, retention, and unit-margin KPIs are validated.
 7. **No per-teacher personal Google OAuth calendar integrations** (Zero-OAuth Service Account Bridge only).
 8. **No silent/automatic billing reconciliation repairs** (discrepancies are surfaced to superadmins in `apps/admin-portal` for audited resolution).
+
+---
+
+## 12. Sprint 1–3 Implementation Execution Ledger
+
+*Updated: 2026-12-13 (Branch `feat/commercial-v2-sprint-3`)*
+
+### 12.1 Sprint Delivery Status Summary
+
+| Sprint | Branch / Commit Reference | Scope & Verified Deliverables | Status |
+|---|---|---|---|
+| **Sprint 1** | `feat/commercial-v2-sprint-1` (`aa4ab4d`) | **Core Commercial Lockdown, Voice Economics & Thinking Bubbles:** Canonical v2.0 Asymmetric Dual-Door PPP types & capability registry (`REM-01`); Google Cloud TTS (`Chirp 3: HD` + `Neural2`) lock with Ultra minute-180 step-down & consumer ElevenLabs hard-block (`REM-02`); Career Track Owner Decision A1 gating in `specialized-tracks-access.server.ts` (`REM-03`); teacher-only AI Thinking Bubbles (`mindSuggestions[]`) & `authority: "human_teacher"` provenance (`mind-thinking-bubbles.server.ts`, `/api/teacher/thinking-bubbles`, hardened `firestore.rules`); DR Local Bank Transfer + WhatsApp 0% Fee checkout & Admin manual grants (`educator.teach_grant`, `educator.coach_full`); commercial UI & doc reconciliation (`REM-06`, `tests/unit/commercial-v2-core.test.ts`). | **Completed & Verified** |
+| **Sprint 2** | `feat/commercial-v2-sprint-2` (`5ddd620`) | **Dual-Rail Paddle Billing v2, Zero-OAuth Calendar Bridge, Human Credits & Teacher Payroll:** `Paddle Billing v2` adapter, signed HMAC webhook processor, customer portal & Admin reconciliation (`paddle.adapter.ts`, `paddle-webhook.service.ts`, `verify-paddle-provider.mjs`, `REM-05`); 7-day Plus trial lifecycle (`trial-lifecycle.server.ts`); Modular Human Credits (`human-credits.server.ts`); Zero-OAuth Service Account Google Calendar Bridge (`calendar-sync.service.ts`, `/api/scheduling`, `/api/admin/teachers/calendar`, `apps/learn-web/app/coaching`, `apps/learn-web/app/teacher/schedule`); Core Teacher Payroll Ledger (`teacher-payout-ledger.server.ts` enforcing `RD$8,000/section` and `RD$550 / RD$400 / RD$225 / RD$50` payouts); B1+ Pre-Service Future Educator Bridge CTA (`FutureEducatorBridgeCard.tsx`); WhatsApp retention reminders (`whatsapp-retention.server.ts`); unit test suites (`paddle-billing-v2.test.ts`, `scheduling-and-payroll.test.ts`). | **Completed & Verified** |
+| **Sprint 3** | `feat/commercial-v2-sprint-3` *(active branch)* | **B2B Commercial Playbook, Institutional Hardening & Release Acceptance:** Authoritative B2B Sales, Pilot Rollout & Case Study Readout Playbook ([`LUREXA_B2B_PILOT_CASE_STUDY_PLAYBOOK.md`](LUREXA_B2B_PILOT_CASE_STUDY_PLAYBOOK.md)) with DR/US internal quote guidance, vertical pitches (Academies, BPOs, Hospitality), 30/60/90-day checklist, ROI worksheets, and non-fabricated `[TBD]` pilot readout templates; final Sprint 3 hardening, full verifier alignment (`REM-09`), and Wave 1–3 pilot launch readiness. | **In Progress (Wave 1 Docs Complete; Final Release Gates Pending Merge)** |
+
+### 12.2 Remaining Operational Rollout & Production Cutover Items
+
+Code implementation across Sprints 1–3 requires the following environment, provider, and operational cutover steps before live Wave 1–3 production billing and pilot onboarding:
+
+1. **Cloudflare Worker Production Environment Variables & Secrets (All 8 Workers):**
+   - Configure server-only Core/Mind secrets (`FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_STORAGE_BUCKET`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, Google Cloud TTS service credentials) across `lurexa-web`, `lurexa-learn`, `lurexa-coach`, `lurexa-teach`, `lurexa-admin`, `lurexa-docs`, `lurexa-studio`, and `lurexa-insight`.
+   - Set live DR Local Bank Transfer & WhatsApp verification environment config (`NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER`, `NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON`) with verified corporate DR bank accounts (never hardcoded in source).
+2. **Paddle Billing v2 Production Cutover:**
+   - Provision live Paddle Billing v2 credentials (`PADDLE_ENVIRONMENT="production"`, `NEXT_PUBLIC_PADDLE_ENVIRONMENT="production"`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`).
+   - Populate production `PADDLE_PRICE_MAP_JSON` mapping all v2.0 DR/US PPP SKUs (`learn_plus_*`, `coach_plus_*`, `ultra_*`, `guided_*`, `teach_pro_*`, and Modular Human Credit packs) to live `pri_...` IDs, register the live `/api/billing/webhook/paddle` destination, and run a `$1`/sandbox-to-live smoke verification.
+3. **GCP Calendar Service Account Sharing (Zero-OAuth Bridge):**
+   - Provision `LUREXA_SCHEDULER_SERVICE_ACCOUNT_JSON` and `GOOGLE_CALENDAR_SERVICE_ACCOUNT_EMAIL` in production worker secrets.
+   - Share each active Lurexa Guided teacher's dedicated teaching calendar (or configure Google Workspace domain-wide delegation) with the service account email and validate end-to-end Google Meet event creation, reschedule, and cancellation.
+4. **Wave 1–3 B2B & Consumer Pilot Onboarding:**
+   - Execute initial partner contracts with Dominican language academies, BPO/call center training teams, and hospitality groups using [`LUREXA_B2B_PILOT_CASE_STUDY_PLAYBOOK.md`](LUREXA_B2B_PILOT_CASE_STUDY_PLAYBOOK.md).
+   - Provision organization tenants, pooled AI/voice quotas (`BusinessUsageService`), per-seat caps, educator `educator.teach_grant` / `educator.coach_full` allocations, and DGII NCF / Paddle invoicing workflows.
+   - Populate verified 30/60/90-day pilot KPI readouts from Core and `insight.lurexa.org` exports before publishing external case studies.
+

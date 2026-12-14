@@ -212,7 +212,13 @@ export async function resolveCanonicalCommercialEntitlements(
       const memberSnap = orgDocRef.collection
         ? await orgDocRef.collection("members").doc(input.learnerId).get()
         : { exists: false, data: () => undefined };
-      if (memberSnap.exists) {
+      const memberStatus = typeof memberSnap.data()?.status === "string"
+        ? String(memberSnap.data()?.status).trim().toLowerCase()
+        : "";
+      const memberIsActive =
+        memberSnap.exists
+        && !["suspended", "revoked", "inactive", "removed", "disabled"].includes(memberStatus);
+      if (memberIsActive) {
         effectiveOrgId = requestedOrganizationId;
       } else if (input.enforceOrgMembership !== false) {
         throw new Error("Learner is not authorized for the requested organization.");
@@ -221,9 +227,38 @@ export async function resolveCanonicalCommercialEntitlements(
   }
 
   if (effectiveOrgId && !effectiveOrgId.includes("/") && !effectiveOrgId.includes("..")) {
-    const organizationSnapshot = await database.collection("organizations").doc(effectiveOrgId).get();
-    const organization = organizationSnapshot.exists ? organizationSnapshot.data() : undefined;
-    businessContract = organization?.businessContract as BusinessContract | undefined;
+    const orgDocRef = database.collection("organizations").doc(effectiveOrgId);
+    let memberExplicitlyInactive = false;
+    if (orgDocRef.collection) {
+      const effectiveMemberSnap = await orgDocRef.collection("members").doc(input.learnerId).get();
+      if (effectiveMemberSnap.exists) {
+        const effectiveMemberStatus = typeof effectiveMemberSnap.data()?.status === "string"
+          ? String(effectiveMemberSnap.data()?.status).trim().toLowerCase()
+          : "";
+        if (["suspended", "revoked", "inactive", "removed", "disabled"].includes(effectiveMemberStatus)) {
+          memberExplicitlyInactive = true;
+        }
+      }
+    }
+
+    if (memberExplicitlyInactive) {
+      if (requestedOrganizationId === effectiveOrgId && input.enforceOrgMembership !== false) {
+        throw new Error("Learner is not authorized for the requested organization.");
+      }
+      effectiveOrgId = undefined;
+    } else {
+      const organizationSnapshot = await orgDocRef.get();
+      const organization = organizationSnapshot.exists ? organizationSnapshot.data() : undefined;
+      const rawBillingStatus =
+        typeof (organization?.billing as { status?: unknown } | undefined)?.status === "string"
+          ? String((organization?.billing as { status: string }).status).trim().toLowerCase()
+          : undefined;
+      const orgBillingIsActive =
+        !rawBillingStatus || rawBillingStatus === "active" || rawBillingStatus === "trialing";
+      businessContract = orgBillingIsActive
+        ? (organization?.businessContract as BusinessContract | undefined)
+        : undefined;
+    }
   }
 
   // 1. Organization Business Contract takes precedence when it grants this product

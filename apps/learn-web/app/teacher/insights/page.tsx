@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CourseInstructionalIntelligenceV1, LearnTeacherInstructionalRosterV1 } from "@lurexa/types";
+import type {
+  CohortL1VarietyKey,
+  CohortPhonemicCell,
+  CohortPhonemicHeatmapReport,
+  CourseInstructionalIntelligenceV1,
+  LearnTeacherInstructionalRosterV1,
+} from "@lurexa/types";
 import { AuthService } from "@lurexa/backend";
 import { Button } from "@lurexa/ui/Button";
 import { Card } from "@lurexa/ui/Card";
@@ -14,8 +20,60 @@ import { getEcosystemUrl } from "@lurexa/config/domains";
 type AuthUser = NonNullable<Parameters<Parameters<typeof AuthService.onUserChanged>[0]>[0]>;
 type EnrollmentLearner = { learnerId: string; displayName: string; enrolled: boolean; enrollmentStatus: "active" | "withdrawn" | "completed" | null };
 type EnrollmentManagement = { contractVersion: "1"; organizationId: string; courseId: string; courseTitle: string; learners: EnrollmentLearner[] };
+type L1FilterOption = "all" | "es-DO" | "es-PR" | "es-MX" | "es-CO";
 
 const teachGrowthPlanUrl = getEcosystemUrl("teach", "/growth-plan");
+
+const L1_FILTER_OPTIONS: ReadonlyArray<{ value: L1FilterOption; label: string }> = [
+  { value: "all", label: "All Varieties" },
+  { value: "es-DO", label: "Dominican (es-DO)" },
+  { value: "es-PR", label: "Puerto Rican (es-PR)" },
+  { value: "es-MX", label: "Mexican (es-MX)" },
+  { value: "es-CO", label: "Colombian (es-CO)" },
+];
+
+const L1_SEGMENTS: ReadonlyArray<{
+  key: CohortL1VarietyKey;
+  shortLabel: string;
+  barClass: string;
+}> = [
+  { key: "es-DO", shortLabel: "es-DO", barClass: "bg-[var(--lx-primary)]" },
+  { key: "es-PR", shortLabel: "es-PR", barClass: "bg-[var(--lx-secondary)]" },
+  { key: "es-MX", shortLabel: "es-MX", barClass: "bg-[var(--lx-accent)]" },
+  { key: "es-CO", shortLabel: "es-CO", barClass: "bg-[var(--lx-success)]" },
+  { key: "other", shortLabel: "Other", barClass: "bg-[var(--lx-muted)]" },
+];
+
+function severityPresentation(severity: CohortPhonemicCell["severity"]): {
+  label: string;
+  badgeVariant: "warning" | "success";
+  badgeClassName: string;
+  barClassName: string;
+} {
+  if (severity === "priority") {
+    return {
+      label: "Priority",
+      badgeVariant: "warning",
+      badgeClassName:
+        "!bg-[var(--lx-destructive-surface)] !text-[var(--lx-destructive)] !border-[var(--lx-destructive)]/25",
+      barClassName: "bg-[var(--lx-destructive)]",
+    };
+  }
+  if (severity === "moderate") {
+    return {
+      label: "Moderate",
+      badgeVariant: "warning",
+      badgeClassName: "",
+      barClassName: "bg-[var(--lx-warning)]",
+    };
+  }
+  return {
+    label: "Low",
+    badgeVariant: "success",
+    badgeClassName: "",
+    barClassName: "bg-[var(--lx-success)]",
+  };
+}
 
 async function authenticatedJson<T>(user: AuthUser, url: string, init?: RequestInit): Promise<T> {
   const token = await user.getIdToken();
@@ -32,11 +90,49 @@ export default function TeacherInsightsPage() {
   const [courseId, setCourseId] = useState("");
   const [intelligence, setIntelligence] = useState<CourseInstructionalIntelligenceV1 | null>(null);
   const [enrollment, setEnrollment] = useState<EnrollmentManagement | null>(null);
+  const [heatmap, setHeatmap] = useState<CohortPhonemicHeatmapReport | null>(null);
+  const [l1Filter, setL1Filter] = useState<L1FilterOption>("all");
+  const [loadingHeatmap, setLoadingHeatmap] = useState(false);
+  const [heatmapError, setHeatmapError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingLearnerId, setSavingLearnerId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const selectedCourse = useMemo(() => roster?.courses.find((course) => course.courseId === courseId) ?? null, [roster, courseId]);
+
+  const loadHeatmap = useCallback(
+    async (
+      activeUser: AuthUser,
+      organizationId: string,
+      selectedCourseId: string,
+      activeL1Filter: L1FilterOption,
+    ) => {
+      setLoadingHeatmap(true);
+      setHeatmapError(null);
+      try {
+        const params = new URLSearchParams({
+          organizationId,
+          courseId: selectedCourseId,
+        });
+        if (activeL1Filter !== "all") {
+          params.set("l1Filter", activeL1Filter);
+        }
+        const data = await authenticatedJson<{ heatmap: CohortPhonemicHeatmapReport }>(
+          activeUser,
+          `/api/teacher/phonemic-heatmap?${params.toString()}`,
+        );
+        setHeatmap(data.heatmap);
+      } catch (caught) {
+        setHeatmap(null);
+        setHeatmapError(
+          caught instanceof Error ? caught.message : "Unable to load course phonemic heatmap.",
+        );
+      } finally {
+        setLoadingHeatmap(false);
+      }
+    },
+    [],
+  );
 
   const loadCourse = useCallback(async (activeUser: AuthUser, organizationId: string, selectedCourseId: string) => {
     const params = new URLSearchParams({ organizationId, courseId: selectedCourseId });
@@ -64,10 +160,27 @@ export default function TeacherInsightsPage() {
       .finally(() => setLoading(false));
   }), [loadCourse, router]);
 
+  useEffect(() => {
+    if (!user || !selectedCourse) {
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (active) {
+        void loadHeatmap(user, selectedCourse.organizationId, selectedCourse.courseId, l1Filter);
+      }
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [l1Filter, loadHeatmap, selectedCourse, user]);
+
   async function changeCourse(nextCourseId: string) {
     setCourseId(nextCourseId);
     setIntelligence(null);
     setEnrollment(null);
+    setHeatmap(null);
     if (!user || !roster) return;
     const course = roster.courses.find((item) => item.courseId === nextCourseId);
     if (!course) return;
@@ -132,10 +245,162 @@ export default function TeacherInsightsPage() {
     </> : null}
 
     {selectedCourse ? (
-      <ThinkingBubblesPanel
-        organizationId={selectedCourse.organizationId}
-        courseId={selectedCourse.courseId}
-      />
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-7">
+          <Card
+            title="Cohort Phonemic Heatmap"
+            subtitle="Live contrastive L1-to-English spoken evidence for this course. Guides communicative intelligibility and spoken confidence — never accent erasure."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {heatmap ? (
+                  <Badge variant="info">
+                    {heatmap.totalLearnersEvaluated} learner{heatmap.totalLearnersEvaluated === 1 ? "" : "s"}
+                  </Badge>
+                ) : null}
+                {user ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    isLoading={loadingHeatmap}
+                    onClick={() => void loadHeatmap(user, selectedCourse.organizationId, selectedCourse.courseId, l1Filter)}
+                  >
+                    Refresh
+                  </Button>
+                ) : null}
+              </div>
+            }
+          >
+            <div className="space-y-5">
+              <div
+                role="group"
+                aria-label="Filter course phonemic heatmap by L1 variety"
+                className="flex flex-wrap items-center gap-2 border-b border-[var(--lx-border)] pb-4"
+              >
+                {L1_FILTER_OPTIONS.map((option) => {
+                  const active = l1Filter === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setL1Filter(option.value)}
+                      className={`min-h-9 rounded-full border px-3 py-1 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
+                        active
+                          ? "border-[var(--lx-primary)] bg-[var(--lx-primary)] text-white"
+                          : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-ink)] hover:border-[var(--lx-secondary)]/50"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {heatmapError ? (
+                <p role="alert" className="rounded-2xl border border-[var(--lx-destructive)]/25 bg-[var(--lx-destructive-surface)] p-4 text-sm font-medium text-[var(--lx-destructive)]">
+                  {heatmapError}
+                </p>
+              ) : null}
+
+              {loadingHeatmap && !heatmap ? (
+                <div role="status" className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 text-sm font-semibold text-[var(--lx-muted)]">
+                  Loading course phonemic heatmap…
+                </div>
+              ) : heatmap && heatmap.totalLearnersEvaluated === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 space-y-1.5">
+                  <p className="text-sm font-bold text-[var(--lx-ink)]">
+                    No live spoken or phonemic evidence recorded for this course cohort yet.
+                  </p>
+                  <p className="text-xs leading-5 text-[var(--lx-muted)]">
+                    Once enrolled learners record speaking tasks or phonetic diagnostics{l1Filter !== "all" ? ` for ${l1Filter}` : ""}, contrastive patterns and recommended teacher moves will appear here automatically.
+                  </p>
+                </div>
+              ) : heatmap ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {heatmap.cells.map((cell) => {
+                    const meta = severityPresentation(cell.severity);
+                    const totalL1 = Object.values(cell.l1Breakdown).reduce((sum, count) => sum + count, 0);
+                    return (
+                      <article
+                        key={cell.patternKey}
+                        className="flex flex-col justify-between rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-3"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--lx-primary)]">
+                              {cell.ipaContrast}
+                            </span>
+                            <Badge variant={meta.badgeVariant} className={meta.badgeClassName}>
+                              {meta.label}
+                            </Badge>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm font-bold text-[var(--lx-ink)]">{cell.label}</h4>
+                            <p className="mt-0.5 text-xs text-[var(--lx-muted)]">
+                              {cell.prevalencePercent}% prevalence · {cell.affectedLearnerCount} learner
+                              {cell.affectedLearnerCount === 1 ? "" : "s"} · Intelligibility{" "}
+                              <strong className="text-[var(--lx-ink)]">
+                                {cell.avgIntelligibilityScore > 0 ? `${cell.avgIntelligibilityScore}/100` : "—"}
+                              </strong>
+                            </p>
+                          </div>
+
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--lx-surface)]">
+                            <div
+                              className={`h-full rounded-full ${meta.barClassName}`}
+                              style={{ width: `${Math.max(0, Math.min(100, cell.prevalencePercent))}%` }}
+                            />
+                          </div>
+
+                          {totalL1 > 0 ? (
+                            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--lx-surface)]">
+                              {L1_SEGMENTS.map((segment) => {
+                                const count = cell.l1Breakdown[segment.key] ?? 0;
+                                if (count <= 0) return null;
+                                return (
+                                  <div
+                                    key={segment.key}
+                                    title={`${segment.shortLabel}: ${count}`}
+                                    className={`h-full ${segment.barClass}`}
+                                    style={{ width: `${(count / totalL1) * 100}%` }}
+                                  />
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          <div className="flex flex-wrap gap-1">
+                            {cell.exampleWords.slice(0, 4).map((word) => (
+                              <span
+                                key={word}
+                                className="rounded-md border border-[var(--lx-border)] bg-[var(--lx-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--lx-ink)]"
+                              >
+                                {word}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <p className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs leading-5 text-[var(--lx-muted)]">
+                          <strong className="text-[var(--lx-ink)]">Teacher move:</strong> {cell.recommendedTeacherMove}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </Card>
+        </div>
+
+        <div className="xl:col-span-5">
+          <ThinkingBubblesPanel
+            organizationId={selectedCourse.organizationId}
+            courseId={selectedCourse.courseId}
+          />
+        </div>
+      </div>
     ) : null}
 
     {enrollment ? <Card title="Course enrollment" subtitle="Students can be enrolled before they ever generate progress. Withdrawing preserves the enrollment record and history.">

@@ -15,8 +15,17 @@ import { useTeachAuth } from "../../components/TeachAuthProvider";
 import { ClassroomSimulatorPanel } from "../../components/ClassroomSimulatorPanel";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
 import { useConfetti } from "@lurexa/ui/useConfetti";
+import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
 import { teachAuthenticatedFetch } from "../../../lib/authenticated-fetch";
+
+const TEACH_STARTER_PREVIEW_COURSE_ID = "t1-the-first-coherent-lesson";
+
+type TeachCommercialTier =
+  | "teach_starter"
+  | "teach_pro"
+  | "teach_for_schools"
+  | "educator_teach_grant";
 
 export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseId?: string }) {
   const params = useParams<{ courseId?: string }>();
@@ -27,11 +36,14 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
 
   const [course, setCourse] = useState<TeachCourse | null>(null);
   const [enrollment, setEnrollment] = useState<TeachEnrollment | null>(null);
+  const [commercialTier, setCommercialTier] = useState<TeachCommercialTier>("teach_starter");
+  const [ultraDiscountEligible, setUltraDiscountEligible] = useState(false);
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
+  const [commercialGateNotice, setCommercialGateNotice] = useState<string | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [stageOrderInputs, setStageOrderInputs] = useState<Record<string, string>>({});
@@ -41,15 +53,33 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
     if (!user || !resolvedCourseId) return;
     (async () => {
       try {
-        const [nextCourse, enrollments] = await Promise.all([
+        const [nextCourse, enrollments, entitlementsRes] = await Promise.all([
           TeachService.getCourse(resolvedCourseId),
           TeachService.listEnrollments(user.uid),
+          teachAuthenticatedFetch("/api/teach/entitlements", { cache: "no-store" }).catch(() => null),
         ]);
+        let resolvedTier: TeachCommercialTier = "teach_starter";
+        if (entitlementsRes && entitlementsRes.ok) {
+          const payload = (await entitlementsRes.json()) as {
+            access?: {
+              tier?: TeachCommercialTier;
+              ultraBridgeDiscountEligible?: boolean;
+            };
+          };
+          if (payload.access?.tier) {
+            resolvedTier = payload.access.tier;
+          }
+          setUltraDiscountEligible(payload.access?.ultraBridgeDiscountEligible === true);
+        }
+        setCommercialTier(resolvedTier);
         setCourse(nextCourse);
         setEnrollment(enrollments.find((item) => item.courseId === resolvedCourseId) ?? null);
         if (nextCourse?.modules.length) {
           const sorted = [...nextCourse.modules].sort((a, b) => a.order - b.order);
-          setActiveModuleId(sorted[0]?.id ?? null);
+          const canExpandFirst =
+            resolvedTier !== "teach_starter"
+            || nextCourse.id === TEACH_STARTER_PREVIEW_COURSE_ID;
+          setActiveModuleId(canExpandFirst ? (sorted[0]?.id ?? null) : null);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to load this course.");
@@ -60,6 +90,7 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
   }, [user, resolvedCourseId]);
 
   const completed = useMemo(() => new Set(enrollment?.completedModuleIds ?? []), [enrollment]);
+  const isStarter = commercialTier === "teach_starter";
 
   const playTeachAudio = async (
     text: string,
@@ -99,6 +130,7 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
     setSaving(moduleId);
     setError("");
     setAwardNotice(null);
+    setCommercialGateNotice(null);
     const isCompleting = !completed.has(moduleId);
 
     try {
@@ -114,8 +146,18 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
       const payload = (await response.json()) as {
         enrollment?: TeachEnrollment;
         newlyAwardedCredentials?: Array<{ credentialId: string; verificationCode?: string }>;
+        blockedByCommercialTier?: boolean;
+        commercialGateNote?: string;
+        code?: string;
         error?: string;
       };
+      if (response.status === 403 && payload.code === "teach_pro_required") {
+        setError(
+          payload.error
+          ?? "Upgrade to Lurexa Teach Pro to unlock this module and save progress.",
+        );
+        return;
+      }
       if (!response.ok || !payload.enrollment) {
         throw new Error(payload.error ?? "Progress could not be saved.");
       }
@@ -126,6 +168,8 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
           .map((c) => `${c.credentialId}${c.verificationCode ? ` (${c.verificationCode})` : ""}`)
           .join(", ");
         setAwardNotice(`Credential automatically awarded via Core: ${codes}`);
+      } else if (payload.blockedByCommercialTier && payload.commercialGateNote) {
+        setCommercialGateNotice(payload.commercialGateNote);
       }
       if (isCompleting) {
         if (payload.enrollment.progressPercent === 100) {
@@ -389,6 +433,35 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
                 </div>
               </section>
 
+              {isStarter ? (
+                <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-[var(--lx-card-shadow)]">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="warning">Teach Starter</Badge>
+                      {course.id === TEACH_STARTER_PREVIEW_COURSE_ID ? (
+                        <Badge variant="info">Starter Preview · Module 1 Unlocked</Badge>
+                      ) : (
+                        <Badge variant="warning">🔒 Teach Pro Required</Badge>
+                      )}
+                      {ultraDiscountEligible ? (
+                        <Badge variant="success">25% Ultra Bridge Discount Unlocked</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-xs font-bold leading-5 text-[var(--lx-ink)]">
+                      {course.id === TEACH_STARTER_PREVIEW_COURSE_ID
+                        ? "Module 1 is unlocked free in Teach Starter. Upgrade to Lurexa Teach Pro to unlock Modules 2–4, simulator voice minutes, and verified LTX credential issuance."
+                        : "This professional development course is unlocked with Lurexa Teach Pro, Teach for Schools, or a verified educator grant."}
+                    </p>
+                  </div>
+                  <Link
+                    href="/billing"
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
+                  >
+                    Upgrade to Teach Pro →
+                  </Link>
+                </section>
+              ) : null}
+
               {error ? (
                 <p
                   role="alert"
@@ -407,6 +480,21 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
                 </p>
               ) : null}
 
+              {commercialGateNotice ? (
+                <div
+                  role="status"
+                  className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-[var(--lx-warning-surface)] p-4 text-sm font-bold text-[var(--lx-ink)]"
+                >
+                  <span>{commercialGateNotice}</span>
+                  <Link
+                    href="/billing"
+                    className="inline-flex min-h-10 items-center rounded-xl bg-[var(--lx-primary)] px-4 text-xs font-extrabold text-white"
+                  >
+                    Upgrade to Teach Pro →
+                  </Link>
+                </div>
+              ) : null}
+
               <section className="mt-7 grid gap-6 lg:grid-cols-[1fr_.34fr]">
                 <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-7 space-y-6">
                   <div>
@@ -418,51 +506,93 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
                     </h2>
                   </div>
 
-                  {sortedModules.map((module) => {
-                    const isExpanded = activeModuleId === module.id;
+                  {sortedModules.map((module, moduleIndex) => {
+                    const isStarterPreviewModule =
+                      isStarter
+                      && course.id === TEACH_STARTER_PREVIEW_COURSE_ID
+                      && moduleIndex === 0;
+                    const isModuleLocked =
+                      isStarter
+                      && !(course.id === TEACH_STARTER_PREVIEW_COURSE_ID && moduleIndex === 0);
+                    const isExpanded = !isModuleLocked && activeModuleId === module.id;
                     const isDone = completed.has(module.id);
+
                     return (
                       <div key={module.id} className="border-t border-[var(--lx-border)] pt-6 space-y-4">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div className="flex items-start gap-4 flex-1 min-w-0">
-                            <Button
-                              type="button"
-                              onClick={() => void toggleModule(module.id)}
-                              disabled={saving === module.id}
-                              aria-pressed={isDone}
-                              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black ${
-                                isDone
-                                  ? "border-[var(--lx-success)] bg-emerald-500/10 text-[var(--lx-success)]"
-                                  : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
-                              }`}
-                            >
-                              {saving === module.id ? "…" : isDone ? "✓" : module.order}
-                            </Button>
-                            <div className="min-w-0 flex-1">
-                              <button
-                                type="button"
-                                onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
-                                className="text-left group"
+                            {isModuleLocked ? (
+                              <span
+                                aria-label="Locked — requires Teach Pro"
+                                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] text-sm font-black text-[var(--lx-muted)]"
                               >
-                                <h3 className="text-lg font-black text-[var(--lx-ink)] group-hover:text-[var(--lx-primary)]">
-                                  {module.title}
-                                </h3>
-                              </button>
+                                🔒
+                              </span>
+                            ) : (
+                              <Button
+                                type="button"
+                                onClick={() => void toggleModule(module.id)}
+                                disabled={saving === module.id}
+                                aria-pressed={isDone}
+                                className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black ${
+                                  isDone
+                                    ? "border-[var(--lx-success)] bg-emerald-500/10 text-[var(--lx-success)]"
+                                    : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
+                                }`}
+                              >
+                                {saving === module.id ? "…" : isDone ? "✓" : module.order}
+                              </Button>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isModuleLocked ? (
+                                  <h3 className="text-lg font-black text-[var(--lx-muted)]">
+                                    {module.title}
+                                  </h3>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
+                                    className="text-left group"
+                                  >
+                                    <h3 className="text-lg font-black text-[var(--lx-ink)] group-hover:text-[var(--lx-primary)]">
+                                      {module.title}
+                                    </h3>
+                                  </button>
+                                )}
+                                {isStarterPreviewModule ? (
+                                  <Badge variant="info">Starter Preview</Badge>
+                                ) : null}
+                                {isModuleLocked ? (
+                                  <Badge variant="warning">🔒 Teach Pro</Badge>
+                                ) : null}
+                              </div>
                               <p className="mt-1 text-xs leading-6 text-[var(--lx-muted)]">
                                 {module.description ||
-                                  "Complete the interactive drills and micro-teaching practice below, then mark this module complete."}
+                                  (isModuleLocked
+                                    ? "Unlock this module's interactive drills, classroom simulations, and Core progress tracking with Lurexa Teach Pro."
+                                    : "Complete the interactive drills and micro-teaching practice below, then mark this module complete.")}
                               </p>
                             </div>
                           </div>
 
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
-                          >
-                            {isExpanded ? "Hide Activities" : `Open Activities (${module.blocks?.length ?? 0})`}
-                          </Button>
+                          {isModuleLocked ? (
+                            <Link
+                              href="/billing"
+                              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-4 text-xs font-extrabold text-white shadow-xs transition hover:opacity-90"
+                            >
+                              Upgrade to Teach Pro →
+                            </Link>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setActiveModuleId(isExpanded ? null : module.id)}
+                            >
+                              {isExpanded ? "Hide Activities" : `Open Activities (${module.blocks?.length ?? 0})`}
+                            </Button>
+                          )}
                         </div>
 
                         {isExpanded && module.blocks && module.blocks.length > 0 ? (
