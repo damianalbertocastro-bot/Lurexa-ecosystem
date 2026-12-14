@@ -22,6 +22,8 @@ export interface MindAITask {
   actorId: string;
   learnerId: string;
   organizationId: string;
+  /** Set when the trusted server caller already consumed the AI turn atomically before entering a fallback pipeline. */
+  quotaAlreadyConsumed?: boolean;
 }
 
 export interface AIGatewayResult {
@@ -221,21 +223,24 @@ export const AIGateway = {
     }
     const sanitizedInput = inputGuardrail.sanitizedInput;
 
-    const businessApplied = await BusinessUsageService.consumeIfBusiness({
-      learnerId: task.learnerId,
-      organizationId: task.organizationId,
-      aiTurns: 1,
-      product: task.product,
-    });
-    if (!businessApplied) {
-      const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
-        actorId: task.learnerId,
-        product: task.product,
+    let businessApplied = false;
+    if (!task.quotaAlreadyConsumed) {
+      businessApplied = await BusinessUsageService.consumeIfBusiness({
+        learnerId: task.learnerId,
         organizationId: task.organizationId,
-        usageType: "ai_turns",
-        unitsToConsume: 1,
+        aiTurns: 1,
+        product: task.product,
       });
-      if (!quota.allowed) throw new Error(quota.message || "AI usage quota exceeded.");
+      if (!businessApplied) {
+        const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
+          actorId: task.learnerId,
+          product: task.product,
+          organizationId: task.organizationId,
+          usageType: "ai_turns",
+          unitsToConsume: 1,
+        });
+        if (!quota.allowed) throw new Error(quota.message || "AI usage quota exceeded.");
+      }
     }
 
     const entitlementSource = businessApplied || entitlements.source === "business_contract"

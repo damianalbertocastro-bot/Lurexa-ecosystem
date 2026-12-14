@@ -3,11 +3,23 @@ import {
   getAuthorizedCohortPhonemicHeatmap,
   getAuthorizedLearnerSkillProfile,
 } from "@lurexa/backend/cohort-phonemic-heatmap.server";
+import {
+  buildRateLimitKey,
+  checkDistributedRateLimit,
+  createRateLimitExceededResponse,
+  rateLimitHeaders,
+} from "@lurexa/backend/core/rate-limit.server";
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import type { CohortL1VarietyKey } from "@lurexa/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const TEACHER_HEATMAP_RATE_LIMIT = {
+  namespace: "teacher-phonemic-heatmap",
+  limit: 60,
+  windowMs: 60_000,
+};
 
 const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -30,6 +42,21 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
+    const limitDecision = await checkDistributedRateLimit(
+      TEACHER_HEATMAP_RATE_LIMIT,
+      buildRateLimitKey({ actorId: actor.uid, request }),
+    );
+    if (!limitDecision.allowed) {
+      return createRateLimitExceededResponse(
+        limitDecision,
+        "Too many phonemic analytics requests. Please wait a moment.",
+      );
+    }
+    const responseHeaders = {
+      ...PRIVATE_NO_STORE_HEADERS,
+      ...rateLimitHeaders(limitDecision),
+    };
+
     const url = new URL(request.url);
     const organizationId = url.searchParams.get("organizationId")?.trim() || "";
     const courseId = url.searchParams.get("courseId")?.trim() || undefined;
@@ -39,28 +66,28 @@ export async function GET(request: Request): Promise<Response> {
     if (!organizationId || hasUnsafePathToken(organizationId)) {
       return Response.json(
         { error: "A valid organizationId is required." },
-        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+        { status: 400, headers: responseHeaders },
       );
     }
 
     if (courseId && hasUnsafePathToken(courseId)) {
       return Response.json(
         { error: "Invalid courseId." },
-        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+        { status: 400, headers: responseHeaders },
       );
     }
 
     if (learnerId && hasUnsafePathToken(learnerId)) {
       return Response.json(
         { error: "Invalid learnerId." },
-        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+        { status: 400, headers: responseHeaders },
       );
     }
 
     if (!ALLOWED_L1_FILTERS.has(rawL1Filter)) {
       return Response.json(
         { error: "Invalid l1Filter. Supported values: all, es-DO, es-PR, es-MX, es-CO." },
-        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+        { status: 400, headers: responseHeaders },
       );
     }
 
@@ -73,7 +100,7 @@ export async function GET(request: Request): Promise<Response> {
 
       return Response.json(
         { learnerSkillProfile },
-        { status: 200, headers: PRIVATE_NO_STORE_HEADERS },
+        { status: 200, headers: responseHeaders },
       );
     }
 
@@ -90,7 +117,7 @@ export async function GET(request: Request): Promise<Response> {
 
     return Response.json(
       { heatmap },
-      { status: 200, headers: PRIVATE_NO_STORE_HEADERS },
+      { status: 200, headers: responseHeaders },
     );
   } catch (error) {
     if (error instanceof CohortAnalyticsAuthorizationError) {
