@@ -39,6 +39,27 @@ describe("Security headers, Product Bridge, Distributed Rate Limiting & Zod Vali
     assert.match(findHeader(docsHeaders, "Strict-Transport-Security") ?? "", /max-age=/);
   });
 
+  it("enables Paddle Billing v2 CSP origins when allowPaddle is true without allowing Stripe unless requested", () => {
+    const findCsp = (list: Array<{ key: string; value: string }>) =>
+      list.find((h) => h.key.toLowerCase() === "content-security-policy")?.value ?? "";
+
+    const paddleCsp = findCsp(buildLurexaSecurityHeaderList({ allowPaddle: true }));
+    assert.match(paddleCsp, /https:\/\/cdn\.paddle\.com/);
+    assert.match(paddleCsp, /https:\/\/api\.paddle\.com/);
+    assert.match(paddleCsp, /https:\/\/buy\.paddle\.com/);
+    assert.doesNotMatch(paddleCsp, /stripe\.com/);
+
+    const defaultCsp = findCsp(buildLurexaSecurityHeaderList({}));
+    assert.doesNotMatch(defaultCsp, /paddle\.com/);
+    assert.doesNotMatch(defaultCsp, /stripe\.com/);
+
+    const stripeAndPaddleCsp = findCsp(
+      buildLurexaSecurityHeaderList({ allowPaddle: true, allowStripe: true }),
+    );
+    assert.match(stripeAndPaddleCsp, /https:\/\/cdn\.paddle\.com/);
+    assert.match(stripeAndPaddleCsp, /https:\/\/js\.stripe\.com/);
+  });
+
   it("enforces distributed rate limits across Cloudflare binding, KV, and memory fallback", async () => {
     resetRateLimitStore();
 

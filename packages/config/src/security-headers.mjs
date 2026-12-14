@@ -8,6 +8,7 @@
  * @typedef {Object} LurexaSecurityHeaderOptions
  * @property {boolean} [allowMicrophone]
  * @property {boolean} [allowGeminiLiveWs]
+ * @property {boolean} [allowPaddle]
  * @property {boolean} [allowStripe]
  */
 
@@ -19,6 +20,7 @@ export function buildLurexaSecurityHeaderList(options = {}) {
   const {
     allowMicrophone = false,
     allowGeminiLiveWs = false,
+    allowPaddle = false,
     allowStripe = false,
   } = options;
 
@@ -35,6 +37,7 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     "'unsafe-inline'",
     "https://apis.google.com",
     "https://accounts.google.com",
+    ...(allowPaddle ? ["https://cdn.paddle.com"] : []),
     ...(allowStripe ? ["https://js.stripe.com"] : []),
   ].join(" ");
 
@@ -51,6 +54,14 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     "https://*.r2.dev",
     "https://*.cloudflarestorage.com",
     ...(allowGeminiLiveWs ? ["wss://generativelanguage.googleapis.com"] : []),
+    ...(allowPaddle
+      ? [
+          "https://api.paddle.com",
+          "https://sandbox-api.paddle.com",
+          "https://checkout-service.paddle.com",
+          "https://*.paddle.com",
+        ]
+      : []),
     ...(allowStripe ? ["https://api.stripe.com"] : []),
   ].join(" ");
 
@@ -58,10 +69,22 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     "'self'",
     "https://*.firebaseapp.com",
     "https://accounts.google.com",
+    ...(allowPaddle
+      ? [
+          "https://buy.paddle.com",
+          "https://sandbox-buy.paddle.com",
+          "https://checkout.paddle.com",
+          "https://*.paddle.com",
+        ]
+      : []),
     ...(allowStripe ? ["https://js.stripe.com", "https://checkout.stripe.com"] : []),
   ].join(" ");
 
-  const formAction = allowStripe ? "'self' https://checkout.stripe.com" : "'self'";
+  const formAction = [
+    "'self'",
+    ...(allowPaddle ? ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"] : []),
+    ...(allowStripe ? ["https://checkout.stripe.com"] : []),
+  ].join(" ");
 
   const csp = [
     "default-src 'self'",

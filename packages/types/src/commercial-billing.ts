@@ -7,7 +7,7 @@ import type {
 } from "./subscription";
 
 export type BillingCustomerType = "individual" | "organization";
-export type BillingInterval = "monthly" | "annual";
+export type BillingInterval = "monthly" | "quarterly" | "annual";
 export type BillingProviderType = "stripe" | "paddle" | "manual_bank_transfer";
 export type CommercialEntitlementSource =
   | "paddle_subscription"
@@ -89,7 +89,35 @@ export interface CommercialEntitlementSnapshot {
   updatedAt: string;
 }
 
+export type PaddleWebhookEventType =
+  | "subscription.created"
+  | "subscription.updated"
+  | "subscription.canceled"
+  | "subscription.past_due"
+  | "transaction.completed"
+  | "transaction.payment_failed"
+  | "adjustment.created"
+  | "adjustment.updated";
+
+export type PaddleCreditGrantType = "async_review" | "live_25m" | "live_50m" | "guided_pod";
+
+export interface PaddleCreditGrantPayload {
+  creditType: PaddleCreditGrantType;
+  quantity: number;
+  expiresInDays?: number;
+}
+
+export interface PaddleCustomData {
+  userId?: string;
+  tier?: string;
+  planKey?: CommercialPlanKey;
+  product?: ProductEntryPoint;
+  organizationId?: string;
+  creditGrant?: PaddleCreditGrantPayload;
+}
+
 export type BillingLifecycleEventType =
+  | PaddleWebhookEventType
   | "checkout.session.completed"
   | "customer.subscription.created"
   | "customer.subscription.updated"

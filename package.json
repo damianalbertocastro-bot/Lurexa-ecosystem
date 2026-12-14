@@ -76,6 +76,7 @@
     "verify:phase15-20": "node scripts/verify-phase15-20.mjs",
     "verify:legacy-billing-migration": "node scripts/verify-legacy-billing-migration.mjs",
     "verify:stripe-provider": "node scripts/verify-stripe-provider.mjs",
+    "verify:paddle-provider": "node scripts/verify-paddle-provider.mjs",
     "verify:commercial-billing-hardening": "node scripts/verify-commercial-billing-hardening.mjs",
     "verify:stripe-production-config": "node scripts/verify-stripe-production-config.mjs",
     "test:stripe-billing-lifecycle": "pnpm --filter @lurexa/backend test:stripe-billing-lifecycle"

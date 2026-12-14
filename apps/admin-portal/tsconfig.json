@@ -36,6 +36,9 @@
       "@lurexa/backend": [
         "../../packages/backend/src/index.ts"
       ],
+      "@lurexa/backend/calendar-sync.service": [
+        "../../packages/backend/src/calendar-sync.service.ts"
+      ],
       "@lurexa/ui/Button": [
         "../../packages/ui/src/button.tsx"
       ],

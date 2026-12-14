@@ -110,3 +110,36 @@ export interface BillingEntitlementMapping {
   effectiveAt: string;
   expiresAt?: string;
 }
+
+export type PlusTrialPlanKey = "learn_plus" | "coach_plus";
+
+/**
+ * Canonical 7-day no-card Plus trial record persisted in Core (`billing_trials/{userId}`).
+ * Strictly scoped to single-product Learn Plus or Coach Plus trials.
+ */
+export interface PlusTrialRecord {
+  id: string;
+  userId: string;
+  planKey: PlusTrialPlanKey;
+  product: "LEARN" | "COACH";
+  entitlementId: string;
+  status: "active" | "expired" | "converted" | "revoked";
+  startedAt: string;
+  expiresAt: string;
+  aiTurnsCap: number;
+  voiceMinutesCap: number;
+}
+
+export const PADDLE_WEBHOOK_TO_COMMERCIAL_EVENT: Record<
+  import("./commercial-billing").PaddleWebhookEventType,
+  CommercialBillingEvent
+> = {
+  "subscription.created": "checkout_completed",
+  "subscription.updated": "payment_succeeded",
+  "subscription.canceled": "subscription_canceled",
+  "subscription.past_due": "payment_failed",
+  "transaction.completed": "payment_succeeded",
+  "transaction.payment_failed": "payment_failed",
+  "adjustment.created": "refund_issued",
+  "adjustment.updated": "refund_issued",
+};

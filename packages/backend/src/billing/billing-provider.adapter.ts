@@ -6,19 +6,35 @@ import type {
   CommercialSubscription,
 } from "@lurexa/types";
 
+export interface BillingCheckoutSessionInput {
+  customerId?: string;
+  customerEmail?: string;
+  priceReference: string;
+  successUrl: string;
+  cancelUrl?: string;
+  customData?: Record<string, unknown>;
+}
+
+export interface VerifiedWebhookPayload {
+  eventId: string;
+  eventType: string;
+  occurredAt?: string;
+  payloadHash: string;
+  rawEvent: unknown;
+}
+
 /**
  * Provider adapters translate external payment state into Lurexa Core billing
  * events. Product authorization must never depend on this interface directly.
  */
 export interface BillingProviderAdapter {
-  readonly provider: "stripe";
+  readonly provider: "paddle" | "stripe";
 
-  createCheckoutSession(input: {
-    customerId: string;
-    priceReference: string;
-    successUrl: string;
-    cancelUrl: string;
-  }): Promise<{ providerSessionId: string; checkoutUrl: string }>;
+  createCheckoutSession(
+    input: BillingCheckoutSessionInput,
+  ): Promise<{ providerSessionId: string; checkoutUrl: string }>;
+
+  createPortalSession?(providerCustomerId: string): Promise<{ portalUrl: string }>;
 
   getCustomer(providerCustomerId: string): Promise<BillingCustomer | null>;
 
@@ -34,7 +50,7 @@ export interface BillingProviderAdapter {
   verifyWebhook(
     payload: string,
     signature: string,
-  ): Promise<{ eventId: string; eventType: string; payloadHash: string; rawEvent: unknown }>;
+  ): Promise<VerifiedWebhookPayload>;
 
   normalizeWebhookEvent(input: {
     eventId: string;
@@ -45,6 +61,6 @@ export interface BillingProviderAdapter {
 }
 
 /**
- * This is intentionally an adapter contract, not a Stripe implementation.
- * Provider SDK calls belong behind this boundary.
+ * This is intentionally a provider-agnostic adapter contract.
+ * Payment provider HTTP/SDK calls belong strictly behind this boundary.
  */

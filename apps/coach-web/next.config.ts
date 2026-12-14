@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   ],
   reactStrictMode: true,
   async headers() {
-    return createLurexaSecurityHeaders({ allowMicrophone: true, allowGeminiLiveWs: true, allowStripe: true });
+    return createLurexaSecurityHeaders({ allowMicrophone: true, allowGeminiLiveWs: true, allowPaddle: true });
   },
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   CanDoMilestone,
@@ -10,10 +10,56 @@ import type {
 import { L1_CONTRASTIVE_PROFILES } from "@lurexa/backend";
 import { Button } from "@lurexa/ui/button";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
+import { FutureEducatorBridgeCard } from "../../dashboard/components/FutureEducatorBridgeCard";
+
+const CEFR_ORDER: Readonly<Record<string, number>> = {
+  PRE_A1: 0,
+  A1: 1,
+  A2: 2,
+  B1: 3,
+  B2: 4,
+  C1: 5,
+  C2: 6,
+};
+
+function cefrRank(level: string | null | undefined): number {
+  if (!level) return -1;
+  return CEFR_ORDER[level.trim().toUpperCase()] ?? -1;
+}
+
+function resolveHighestVerifiedMilestoneCefr(milestones: CanDoMilestone[]): string | null {
+  let highest: string | null = null;
+  let highestRank = -1;
+  for (const milestone of milestones) {
+    if (milestone.status !== "MASTERED" && milestone.status !== "DEMONSTRATED") continue;
+    const rank = cefrRank(milestone.cefrLevel);
+    if (rank > highestRank) {
+      highestRank = rank;
+      highest = milestone.cefrLevel;
+    }
+  }
+  return highest;
+}
+
+interface PortfolioLearnerContextPayload {
+  context?: {
+    proficiency?: {
+      cefr?: string | null;
+    } | null;
+  } | null;
+  summary?: {
+    activeTier?: string | null;
+    proficiencyEstimate?: {
+      cefr?: string | null;
+    } | null;
+  } | null;
+}
 
 export default function CefrPortfolioPage() {
   const [milestones, setMilestones] = useState<CanDoMilestone[]>([]);
   const [checkpoints, setCheckpoints] = useState<ChallengeCheckpointSpec[]>([]);
+  const [learnerCefr, setLearnerCefr] = useState<string | null>(null);
+  const [isUltraOrGuided, setIsUltraOrGuided] = useState(false);
   const [activeCheckpointId, setActiveCheckpointId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [checkpointResult, setCheckpointResult] = useState<ChallengeCheckpointResult | null>(null);
@@ -33,9 +79,10 @@ export default function CefrPortfolioPage() {
       setLoading(true);
       setError(null);
       try {
-        const [canDoRes, chkRes] = await Promise.all([
+        const [canDoRes, chkRes, contextRes] = await Promise.all([
           authenticatedFetch("/api/learning/can-do"),
           authenticatedFetch("/api/learning/challenge-checkpoint"),
+          authenticatedFetch("/api/learner-context?domain=proficiency&includeSummary=1").catch(() => null),
         ]);
         if (canDoRes.ok) {
           const data = (await canDoRes.json()) as { milestones?: CanDoMilestone[] };
@@ -44,6 +91,20 @@ export default function CefrPortfolioPage() {
         if (chkRes.ok) {
           const data = (await chkRes.json()) as { checkpoints?: ChallengeCheckpointSpec[] };
           if (mounted) setCheckpoints(data.checkpoints ?? []);
+        }
+        if (contextRes?.ok) {
+          const ctxData = (await contextRes.json()) as PortfolioLearnerContextPayload;
+          if (mounted) {
+            const resolved =
+              ctxData.context?.proficiency?.cefr
+              ?? ctxData.summary?.proficiencyEstimate?.cefr
+              ?? null;
+            setLearnerCefr(resolved);
+            const tier = ctxData.summary?.activeTier;
+            setIsUltraOrGuided(
+              Boolean(typeof tier === "string" && /^(ultra|guided)/i.test(tier.trim())),
+            );
+          }
         }
       } catch (caught) {
         if (mounted) {
@@ -59,6 +120,13 @@ export default function CefrPortfolioPage() {
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
   }, []);
+
+  const resolvedCefrLevel = useMemo(() => {
+    const milestoneCefr = resolveHighestVerifiedMilestoneCefr(milestones);
+    if (!learnerCefr) return milestoneCefr;
+    if (!milestoneCefr) return learnerCefr;
+    return cefrRank(milestoneCefr) > cefrRank(learnerCefr) ? milestoneCefr : learnerCefr;
+  }, [learnerCefr, milestones]);
 
   const visibleMilestones =
     selectedCefrFilter === "ALL"
@@ -206,6 +274,12 @@ export default function CefrPortfolioPage() {
             </div>
           )}
         </section>
+
+        {/* B1+ Future Educator Path Bridge (renders null for A1/A2/unknown) */}
+        <FutureEducatorBridgeCard
+          cefrLevel={resolvedCefrLevel}
+          isUltraOrGuided={isUltraOrGuided}
+        />
 
         {/* Section 2: Soft-Guided Challenge Checkpoints (Test Out) */}
         <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 space-y-4">

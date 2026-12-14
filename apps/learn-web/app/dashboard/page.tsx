@@ -18,10 +18,12 @@ import type {
   MindTraceV1,
   NextLearningAction,
 } from "@lurexa/types";
+import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 import { CoachPracticeCard } from "./components/CoachPracticeCard";
 import { DashboardGreetingHeader } from "./components/DashboardGreetingHeader";
 import { DashboardTourModal } from "./components/DashboardTourModal";
+import { FutureEducatorBridgeCard } from "./components/FutureEducatorBridgeCard";
 import { MilestoneAchievementsCard } from "./components/MilestoneAchievementsCard";
 import { SignatureExperiencePanel } from "./components/SignatureExperiencePanel";
 import { SpecializedTracksCard } from "./components/SpecializedTracksCard";
@@ -303,6 +305,22 @@ export default function StudentDashboardPage() {
     return [...combined];
   }, [intelligence.learnerContext, intelligence.memoryThread, gamification]);
 
+  const resolvedCefrLevel = cefrLevel ?? placement?.estimatedLevel ?? null;
+  const activeTierRaw = intelligence.learnerContext?.summary?.activeTier;
+  const isUltraOrGuided = Boolean(
+    typeof activeTierRaw === "string" && /^(ultra|guided)/i.test(activeTierRaw.trim()),
+  );
+
+  const microShadowingShareUrl = useMemo(() => {
+    const learnUrl = resolveLurexaPublicUrls().learn;
+    const streakSnippet =
+      gamification && gamification.streakDays > 0
+        ? ` (Day ${gamification.streakDays} streak!)`
+        : "";
+    const shareMessage = `I just finished my 60-Second Daily Micro-Shadowing in English on Lurexa Coach${streakSnippet}. Building clear, natural spoken English one minute a day: ${learnUrl}`;
+    return `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+  }, [gamification]);
+
   const handleStartFirstLesson = () => {
     if (courses.length > 0 && courses[0]?.nextLesson) {
       router.push(`/learn/${courses[0].course.id}/${courses[0].nextLesson.id}`);
@@ -510,7 +528,11 @@ export default function StudentDashboardPage() {
             </section>
 
             <CoachPracticeCard />
-            <SpecializedTracksCard userCefrLevel={cefrLevel ?? placement?.estimatedLevel ?? "A1"} />
+            <SpecializedTracksCard userCefrLevel={resolvedCefrLevel ?? "A1"} />
+            <FutureEducatorBridgeCard
+              cefrLevel={resolvedCefrLevel}
+              isUltraOrGuided={isUltraOrGuided}
+            />
           </main>
 
           <aside className="space-y-8 lg:col-span-1" aria-label="Learning momentum and rewards">
@@ -522,6 +544,38 @@ export default function StudentDashboardPage() {
               loading={loading}
               onStartPractice={handleStartFirstLesson}
             />
+
+            <Card
+              className="border border-[var(--lx-primary)]/25 bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"
+              title="60-Second Daily Micro-Shadowing"
+              subtitle="One focused minute of spoken English rhythm & intelligibility"
+              action={<Badge variant="info">1 min</Badge>}
+            >
+              <div className="space-y-3 pt-1">
+                <p className="text-xs leading-5 text-[var(--lx-muted)]">
+                  Echo a natural English phrase with Lurexa Coach to build daily speaking momentum, stress timing, and clear pronunciation without friction.
+                </p>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => router.push("/coach")}
+                  >
+                    Start 60s Micro-Shadowing →
+                  </Button>
+                  <a
+                    href={microShadowingShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2 text-xs font-bold text-[var(--lx-ink)] transition hover:border-[var(--lx-success)]/50 hover:text-[var(--lx-success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+                  >
+                    Share daily habit on WhatsApp ↗
+                  </a>
+                </div>
+              </div>
+            </Card>
 
             <MilestoneAchievementsCard
               completedLessonsCount={totalCompletedLessons}

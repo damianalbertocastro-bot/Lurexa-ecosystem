@@ -26,8 +26,11 @@ service cloud.firestore {
         "subscriptionSource",
         "unlockedModules",
         "organizationId",
+        "schoolId",
+        "organizationIds",
         "status",
         "trialUsageLimits",
+        "trialExpiresAt",
         "activeEntitlements",
         "billingCustomerId",
         "stripeCustomerId",
@@ -122,8 +125,13 @@ service cloud.firestore {
     match /usage-ledgers/{ledgerId} { allow read, write: if false; }
     match /business-usage/{usageId} { allow read, write: if false; }
     match /human_credits/{creditId} { allow read, write: if false; }
+    match /human_credit_ledger/{entryId} { allow read, write: if false; }
     match /teacher_payout_ledger/{payoutId} { allow read, write: if false; }
     match /scheduling/{scheduleId} { allow read, write: if false; }
+    match /teacher_calendar_profiles/{teacherId} { allow read, write: if false; }
+    match /scheduled_sessions/{sessionId} { allow read, write: if false; }
+    match /billing_trials/{trialId} { allow read, write: if false; }
+    match /whatsapp_retention_log/{logId} { allow read, write: if false; }
     match /mind-suggestions/{suggestionId} { allow read, write: if false; }
     match /mind_suggestion_calibration/{calibrationId} { allow read, write: if false; }
     match /coach-sessions/{sessionId} { allow read, write: if false; }

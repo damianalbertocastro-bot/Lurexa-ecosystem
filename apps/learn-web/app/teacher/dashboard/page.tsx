@@ -154,6 +154,7 @@ export default function TeacherDashboard() {
         subtitle="Create learning experiences and see the next useful action."
         actions={
           <>
+            <Button variant="secondary" onClick={() => router.push("/teacher/schedule")}>Live Schedule &amp; Payouts</Button>
             <Button variant="secondary" onClick={() => router.push("/teacher/courses/new")}>Create course</Button>
             <Button variant="secondary" onClick={() => router.push("/teacher/insights")}>View class progress</Button>
             <Button variant="primary" onClick={() => setIsInviteModalOpen(true)}>+ Create student invitation</Button>
@@ -182,8 +183,8 @@ export default function TeacherDashboard() {
         )}
 
         {/* Workspace navigation */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60" title="Active Students" subtitle="View roster and manage invitations">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Active Students" subtitle="View roster and manage invitations">
             <div className="flex items-baseline justify-between pt-2">
               <span className="text-4xl font-black tracking-tight text-[var(--lx-ink)]">
                 {invitations.filter((invite) => getInvitationStatus(invite).label === "Active").length}
@@ -193,7 +194,7 @@ export default function TeacherDashboard() {
               </Button>
             </div>
           </Card>
-          <Card className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60" title="Active Courses" subtitle="Create and manage courses and lessons">
+          <Card className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Active Courses" subtitle="Create and manage courses and lessons">
             <div className="flex items-baseline justify-between pt-2">
               <span className="text-4xl font-black tracking-tight text-[var(--lx-ink)]">
                 {courses.filter(({ course }) => course.status === "published").length}
@@ -203,11 +204,19 @@ export default function TeacherDashboard() {
               </Button>
             </div>
           </Card>
-          <Card className="border-0 bg-[var(--learn-mint)] shadow-lg shadow-emerald-950/5" title="Current Plan" subtitle="Organization tier and billing">
-            <div className="flex items-baseline justify-between pt-2">
-              <Badge variant="info">Free Tier</Badge>
+          <Card className="border border-[var(--lx-primary)]/25 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Live Schedule & Variable Payouts" subtitle="Zero-OAuth calendar bridge, live pods & monthly ledger">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <Badge variant="success">Live Ops</Badge>
+              <Button variant="primary" size="sm" onClick={() => router.push("/teacher/schedule")}>
+                Open schedule →
+              </Button>
+            </div>
+          </Card>
+          <Card className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Workspace & Billing" subtitle="Operational workspace and organization billing">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <Badge variant="info">Learn Teacher Workspace</Badge>
               <Button variant="secondary" size="sm" onClick={() => router.push("/teacher/billing")}>
-                View plan →
+                Billing status →
               </Button>
             </div>
           </Card>

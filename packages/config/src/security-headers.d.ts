@@ -1,6 +1,7 @@
 export interface LurexaSecurityHeaderOptions {
   allowMicrophone?: boolean;
   allowGeminiLiveWs?: boolean;
+  allowPaddle?: boolean;
   allowStripe?: boolean;
 }
 
