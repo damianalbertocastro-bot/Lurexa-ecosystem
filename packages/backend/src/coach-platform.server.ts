@@ -27,6 +27,11 @@ import {
   type PhonemePracticeRecord,
 } from "./coach-history-sequencer.server";
 import { resolveCefrSpeakingRate } from "./curriculum/curriculum-utils";
+import {
+  authorizeCommercialCapability,
+  resolveCanonicalCommercialEntitlements,
+} from "./capability-enforcement.server";
+import { evaluateCoachCareerPackAccess } from "./specialized-tracks-access.server";
 
 export interface CoachTurnResult {
   session: CoachSession;
@@ -506,6 +511,25 @@ export const CoachPlatformService = {
     }
 
     const selectedPack = options?.packId ? CoachCatalogService.getPackById(options.packId) : undefined;
+    if (selectedPack?.trackId) {
+      const organizationId = await BusinessUsageService.getLearnerOrganizationId(actor.uid).catch(() => null);
+      const canonical = await resolveCanonicalCommercialEntitlements({
+        learnerId: actor.uid,
+        product: "COACH",
+        organizationId: organizationId ?? undefined,
+        enforceOrgMembership: false,
+      });
+      const packAccess = evaluateCoachCareerPackAccess({
+        trackId: selectedPack.trackId,
+        effectiveTier: canonical.effectiveTier,
+        subscribedProduct: canonical.subscribedProduct,
+        planKey: canonical.planKey,
+        hasBusinessCoachAccess: canonical.hasBusinessAccess,
+      });
+      if (!packAccess.isUnlocked) {
+        throw new Error(packAccess.reason);
+      }
+    }
     const cefr: CefrLevel = selectedPack?.cefrLevel ?? scopedContext.proficiency?.cefr ?? "A1";
     const allowedL1 = new Set(["es-DO", "es-PR", "es-MX", "es-CO"]);
     const l1Profile = (
@@ -638,6 +662,7 @@ export const CoachPlatformService = {
     if (!businessUsageApplied) {
       const quotaCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
         actorId: actor.uid,
+        product: "COACH",
         usageType: "ai_turns",
         unitsToConsume: 1,
       });
@@ -779,6 +804,8 @@ export const CoachPlatformService = {
       if (!businessVoiceApplied) {
         const voiceCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
           actorId: actor.uid,
+          product: "COACH",
+          organizationId: resolvedOrgId,
           usageType: "voice_minutes",
           unitsToConsume: voiceMinutes,
         });
@@ -1074,18 +1101,35 @@ export const CoachPlatformService = {
             : "Dominican Spanish";
 
     const organizationId = await BusinessUsageService.getLearnerOrganizationId(actor.uid);
+    const resolvedOrgId = organizationId ?? "individual";
+
+    await authorizeCommercialCapability({
+      actorId: actor.uid,
+      learnerId: actor.uid,
+      organizationId: resolvedOrgId,
+      product: "COACH",
+      capabilityId: "coach.live_streaming",
+    });
+
     const businessContract = organizationId ? await BusinessUsageService.getContract(organizationId) : null;
     if (businessContract) {
-      if (!businessContract.productAccess.includes("COACH")) {
-        throw new Error("Business contract does not grant access to COACH.");
+      if (!businessContract.productAccess.includes("COACH") || !businessContract.capabilities.includes("live_streaming")) {
+        throw new Error("Business contract does not grant Coach live streaming access.");
       }
       const remaining = await BusinessUsageService.getRemainingAllowance(organizationId!);
       if (remaining.voiceMinutes <= 0) {
         throw new Error("Business monthly voice allowance exceeded.");
       }
+      await BusinessUsageService.consumeCurrentUsage({
+        organizationId: organizationId!,
+        learnerId: actor.uid,
+        voiceMinutes: 1,
+      });
     } else {
       const streamingCheck = await QuotaEnforcementServerService.assertAndConsumeQuota({
         actorId: actor.uid,
+        product: "COACH",
+        organizationId: resolvedOrgId,
         usageType: "streaming_audio",
         unitsToConsume: 1,
       });

@@ -230,6 +230,8 @@ export const AIGateway = {
     if (!businessApplied) {
       const quota = await QuotaEnforcementServerService.assertAndConsumeQuota({
         actorId: task.learnerId,
+        product: task.product,
+        organizationId: task.organizationId,
         usageType: "ai_turns",
         unitsToConsume: 1,
       });

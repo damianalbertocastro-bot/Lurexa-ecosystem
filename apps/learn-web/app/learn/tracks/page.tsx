@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CAREER_TRACK_ROADMAP_PREVIEWS,
@@ -11,7 +11,7 @@ import {
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
-import type { CefrLevel, SubscriptionTier } from "@lurexa/types";
+import type { CefrLevel, CommercialPlanKey, SubscriptionTier } from "@lurexa/types";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
 interface TrackAccessView {
@@ -44,6 +44,7 @@ interface TrackCatalogItem {
 interface LearnerAccessSummary {
   cefrLevel: CefrLevel;
   effectiveTier: SubscriptionTier;
+  planKey?: CommercialPlanKey;
   hasBusinessLearnAccess: boolean;
   nativeDialect: string;
   selectedPlusTrackId: string;
@@ -57,6 +58,45 @@ interface TracksCatalogApiResponse {
   error?: string;
 }
 
+const FULL_TRACKS_PLAN_KEYS: ReadonlySet<string> = new Set([
+  "ultra",
+  "guided_pod",
+  "guided_1on1_tactical",
+  "guided_1on1_intensive",
+  "school_student_upgrade",
+  "business",
+]);
+
+function hasFullCareerTrackEntitlement(learner: LearnerAccessSummary | null): boolean {
+  if (!learner) return false;
+  if (learner.hasBusinessLearnAccess) return true;
+  if (learner.effectiveTier.toUpperCase() === "ULTRA") return true;
+  return Boolean(learner.planKey && FULL_TRACKS_PLAN_KEYS.has(learner.planKey.toLowerCase()));
+}
+
+function resolvePlanDisplayLabel(learner: LearnerAccessSummary | null): string {
+  if (!learner) return "Sign in required";
+  if (learner.hasBusinessLearnAccess) return "Lurexa Business";
+  switch (learner.planKey) {
+    case "school_student_upgrade":
+      return "School Student Upgrade (RD$300/mo)";
+    case "guided_pod":
+      return "Lurexa Guided Pod";
+    case "guided_1on1_tactical":
+      return "Lurexa Guided 1-on-1 Tactical";
+    case "guided_1on1_intensive":
+      return "Lurexa Guided 1-on-1 Intensive";
+    case "ultra":
+      return "Lurexa Ultra";
+    case "learn_plus":
+      return "Lurexa Learn Plus";
+    case "coach_plus":
+      return "Lurexa Coach Plus";
+    default:
+      return learner.effectiveTier.toUpperCase();
+  }
+}
+
 function buildUnauthenticatedCatalog(): TrackCatalogItem[] {
   return SPECIALIZED_INDUSTRY_TRACKS.map((track) => ({
     track,
@@ -65,7 +105,8 @@ function buildUnauthenticatedCatalog(): TrackCatalogItem[] {
       status: "locked_tier",
       badgeLabel: `CEFR ${track.minimumCefrLevel}–${track.targetCefrLevel}`,
       badgeVariant: "info",
-      reason: "Sign in to check your CEFR eligibility, Plus/Ultra plan access, and saved track progress.",
+      reason:
+        "Sign in to check your CEFR eligibility, Lurexa Ultra / School Student Upgrade entitlement, and saved track progress.",
       actionText: "Preview Syllabus & Readiness →",
       actionHref: `/learn/tracks/${track.slug}`,
       canTakeReadinessTest: false,
@@ -89,38 +130,7 @@ export default function SpecializedTracksPage() {
   const [learner, setLearner] = useState<LearnerAccessSummary | null>(null);
   const [items, setItems] = useState<TrackCatalogItem[]>(() => buildUnauthenticatedCatalog());
   const [roadmapPreviews, setRoadmapPreviews] = useState<CareerTrackRoadmapPreview[]>(CAREER_TRACK_ROADMAP_PREVIEWS);
-  const [switchingTrackId, setSwitchingTrackId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
-    setErrorMessage(null);
-    try {
-      const response = await authenticatedFetch("/api/learning/tracks", {
-        method: "GET",
-      });
-      if (response.status === 401) {
-        setAuthenticated(false);
-        setLearner(null);
-        setItems(buildUnauthenticatedCatalog());
-        setRoadmapPreviews(CAREER_TRACK_ROADMAP_PREVIEWS);
-        return;
-      }
-      const data = (await response.json()) as TracksCatalogApiResponse;
-      if (!response.ok || !Array.isArray(data.tracks)) {
-        throw new Error(data.error || "Unable to load Career & Industry Tracks.");
-      }
-      setAuthenticated(true);
-      setLearner(data.learner);
-      setItems(data.tracks);
-      setRoadmapPreviews(data.roadmapPreviews ?? CAREER_TRACK_ROADMAP_PREVIEWS);
-    } catch (caught) {
-      setErrorMessage(caught instanceof Error ? caught.message : "Unable to load your Career Tracks profile.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,45 +177,8 @@ export default function SpecializedTracksPage() {
     return items.filter((item) => item.track.targetIndustry === selectedIndustry);
   }, [items, selectedIndustry]);
 
-  async function handleSelectPlusTrack(trackId: string, trackTitle: string) {
-    setSwitchingTrackId(trackId);
-    setStatusMessage(null);
-    setErrorMessage(null);
-    try {
-      const response = await authenticatedFetch("/api/learning/tracks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "selectPlusTrack",
-          trackId,
-        }),
-      });
-      const payload = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        catalog?: TracksCatalogApiResponse;
-      };
-      if (!response.ok || !payload.ok) {
-        throw new Error(payload.error || "Unable to switch your active Plus track.");
-      }
-      if (payload.catalog) {
-        setLearner(payload.catalog.learner);
-        setItems(payload.catalog.tracks);
-        setRoadmapPreviews(payload.catalog.roadmapPreviews ?? CAREER_TRACK_ROADMAP_PREVIEWS);
-      } else {
-        await loadCatalog();
-      }
-      setStatusMessage(`Active Plus Career Track updated to ${trackTitle}.`);
-    } catch (caught) {
-      setErrorMessage(caught instanceof Error ? caught.message : "Unable to switch Plus track.");
-    } finally {
-      setSwitchingTrackId(null);
-    }
-  }
-
-  const tierLabel = learner?.hasBusinessLearnAccess
-    ? "Business Institutional"
-    : learner?.effectiveTier?.toUpperCase() ?? "Sign in required";
+  const tierLabel = resolvePlanDisplayLabel(learner);
+  const hasFullTracks = hasFullCareerTrackEntitlement(learner);
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
@@ -230,7 +203,7 @@ export default function SpecializedTracksPage() {
                 ← Back to Dashboard
               </Link>
               <Link
-                href="/billing"
+                href="/billing?recommendedTier=ULTRA"
                 className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] focus-visible:ring-offset-2"
               >
                 Manage Subscription &amp; Plans →
@@ -261,17 +234,15 @@ export default function SpecializedTracksPage() {
                   </Badge>
                 ) : null}
                 <span className="text-xs text-[var(--lx-muted)] ml-1">
-                  {learner.hasBusinessLearnAccess || learner.effectiveTier.toUpperCase() === "ULTRA"
-                    ? `All ${items.length} live Career Tracks unlocked (subject to CEFR or Readiness Test-Out).`
-                    : learner.effectiveTier.toUpperCase() === "PLUS"
-                      ? `Plus includes 1 active Career Track at a time—switch anytime below or upgrade to Ultra for all ${items.length}.`
-                      : `Upgrade to Plus (1 active track) or Ultra (all ${items.length} tracks) to unlock full interactive lessons.`}
+                  {hasFullTracks
+                    ? `All ${items.length} live Career Tracks unlocked on your plan (subject to CEFR standing or Career Readiness Test-Out).`
+                    : `All ${items.length} live Career Tracks unlock with Lurexa Ultra, Lurexa Guided, School Student Upgrade (RD$300/mo), or Lurexa Business.`}
                 </span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-xs text-[var(--lx-muted)]">
-                  Sign in to check your CEFR eligibility, Plus/Ultra entitlement, and saved module progress.
+                  Sign in to check your CEFR eligibility, Lurexa Ultra / School Student Upgrade access, and saved module progress.
                 </p>
                 <Link
                   href="/login"
@@ -286,12 +257,6 @@ export default function SpecializedTracksPage() {
             <strong className="text-[var(--lx-ink)]">{items.length} Live Tracks</strong> · {items.reduce((sum, item) => sum + item.track.modules.length, 0)} Playable Modules
           </div>
         </section>
-
-        {statusMessage ? (
-          <div role="status" className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-            {statusMessage}
-          </div>
-        ) : null}
 
         {errorMessage ? (
           <div role="alert" className="rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-200">
@@ -417,29 +382,12 @@ export default function SpecializedTracksPage() {
 
                 {/* Action CTAs */}
                 <div className="flex flex-col gap-2 pt-1">
-                  {access.canSelectAsPlusTrack ? (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      disabled={switchingTrackId !== null}
-                      onClick={() => void handleSelectPlusTrack(track.id, track.title)}
-                      className="w-full"
-                    >
-                      {switchingTrackId === track.id
-                        ? "Switching Active Plus Track…"
-                        : "Select as My Active Plus Track"}
-                    </Button>
-                  ) : null}
-
                   <Link
                     href={access.actionHref}
                     className={`inline-flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 ${
-                      access.canSelectAsPlusTrack
-                        ? "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
-                        : access.status === "locked_level"
-                          ? "border border-amber-500/40 bg-amber-500/10 text-[var(--lx-ink)] hover:bg-amber-500/20"
-                          : "bg-[var(--lx-primary)] text-white shadow-sm hover:opacity-95"
+                      access.status === "locked_level"
+                        ? "border border-amber-500/40 bg-amber-500/10 text-[var(--lx-ink)] hover:bg-amber-500/20"
+                        : "bg-[var(--lx-primary)] text-white shadow-sm hover:opacity-95"
                     }`}
                   >
                     {access.actionText}

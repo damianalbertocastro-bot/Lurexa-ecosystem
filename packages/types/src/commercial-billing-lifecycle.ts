@@ -1,4 +1,9 @@
-import type { CanonicalSubscriptionTier, ProductEntryPoint, EntitlementCapability } from "./subscription";
+import type {
+  CanonicalSubscriptionTier,
+  CommercialPlanKey,
+  ProductEntryPoint,
+  EntitlementCapability,
+} from "./subscription";
 
 export type CommercialBillingState =
   | "draft"
@@ -29,7 +34,8 @@ export interface IndividualEntitlementGrant {
   customerId: string;
   subscriptionId: string;
   tier: CanonicalSubscriptionTier;
-  product: Extract<ProductEntryPoint, "LEARN" | "COACH">;
+  planKey?: CommercialPlanKey;
+  product: Extract<ProductEntryPoint, "LEARN" | "COACH" | "TEACH">;
   capabilities: EntitlementCapability[];
   effectiveAt: string;
   expiresAt?: string;
@@ -91,11 +97,14 @@ export function resolveCommercialBillingTransition(
  */
 export interface BillingEntitlementMapping {
   billingState: CommercialBillingState;
+  planKey?: CommercialPlanKey;
   effectiveProducts: ProductEntryPoint[];
   effectiveCapabilities: EntitlementCapability[];
   quotas: {
     monthlyAiTurns: number;
     monthlyVoiceMinutes: number;
+    monthlyLiveVoiceMinutes?: number;
+    chirp3HdVoiceMinutes?: number;
     learnerOrSeatAllowance?: number;
   };
   effectiveAt: string;

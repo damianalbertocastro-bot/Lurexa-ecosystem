@@ -1,6 +1,8 @@
 # LUREXA MASTER DIRECTIVE (v2 — RECONCILED WITH VERIFIED CURRENT STATE)
 **Unified Commercial Ecosystem, Storage, Cascaded AI Runtime & Cross-Platform Architecture**
 
+> **Commercial Supersession Notice (2026-12-08):** Commercial sections in this historical directive (§2, §3, and §4 voice pricing/ElevenLabs notes) are **SUPERSEDED** by [Docs/Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md](Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md). Specifically: flat `$9.99` / `$19.99` pricing, ElevenLabs consumer voice entitlements, `"Teach Plus"` naming, `"5 mins/day"`, `"300+"`, and Stripe-only production billing are retired. Live consumer voice runs on **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** with Ultra minute-180 step-down and **PCM16 Gemini Live (`<= 60 min/mo` on Ultra/Guided only)**; ElevenLabs is prohibited in live consumer tiers.
+
 > v1 of this document was written against four aspirational draft directives with no ground-truth check against the actual repo. Damian then supplied the **Aug 28, 2026 Project Current State Report** — a verified operational baseline. This version reconciles the two. Every place v1 conflicted with the real repo is called out below. Do not treat v1 as current; this supersedes it.
 
 ---
@@ -16,7 +18,7 @@
 | 5 | Quality gates: generic `pnpm check-types && pnpm lint && pnpm test` | Real gate: `pnpm verify:local` (28 validation suites) + GitHub Actions `ci.yml` (Playwright 11/11 E2E, foundation contracts, security/tenant isolation audits, curriculum/phonetics schema checks) + zero-warning ESLint across 17 packages/apps | **[RESOLVED]** §9 below now points at the real command. |
 | 6 | Sequencing assumed greenfield feature build-out was next | Actual next steps are: merge PR #104, reconcile Vercel deployment surfaces (R7), build standalone `insight-web`/`studio-web` (R8), expand the field pilot | **[RESOLVED]** The subscription/monetization/cascaded-AI work below is now explicitly **new scope layered on top of** the real roadmap — not a replacement for it. See §8. |
 | 7 | Product list: Learn, Coach, Teach, Studio, Admin, Insight + "Lurexa Mobile" as a product | Six sibling products (Learn, Coach, Teach, Admin, Insight, Studio) sit on shared Core + Mind layers, plus an institutional shell (Lurexa Campus) and a cross-cutting Signature Experience layer (Learner Pulse, Adaptive Learning Path, Memory Thread, Mind Trace, Product Bridge, Knowledge Object) | **[RESOLVED]** §1 below reflects the real six-product-plus-shell structure. "Lurexa Mobile" is a client surface, not a seventh product. |
-| 8 | Ultra pricing given as a range ($19.99–$24.99/mo) | Not addressed in the current-state report — no subscription/billing engine exists yet in any verified surface | **[STILL OPEN]** Fixed at $19.99/mo as before. This entire commercial layer (§2–3) is greenfield — nothing in the current-state report confirms it's started. |
+| 8 | Ultra pricing given as a range (legacy v1 `$19.99–$24.99/mo`) | Historical v1 pricing note | **[SUPERSEDED 2026-12-08]** Replaced by v2.0 Asymmetric Dual-Door PPP pricing in [LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md](Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md). |
 
 ---
 
@@ -46,21 +48,21 @@ You are the Lead Autonomous DevOps and Full-Stack System Architect for Lurexa Le
 
 ---
 
-## 2. Commercial Model & Entitlement Boundary
+## 2. Commercial Model & Entitlement Boundary *(Superseded by v2.0 Commercial Strategy)*
 
-**Canonical commercial decisions approved 2026-09-18.** Detailed rules live in `Docs/Product/LUREXA_COMMERCIAL_SPECIFICATION.md`.
+**Historical 2026-09-18 baseline — superseded on 2026-12-08 by [Docs/Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md](Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md).** Detailed reconciled rules live in `Docs/Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md` and `Docs/Product/LUREXA_COMMERCIAL_SPECIFICATION.md`.
 
-### Individual
+### Individual (Reconciled to v2.0)
 
-| Tier | Current approved scope |
+| Tier | Authoritative v2.0 scope |
 |---|---|
-| **Basic** | Free entry/trial experience. |
-| **Plus** | Product-specific subscription. Learn Plus and Coach Plus each include premium ElevenLabs for the subscribed product. |
-| **Ultra** | Full Learn + Coach + deeper cross-product adaptation + premium AI/speech. Future products are not automatically included. |
+| **Basic** | Free entry/placement experience (`15` Cascaded min/mo, Google Cloud TTS `Neural2`). |
+| **Plus (`Learn Plus` / `Coach Plus`)** | Product-specific PPP subscription with **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** for the subscribed product (Career Tracks locked on `Learn Plus`; BPO & Hospitality Coach packs surfaced in `Coach Plus`). |
+| **Ultra** | Full Learn + Coach + all 6 live Career Tracks (36 modules) + deeper cross-product adaptation + `300` Cascaded min/mo (`Chirp 3: HD` → `Neural2` at min 180) + `<= 60 min/mo` PCM16 Gemini Live. Future products are not automatically included. |
 
-**ElevenLabs rule:** Plus premium ElevenLabs is product-scoped. Learn Plus receives it in Learn; Coach Plus receives it in Coach. Plus does not grant ecosystem-wide ElevenLabs entitlement.
+**Voice rule (v2.0 — supersedes legacy ElevenLabs rule):** **ElevenLabs is prohibited in all live consumer tiers.** All consumer TTS runs on **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)**; PCM16 Gemini Live (`<= 60 min/mo`) is strictly gated to `Ultra` and `Guided` tiers.
 
-**Ultra rule:** Ultra is deliberately extensible. Teach, Studio, Insight and future products may be added later through explicit commercial decisions without changing the capability-based entitlement architecture.
+**Ultra rule:** Ultra is deliberately extensible. Teach (`Teach Starter` / `Teach Pro` / `Teach for Schools`), Studio, Insight, Guided human tiers, and future products may be added later through explicit commercial decisions without changing the capability-based entitlement architecture.
 
 ### Business
 
@@ -79,7 +81,7 @@ Business is an organizational commercial model, not another individual tier.
 
 Commercial plans/contracts resolve into capability entitlements. Authorization must not depend directly on plan names.
 
-Examples include product access, product-scoped premium voice, cross-product Learner Model synchronization, organizational administration, SSO, export, customization and integrations.
+Examples include product access, product-scoped voice capabilities, cross-product Learner Model synchronization, organizational administration, SSO, export, customization and integrations.
 
 The legacy `enterprise` subscription identifier remains only as migration compatibility until Phase 5 removes or migrates its runtime dependencies. It is **not** the approved new Business commercial model and must not expose fixed Enterprise pricing.
 
@@ -89,15 +91,15 @@ Customer-facing plan/benefit surfaces must:
 
 1. explain what each individual tier provides;
 2. identify product scope for Plus;
-3. identify the current Learn + Coach boundary of Ultra;
+3. identify the current Learn + Coach + Career Tracks boundary of Ultra;
 4. avoid implying that future products automatically belong to Ultra;
 5. present Business as a contract/quote-based organizational model;
 6. explain Business administration, usage, support and customization value;
-7. never present legacy Enterprise pricing as canonical.
+7. never present legacy Enterprise pricing, ElevenLabs consumer claims, or `"Teach Plus"` as canonical.
 
 These rules are prerequisites for Phase 5 entitlement enforcement.
 
-## 4. Cascaded AI & Speech Pipeline *(Mind is verified-baseline; this exact pipeline is not confirmed built)*
+## 4. Cascaded AI & Speech Pipeline *(Reconciled to v2.0 Voice Economics)*
 
 `packages/backend/src/coach.service.ts` — decoupled cascade, not a monolithic LLM call.
 
@@ -105,9 +107,9 @@ These rules are prerequisites for Phase 5 entitlement enforcement.
 
 | Tier | Stack | Cost/hr | Free Runway | Fit |
 |---|---|---|---|---|
-| **1 — Recommended** | Gemini 2.5 Flash-Lite + Google Cloud TTS (WaveNet/Neural2) + Web Speech API/Cloud STT | **~$0.008/hr** | 4M chars free/mo (~83 hrs) | Primary |
-| **2 — Gemini Live WebSockets** | Bidirectional audio in/out | ~$1.38/hr | No perpetual free tier | Premium Ultra streaming only |
-| **3 — ElevenLabs cascade** | Gemini Flash-Lite + ElevenLabs Flash/Turbo | $3–6/hr | 10k chars/mo, no commercial rights free | Marketing/capstone voiceovers only |
+| **1 — Primary Consumer TTS** | Gemini 2.5 Flash-Lite + Google Cloud TTS (`Chirp 3: HD` + `Neural2`, Ultra min-180 step-down) + Web Speech API/Cloud STT | Low-COGS PPP-sustainable | Cloud TTS free tier + R2 edge caching | All consumer tiers (`Basic`, `Learn Plus`, `Coach Plus`, `School Upgrade`, `Ultra`, `Guided`) |
+| **2 — Gemini Live WebSockets (PCM16)** | Bidirectional audio in/out | ~$1.38/hr | No perpetual free tier | **`Ultra` & `Guided` only (`<= 60 min/mo` hard ceiling)** |
+| **3 — Legacy ElevenLabs cascade** | ~~Gemini Flash-Lite + ElevenLabs Flash/Turbo~~ | $3–6/hr | 10k chars/mo, no commercial rights free | **SUPERSEDED / PROHIBITED in all live consumer tiers** |
 
 ### Pipeline
 ```

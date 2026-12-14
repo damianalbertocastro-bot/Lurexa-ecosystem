@@ -13,7 +13,7 @@ import {
 import { getEcosystemUrl } from "@lurexa/config/domains";
 import { ProductShowcase } from "./ProductShowcase";
 import { DemoModal } from "./DemoModal";
-import { PricingCards } from "./PricingCards";
+import { PricingCards, type PricingMarket } from "./PricingCards";
 import styles from "../page.module.css";
 
 type CapabilityName = "connect" | "cloud" | "secure" | "assess" | "schedule" | "pay" | "mobile" | "pwa" | "offline" | "tutor" | "api" | "design" | "content" | "marketing" | "developer";
@@ -90,7 +90,8 @@ function CapabilityIcon({ name }: { name: CapabilityName }) {
 
 export function HomeClient() {
   const { t } = useTranslation();
-  const [pricingTab, setPricingTab] = useState<"individual" | "institutional">("individual");
+  const [pricingTab, setPricingTab] = useState<"learners" | "educators" | "institutional">("learners");
+  const [pricingMarket, setPricingMarket] = useState<PricingMarket>("dr");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string | null>("products");
   const [demoModalOpen, setDemoModalOpen] = useState(false);
@@ -263,11 +264,14 @@ export function HomeClient() {
                 </button>
                 {openAccordion === "pricing" && (
                   <div className={styles.accordionContent}>
-                    <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("individual"); setSidebarOpen(false); }}>
-                      {t("landing.pricing.tabIndividual", "👤 For Individual Learners")}
+                    <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("learners"); setSidebarOpen(false); }}>
+                      👤 For Learners
+                    </a>
+                    <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("educators"); setSidebarOpen(false); }}>
+                      👩‍🏫 For Educators
                     </a>
                     <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("institutional"); setSidebarOpen(false); }}>
-                      {t("landing.pricing.tabInstitutional", "🏢 For Companies & Institutions")}
+                      🏢 For Schools &amp; BPOs
                     </a>
                   </div>
                 )}
@@ -399,7 +403,7 @@ export function HomeClient() {
       {/* Products Showcase & Sticky Audience Anchor Navigation */}
       <ProductShowcase onOpenDemoModal={() => setDemoModalOpen(true)} />
 
-      {/* Pricing Section (Individuals vs Companies & Institutions) */}
+      {/* Pricing Section (v2.0 3-Tab Audience Pricing: Learners, Educators, Schools & BPOs) */}
       <section id="pricing" className={styles.pricingSection} aria-labelledby="pricing-heading">
         <div className={styles.sectionHeading}>
           <p className={styles.kicker}>{t("landing.pricing.kicker", "TRANSPARENT & ACCESSIBLE")}</p>
@@ -407,19 +411,28 @@ export function HomeClient() {
             {t("landing.pricing.headingBefore", "Choose the plan that ")}
             <em>{t("landing.pricing.headingHighlight", "fits your goals.")}</em>
           </h2>
-          <p>{t("landing.pricing.lead", "Whether you are learning individually or deploying Lurexa across your entire school or company.")}</p>
+          <p>{t("landing.pricing.lead", "Whether you are learning individually, growing as an educator, or deploying Lurexa across your school or BPO.")}</p>
         </div>
 
-        {/* Pricing Segment Selector */}
-        <div className={styles.pricingTabs} role="tablist">
+        {/* 3-Tab Audience Segment Selector */}
+        <div className={styles.pricingTabs} style={{ flexWrap: "wrap" }} role="tablist" aria-label="Pricing audience">
           <button
             type="button"
             role="tab"
-            aria-selected={pricingTab === "individual"}
-            className={`${styles.pricingTab} ${pricingTab === "individual" ? styles.pricingTabActive : ""}`}
-            onClick={() => setPricingTab("individual")}
+            aria-selected={pricingTab === "learners"}
+            className={`${styles.pricingTab} ${pricingTab === "learners" ? styles.pricingTabActive : ""}`}
+            onClick={() => setPricingTab("learners")}
           >
-            {t("landing.pricing.tabIndividual", "👤 For Individual Learners")}
+            {t("landing.pricing.tabIndividual", "👤 For Learners")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={pricingTab === "educators"}
+            className={`${styles.pricingTab} ${pricingTab === "educators" ? styles.pricingTabActive : ""}`}
+            onClick={() => setPricingTab("educators")}
+          >
+            👩‍🏫 For Educators
           </button>
           <button
             type="button"
@@ -428,64 +441,219 @@ export function HomeClient() {
             className={`${styles.pricingTab} ${pricingTab === "institutional" ? styles.pricingTabActive : ""}`}
             onClick={() => setPricingTab("institutional")}
           >
-            {t("landing.pricing.tabInstitutional", "🏢 For Companies, Institutions & Businesses")}
+            {t("landing.pricing.tabInstitutional", "🏢 For Schools & BPOs")}
           </button>
         </div>
 
-        {pricingTab === "individual" ? (
-          <PricingCards learnUrl={learnUrl} teachUrl={teachUrl} />
+        {pricingTab === "learners" ? (
+          <PricingCards
+            learnUrl={learnUrl}
+            coachUrl={coachUrl}
+            teachUrl={teachUrl}
+            market={pricingMarket}
+            onMarketChange={setPricingMarket}
+          />
+        ) : pricingTab === "educators" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+            {/* Regional PPP Switcher for Educators */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+              <div
+                role="group"
+                aria-label="Select regional educator pricing market"
+                style={{
+                  display: "inline-flex",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  gap: "6px",
+                  padding: "6px",
+                  borderRadius: "999px",
+                  border: "1px solid rgba(71, 87, 188, 0.18)",
+                  background: "#ffffff",
+                  boxShadow: "0 4px 16px rgba(31, 50, 120, 0.06)",
+                }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={pricingMarket === "dr"}
+                  onClick={() => setPricingMarket("dr")}
+                  style={{
+                    border: "none",
+                    borderRadius: "999px",
+                    padding: "8px 18px",
+                    fontSize: "0.8125rem",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                    background: pricingMarket === "dr" ? "var(--color-brand-primary)" : "transparent",
+                    color: pricingMarket === "dr" ? "#ffffff" : "#475569",
+                  }}
+                >
+                  🇩🇴 DR / LATAM (RD$ DOP)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pricingMarket === "us"}
+                  onClick={() => setPricingMarket("us")}
+                  style={{
+                    border: "none",
+                    borderRadius: "999px",
+                    padding: "8px 18px",
+                    fontSize: "0.8125rem",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                    background: pricingMarket === "us" ? "var(--color-brand-primary)" : "transparent",
+                    color: pricingMarket === "us" ? "#ffffff" : "#475569",
+                  }}
+                >
+                  🌎 US Diaspora / Global (USD)
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textAlign: "center" }}>
+                Built for English teachers advancing CEFR proficiency, classroom pedagogy, and verified credentials.
+              </p>
+            </div>
+
+            <div className={styles.pricingGrid}>
+              {/* Teach Starter */}
+              <article className={styles.pricingCard}>
+                <div>
+                  <span className={styles.planBadge}>Free Entry</span>
+                  <h3>Teach Starter</h3>
+                  <p className={styles.planPrice}>
+                    $0<span>/mo</span>
+                  </p>
+                  <p className={styles.planDescription}>
+                    Diagnostic placement, T1 Module 1 preview, and introductory AI Classroom Simulator access.
+                  </p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ Educator CEFR &amp; pedagogy diagnostic</li>
+                    <li>✓ T1 Module 1 full interactive preview</li>
+                    <li>✓ 25 AI Classroom Simulator turns/mo</li>
+                    <li>✓ Lurexa Teach community &amp; growth plan</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonSecondary} href={teachUrl}>
+                  Start Teach Free →
+                </a>
+              </article>
+
+              {/* Lurexa Teach Pro */}
+              <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
+                <div>
+                  <span className={styles.planBadgeHighlight}>Full Educator PD</span>
+                  <h3>Lurexa Teach Pro</h3>
+                  <p className={styles.planPrice}>
+                    {pricingMarket === "dr" ? "$8.99" : "$16.99"}
+                    <span>/mo</span>
+                  </p>
+                  <p
+                    style={{
+                      margin: "-4px 0 14px",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      color: "var(--color-brand-primary)",
+                    }}
+                  >
+                    {pricingMarket === "dr" ? "~RD$550/mo · DR / LATAM PPP" : "Billed monthly in USD"}
+                  </p>
+                  <p className={styles.planDescription}>
+                    All 6 PD courses, Multi-L1 Phonology training, voice-powered Classroom Simulator, and verified credentials.
+                  </p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ All 6 PD courses (T1–T5) + Multi-L1 Phonology</li>
+                    <li>✓ 1,000 AI Classroom Simulator turns/mo</li>
+                    <li>✓ 60 simulator voice mins/mo (Neural2)</li>
+                    <li>✓ Verifiable micro-credentials &amp; evidence portfolio</li>
+                    <li>✓ 25% add-on discount for B1+/B2+ Ultra learners</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonPrimary} href={`${learnUrl}/billing?plan=teach_pro`}>
+                  Upgrade to Teach Pro →
+                </a>
+              </article>
+
+              {/* Teach for Schools */}
+              <article className={styles.pricingCard}>
+                <div>
+                  <span className={styles.planBadge}>Institutional PD</span>
+                  <h3>Teach for Schools</h3>
+                  <p className={styles.planPrice}>Quote based</p>
+                  <p className={styles.planDescription}>
+                    Institutional educator development seats integrated with district governance and cohort analytics.
+                  </p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ Institutional PD seats across departments</li>
+                    <li>✓ admin.lurexa.org role &amp; license governance</li>
+                    <li>✓ insight.lurexa.org Cohort Phonemic Heatmaps</li>
+                    <li>✓ Accredited faculty credential reporting</li>
+                    <li>✓ Dedicated pedagogical onboarding &amp; SLA</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Teach%20for%20Schools">
+                  Request School PD Quote →
+                </a>
+              </article>
+            </div>
+          </div>
         ) : (
           <div className={styles.pricingGrid}>
             {/* Classroom Cohort */}
             <article className={styles.pricingCard}>
-              <span className={styles.planBadge}>{t("landing.pricing.instBadge")}</span>
-              <h3>{t("landing.pricing.instTitle")}</h3>
-              <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>/mo</span></p>
-              <p className={styles.planDescription}>{t("landing.pricing.instDesc")}</p>
-              <ul className={styles.planFeatures}>
-                <li>✓ {t("landing.pricing.instF1")}</li>
-                <li>✓ {t("landing.pricing.instF2")}</li>
-                <li>✓ {t("landing.pricing.instF3")}</li>
-                <li>✓ {t("landing.pricing.instF4")}</li>
-                <li>✓ {t("landing.pricing.instF5")}</li>
-              </ul>
-              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Educator%20Cohort">
+              <div>
+                <span className={styles.planBadge}>{t("landing.pricing.instBadge")}</span>
+                <h3>{t("landing.pricing.instTitle")}</h3>
+                <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>/mo</span></p>
+                <p className={styles.planDescription}>{t("landing.pricing.instDesc")}</p>
+                <ul className={styles.planFeatures}>
+                  <li>✓ {t("landing.pricing.instF1")}</li>
+                  <li>✓ {t("landing.pricing.instF2")}</li>
+                  <li>✓ {t("landing.pricing.instF3")}</li>
+                  <li>✓ {t("landing.pricing.instF4")}</li>
+                  <li>✓ {t("landing.pricing.instF5")}</li>
+                </ul>
+              </div>
+              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Classroom%20Cohort%20Inquiry">
                 {t("landing.pricing.instCta")} →
               </a>
             </article>
 
             {/* Campus Pilot */}
             <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
-              <span className={styles.planBadgeHighlight}>{t("landing.pricing.campusBadge")}</span>
-              <h3>{t("landing.pricing.campusTitle")}</h3>
-              <p className={styles.planPrice}>{t("landing.pricing.campusPrice")}<span>{t("landing.pricing.campusPeriod")}</span></p>
-              <p className={styles.planDescription}>{t("landing.pricing.campusDesc")}</p>
-              <ul className={styles.planFeatures}>
-                <li>✓ {t("landing.pricing.campusF1")}</li>
-                <li>✓ {t("landing.pricing.campusF2")}</li>
-                <li>✓ {t("landing.pricing.campusF3")}</li>
-                <li>✓ {t("landing.pricing.campusF4")}</li>
-                <li>✓ {t("landing.pricing.campusF5")}</li>
-              </ul>
-              <a className={styles.planButtonPrimary} href="mailto:contact@lurexa.org?subject=Institutional%20Campus%20Inquiry">
+              <div>
+                <span className={styles.planBadgeHighlight}>{t("landing.pricing.campusBadge")}</span>
+                <h3>{t("landing.pricing.campusTitle")}</h3>
+                <p className={styles.planPrice}>{t("landing.pricing.campusPrice")}<span>{t("landing.pricing.campusPeriod")}</span></p>
+                <p className={styles.planDescription}>{t("landing.pricing.campusDesc")}</p>
+                <ul className={styles.planFeatures}>
+                  <li>✓ {t("landing.pricing.campusF1")}</li>
+                  <li>✓ {t("landing.pricing.campusF2")}</li>
+                  <li>✓ {t("landing.pricing.campusF3")}</li>
+                  <li>✓ {t("landing.pricing.campusF4")}</li>
+                  <li>✓ {t("landing.pricing.campusF5")}</li>
+                </ul>
+              </div>
+              <a className={styles.planButtonPrimary} href="mailto:contact@lurexa.org?subject=Campus%20Pilot%20Inquiry">
                 {t("landing.pricing.campusCta")} →
               </a>
             </article>
 
-            {/* Business */}
+            {/* Lurexa Business */}
             <article className={styles.pricingCard}>
-              <span className={styles.planBadge}>{t("landing.pricing.businessBadge")}</span>
-              <h3>{t("landing.pricing.businessTitle")}</h3>
-              <p className={styles.planPrice}>{t("landing.pricing.businessPrice")}</p>
-              <p className={styles.planDescription}>{t("landing.pricing.businessDesc")}</p>
-              <ul className={styles.planFeatures}>
-                <li>✓ {t("landing.pricing.businessF1")}</li>
-                <li>✓ {t("landing.pricing.businessF2")}</li>
-                <li>✓ {t("landing.pricing.businessF3")}</li>
-                <li>✓ {t("landing.pricing.businessF4")}</li>
-                <li>✓ {t("landing.pricing.businessF5")}</li>
-              </ul>
-              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Lurexa%20Business%20Inquiry">
+              <div>
+                <span className={styles.planBadge}>{t("landing.pricing.businessBadge")}</span>
+                <h3>{t("landing.pricing.businessTitle")}</h3>
+                <p className={styles.planPrice}>{t("landing.pricing.businessPrice")}</p>
+                <p className={styles.planDescription}>{t("landing.pricing.businessDesc")}</p>
+                <ul className={styles.planFeatures}>
+                  <li>✓ {t("landing.pricing.businessF1")}</li>
+                  <li>✓ {t("landing.pricing.businessF2")}</li>
+                  <li>✓ {t("landing.pricing.businessF3")}</li>
+                  <li>✓ {t("landing.pricing.businessF4")}</li>
+                  <li>✓ {t("landing.pricing.businessF5")}</li>
+                </ul>
+              </div>
+              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Lurexa%20Business%20BPO%20Inquiry">
                 {t("landing.pricing.businessCta")} →
               </a>
             </article>

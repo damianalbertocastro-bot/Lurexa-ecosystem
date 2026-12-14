@@ -49,13 +49,41 @@ for (const token of ["usage-ledger-monthly", "businessAiTurns", "businessVoiceMi
 
 const pricing = read("packages/types/src/subscription.ts");
 if (!pricing.includes("annualPriceMonthly")) fail("Canonical annual pricing field is missing.");
-if (!pricing.includes("priceMonthly: 9.99") || !pricing.includes("priceMonthly: 19.99")) fail("Canonical Plus/Ultra prices are missing.");
+if (!pricing.includes("priceMonthly: 12.99") || !pricing.includes("priceMonthly: 24.99")) {
+  fail("Canonical v2.0 Plus ($12.99) / Ultra ($24.99) prices are missing.");
+}
+if (pricing.includes("priceMonthly: 9.99") || pricing.includes("priceMonthly: 19.99")) {
+  fail("Stale v1 Plus ($9.99) / Ultra ($19.99) prices must not remain in canonical subscription.ts.");
+}
+if (!pricing.includes("V2_PPP_PRICING_CATALOG") || !pricing.includes("drMonthlyDop: 300")) {
+  fail("Canonical v2.0 PPP pricing catalog (including RD$300 School Student Upgrade) is missing.");
+}
+if (/speechProvider:\s*["']elevenlabs["']/i.test(registry)) {
+  fail("Retired v1 ElevenLabs speech provider must not exist in CAPABILITY_REGISTRY.");
+}
 
 const learnBilling = read("apps/learn-web/app/billing/page.tsx");
-if (!learnBilling.includes("LUREXA_PRICING_PLANS")) fail("Learn billing is not consuming canonical pricing definitions.");
+if (!learnBilling.includes("V2_PPP_PRICING_CATALOG") && !learnBilling.includes("LUREXA_PRICING_PLANS")) {
+  fail("Learn billing is not consuming canonical pricing definitions.");
+}
+if (!learnBilling.includes("DR_BANK_TRANSFER_PLANS")) {
+  fail("Learn billing is missing canonical DR bank transfer plan definitions.");
+}
 
 const matrix = read("Docs/Product/LUREXA_TESTING_MATRIX.md");
-for (const profile of ["Basic learner", "Plus Learn", "Plus Coach", "Ultra", "Teach Basic", "Teach Plus", "Campus Standard", "Business contract with baseline capabilities", "Business contract with expanded capabilities", "Business contract with custom capabilities"]) {
+for (const profile of [
+  "Basic learner",
+  "Plus Learn",
+  "Plus Coach",
+  "Ultra",
+  "School Student Upgrade",
+  "Teach Starter",
+  "Teach Pro",
+  "Campus Standard",
+  "Business contract with baseline capabilities",
+  "Business contract with expanded capabilities",
+  "Business contract with custom capabilities",
+]) {
   if (!matrix.includes(profile)) fail("Testing matrix missing: " + profile);
 }
 

@@ -21,9 +21,171 @@ import { Input } from "@lurexa/ui/Input";
 import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
 import { AudioWaveform } from "@lurexa/ui/AudioWaveform";
 import { selectSupportedAudioRecordingMimeType } from "@lurexa/ui/audio-codec";
+import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { CoachRealtimeAudio } from "./CoachRealtimeAudio";
 
 const ACTIVE_SESSION_KEY = "lurexa.coach.active-session";
+
+interface CoachUpgradeGuidance {
+  badge: string;
+  title: string;
+  unlockExplanation: string;
+  recommendedPlan: "coach_plus" | "ultra";
+  ctaLabel: string;
+}
+
+function classifyCoachUpgradeError(rawMessage: string): CoachUpgradeGuidance | null {
+  const msg = rawMessage.trim();
+  if (!msg) return null;
+  const lower = msg.toLowerCase();
+
+  // Exclude unauthenticated / guest preview messages
+  if (
+    lower.includes("signed-in account")
+    || lower.includes("authentication is required")
+    || lower.includes("preview turn limit")
+    || lower.includes("preview access")
+    || lower.includes("preview rate limit")
+  ) {
+    return null;
+  }
+
+  // 1. Gemini Live streaming audio lock or live audio cap
+  if (
+    lower.includes("gemini live")
+    || lower.includes("streaming audio")
+    || lower.includes("live streaming")
+    || lower.includes("real-time voice")
+    || lower.includes("live voice")
+  ) {
+    return {
+      badge: "Lurexa Ultra Feature",
+      title: "Real-Time Gemini Live Audio Requires Lurexa Ultra",
+      unlockExplanation:
+        "Upgrade to Lurexa Ultra (360 voice mins/mo incl. up to 60 mins PCM16 Gemini Live + all 6 Career Tracks) or Lurexa Guided to unlock ultra-low-latency live voice streaming.",
+      recommendedPlan: "ultra",
+      ctaLabel: "Unlock with Lurexa Ultra →",
+    };
+  }
+
+  // 2. Career Track Coach pack entitlement lock
+  if (lower.includes("career coach pack") || lower.includes("career track")) {
+    const unlockedByCoachPlus =
+      lower.includes("requires lurexa coach plus")
+      || (lower.includes("coach plus") && !lower.includes("upgrade to lurexa ultra"));
+
+    if (unlockedByCoachPlus) {
+      return {
+        badge: "Coach Plus & Ultra",
+        title: "Career Roleplay Pack Locked on Current Plan",
+        unlockExplanation:
+          "Coach Plus (180 voice mins/mo + BPO & Hospitality packs) unlocks BPO and Hospitality workplace roleplays. Lurexa Ultra (360 voice mins/mo incl. up to 60 mins PCM16 Gemini Live + all 6 Career Tracks) unlocks every Career Track.",
+        recommendedPlan: "coach_plus",
+        ctaLabel: "Upgrade to Coach Plus or Ultra →",
+      };
+    }
+
+    return {
+      badge: "Lurexa Ultra Career Track",
+      title: "This Career Track Pack Unlocks with Lurexa Ultra",
+      unlockExplanation:
+        "Coach Plus includes 180 voice mins/mo + BPO & Hospitality packs. Upgrade to Lurexa Ultra (360 voice mins/mo incl. up to 60 mins PCM16 Gemini Live + all 6 Career Tracks) to unlock Software, Remote Ops, Healthcare, and Logistics packs.",
+      recommendedPlan: "ultra",
+      ctaLabel: "Upgrade to Lurexa Ultra →",
+    };
+  }
+
+  // 3. Monthly AI turns / voice minutes quota exceeded or entitlement restriction
+  if (
+    lower.includes("limit reached")
+    || lower.includes("quota exceeded")
+    || lower.includes("allowance exceeded")
+    || lower.includes("not included in the resolved entitlement")
+    || lower.includes("upgrade for expanded")
+    || lower.includes("upgrade to lurexa")
+    || lower.includes("not available on the")
+  ) {
+    return {
+      badge: "Monthly Quota / Entitlement",
+      title: "Expand Your Monthly Coach Voice & AI Quota",
+      unlockExplanation:
+        "Coach Plus unlocks 180 voice mins/mo (Chirp 3: HD) + BPO & Hospitality packs, while Lurexa Ultra unlocks 360 voice mins/mo (incl. up to 60 mins PCM16 Gemini Live) + 2,500 AI turns/mo + all 6 Career Tracks.",
+      recommendedPlan: "coach_plus",
+      ctaLabel: "View Plans & Upgrade →",
+    };
+  }
+
+  return null;
+}
+
+function CoachErrorBanner({
+  error,
+  learnUrl,
+  onDismiss,
+}: {
+  error: string;
+  learnUrl: string;
+  onDismiss?: () => void;
+}) {
+  if (!error) return null;
+  const guidance = classifyCoachUpgradeError(error);
+  if (!guidance) {
+    return (
+      <p
+        role="alert"
+        className="rounded-2xl bg-[var(--lx-destructive-surface)] p-4 text-xs sm:text-sm font-bold text-[var(--lx-destructive)]"
+      >
+        {error}
+      </p>
+    );
+  }
+
+  const billingHref = `${learnUrl}/billing?plan=${guidance.recommendedPlan}`;
+
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-indigo-300 bg-gradient-to-br from-indigo-50 via-white to-cyan-50/70 p-4 sm:p-5 dark:border-indigo-700/70 dark:from-indigo-950/70 dark:via-slate-900 dark:to-cyan-950/40 shadow-sm space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center rounded-full bg-[var(--lx-primary)]/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)] dark:text-cyan-300">
+          {guidance.badge}
+        </span>
+        {onDismiss ? (
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="text-xs font-bold text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+            aria-label="Dismiss upgrade message"
+          >
+            ✕
+          </button>
+        ) : null}
+      </div>
+
+      <div className="space-y-1">
+        <p className="text-sm font-black text-[var(--lx-ink)]">{guidance.title}</p>
+        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">{error}</p>
+        <p className="text-xs leading-relaxed text-[var(--lx-muted)]">{guidance.unlockExplanation}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <a
+          href={billingHref}
+          className="inline-flex items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-black text-white shadow-sm hover:opacity-95 transition"
+        >
+          {guidance.ctaLabel}
+        </a>
+        <a
+          href={`${learnUrl}/billing`}
+          className="inline-flex items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-bold text-[var(--lx-ink)] hover:border-[var(--lx-primary)] transition"
+        >
+          Compare Coach Plus vs Ultra
+        </a>
+      </div>
+    </div>
+  );
+}
 
 type L1Code = "es-DO" | "es-PR" | "es-MX" | "es-CO";
 
@@ -112,6 +274,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 function SpeakingStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const urls = resolveLurexaPublicUrls();
   const requestedBridgeId = searchParams.get("bridge") || undefined;
   const requestedPackId = searchParams.get("packId") || undefined;
   const requestedMode = searchParams.get("mode") === "educator_professional" ? "educator_professional" : "learner";
@@ -629,11 +792,11 @@ function SpeakingStudioInner() {
               </div>
             </div>
 
-            {error ? (
-              <p role="alert" className="rounded-2xl bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive)]">
-                {error}
-              </p>
-            ) : null}
+            <CoachErrorBanner
+              error={error}
+              learnUrl={urls.learn}
+              onDismiss={() => setError("")}
+            />
 
             <Button
               type="button"
@@ -812,6 +975,9 @@ function SpeakingStudioInner() {
             onPhonemeDiagnostics={(diag) => {
               setDiagnosticReport(diag);
             }}
+            onError={(err) => {
+              setError(err);
+            }}
           />
         </div>
 
@@ -908,11 +1074,11 @@ function SpeakingStudioInner() {
               {isRecording ? "⏹" : "🎙️"}
             </Button>
           </div>
-          {error ? (
-            <p role="alert" className="text-xs font-bold text-[var(--lx-destructive)]">
-              {error}
-            </p>
-          ) : null}
+          <CoachErrorBanner
+            error={error}
+            learnUrl={urls.learn}
+            onDismiss={() => setError("")}
+          />
         </footer>
       </article>
     </section>

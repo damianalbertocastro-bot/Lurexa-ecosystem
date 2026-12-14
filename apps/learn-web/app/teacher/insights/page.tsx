@@ -8,6 +8,7 @@ import { Button } from "@lurexa/ui/Button";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { TeacherWorkspaceBanner } from "../components/TeacherWorkspaceBanner";
+import { ThinkingBubblesPanel } from "../components/ThinkingBubblesPanel";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
 type AuthUser = NonNullable<Parameters<Parameters<typeof AuthService.onUserChanged>[0]>[0]>;
@@ -129,6 +130,13 @@ export default function TeacherInsightsPage() {
 
       <aside className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5 text-xs leading-6 text-indigo-900"><b>Privacy boundary:</b> {intelligence.privacyBoundary}</aside>
     </> : null}
+
+    {selectedCourse ? (
+      <ThinkingBubblesPanel
+        organizationId={selectedCourse.organizationId}
+        courseId={selectedCourse.courseId}
+      />
+    ) : null}
 
     {enrollment ? <Card title="Course enrollment" subtitle="Students can be enrolled before they ever generate progress. Withdrawing preserves the enrollment record and history.">
       <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="border-y border-[var(--lx-border)] bg-[var(--lx-canvas)] text-xs font-black uppercase tracking-wider text-[var(--lx-muted)]"><tr><th className="px-4 py-3">Learner</th><th className="px-4 py-3">Course state</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{enrollment.learners.map((learner) => <tr key={learner.learnerId}><th className="px-4 py-4 font-bold text-[var(--lx-ink)]">{learner.displayName}</th><td className="px-4 py-4"><Badge variant={learner.enrolled ? "success" : learner.enrollmentStatus === "withdrawn" ? "warning" : "default"}>{learner.enrolled ? "Enrolled" : learner.enrollmentStatus === "withdrawn" ? "Withdrawn" : "Not enrolled"}</Badge></td><td className="px-4 py-4 text-right"><Button size="sm" variant={learner.enrolled ? "secondary" : "primary"} disabled={savingLearnerId === learner.learnerId} onClick={() => void updateEnrollment(learner)}>{savingLearnerId === learner.learnerId ? "Saving…" : learner.enrolled ? "Withdraw" : "Enroll"}</Button></td></tr>)}</tbody></table></div>

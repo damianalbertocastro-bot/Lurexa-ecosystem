@@ -1,7 +1,25 @@
-import type { BusinessContract, CanonicalSubscriptionTier, ProductEntryPoint, EntitlementCapability } from "./subscription";
+import type {
+  BusinessContract,
+  CanonicalSubscriptionTier,
+  CommercialPlanKey,
+  ProductEntryPoint,
+  EntitlementCapability,
+} from "./subscription";
 
 export type BillingCustomerType = "individual" | "organization";
 export type BillingInterval = "monthly" | "annual";
+export type BillingProviderType = "stripe" | "paddle" | "manual_bank_transfer";
+export type CommercialEntitlementSource =
+  | "paddle_subscription"
+  | "manual_bank_transfer"
+  | "org_contract"
+  | "educator_benefit"
+  | "trial_grant"
+  | "school_student_upgrade"
+  | "individual_subscription"
+  | "business_contract"
+  | "explicit_entitlement";
+
 export type BillingStatus =
   | "trialing"
   | "active"
@@ -19,7 +37,7 @@ export interface BillingCustomer {
   userId?: string;
   organizationId?: string;
   email: string;
-  currency: "USD";
+  currency: "USD" | "DOP";
   providerCustomerId?: string;
 }
 
@@ -29,15 +47,16 @@ export interface CommercialSubscription {
   userId?: string;
   organizationId?: string;
   tier: CanonicalSubscriptionTier;
+  planKey?: CommercialPlanKey;
   product?: ProductEntryPoint;
   billingInterval: BillingInterval;
   status: BillingStatus;
-  provider: "stripe";
+  provider: BillingProviderType;
   providerSubscriptionId?: string;
   currentPeriodStart: string;
   currentPeriodEnd: string;
   cancelAtPeriodEnd: boolean;
-  /** Stripe event creation time used to prevent stale out-of-order events from regressing Core state. */
+  /** Provider event creation time used to prevent stale out-of-order events from regressing Core state. */
   providerEventCreatedAt?: string;
 }
 
@@ -48,15 +67,25 @@ export interface CommercialEntitlementSnapshot {
   userId?: string;
   organizationId?: string;
   product: ProductEntryPoint;
+  tier?: string;
+  planKey?: CommercialPlanKey;
   capabilities: EntitlementCapability[];
   monthlyAiTurns: number;
   monthlyVoiceMinutes: number;
+  monthlyLiveVoiceMinutes?: number;
+  chirp3HdVoiceMinutes?: number;
   offlineModulesAllowed: number;
   streamingAudioEnabled: boolean;
+  allowCrossProductSync?: boolean;
   effectiveAt: string;
   expiresAt?: string;
-  source: "individual_subscription" | "business_contract" | "explicit_entitlement";
+  source: CommercialEntitlementSource;
   status: "active" | "scheduled" | "expired" | "revoked";
+  referenceCode?: string;
+  grantedByAdminId?: string;
+  notes?: string;
+  currency?: "USD" | "DOP";
+  amountPaid?: number;
   updatedAt: string;
 }
 
@@ -93,7 +122,7 @@ export interface CommercialInvoice {
   subscriptionId?: string;
   billingPeriodStart: string;
   billingPeriodEnd: string;
-  currency: "USD";
+  currency: "USD" | "DOP";
   subtotalUsd: number;
   taxUsd: number;
   totalUsd: number;
@@ -109,10 +138,10 @@ export interface CommercialPayment {
   id: string;
   customerId: string;
   invoiceId?: string;
-  currency: "USD";
+  currency: "USD" | "DOP";
   amountUsd: number;
   status: PaymentStatus;
-  provider: "stripe";
+  provider: BillingProviderType;
   providerPaymentId?: string;
   createdAt: string;
   providerEventCreatedAt?: string;
@@ -204,7 +233,7 @@ export interface LegacyBillingMigrationResult {
  */
 export interface BillingWebhookEvent {
   id: string;
-  provider: "stripe";
+  provider: BillingProviderType;
   eventType: string;
   providerEventId: string;
   receivedAt: string;

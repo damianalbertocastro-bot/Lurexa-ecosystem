@@ -1,8 +1,15 @@
-import type { CefrLevel, ProductEntryPoint, StudentProgress, SubscriptionTier } from "@lurexa/types";
+import type {
+  CefrLevel,
+  CommercialPlanKey,
+  ProductEntryPoint,
+  StudentProgress,
+  SubscriptionTier,
+} from "@lurexa/types";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getServerFirestore } from "./firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
+import { resolveCanonicalCommercialEntitlements } from "./capability-enforcement.server";
 import { SubscriptionService } from "./subscription.service";
 import {
   CAREER_TRACK_ROADMAP_PREVIEWS,
@@ -21,6 +28,21 @@ const DEFAULT_PLUS_TRACK_ID = "track-bpo-call-center";
 const ALLOWED_L1_DIALECTS = new Set(["es-DO", "es-PR", "es-MX", "es-CO"] as const);
 export type SupportedTrackDialect = "es-DO" | "es-PR" | "es-MX" | "es-CO";
 
+/** Career Tracks whose Coach speaking packs are included in Coach Plus (Owner Decision A1). */
+export const COACH_PLUS_CAREER_TRACK_IDS = [
+  "track-bpo-call-center",
+  "track-tourism-hospitality",
+] as const;
+
+const FULL_CAREER_TRACK_PLAN_KEYS: ReadonlySet<string> = new Set([
+  "ultra",
+  "guided_pod",
+  "guided_1on1_tactical",
+  "guided_1on1_intensive",
+  "school_student_upgrade",
+  "business",
+]);
+
 export interface TrackAccessEvaluation {
   isUnlocked: boolean;
   status: "unlocked" | "locked_level" | "locked_tier";
@@ -32,6 +54,12 @@ export interface TrackAccessEvaluation {
   canTakeReadinessTest: boolean;
   canSelectAsPlusTrack: boolean;
   unlockedViaReadinessTest: boolean;
+}
+
+export interface CoachCareerPackAccessEvaluation {
+  isUnlocked: boolean;
+  reason: string;
+  upgradePlanKey?: CommercialPlanKey;
 }
 
 export interface TrackProgressSummary {
@@ -46,6 +74,7 @@ export interface TrackProgressSummary {
 export interface LearnerTrackAccessProfile {
   cefrLevel: CefrLevel;
   effectiveTier: SubscriptionTier;
+  planKey?: CommercialPlanKey;
   subscribedProduct?: ProductEntryPoint;
   hasBusinessLearnAccess: boolean;
   nativeDialect: SupportedTrackDialect;
@@ -74,27 +103,32 @@ function normalizeTier(raw: unknown): SubscriptionTier {
   return "BASIC";
 }
 
+function normalizePlanKeyLower(raw?: CommercialPlanKey | string | null): string {
+  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+}
+
 /**
- * Pure, deterministic Career Track access policy:
+ * Pure, deterministic Career Track access policy (Owner Decision A1):
  * 1. Pedagogical CEFR prerequisite (with Career Readiness Test-Out bypass) is evaluated first —
  *    subscription tier NEVER redefines learner proficiency.
- * 2. Commercial tier governs breadth of unlocked tracks:
- *    - ULTRA / Business organization contract (Learn): all live Career Tracks unlocked
- *    - PLUS (Learn or unset product): any 1 chosen Career Track unlocked (learner-selectable)
- *    - BASIC: locked with upgrade guidance
+ * 2. Commercial tier governs access to the 6 live Career Tracks:
+ *    - ULTRA, GUIDED*, SCHOOL_STUDENT_UPGRADE, or Business Learn contract: all 6 live Career Tracks unlocked
+ *    - BASIC and PLUS / LEARN_PLUS / COACH_PLUS: locked (`locked_tier`, `canSelectAsPlusTrack: false`)
  */
 export function evaluateSpecializedTrackAccess(input: {
   track: SpecializedIndustryTrack;
   cefrLevel: CefrLevel;
   effectiveTier: SubscriptionTier;
   subscribedProduct?: ProductEntryPoint;
+  planKey?: CommercialPlanKey | string | null;
   hasBusinessLearnAccess: boolean;
-  selectedPlusTrackId: string;
+  selectedPlusTrackId?: string;
   passedReadinessTrackIds: string[];
 }): TrackAccessEvaluation {
   const meetsCefr = compareCefrRank(input.cefrLevel, input.track.minimumCefrLevel) >= 0;
   const passedReadiness = input.passedReadinessTrackIds.includes(input.track.id);
   const normalizedTier = input.effectiveTier.toUpperCase();
+  const normalizedPlanKey = normalizePlanKeyLower(input.planKey);
 
   // 1. Pedagogical CEFR gate (bypassable via verified Career Readiness Test-Out)
   if (!meetsCefr && !passedReadiness) {
@@ -112,16 +146,29 @@ export function evaluateSpecializedTrackAccess(input: {
     };
   }
 
-  // 2. Full commercial access: ULTRA or Business organization contract with Learn
-  if (normalizedTier === "ULTRA" || input.hasBusinessLearnAccess) {
+  // 2. Full commercial access: ULTRA, GUIDED*, SCHOOL_STUDENT_UPGRADE, or Business Learn contract
+  const hasFullCareerTrackPlan =
+    normalizedTier === "ULTRA"
+    || input.hasBusinessLearnAccess
+    || FULL_CAREER_TRACK_PLAN_KEYS.has(normalizedPlanKey);
+
+  if (hasFullCareerTrackPlan) {
+    const badgeLabel = input.hasBusinessLearnAccess
+      ? "✓ Institutional Access"
+      : normalizedPlanKey === "school_student_upgrade"
+        ? "✓ School Student Upgrade"
+        : normalizedPlanKey.startsWith("guided_")
+          ? "✓ Guided Plan Access"
+          : "✓ Full Ultra Access";
+
     return {
       isUnlocked: true,
       status: "unlocked",
-      badgeLabel: input.hasBusinessLearnAccess ? "✓ Institutional Access" : "✓ Full Ultra Access",
+      badgeLabel,
       badgeVariant: "success",
       reason: passedReadiness && !meetsCefr
-        ? "Unlocked via Career Readiness Test-Out + full plan access."
-        : "All Career & Industry Tracks, SpeechGateway audio, AI roleplays, and Coach packs are included in your plan.",
+        ? "Unlocked via Career Readiness Test-Out + full Career Tracks plan access."
+        : `All ${SPECIALIZED_INDUSTRY_TRACKS.length} Career & Industry Tracks, SpeechGateway audio, AI roleplays, and Coach packs are included in your plan.`,
       actionText: "Open Track & Lessons →",
       actionHref: `/learn/tracks/${input.track.slug}`,
       canTakeReadinessTest: false,
@@ -130,56 +177,77 @@ export function evaluateSpecializedTrackAccess(input: {
     };
   }
 
-  // 3. PLUS tier (Learn or default individual): 1 active track selectable by the learner
-  const hasLearnPlus =
-    normalizedTier === "PLUS"
-    && (!input.subscribedProduct || input.subscribedProduct === "LEARN");
-
-  if (hasLearnPlus) {
-    const isSelected = input.track.id === input.selectedPlusTrackId;
-    if (isSelected) {
-      return {
-        isUnlocked: true,
-        status: "unlocked",
-        badgeLabel: "✓ Active Plus Track (1 of 1)",
-        badgeVariant: "success",
-        reason: passedReadiness && !meetsCefr
-          ? "Unlocked via Career Readiness Test-Out as your active Plus Career Track."
-          : `Active in your Plus plan (1 Career Track included; switch anytime or upgrade to Ultra for all ${SPECIALIZED_INDUSTRY_TRACKS.length}).`,
-        actionText: "Open Track & Lessons →",
-        actionHref: `/learn/tracks/${input.track.slug}`,
-        canTakeReadinessTest: false,
-        canSelectAsPlusTrack: false,
-        unlockedViaReadinessTest: passedReadiness && !meetsCefr,
-      };
-    }
-
-    return {
-      isUnlocked: false,
-      status: "locked_tier",
-      badgeLabel: "Switch Plus Track or Ultra",
-      badgeVariant: "info",
-      reason: `Plus includes 1 active Career Track at a time. Select this as your active Plus track or upgrade to Ultra to unlock all ${SPECIALIZED_INDUSTRY_TRACKS.length} simultaneously.`,
-      actionText: "Upgrade to Ultra for All Tracks →",
-      actionHref: "/billing?recommendedTier=ULTRA",
-      canTakeReadinessTest: false,
-      canSelectAsPlusTrack: true,
-      unlockedViaReadinessTest: false,
-    };
-  }
-
-  // 4. BASIC tier
+  // 3. BASIC & PLUS / LEARN_PLUS / COACH_PLUS: locked under Owner Decision A1
   return {
     isUnlocked: false,
     status: "locked_tier",
-    badgeLabel: "Plus & Ultra Plan",
+    badgeLabel: "Lurexa Ultra & School Upgrade",
     badgeVariant: "warning",
-    reason: `Career & Industry Tracks are included with Plus (1 active track) or Ultra (all ${SPECIALIZED_INDUSTRY_TRACKS.length} tracks + unlimited Coach simulations).`,
-    actionText: "View Plans & Upgrade →",
-    actionHref: "/billing?recommendedTier=PLUS",
+    reason: `All ${SPECIALIZED_INDUSTRY_TRACKS.length} Career & Industry Tracks unlock with Lurexa Ultra or the School Student Upgrade (RD$300/mo).`,
+    actionText: "Upgrade to Lurexa Ultra →",
+    actionHref: "/billing?recommendedTier=ULTRA",
     canTakeReadinessTest: false,
     canSelectAsPlusTrack: false,
     unlockedViaReadinessTest: false,
+  };
+}
+
+/**
+ * Pure, deterministic Career Track Coach pack access policy (Owner Decision A1):
+ * - Ultra / Guided* / School Student Upgrade / Business Coach contract → all 6 tracks' Coach packs unlocked
+ * - Coach Plus → BPO & Hospitality Coach packs (`track-bpo-call-center`, `track-tourism-hospitality`) unlocked
+ * - Basic / Learn Plus / other → locked
+ */
+export function evaluateCoachCareerPackAccess(input: {
+  trackId: string;
+  effectiveTier: SubscriptionTier | string;
+  subscribedProduct?: ProductEntryPoint | null;
+  planKey?: CommercialPlanKey | string | null;
+  hasBusinessCoachAccess?: boolean;
+}): CoachCareerPackAccessEvaluation {
+  const normalizedTier = String(input.effectiveTier ?? "basic").trim().toUpperCase();
+  const normalizedPlanKey = normalizePlanKeyLower(input.planKey);
+
+  if (
+    input.hasBusinessCoachAccess
+    || normalizedTier === "ULTRA"
+    || FULL_CAREER_TRACK_PLAN_KEYS.has(normalizedPlanKey)
+  ) {
+    return {
+      isUnlocked: true,
+      reason: "All Career Track Coach packs are included in your plan.",
+    };
+  }
+
+  const isCoachPlus =
+    normalizedPlanKey === "coach_plus"
+    || (!normalizedPlanKey
+      && normalizedTier === "PLUS"
+      && (!input.subscribedProduct || input.subscribedProduct === "COACH"));
+
+  const isBpoOrHospitality = (COACH_PLUS_CAREER_TRACK_IDS as readonly string[]).includes(input.trackId);
+
+  if (isCoachPlus) {
+    if (isBpoOrHospitality) {
+      return {
+        isUnlocked: true,
+        reason: "BPO & Hospitality Career Coach speaking packs are included in Lurexa Coach Plus.",
+      };
+    }
+    return {
+      isUnlocked: false,
+      reason:
+        "Lurexa Coach Plus includes BPO & Hospitality Career Coach packs. Upgrade to Lurexa Ultra or School Student Upgrade to unlock all 6 Career Track Coach packs.",
+      upgradePlanKey: "ultra",
+    };
+  }
+
+  return {
+    isUnlocked: false,
+    reason: isBpoOrHospitality
+      ? "This Career Coach pack requires Lurexa Coach Plus, Lurexa Ultra, or School Student Upgrade."
+      : "This Career Coach pack requires Lurexa Ultra or School Student Upgrade.",
+    upgradePlanKey: isBpoOrHospitality ? "coach_plus" : "ultra",
   };
 }
 
@@ -187,11 +255,16 @@ export async function resolveLearnerTrackAccessProfile(
   actor: AuthenticatedActor,
 ): Promise<LearnerTrackAccessProfile> {
   const database = getServerFirestore();
-  const [userSnap, learnerSnap, profileSnap, membershipsSnap] = await Promise.all([
+  const [userSnap, learnerSnap, profileSnap, membershipsSnap, canonicalEntitlements] = await Promise.all([
     database.collection("users").doc(actor.uid).get(),
     database.collection("learners").doc(actor.uid).get(),
     database.collection("learner-profiles").doc(actor.uid).get(),
     database.collection("user-memberships").doc(actor.uid).collection("organizations").get(),
+    resolveCanonicalCommercialEntitlements({
+      learnerId: actor.uid,
+      product: "LEARN",
+      enforceOrgMembership: false,
+    }),
   ]);
 
   const user = userSnap.exists ? (userSnap.data() ?? {}) : {};
@@ -207,67 +280,40 @@ export async function resolveLearnerTrackAccessProfile(
     ? cefrRaw
     : "A1") as CefrLevel;
 
-  // Consult canonical billing_entitlements snapshots before falling back to user projection
-  let rawTier: unknown = user.subscriptionTier ?? "basic";
-  let subscribedProduct = (user.subscribedProduct ?? user.subscriptionProduct) as ProductEntryPoint | undefined;
-
-  try {
-    const entitlementSnaps = await database
-      .collection("billing_entitlements")
-      .where("userId", "==", actor.uid)
-      .get();
-    if (!entitlementSnaps.empty) {
-      const individual = entitlementSnaps.docs
-        .map((doc) => doc.data() as {
-          source?: string;
-          status?: string;
-          product?: ProductEntryPoint;
-          updatedAt?: string;
-        })
-        .filter((entry) => entry.source === "individual_subscription")
-        .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-      const hasActive = individual.some((entry) => entry.status === "active");
-      if (individual[0] && !hasActive && individual[0].status === "revoked") {
-        rawTier = "basic";
-        subscribedProduct = undefined;
-      }
+  // Check institutional business contracts across additional authorized memberships
+  let hasBusinessLearnAccess = canonicalEntitlements.hasBusinessAccess;
+  if (!hasBusinessLearnAccess) {
+    const orgIds = membershipsSnap.docs.map((doc) => doc.id).filter(Boolean).slice(0, 10);
+    if (typeof user.organizationId === "string" && user.organizationId.trim() && !orgIds.includes(user.organizationId.trim())) {
+      orgIds.push(user.organizationId.trim());
     }
-  } catch {
-    // Non-fatal fallback when billing_entitlements collection is absent in local/test envs
-  }
-
-  // Check institutional business contracts across authorized memberships
-  let hasBusinessLearnAccess = false;
-  const orgIds = membershipsSnap.docs.map((doc) => doc.id).filter(Boolean).slice(0, 10);
-  if (typeof user.organizationId === "string" && user.organizationId.trim() && !orgIds.includes(user.organizationId.trim())) {
-    orgIds.push(user.organizationId.trim());
-  }
-  await Promise.all(
-    orgIds.map(async (orgId) => {
-      try {
-        const orgSnap = await database.collection("organizations").doc(orgId).get();
-        const contract = orgSnap.data()?.businessContract as Parameters<
-          typeof SubscriptionService.resolveEntitlements
-        >[0]["businessContract"];
-        if (!contract) return;
-        const resolved = SubscriptionService.resolveEntitlements({
-          tier: "basic",
-          product: "LEARN",
-          businessContract: contract,
-        });
-        if (
-          contract.model === "organization_contract"
-          && Array.isArray(contract.productAccess)
-          && contract.productAccess.includes("LEARN")
-          && resolved.capabilities.includes("curriculum_access")
-        ) {
-          hasBusinessLearnAccess = true;
+    await Promise.all(
+      orgIds.map(async (orgId) => {
+        try {
+          const orgSnap = await database.collection("organizations").doc(orgId).get();
+          const contract = orgSnap.data()?.businessContract as Parameters<
+            typeof SubscriptionService.resolveEntitlements
+          >[0]["businessContract"];
+          if (!contract) return;
+          const resolved = SubscriptionService.resolveEntitlements({
+            tier: "basic",
+            product: "LEARN",
+            businessContract: contract,
+          });
+          if (
+            contract.model === "organization_contract"
+            && Array.isArray(contract.productAccess)
+            && contract.productAccess.includes("LEARN")
+            && resolved.capabilities.includes("curriculum_access")
+          ) {
+            hasBusinessLearnAccess = true;
+          }
+        } catch {
+          // Ignore non-business org lookup issues
         }
-      } catch {
-        // Ignore non-business org lookup issues
-      }
-    }),
-  );
+      }),
+    );
+  }
 
   const rawDialect =
     typeof profile.nativeDialect === "string"
@@ -291,8 +337,9 @@ export async function resolveLearnerTrackAccessProfile(
 
   return {
     cefrLevel,
-    effectiveTier: normalizeTier(rawTier),
-    subscribedProduct,
+    effectiveTier: normalizeTier(canonicalEntitlements.effectiveTier),
+    planKey: canonicalEntitlements.planKey,
+    subscribedProduct: canonicalEntitlements.subscribedProduct,
     hasBusinessLearnAccess,
     nativeDialect,
     selectedPlusTrackId,
@@ -336,6 +383,7 @@ export async function getLearnerSpecializedTracksCatalog(
       cefrLevel: learnerProfile.cefrLevel,
       effectiveTier: learnerProfile.effectiveTier,
       subscribedProduct: learnerProfile.subscribedProduct,
+      planKey: learnerProfile.planKey,
       hasBusinessLearnAccess: learnerProfile.hasBusinessLearnAccess,
       selectedPlusTrackId: learnerProfile.selectedPlusTrackId,
       passedReadinessTrackIds: learnerProfile.passedReadinessTrackIds,
@@ -442,6 +490,7 @@ export async function assertSpecializedTrackAccess(
     cefrLevel: profile.cefrLevel,
     effectiveTier: profile.effectiveTier,
     subscribedProduct: profile.subscribedProduct,
+    planKey: profile.planKey,
     hasBusinessLearnAccess: profile.hasBusinessLearnAccess,
     selectedPlusTrackId: profile.selectedPlusTrackId,
     passedReadinessTrackIds: profile.passedReadinessTrackIds,
@@ -454,7 +503,7 @@ export async function assertSpecializedTrackAccess(
       );
     }
     throw new Error(
-      "You do not have access to this Career Track on your current plan. Select it as your Plus track or upgrade to Ultra.",
+      "You do not have access to Career & Industry Tracks on your current plan. Upgrade to Lurexa Ultra or School Student Upgrade.",
     );
   }
 
@@ -472,11 +521,15 @@ export async function selectPlusSpecializedTrack(
   }
 
   const profile = await resolveLearnerTrackAccessProfile(actor);
-  const hasLearnPlus =
-    profile.effectiveTier === "PLUS"
-    && (!profile.subscribedProduct || profile.subscribedProduct === "LEARN");
-  if (!hasLearnPlus && profile.effectiveTier !== "ULTRA" && !profile.hasBusinessLearnAccess) {
-    throw new Error("Selecting an active Career Track requires a Plus or Ultra Learn plan.");
+  const hasCareerTrackAccess =
+    profile.effectiveTier === "ULTRA"
+    || profile.hasBusinessLearnAccess
+    || FULL_CAREER_TRACK_PLAN_KEYS.has(normalizePlanKeyLower(profile.planKey));
+
+  if (!hasCareerTrackAccess) {
+    throw new Error(
+      "Career & Industry Tracks require Lurexa Ultra, School Student Upgrade, or an institutional Business Learn plan.",
+    );
   }
 
   const now = new Date().toISOString();

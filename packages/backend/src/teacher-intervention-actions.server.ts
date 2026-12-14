@@ -1,7 +1,10 @@
 import type { TeacherInterventionBrief } from "@lurexa/types";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getServerFirestore } from "./firebase-admin.server";
-import { TeacherInterventionService } from "./teacher-intervention.server";
+import {
+  resolveHumanTeacherIntervention,
+  TeacherInterventionService,
+} from "./teacher-intervention.server";
 
 export const TeacherInterventionActions = {
   async createForRecentCourse(actor: AuthenticatedActor, learnerId: string): Promise<TeacherInterventionBrief> {
@@ -56,8 +59,23 @@ export const TeacherInterventionActions = {
       throw new Error("This teacher guidance is not awaiting learner review.");
     }
 
+    // Learner acknowledgement closes the inbox card but intentionally preserves
+    // `overrideStatus` so a student cannot prematurely dismiss an active
+    // `authority: "human_teacher"` Mind override.
     const updated: TeacherInterventionBrief = { ...intervention, status: "closed" };
     await reference.set({ status: "closed" }, { merge: true });
     return updated;
+  },
+
+  async resolveOverrideForTeacher(
+    actor: AuthenticatedActor,
+    interventionId: string,
+    organizationId?: string,
+  ): Promise<TeacherInterventionBrief> {
+    return resolveHumanTeacherIntervention({
+      interventionId,
+      teacherActorId: actor.uid,
+      organizationId,
+    });
   },
 };

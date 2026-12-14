@@ -33,16 +33,15 @@ Acceptance gate:
 
 The product runtime consumes resolved capabilities rather than interpreting payment-provider state.
 
-Current governed examples:
+Current governed examples (reconciled to Commercial Strategy v2.0):
 
 - Learn Mind roleplay uses the AI Gateway.
-- Coach live streaming resolves `coach.live_streaming`.
-- Premium Coach voice is represented as an explicit `coach.premium_voice` capability.
-- ElevenLabs selection is entitlement-driven and never an automatic fallback.
+- Coach live streaming resolves `coach.live_streaming` (PCM16 Gemini Live, `<= 60 min/mo`, strictly gated to `Ultra`, `Guided`, and contracted Business).
+- Cascaded HD speech resolves through `SpeechGateway` using **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** with automatic Ultra minute-180 step-down; legacy ElevenLabs consumer voice is **superseded and prohibited** (never selected explicitly or as a fallback).
 
 Acceptance gate:
 
-- Product code may request a capability ID, but it must not decide entitlement from Stripe state.
+- Product code may request a capability ID, but it must not decide entitlement from Paddle, Stripe, or bank-transfer state.
 
 ## Phase C — Unified Account and Product Switching
 
@@ -112,7 +111,7 @@ Acceptance gate:
 This contract does not authorize:
 
 - automatic reconciliation repair;
-- automatic ElevenLabs fallback;
+- ElevenLabs voice routing or fallback in any live consumer tier (prohibited under Commercial Strategy v2.0);
 - invented Business pricing;
 - implicit Teach/Studio access from Ultra;
 - product-local subscription authorities;

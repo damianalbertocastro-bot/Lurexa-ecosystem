@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CoachShell } from "../components/CoachShell";
 import { Button } from "@lurexa/ui/Button";
@@ -11,10 +12,31 @@ import { PhoneticChip } from "@lurexa/ui/PhoneticChip";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { MasterMark } from "@lurexa/ui/MasterMark";
 import { WelcomeTourModal, type WelcomeTourStep } from "@lurexa/ui/WelcomeTourModal";
-import { AuthService, COACH_PRACTICE_PACKS, type CoachPracticePack } from "@lurexa/backend";
+import {
+  AuthService,
+  CAREER_TRACK_COACH_PACKS,
+  COACH_PRACTICE_PACKS,
+  type CoachPracticePack,
+} from "@lurexa/backend";
 import type { CefrLevel } from "@lurexa/types";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
+
+/** Career Tracks whose Coach speaking packs are included in Coach Plus (Owner Decision A1). */
+const COACH_PLUS_CAREER_TRACK_IDS = new Set<string>([
+  "track-bpo-call-center",
+  "track-tourism-hospitality",
+]);
+
+const CAREER_TRACK_FILTERS = [
+  { id: "ALL", label: "All Career Tracks" },
+  { id: "track-bpo-call-center", label: "BPO & CX" },
+  { id: "track-tourism-hospitality", label: "Hospitality & Tourism" },
+  { id: "track-software-engineering", label: "Software & Tech" },
+  { id: "track-remote-ops-b2b-sales", label: "Remote Ops" },
+  { id: "track-healthcare-medical-tourism", label: "Healthcare" },
+  { id: "track-logistics-supply-chain", label: "Logistics" },
+] as const;
 
 interface OverviewRecommendation {
   phoneme: string;
@@ -90,6 +112,7 @@ export default function CoachDashboardPage() {
   const [isGuest, setIsGuest] = useState(false);
   const [guestLessonsCompleted, setGuestLessonsCompleted] = useState(0);
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | "ALL">("ALL");
+  const [selectedCareerTrack, setSelectedCareerTrack] = useState<string>("ALL");
   const urls = resolveLurexaPublicUrls();
   const [learnerCefr, setLearnerCefr] = useState<CefrLevel>("A1");
   const [overview, setOverview] = useState<CoachOverviewPayload | null>(null);
@@ -152,6 +175,11 @@ export default function CoachDashboardPage() {
     selectedLevel === "ALL"
       ? COACH_PRACTICE_PACKS
       : COACH_PRACTICE_PACKS.filter((p: CoachPracticePack) => p.cefrLevel === selectedLevel);
+
+  const filteredCareerPacks =
+    selectedCareerTrack === "ALL"
+      ? CAREER_TRACK_COACH_PACKS
+      : CAREER_TRACK_COACH_PACKS.filter((p: CoachPracticePack) => p.trackId === selectedCareerTrack);
 
   const summary = overview?.summary;
   const recommendations = overview?.dailyRecommendations ?? [];
@@ -303,6 +331,100 @@ export default function CoachDashboardPage() {
                 </div>
               </div>
             </Card>
+
+            {/* Career & Workplace Roleplay Packs */}
+            <div id="career-packs" className="space-y-4">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-black tracking-tight text-[var(--lx-ink)]">
+                      Career &amp; Workplace Roleplay Packs ({filteredCareerPacks.length})
+                    </h2>
+                    <p className="text-xs font-medium text-[var(--lx-muted)]">
+                      6 live Career Tracks — BPO &amp; Hospitality included in Coach Plus &amp; Ultra; Software, Remote Ops, Healthcare &amp; Logistics in Lurexa Ultra
+                    </p>
+                  </div>
+                  <a
+                    href={`${urls.learn}/billing`}
+                    className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)] hover:border-[var(--lx-primary)] transition"
+                  >
+                    Compare Plans →
+                  </a>
+                </div>
+
+                {/* Track Filter Pill Bar */}
+                <div className="flex flex-wrap gap-1.5">
+                  {CAREER_TRACK_FILTERS.map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => setSelectedCareerTrack(filter.id)}
+                      className={`rounded-full px-3 py-1 text-xs font-black transition ${
+                        selectedCareerTrack === filter.id
+                          ? "bg-[var(--lx-primary)] text-white shadow-sm"
+                          : "bg-[var(--lx-surface)] text-[var(--lx-ink)] border border-[var(--lx-border)] hover:border-[var(--lx-primary)]"
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {filteredCareerPacks.map((pack: CoachPracticePack) => {
+                  const isCoachPlusIncluded = Boolean(
+                    pack.trackId && COACH_PLUS_CAREER_TRACK_IDS.has(pack.trackId),
+                  );
+                  return (
+                    <Card
+                      key={pack.id}
+                      className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm transition-all hover:shadow-md flex flex-col justify-between"
+                      title={pack.title}
+                      subtitle={pack.subtitle}
+                      action={
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <Badge variant={isCoachPlusIncluded ? "success" : "warning"}>
+                            {isCoachPlusIncluded ? "Coach Plus & Ultra" : "Lurexa Ultra"}
+                          </Badge>
+                          <Badge variant="info">{pack.cefrLevel}</Badge>
+                        </div>
+                      }
+                    >
+                      <div className="space-y-4 pt-2 flex-1 flex flex-col justify-between">
+                        <p className="text-xs leading-relaxed text-[var(--lx-ink)] font-medium line-clamp-2">
+                          {pack.description}
+                        </p>
+
+                        <div className="space-y-2 border-t border-[var(--lx-border)] pt-3">
+                          <div className="flex items-center justify-between text-[11px] text-[var(--lx-muted)] font-bold">
+                            <span>
+                              Partner: <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
+                            </span>
+                            <span>{pack.suggestedTurns} Turns</span>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Link
+                              href={`/packs/${pack.id}`}
+                              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[var(--lx-primary)] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:opacity-95 transition"
+                            >
+                              Launch Career Pack 🎙️
+                            </Link>
+                            <Button
+                              variant="secondary"
+                              onClick={() => handleStartSession(`/practice?packId=${encodeURIComponent(pack.id)}`)}
+                            >
+                              Studio
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Practice Packs Explorer */}
             <div className="space-y-4">

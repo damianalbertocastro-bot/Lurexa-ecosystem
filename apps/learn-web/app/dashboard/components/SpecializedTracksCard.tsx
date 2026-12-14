@@ -119,7 +119,7 @@ export const SpecializedTracksCard: React.FC<SpecializedTracksCardProps> = ({
         {snapshots.map(({ track, isUnlocked, status, badgeLabel, progressPercent, completedModules }) => (
           <Link
             key={track.id}
-            href={`/learn/tracks/${track.slug}`}
+            href={status === "locked_tier" ? "/billing?recommendedTier=ULTRA" : `/learn/tracks/${track.slug}`}
             className={`group flex flex-col justify-between rounded-2xl border p-4 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 ${
               isUnlocked
                 ? "border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 hover:-translate-y-0.5 hover:border-[var(--lx-primary)]/50 hover:bg-[var(--lx-canvas)] hover:shadow-xs"
@@ -154,7 +154,7 @@ export const SpecializedTracksCard: React.FC<SpecializedTracksCardProps> = ({
                   ? `${completedModules}/${track.modules.length} modules (${progressPercent}%)`
                   : status === "locked_level"
                     ? `CEFR ${track.minimumCefrLevel}+ or Test-Out`
-                    : `${track.modules.length} modules · Plus/Ultra`}
+                    : `${track.modules.length} modules · Upgrade to Ultra`}
               </span>
               <span className="group-hover:translate-x-0.5 transition-transform" aria-hidden="true">
                 →

@@ -1,25 +1,25 @@
 # Lurexa Commercial Billing → Entitlement Lifecycle
 
-Status: implementation contract baseline
-Date: 2026-09-23
+**Status:** Reconciled to Commercial Strategy v2.0 (2026-12-08) — see [LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md](../Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md)  
+**Original Baseline Date:** 2026-09-23
 
 ## Authority
 
-Lurexa Core owns commercial state and entitlement projection. Payment providers supply verified commercial events; they do not authorize product access.
+Lurexa Core owns commercial state and entitlement projection. Payment rails (**Paddle Billing v2** and **DR Local Bank Transfer + WhatsApp 0% Fee**) supply verified commercial events; they do not authorize product access.
 
 The required path is:
 
-payment/provider event → verified billing event → Core billing state → entitlement snapshot → capability authorization → product runtime
+`payment/rail event (Paddle v2 webhook OR Admin-verified DR transfer) → verified billing event → Core billing state → entitlement snapshot → capability authorization → product runtime`
 
 A product must never interpret a payment-provider status directly.
 
-## Individual subscriptions
+## Individual, Guided, School Upgrade & Teach subscriptions
 
-The canonical individual tiers are Basic, Plus and Ultra.
+The canonical v2.0 offers are **Basic**, **Learn Plus**, **Coach Plus**, **Lurexa Ultra**, **Lurexa Guided** (`Pod`, `1:1 Tactical`, `1:1 Intensive`), **School Student Upgrade (`RD$300/mo`)**, and **Lurexa Teach** (`Teach Starter`, `Teach Pro`, `Teach for Schools`).
 
-Plus is product-scoped for Learn or Coach. Premium ElevenLabs is granted only to the subscribed product.
+Plus is product-scoped for Learn or Coach and uses **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** for the subscribed product (legacy ElevenLabs consumer voice is **superseded and prohibited**).
 
-Ultra grants full Learn + Coach and their approved cross-product capabilities. It does not imply Teach, Studio or future-product access.
+Ultra grants full Learn + Coach + all 6 live Career Tracks (36 modules), 300 Cascaded voice min/mo (with automatic minute-180 `Chirp 3: HD` → `Neural2` step-down), and `<= 60 min/mo` PCM16 Gemini Live. It does not imply standalone Teach, Studio, Insight, live human Guided sessions, or future-product access.
 
 ## Business
 
