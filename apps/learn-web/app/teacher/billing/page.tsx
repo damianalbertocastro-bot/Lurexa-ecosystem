@@ -66,9 +66,14 @@ export default function TeacherBillingPage() {
 
         {/* Institutional Contracts (Lurexa Admin + Paddle Billing v2) */}
         <section className="rounded-[30px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
-          <span className="inline-flex rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-muted)]">
-            Institutional Governance · Lurexa Admin &amp; Paddle Billing v2
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-muted)]">
+              Billing preview · no payment processing
+            </span>
+            <span className="inline-flex rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-muted)]">
+              Institutional Governance · Lurexa Admin &amp; Paddle Billing v2
+            </span>
+          </div>
           <h2 className="mt-4 text-2xl font-black tracking-tight text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)]">
             School &amp; Business contracts are managed in Lurexa Admin
           </h2>
