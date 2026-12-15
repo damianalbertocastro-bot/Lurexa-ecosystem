@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { LUREXA_PRICING_PLANS, V2_PPP_PRICING_CATALOG } from "@lurexa/types";
 import { useTranslation } from "@lurexa/i18n";
 import styles from "../page.module.css";
@@ -366,6 +367,35 @@ export function PricingCards({
           </a>
         </div>
       </div>
+
+      {/* Merchant of Record & Legal Policy Disclosure */}
+      <p
+        style={{
+          margin: "4px auto 0",
+          maxWidth: "780px",
+          textAlign: "center",
+          fontSize: "0.75rem",
+          lineHeight: 1.6,
+          color: "#64748b",
+        }}
+      >
+        International card, Apple Pay, Google Pay, and PayPal orders are processed by{" "}
+        <strong>Paddle.com</strong> as Merchant of Record. Local Dominican Republic bank transfers are
+        fulfilled directly by Lurexa Learning Technologies. Paid independent accounts require age 18+
+        (ages 13–17 with parent/guardian or school consent; under 13 prohibited). View our{" "}
+        <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+          Terms of Service
+        </Link>
+        ,{" "}
+        <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+          Privacy Policy
+        </Link>
+        , and{" "}
+        <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+          Refund Policy
+        </Link>
+        .
+      </p>
     </div>
   );
 }

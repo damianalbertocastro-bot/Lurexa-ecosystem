@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./LegalFooter": "./src/LegalFooter.tsx",
+    "./PolicyConsentCheckbox": "./src/PolicyConsentCheckbox.tsx",
     "./Button": "./src/button.tsx",
     "./Card": "./src/card.tsx",
     "./Navbar": "./src/Navbar.tsx",

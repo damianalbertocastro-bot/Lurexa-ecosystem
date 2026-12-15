@@ -11,6 +11,7 @@ import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import { useTranslation } from "@lurexa/i18n";
 
 export default function LoginPage() {
@@ -23,6 +24,7 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [teachingFocus, setTeachingFocus] = useState("secondary-english");
   const [cefrGoal, setCefrGoal] = useState("C1");
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState("");
@@ -74,6 +76,12 @@ export default function LoginPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (mode === "register" && !policyAccepted) {
+      setError(
+        "Please confirm age eligibility (18+) and accept our Terms of Service, Privacy Policy, and Refund Policy.",
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -125,13 +133,14 @@ export default function LoginPage() {
             : "Create your professional educator profile to unlock personalized pedagogical development, diagnostic benchmarks, and verified credentials."}
         </p>
 
-        <div className="mt-7 mb-5 space-y-4">
+        <div className="mt-7 mb-5 space-y-3">
           <GoogleSignInButton
             onClick={handleGoogleLogin}
             isLoading={googleBusy}
             disabled={busy || googleBusy}
           />
-          <div className="relative flex items-center justify-center">
+          <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
+          <div className="relative flex items-center justify-center pt-1">
             <div className="w-full border-t border-[var(--lx-border)]" />
             <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
               {t("actions.orContinueWithEmail", "or continue with email")}
@@ -251,6 +260,16 @@ export default function LoginPage() {
               className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 text-sm font-semibold text-[var(--lx-ink)] outline-none focus:border-[var(--lx-secondary)] focus:ring-4 focus:ring-[var(--lx-secondary)]/10"
             />
           </label>
+
+          {mode === "register" && (
+            <PolicyConsentCheckbox
+              id="teach-signup-policy-consent"
+              mode="signup"
+              checked={policyAccepted}
+              onChange={setPolicyAccepted}
+              required
+            />
+          )}
 
           {error && (
             <p
