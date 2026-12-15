@@ -9,6 +9,8 @@ import { Card } from "@lurexa/ui/Card";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import { useTranslation } from "@lurexa/i18n";
 import { AuthService, OrganizationService } from "@lurexa/backend";
 import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
@@ -154,13 +156,14 @@ function LoginForm() {
             subtitle="Sign in to continue your personalized learning journey."
             className="border-[var(--lx-border)] p-8 shadow-[var(--lx-card-shadow)]"
           >
-            <div className="space-y-4 pt-1">
+            <div className="space-y-3 pt-1">
               <GoogleSignInButton
                 onClick={handleGoogleLogin}
                 isLoading={googleLoading}
                 disabled={loading || googleLoading}
               />
-              <div className="relative flex items-center justify-center">
+              <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
+              <div className="relative flex items-center justify-center pt-1">
                 <div className="w-full border-t border-[var(--lx-border)]" />
                 <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
                   {t("actions.orContinueWithEmail", "or continue with email")}
@@ -215,6 +218,10 @@ function LoginForm() {
               </div>
             </form>
           </Card>
+
+          <div className="flex justify-center pt-2">
+            <LegalFooter variant="inline" className="justify-center" />
+          </div>
         </div>
       </div>
     </div>
