@@ -42,6 +42,9 @@ NEXT_PUBLIC_FIREBASE_APP_ID = "1:945367564620:web:c64a1f5b825e086c96cfe9"
 FIREBASE_PROJECT_ID = "lurexa-app"
 FIREBASE_STORAGE_BUCKET = "lurexa-app.firebasestorage.app"
 
+# Google Calendar Service Account (display email for teacher sharing instructions)
+GOOGLE_CALENDAR_SERVICE_ACCOUNT_EMAIL = "lurexa-scheduler@lurexa-app.iam.gserviceaccount.com"
+
 # Ecosystem URLs
 NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL = "https://lurexa.org"
 NEXT_PUBLIC_LUREXA_LEARN_URL = "https://learn.lurexa.org"
@@ -95,6 +98,9 @@ NEXT_PUBLIC_FIREBASE_APP_ID = "1:945367564620:web:c64a1f5b825e086c96cfe9"
 # Firebase Server Configuration
 FIREBASE_PROJECT_ID = "lurexa-app"
 FIREBASE_STORAGE_BUCKET = "lurexa-app.firebasestorage.app"
+
+# Google Calendar Service Account (display email for teacher sharing instructions)
+GOOGLE_CALENDAR_SERVICE_ACCOUNT_EMAIL = "lurexa-scheduler@lurexa-app.iam.gserviceaccount.com"
 
 # Ecosystem URLs
 NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL = "https://lurexa.org"

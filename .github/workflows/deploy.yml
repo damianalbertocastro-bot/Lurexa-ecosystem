@@ -223,6 +223,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
+          NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: ${{ vars.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON }}
+          NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
+          NEXT_PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying learn-web to Cloudflare Preview..."
@@ -237,6 +241,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying coach-web to Cloudflare Preview..."
@@ -251,6 +256,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
+          NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: ${{ vars.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON }}
+          NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
+          NEXT_PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying teach-web to Cloudflare Preview..."
@@ -368,6 +377,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying ecosystem-web (lurexa-web) to Cloudflare Production..."
@@ -385,6 +395,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
+          NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: ${{ vars.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON }}
+          NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
+          NEXT_PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying learn-web (lurexa-learn) to Cloudflare Production..."
@@ -402,6 +416,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying coach-web (lurexa-coach) to Cloudflare Production..."
@@ -419,6 +434,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
+          NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: ${{ vars.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON }}
+          NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN }}
+          NEXT_PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_PADDLE_ENVIRONMENT }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying teach-web (lurexa-teach) to Cloudflare Production..."
@@ -436,6 +455,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: ${{ vars.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER }}
+          NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: ${{ vars.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "🚀 Deploying admin-web (lurexa-admin) to Cloudflare Production..."

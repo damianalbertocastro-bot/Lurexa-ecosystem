@@ -178,10 +178,12 @@ export function buildDrBankReferenceCode(userId: string, planCode: string): stri
 export function getDrBankTransferConfig(
   env?: Record<string, string | undefined>,
 ): DrBankTransferConfig {
-  const sourceEnv: Record<string, string | undefined> =
-    env ?? (typeof process !== "undefined" && process.env ? process.env : {});
-
-  const rawWhatsapp = sourceEnv.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER?.trim() ?? "";
+  const rawWhatsapp =
+    (env
+      ? env.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER
+      : typeof process !== "undefined"
+        ? process.env.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER
+        : undefined)?.trim() ?? "";
   const sanitizedWhatsapp = rawWhatsapp.replace(/[^\d]/g, "");
   const whatsappConfigured = sanitizedWhatsapp.length >= 10;
   const whatsappNumber = whatsappConfigured ? sanitizedWhatsapp : DEFAULT_PLACEHOLDER_WHATSAPP;
@@ -189,7 +191,13 @@ export function getDrBankTransferConfig(
   let accounts: DrBankAccountInfo[] = DEFAULT_PLACEHOLDER_ACCOUNTS.map((acct) => ({ ...acct }));
   let accountsConfigured = false;
 
-  const rawAccountsJson = sourceEnv.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON?.trim();
+  const rawAccountsJson = (
+    env
+      ? env.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON
+      : typeof process !== "undefined"
+        ? process.env.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON
+        : undefined
+  )?.trim();
   if (rawAccountsJson) {
     try {
       const parsed: unknown = JSON.parse(rawAccountsJson);
