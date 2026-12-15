@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Script from "next/script";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
@@ -16,6 +17,39 @@ import {
 import { TeachShell } from "../components/TeachShell";
 import { useTeachAuth } from "../components/TeachAuthProvider";
 import { teachAuthenticatedFetch } from "../../lib/authenticated-fetch";
+
+interface PaddleJsApi {
+  Environment?: { set?: (env: "sandbox" | "production") => void };
+  Initialize?: (options: { token: string }) => void;
+  Checkout?: { open?: (options: { transactionId: string }) => void };
+}
+
+function getWindowPaddle(): PaddleJsApi | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { Paddle?: PaddleJsApi }).Paddle;
+}
+
+const PADDLE_CLIENT_TOKEN = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() ?? "";
+const PADDLE_CLIENT_ENV =
+  process.env.NEXT_PUBLIC_PADDLE_ENVIRONMENT?.trim().toLowerCase() === "production"
+    ? "production"
+    : "sandbox";
+
+let paddleInitialized = false;
+
+function ensurePaddleInitialized(): boolean {
+  if (!PADDLE_CLIENT_TOKEN) return false;
+  const paddle = getWindowPaddle();
+  if (!paddle?.Initialize) return false;
+  if (!paddleInitialized) {
+    if (PADDLE_CLIENT_ENV === "sandbox") {
+      paddle.Environment?.set?.("sandbox");
+    }
+    paddle.Initialize({ token: PADDLE_CLIENT_TOKEN });
+    paddleInitialized = true;
+  }
+  return true;
+}
 
 type MarketMode = "dr" | "us";
 
@@ -270,6 +304,7 @@ function TeachBillingContent() {
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
+        transactionId?: string;
         checkoutUrl?: string;
         error?: string;
         code?: string;
@@ -287,7 +322,7 @@ function TeachBillingContent() {
         return;
       }
 
-      if (!response.ok || !payload.checkoutUrl) {
+      if (!response.ok || (!payload.checkoutUrl && !payload.transactionId)) {
         setNotice({
           tone: "error",
           title: "Unable to start checkout",
@@ -296,7 +331,17 @@ function TeachBillingContent() {
         return;
       }
 
-      window.location.assign(payload.checkoutUrl);
+      if (payload.transactionId && ensurePaddleInitialized()) {
+        const paddle = getWindowPaddle();
+        if (paddle?.Checkout?.open) {
+          paddle.Checkout.open({ transactionId: payload.transactionId });
+          return;
+        }
+      }
+
+      if (payload.checkoutUrl) {
+        window.location.assign(payload.checkoutUrl);
+      }
     } catch {
       setNotice({
         tone: "error",
@@ -317,6 +362,15 @@ function TeachBillingContent() {
 
   return (
     <TeachShell active="Billing">
+      {PADDLE_CLIENT_TOKEN ? (
+        <Script
+          src="https://cdn.paddle.com/paddle/v2/paddle.js"
+          strategy="afterInteractive"
+          onLoad={() => {
+            ensurePaddleInitialized();
+          }}
+        />
+      ) : null}
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
         {/* Hero & Market Switcher */}
         <section className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-7 text-white shadow-xl sm:p-10">

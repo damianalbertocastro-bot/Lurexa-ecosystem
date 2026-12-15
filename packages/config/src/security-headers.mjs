@@ -37,7 +37,7 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     "'unsafe-inline'",
     "https://apis.google.com",
     "https://accounts.google.com",
-    ...(allowPaddle ? ["https://cdn.paddle.com"] : []),
+    ...(allowPaddle ? ["https://cdn.paddle.com", "https://sandbox-cdn.paddle.com"] : []),
     ...(allowStripe ? ["https://js.stripe.com"] : []),
   ].join(" ");
 
@@ -86,16 +86,34 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     ...(allowStripe ? ["https://checkout.stripe.com"] : []),
   ].join(" ");
 
+  const imgSrc = [
+    "'self'",
+    "data:",
+    "blob:",
+    "https://*.googleusercontent.com",
+    "https://*.lurexa.org",
+    "https://*.r2.dev",
+    "https://*.firebasestorage.app",
+    ...(allowPaddle ? ["https://*.paddle.com"] : []),
+  ].join(" ");
+
+  const styleSrc = [
+    "'self'",
+    "'unsafe-inline'",
+    "https://fonts.googleapis.com",
+    ...(allowPaddle ? ["https://cdn.paddle.com", "https://sandbox-cdn.paddle.com"] : []),
+  ].join(" ");
+
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
     `form-action ${formAction}`,
-    "img-src 'self' data: blob: https://*.googleusercontent.com https://*.lurexa.org https://*.r2.dev https://*.firebasestorage.app",
+    `img-src ${imgSrc}`,
     "media-src 'self' data: blob: https://*.lurexa.org https://*.r2.dev https://*.firebasestorage.app",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `style-src ${styleSrc}`,
     `script-src ${scriptSrc}`,
     `connect-src ${connectSrc}`,
     `frame-src ${frameSrc}`,

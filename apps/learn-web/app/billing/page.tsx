@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Script from "next/script";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@lurexa/ui/button";
 import { Card } from "@lurexa/ui/Card";
@@ -34,6 +35,39 @@ import {
   type ProductEntryPoint,
 } from "@lurexa/types";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
+
+interface PaddleJsApi {
+  Environment?: { set?: (env: "sandbox" | "production") => void };
+  Initialize?: (options: { token: string }) => void;
+  Checkout?: { open?: (options: { transactionId: string }) => void };
+}
+
+function getWindowPaddle(): PaddleJsApi | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { Paddle?: PaddleJsApi }).Paddle;
+}
+
+const PADDLE_CLIENT_TOKEN = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() ?? "";
+const PADDLE_CLIENT_ENV =
+  process.env.NEXT_PUBLIC_PADDLE_ENVIRONMENT?.trim().toLowerCase() === "production"
+    ? "production"
+    : "sandbox";
+
+let paddleInitialized = false;
+
+function ensurePaddleInitialized(): boolean {
+  if (!PADDLE_CLIENT_TOKEN) return false;
+  const paddle = getWindowPaddle();
+  if (!paddle?.Initialize) return false;
+  if (!paddleInitialized) {
+    if (PADDLE_CLIENT_ENV === "sandbox") {
+      paddle.Environment?.set?.("sandbox");
+    }
+    paddle.Initialize({ token: PADDLE_CLIENT_TOKEN });
+    paddleInitialized = true;
+  }
+  return true;
+}
 
 type MarketMode = "dr" | "us";
 type BillingCycle = "monthly" | "annual";
@@ -319,11 +353,21 @@ function BillingContent() {
         return;
       }
 
-      if (!response.ok || !body.checkoutUrl) {
+      if (!response.ok || (!body.checkoutUrl && !body.transactionId)) {
         throw new Error(body.error ?? "Unable to initialize Paddle checkout.");
       }
 
-      window.location.assign(body.checkoutUrl);
+      if (body.transactionId && ensurePaddleInitialized()) {
+        const paddle = getWindowPaddle();
+        if (paddle?.Checkout?.open) {
+          paddle.Checkout.open({ transactionId: body.transactionId });
+          return;
+        }
+      }
+
+      if (body.checkoutUrl) {
+        window.location.assign(body.checkoutUrl);
+      }
     } catch (caught) {
       setNotice({
         tone: "error",
@@ -562,6 +606,15 @@ function BillingContent() {
       tabIndex={-1}
       className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 text-[var(--lx-ink)] sm:px-8"
     >
+      {PADDLE_CLIENT_TOKEN ? (
+        <Script
+          src="https://cdn.paddle.com/paddle/v2/paddle.js"
+          strategy="afterInteractive"
+          onLoad={() => {
+            ensurePaddleInitialized();
+          }}
+        />
+      ) : null}
       <div className="mx-auto max-w-7xl space-y-10">
         {/* Header */}
         <header className="flex flex-col gap-4 border-b border-[var(--lx-border)] pb-6 lg:flex-row lg:items-center lg:justify-between">
