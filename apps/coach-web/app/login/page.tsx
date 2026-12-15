@@ -10,6 +10,7 @@ import { Input } from "@lurexa/ui/Input";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 function readSafeContinueTo(value: string | null): string | null {
@@ -255,6 +256,9 @@ function CoachLoginForm() {
               Take Free Speaking Placement
             </Link>
           </div>
+        </div>
+        <div className="mt-6 flex justify-center">
+          <LegalFooter variant="inline" className="justify-center" />
         </div>
       </div>
     </main>

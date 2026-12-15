@@ -12,6 +12,7 @@ import { getEcosystemUrl } from "@lurexa/config/domains";
 import { useTeachAuth } from "./TeachAuthProvider";
 import { Button } from "@lurexa/ui/button";
 import { TeachRelatedExperiences } from "./TeachRelatedExperiences";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 const ecosystemUrl = getEcosystemUrl("root");
@@ -222,21 +223,28 @@ export function TeachShell({ active, children }: { active: string; children: Rea
       </div>
 
       <footer className="mt-auto border-t border-[var(--lx-border)] bg-[var(--lx-surface)]">
-        <div className="mx-auto grid max-w-[1440px] gap-7 px-5 py-10 sm:px-8 md:grid-cols-[1fr_auto]">
-          <div>
-            <ProductMark product="teach" />
-            <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">
-              Grow your language, teaching practice, professional evidence, and professional network in one connected educator-development experience.
-            </p>
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 py-10 sm:px-8">
+          <div className="grid gap-7 md:grid-cols-[1fr_auto]">
+            <div>
+              <ProductMark product="teach" />
+              <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">
+                Grow your language, teaching practice, professional evidence, and professional network in one connected educator-development experience.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-bold text-[var(--lx-muted)]">
+              <Link href="/growth-plan">Growth plan</Link>
+              <Link href="/courses">Professional learning</Link>
+              <Link href="/growth">Evidence</Link>
+              <Link href="/community">Community</Link>
+              <Link href="/assessment">Assessment</Link>
+              <Link href="/certifications">Credentials</Link>
+              <Link href="/billing">Plans &amp; Billing</Link>
+              <a href={ecosystemUrl}>Lurexa ecosystem ↗</a>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-bold text-[var(--lx-muted)]">
-            <Link href="/growth-plan">Growth plan</Link>
-            <Link href="/courses">Professional learning</Link>
-            <Link href="/growth">Evidence</Link>
-            <Link href="/community">Community</Link>
-            <Link href="/assessment">Assessment</Link>
-            <Link href="/certifications">Credentials</Link>
-            <a href={ecosystemUrl}>Lurexa ecosystem ↗</a>
+          <div className="flex flex-col items-start justify-between gap-3 border-t border-[var(--lx-border)]/70 pt-4 text-xs text-[var(--lx-muted)] sm:flex-row sm:items-center">
+            <span className="font-semibold">© {new Date().getFullYear()} Lurexa Learning Technologies.</span>
+            <LegalFooter variant="inline" />
           </div>
         </div>
       </footer>

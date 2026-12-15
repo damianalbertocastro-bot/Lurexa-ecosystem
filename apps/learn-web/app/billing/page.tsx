@@ -9,6 +9,7 @@ import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Modal } from "@lurexa/ui/Modal";
 import { ProductMark } from "@lurexa/ui/ProductMark";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { AuthService } from "@lurexa/backend";
 import {
   DR_BANK_TRANSFER_PLANS,
@@ -1520,6 +1521,8 @@ function BillingContent() {
             {EDUCATOR_TEACH_GRANT_BENEFIT.summary}
           </p>
         </section>
+
+        <LegalFooter variant="bar" className="rounded-3xl border" />
       </div>
 
       {/* DR Local Bank Transfer + WhatsApp Checkout Modal */}

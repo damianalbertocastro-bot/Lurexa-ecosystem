@@ -9,6 +9,7 @@ import { Card } from "@lurexa/ui/Card";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 import { AuthService, OrganizationService } from "@lurexa/backend";
 import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
@@ -215,6 +216,10 @@ function LoginForm() {
               </div>
             </form>
           </Card>
+
+          <div className="flex justify-center pt-2">
+            <LegalFooter variant="inline" className="justify-center" />
+          </div>
         </div>
       </div>
     </div>

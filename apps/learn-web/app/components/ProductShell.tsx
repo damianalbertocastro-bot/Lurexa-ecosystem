@@ -13,6 +13,7 @@ import { CommandPalette } from "@lurexa/ui/CommandPalette";
 import { useToast } from "@lurexa/ui/Toast";
 import { Button } from "@lurexa/ui/button";
 import { LearnerMobileBottomBar } from "@lurexa/ui/navigation";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 interface ProductShellProps {
@@ -70,7 +71,7 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
   const isLearnerSpace = area === "Learner space" || area === "Practice space";
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--learn-canvas)] text-[var(--learn-ink)]">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[var(--learn-canvas)] text-[var(--learn-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--lx-border)] bg-[var(--lx-surface)]/90 shadow-[0_8px_24px_rgba(32,52,128,.05)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[64px] sm:min-h-[72px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -180,7 +181,8 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
           </nav>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className={isLearnerSpace ? "pb-20 md:pb-0" : ""}>{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
+      <LegalFooter variant="bar" className={isLearnerSpace ? "pb-20 md:pb-0" : ""} />
       {isLearnerSpace && <LearnerMobileBottomBar />}
       <CommandPalette
         isOpen={commandPaletteOpen}

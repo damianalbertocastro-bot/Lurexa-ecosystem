@@ -10,6 +10,7 @@ import { Input } from "@lurexa/ui/Input";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 export default function LoginPage() {
@@ -283,6 +284,10 @@ export default function LoginPage() {
             ? "New to all of Lurexa? Create an educator account"
             : "Already use any Lurexa product? Sign in"}
         </Button>
+
+        <div className="mt-5 flex justify-center border-t border-[var(--lx-border)] pt-4">
+          <LegalFooter variant="inline" className="justify-center" />
+        </div>
       </section>
     </main>
   );

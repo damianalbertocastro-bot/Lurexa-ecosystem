@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { MasterMark } from "@lurexa/ui/MasterMark";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 import Image from "next/image";
 import {
@@ -728,7 +729,10 @@ export function HomeClient() {
             <span>Lurexa</span>
           </a>
         </div>
-        <p>© {new Date().getFullYear()} Lurexa Learning Technologies. {t("common.allRightsReserved", "All rights reserved")}.</p>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+          <p>© {new Date().getFullYear()} Lurexa Learning Technologies. {t("common.allRightsReserved", "All rights reserved")}.</p>
+          <LegalFooter variant="inline" isRootDomain />
+        </div>
         <div>
           <a href="#why-lurexa">{t("landing.nav.whyLurexa")}</a> · <a href="#pricing">{t("landing.nav.pricing")}</a> · <a href="#about">{t("landing.footer.about")}</a> · <a href="#contact">{t("landing.footer.contact")}</a> · <a href={getEcosystemUrl("docs")}>{t("landing.footer.docs")}</a>
         </div>
