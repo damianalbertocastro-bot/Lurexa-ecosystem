@@ -5,8 +5,9 @@ import { MasterMark } from "@lurexa/ui/MasterMark";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
-import { useTranslation } from "@lurexa/i18n";
+import { useI18n, useTranslation } from "@lurexa/i18n";
 import Image from "next/image";
+import Link from "next/link";
 import {
   lurexaProducts,
   type LurexaProductId,
@@ -17,7 +18,7 @@ import { DemoModal } from "./DemoModal";
 import { PricingCards, type PricingMarket } from "./PricingCards";
 import styles from "../page.module.css";
 
-type CapabilityName = "connect" | "cloud" | "secure" | "assess" | "schedule" | "pay" | "mobile" | "pwa" | "offline" | "tutor" | "api" | "design" | "content" | "marketing" | "developer";
+type CapabilityName = "connect" | "cloud" | "secure" | "assess" | "schedule" | "pay" | "mobile" | "pwa" | "offline" | "speech" | "api" | "design" | "content" | "marketing" | "developer";
 
 type ProductPresentation = {
   eyebrow: string;
@@ -32,12 +33,12 @@ const coachUrl = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? getEcosystemUrl("co
 const productOrder = ["learn", "coach", "teach", "admin", "insight", "studio", "campus"] satisfies LurexaProductId[];
 
 const productPresentation: Record<LurexaProductId, ProductPresentation> = {
-  learn: { eyebrow: "Personal learning", href: learnUrl, status: "Live • A1–B1 Production" },
-  coach: { eyebrow: "Speaking intelligence", href: coachUrl, status: "Live • Dominican English AI" },
-  teach: { eyebrow: "Professional growth", href: teachUrl, status: "Live • Educator Platform" },
+  learn: { eyebrow: "Structured CEFR LMS", href: learnUrl, status: "Live • 144 CEFR Lessons (A1–C2)" },
+  coach: { eyebrow: "Guided speaking", href: coachUrl, status: "Live • 48 Speaking Scenarios" },
+  teach: { eyebrow: "Educator PD", href: teachUrl, status: "Live • 6 Educator Courses" },
   admin: { eyebrow: "Institutional trust", href: adminUrl, status: "Live • Trust & Gov" },
   insight: { eyebrow: "Learning evidence", href: process.env.NEXT_PUBLIC_LUREXA_INSIGHT_URL ?? getEcosystemUrl("insight"), status: "Public Preview" },
-  studio: { eyebrow: "Learning creation", href: process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? getEcosystemUrl("studio"), status: "Public Preview" },
+  studio: { eyebrow: "Curriculum authoring", href: process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? getEcosystemUrl("studio"), status: "Public Preview" },
   campus: { eyebrow: "Institutional deployment", href: process.env.NEXT_PUBLIC_LUREXA_CAMPUS_URL ?? "#pricing", status: "Institutional Pilot" },
 };
 
@@ -66,7 +67,7 @@ const capabilities: Array<{ name: string; icon: CapabilityName }> = [
   { name: "Connect", icon: "connect" }, { name: "Cloud", icon: "cloud" }, { name: "Secure", icon: "secure" },
   { name: "Assess", icon: "assess" }, { name: "Schedule", icon: "schedule" }, { name: "Pay", icon: "pay" },
   { name: "Mobile", icon: "mobile" }, { name: "PWA", icon: "pwa" }, { name: "Offline", icon: "offline" },
-  { name: "AI Tutor", icon: "tutor" }, { name: "API", icon: "api" }, { name: "Design System", icon: "design" },
+  { name: "Speech Feedback", icon: "speech" }, { name: "API", icon: "api" }, { name: "Design System", icon: "design" },
   { name: "Content", icon: "content" }, { name: "Marketing", icon: "marketing" }, { name: "Developer", icon: "developer" },
 ];
 
@@ -81,7 +82,7 @@ function CapabilityIcon({ name }: { name: CapabilityName }) {
   if (name === "mobile") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><rect x="13" y="5" width="22" height="38" rx="5" fill="none" stroke="currentColor" strokeWidth="5"/><circle cx="24" cy="36" r="2.5" fill="var(--lx-accent)"/></svg>;
   if (name === "pwa") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="4"/><path {...common} d="M6 24h36M24 6c-8 10-8 26 0 36M24 6c8 10 8 26 0 36"/></svg>;
   if (name === "offline") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><path {...common} d="M8 19c9-9 23-9 32 0M14 26c6-6 14-6 20 0M20 33c2-2 6-2 8 0"/><path d="M6 41 42 5" stroke="var(--lx-accent)" strokeWidth="5"/></svg>;
-  if (name === "tutor") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><rect x="10" y="16" width="28" height="22" rx="7" fill="currentColor"/><path {...common} d="M16 12V8m16 4V8M5 21v11m38-11v11"/><circle cx="19" cy="26" r="2.5" fill="white"/><circle cx="29" cy="26" r="2.5" fill="white"/><path d="M20 33h8" stroke="var(--lx-accent)" strokeWidth="3" strokeLinecap="round"/></svg>;
+  if (name === "speech") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><path {...common} d="M10 28v-8m7 14V14m7 24V10m7 24V14m7 14v-8"/><circle cx="24" cy="10" r="3" fill="var(--lx-accent)"/></svg>;
   if (name === "api") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><path d="M10 14h11v20H10zM27 14h11v20H27z" fill="currentColor"/><path d="M21 24h6" stroke="var(--lx-accent)" strokeWidth="5"/></svg>;
   if (name === "design") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><path d="m8 15 16-8 16 8-16 8-16-8Zm0 10 16 8 16-8v8l-16 8-16-8v-8Z" fill="currentColor"/><path d="m8 33 16 8 16-8" fill="none" stroke="var(--lx-accent)" strokeWidth="4"/></svg>;
   if (name === "content") return <svg viewBox="0 0 48 48" className={styles.capabilityIcon} aria-hidden="true"><circle cx="10" cy="31" r="5" fill="currentColor"/><circle cx="25" cy="31" r="5" fill="currentColor"/><circle cx="39" cy="10" r="5" fill="currentColor"/><path d="m14 29 7-1m8-2 7-12" stroke="var(--lx-accent)" strokeWidth="4"/></svg>;
@@ -91,6 +92,8 @@ function CapabilityIcon({ name }: { name: CapabilityName }) {
 
 export function HomeClient() {
   const { t } = useTranslation();
+  const { locale } = useI18n();
+  const isEs = locale === "es";
   const [pricingTab, setPricingTab] = useState<"learners" | "educators" | "institutional">("learners");
   const [pricingMarket, setPricingMarket] = useState<PricingMarket>("dr");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -291,13 +294,13 @@ export function HomeClient() {
       {/* Hero Section */}
       <section id="top" className={styles.hero}>
         <div className={styles.heroCopy}>
-          <p className={styles.kicker}>{t("landing.hero.kicker", "LUREXA LEARNING TECHNOLOGIES")}</p>
+          <p className={styles.kicker}>{t("landing.hero.kicker", "STRUCTURED CEFR ENGLISH LMS & WORKPLACE CURRICULUM")}</p>
           <h1>
-            {t("landing.hero.titleBefore", "Learning grows when ")}
-            <em>{t("landing.hero.titleHighlight", "everything connects.")}</em>
+            {t("landing.hero.titleBefore", "Structured CEFR English LMS & ")}
+            <em>{t("landing.hero.titleHighlight", "workplace curriculum.")}</em>
           </h1>
           <p className={styles.intro}>
-            {t("landing.hero.subtitle", "Lurexa is an intelligent English learning ecosystem where each product understands the learner, preserves persistent pedagogical evidence, and accelerates conversational fluency.")}
+            {t("landing.hero.subtitle", "Master English across 144 human-authored CEFR lessons (A1–C2), 6 workplace Career Tracks, 48 pre-scripted speaking & pronunciation scenarios, and 6 proprietary educator courses (T1–T5 + Contrastive Phonology) — united by one persistent Learner Model.")}
           </p>
           <div className={styles.heroActions}>
             <a className={styles.primaryCta} href="#why-lurexa" aria-label="Why Lurexa">
@@ -307,7 +310,7 @@ export function HomeClient() {
               {t("landing.hero.pricingCta", "View Plans & Pricing")} <span>→</span>
             </a>
           </div>
-          <p className={styles.microcopy}>{t("landing.hero.microcopy", "One learner. One evolving model. Every experience adapts around it.")}</p>
+          <p className={styles.microcopy}>{t("landing.hero.microcopy", "144 CEFR Lessons (A1–C2) · 6 Career Tracks · 48 Speaking Scenarios · 6 Educator Courses")}</p>
         </div>
         <div className={styles.orbit} aria-label="Interactive Lurexa product map">
           <div className={styles.orbitCore}>
@@ -332,6 +335,66 @@ export function HomeClient() {
         </div>
       </section>
 
+      {/* Proprietary Curriculum & IP Proof Strip */}
+      <section
+        aria-label={isEs ? "Resumen del currículo propietario de Lurexa" : "Proprietary Lurexa curriculum overview"}
+        className="mx-auto max-w-6xl px-6 pb-8"
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              stat: "144",
+              title: isEs ? "Lecciones CEFR (A1–C2)" : "Human-Authored CEFR Lessons",
+              detail: isEs
+                ? "Currículo estructurado A1–C2 con seguimiento de dominio en 7 habilidades."
+                : "Structured A1–C2 progression with mastery tracking across 7 core English skills.",
+            },
+            {
+              stat: "6",
+              title: isEs ? "Rutas de Carrera Laborales" : "Workplace Career Tracks",
+              detail: isEs
+                ? "BPO, Hospitalidad, Ingeniería de Software, Ops Remotas y B2B, Salud y Logística."
+                : "BPO, Hospitality, Software Engineering, Remote Ops & B2B Sales, Healthcare, and Logistics.",
+            },
+            {
+              stat: "48",
+              title: isEs ? "Escenarios Guiados de Habla" : "Pre-Scripted Speaking Scenarios",
+              detail: isEs
+                ? "Simulaciones de pronunciación con retroalimentación automatizada y Google Cloud TTS comercial."
+                : "Guided pronunciation simulations with automated intelligibility feedback via commercial Google Cloud TTS.",
+            },
+            {
+              stat: "6",
+              title: isEs ? "Cursos Docentes Propietarios" : "Proprietary Educator Courses",
+              detail: isEs
+                ? "Formación T1–T5 + Fonología Contrastiva con microcredenciales privadas verificables."
+                : "T1–T5 + Contrastive Phonology professional development with verifiable Lurexa micro-credentials.",
+            },
+          ].map((item) => (
+            <article
+              key={item.title}
+              style={{
+                borderRadius: "20px",
+                border: "1px solid rgba(71, 87, 188, 0.14)",
+                background: "rgba(255, 255, 255, 0.94)",
+                padding: "18px 20px",
+                boxShadow: "0 6px 20px rgba(31, 50, 120, 0.05)",
+              }}
+            >
+              <p style={{ margin: 0, fontSize: "1.75rem", fontWeight: 900, letterSpacing: "-0.04em", color: "var(--color-brand-primary)" }}>
+                {item.stat}
+              </p>
+              <h2 style={{ margin: "4px 0 6px", fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
+                {item.title}
+              </h2>
+              <p style={{ margin: 0, fontSize: "0.78rem", lineHeight: 1.5, color: "#475569" }}>
+                {item.detail}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
       {/* Trust & Architecture Bar */}
       <section id="shared-intelligence" className={styles.trustBar} aria-label="Lurexa shared architecture">
         <div>
@@ -343,13 +406,13 @@ export function HomeClient() {
         <div>
           <span className={styles.stepNumber}>{t("landing.trustBar.step2Num", "02")}</span>
           <b>{t("landing.trustBar.step2Title", "Lurexa Mind")}</b>
-          <p>{t("landing.trustBar.step2Desc", "Interprets authorized speech, quizzes, and CEFR progression.")}</p>
+          <p>{t("landing.trustBar.step2Desc", "Delivers automated speech & intelligibility feedback, rubric scoring, and CEFR progression.")}</p>
         </div>
         <span className={styles.flow}>→</span>
         <div>
           <span className={styles.stepNumber}>{t("landing.trustBar.step3Num", "03")}</span>
           <b>{t("landing.trustBar.step3Title", "Focused Products")}</b>
-          <p>{t("landing.trustBar.step3Desc", "Deliver tailored experiences for learners, coaches, and educators.")}</p>
+          <p>{t("landing.trustBar.step3Desc", "Deliver structured curriculum, pronunciation simulations, and educator PD.")}</p>
         </div>
       </section>
 
@@ -519,34 +582,36 @@ export function HomeClient() {
               {/* Teach Starter */}
               <article className={styles.pricingCard}>
                 <div>
-                  <span className={styles.planBadge}>Free Entry</span>
+                  <span className={styles.planBadge}>{isEs ? "Inicio Gratis" : "Free Entry"}</span>
                   <h3>Teach Starter</h3>
                   <p className={styles.planPrice}>
-                    $0<span>/mo</span>
+                    $0<span>{isEs ? "/mes" : "/mo"}</span>
                   </p>
                   <p className={styles.planDescription}>
-                    Diagnostic placement, T1 Module 1 preview, and introductory AI Classroom Simulator access.
+                    {isEs
+                      ? "Diagnóstico docente, vista previa de T1 Módulo 1 y escenarios introductorios del Simulador de Aula."
+                      : "Diagnostic placement, T1 Module 1 preview, and introductory Classroom Simulation scenarios."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ Educator CEFR &amp; pedagogy diagnostic</li>
-                    <li>✓ T1 Module 1 full interactive preview</li>
-                    <li>✓ 25 AI Classroom Simulator turns/mo</li>
-                    <li>✓ Lurexa Teach community &amp; growth plan</li>
+                    <li>✓ {isEs ? "Diagnóstico docente de MCER y pedagogía" : "Educator CEFR & pedagogy diagnostic"}</li>
+                    <li>✓ {isEs ? "Vista previa interactiva de T1 Módulo 1" : "T1 Module 1 full interactive preview"}</li>
+                    <li>✓ {isEs ? "25 turnos de Simulación de Aula guiada/mes" : "25 structured Classroom Simulation turns/mo"}</li>
+                    <li>✓ {isEs ? "Comunidad y plan de crecimiento en Lurexa Teach" : "Lurexa Teach community & growth plan"}</li>
                   </ul>
                 </div>
                 <a className={styles.planButtonSecondary} href={teachUrl}>
-                  Start Teach Free →
+                  {isEs ? "Comenzar Teach Gratis →" : "Start Teach Free →"}
                 </a>
               </article>
 
               {/* Lurexa Teach Pro */}
               <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
                 <div>
-                  <span className={styles.planBadgeHighlight}>Full Educator PD</span>
+                  <span className={styles.planBadgeHighlight}>{isEs ? "Formación Docente Completa" : "Full Educator PD"}</span>
                   <h3>Lurexa Teach Pro</h3>
                   <p className={styles.planPrice}>
                     {pricingMarket === "dr" ? "$8.99" : "$16.99"}
-                    <span>/mo</span>
+                    <span>{isEs ? "/mes" : "/mo"}</span>
                   </p>
                   <p
                     style={{
@@ -556,108 +621,174 @@ export function HomeClient() {
                       color: "var(--color-brand-primary)",
                     }}
                   >
-                    {pricingMarket === "dr" ? "~RD$550/mo · DR / LATAM PPP" : "Billed monthly in USD"}
+                    {pricingMarket === "dr"
+                      ? isEs
+                        ? "~RD$550/mes · PPP RD / LATAM"
+                        : "~RD$550/mo · DR / LATAM PPP"
+                      : isEs
+                        ? "Facturación mensual en USD"
+                        : "Billed monthly in USD"}
                   </p>
                   <p className={styles.planDescription}>
-                    All 6 PD courses, Multi-L1 Phonology training, voice-powered Classroom Simulator, and verified credentials.
+                    {isEs
+                      ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulaciones de aula con voz comercial Google Cloud TTS y credenciales verificables de Lurexa."
+                      : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), guided classroom simulations using commercial Google Cloud TTS, and verifiable Lurexa credentials."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ All 6 PD courses (T1–T5) + Multi-L1 Phonology</li>
-                    <li>✓ 1,000 AI Classroom Simulator turns/mo</li>
-                    <li>✓ 60 simulator voice mins/mo (Neural2)</li>
-                    <li>✓ Verifiable micro-credentials &amp; evidence portfolio</li>
-                    <li>✓ 25% add-on discount for B1+/B2+ Ultra learners</li>
+                    <li>✓ {isEs ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva)" : "All 6 proprietary courses (T1–T5 + Contrastive Phonology)"}</li>
+                    <li>✓ {isEs ? "1,000 turnos de Simulación de Aula guiada/mes" : "1,000 structured Classroom Simulation turns/mo"}</li>
+                    <li>✓ {isEs ? "60 min de voz comercial Google Cloud TTS/mes (Neural2)" : "60 commercial Google Cloud TTS voice mins/mo (Neural2)"}</li>
+                    <li>✓ {isEs ? "Microcredenciales privadas verificables y portafolio de evidencias" : "Verifiable private micro-credentials & evidence portfolio"}</li>
+                    <li>✓ {isEs ? "25% de descuento adicional para usuarios Ultra B1+/B2+" : "25% add-on discount for B1+/B2+ Ultra learners"}</li>
                   </ul>
                 </div>
-                <a className={styles.planButtonPrimary} href={`${learnUrl}/billing?plan=teach_pro`}>
-                  Upgrade to Teach Pro →
+                <a className={styles.planButtonPrimary} href={`${teachUrl}/billing?plan=teach_pro`}>
+                  {isEs ? "Mejorar a Teach Pro →" : "Upgrade to Teach Pro →"}
                 </a>
               </article>
 
               {/* Teach for Schools */}
               <article className={styles.pricingCard}>
                 <div>
-                  <span className={styles.planBadge}>Institutional PD</span>
+                  <span className={styles.planBadge}>{isEs ? "Formación Institucional" : "Institutional PD"}</span>
                   <h3>Teach for Schools</h3>
-                  <p className={styles.planPrice}>Quote based</p>
+                  <p className={styles.planPrice}>{isEs ? "Cotización" : "Quote based"}</p>
                   <p className={styles.planDescription}>
-                    Institutional educator development seats integrated with district governance and cohort analytics.
+                    {isEs
+                      ? "Licencias institucionales de desarrollo docente integradas con gobernanza de distrito y analítica de cohortes."
+                      : "Institutional educator development seats integrated with district governance and cohort analytics."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ Institutional PD seats across departments</li>
-                    <li>✓ admin.lurexa.org role &amp; license governance</li>
-                    <li>✓ insight.lurexa.org Cohort Phonemic Heatmaps</li>
-                    <li>✓ Accredited faculty credential reporting</li>
-                    <li>✓ Dedicated pedagogical onboarding &amp; SLA</li>
+                    <li>✓ {isEs ? "Licencias institucionales de PD por departamento" : "Institutional PD seats across departments"}</li>
+                    <li>✓ {isEs ? "Gobernanza de roles y licencias en admin.lurexa.org" : "admin.lurexa.org role & license governance"}</li>
+                    <li>✓ {isEs ? "Mapas de Calor Fonémicos en insight.lurexa.org" : "insight.lurexa.org Cohort Phonemic Heatmaps"}</li>
+                    <li>✓ {isEs ? "Reportes de credenciales docentes verificadas" : "Verified faculty credential reporting"}</li>
+                    <li>✓ {isEs ? "Onboarding pedagógico dedicado y SLA" : "Dedicated pedagogical onboarding & SLA"}</li>
                   </ul>
                 </div>
-                <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Teach%20for%20Schools">
-                  Request School PD Quote →
+                <a className={styles.planButtonSecondary} href="mailto:support@lurexa.org?subject=Teach%20for%20Schools">
+                  {isEs ? "Solicitar Cotización Escolar →" : "Request School PD Quote →"}
                 </a>
               </article>
             </div>
+
+            <p
+              style={{
+                margin: "4px auto 0",
+                maxWidth: "780px",
+                textAlign: "center",
+                fontSize: "0.75rem",
+                lineHeight: 1.6,
+                color: "#64748b",
+              }}
+            >
+              {isEs ? (
+                <>
+                  Los pedidos internacionales son procesados por <strong>Paddle.com</strong> como Merchant of Record. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong>. Las credenciales de Lurexa Teach certifican competencias privadas de desarrollo profesional y no son licencias docentes estatales. Consulta{" "}
+                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
+                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
+                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
+                </>
+              ) : (
+                <>
+                  International orders are processed by <strong>Paddle.com</strong> as Merchant of Record. Independent paid account holders must be <strong>18+</strong>. Lurexa Teach credentials certify private PD competencies and are not government teaching licenses. View{" "}
+                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
+                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
+                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
+                </>
+              )}
+            </p>
           </div>
         ) : (
-          <div className={styles.pricingGrid}>
-            {/* Classroom Cohort */}
-            <article className={styles.pricingCard}>
-              <div>
-                <span className={styles.planBadge}>{t("landing.pricing.instBadge")}</span>
-                <h3>{t("landing.pricing.instTitle")}</h3>
-                <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>/mo</span></p>
-                <p className={styles.planDescription}>{t("landing.pricing.instDesc")}</p>
-                <ul className={styles.planFeatures}>
-                  <li>✓ {t("landing.pricing.instF1")}</li>
-                  <li>✓ {t("landing.pricing.instF2")}</li>
-                  <li>✓ {t("landing.pricing.instF3")}</li>
-                  <li>✓ {t("landing.pricing.instF4")}</li>
-                  <li>✓ {t("landing.pricing.instF5")}</li>
-                </ul>
-              </div>
-              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Classroom%20Cohort%20Inquiry">
-                {t("landing.pricing.instCta")} →
-              </a>
-            </article>
+          <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+            <div className={styles.pricingGrid}>
+              {/* Classroom Cohort */}
+              <article className={styles.pricingCard}>
+                <div>
+                  <span className={styles.planBadge}>{t("landing.pricing.instBadge")}</span>
+                  <h3>{t("landing.pricing.instTitle")}</h3>
+                  <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>/mo</span></p>
+                  <p className={styles.planDescription}>{t("landing.pricing.instDesc")}</p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ {t("landing.pricing.instF1")}</li>
+                    <li>✓ {t("landing.pricing.instF2")}</li>
+                    <li>✓ {t("landing.pricing.instF3")}</li>
+                    <li>✓ {t("landing.pricing.instF4")}</li>
+                    <li>✓ {t("landing.pricing.instF5")}</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonSecondary} href="mailto:support@lurexa.org?subject=Classroom%20Cohort%20Inquiry">
+                  {t("landing.pricing.instCta")} →
+                </a>
+              </article>
 
-            {/* Campus Pilot */}
-            <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
-              <div>
-                <span className={styles.planBadgeHighlight}>{t("landing.pricing.campusBadge")}</span>
-                <h3>{t("landing.pricing.campusTitle")}</h3>
-                <p className={styles.planPrice}>{t("landing.pricing.campusPrice")}<span>{t("landing.pricing.campusPeriod")}</span></p>
-                <p className={styles.planDescription}>{t("landing.pricing.campusDesc")}</p>
-                <ul className={styles.planFeatures}>
-                  <li>✓ {t("landing.pricing.campusF1")}</li>
-                  <li>✓ {t("landing.pricing.campusF2")}</li>
-                  <li>✓ {t("landing.pricing.campusF3")}</li>
-                  <li>✓ {t("landing.pricing.campusF4")}</li>
-                  <li>✓ {t("landing.pricing.campusF5")}</li>
-                </ul>
-              </div>
-              <a className={styles.planButtonPrimary} href="mailto:contact@lurexa.org?subject=Campus%20Pilot%20Inquiry">
-                {t("landing.pricing.campusCta")} →
-              </a>
-            </article>
+              {/* Campus Pilot */}
+              <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
+                <div>
+                  <span className={styles.planBadgeHighlight}>{t("landing.pricing.campusBadge")}</span>
+                  <h3>{t("landing.pricing.campusTitle")}</h3>
+                  <p className={styles.planPrice}>{t("landing.pricing.campusPrice")}<span>{t("landing.pricing.campusPeriod")}</span></p>
+                  <p className={styles.planDescription}>{t("landing.pricing.campusDesc")}</p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ {t("landing.pricing.campusF1")}</li>
+                    <li>✓ {t("landing.pricing.campusF2")}</li>
+                    <li>✓ {t("landing.pricing.campusF3")}</li>
+                    <li>✓ {t("landing.pricing.campusF4")}</li>
+                    <li>✓ {t("landing.pricing.campusF5")}</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonPrimary} href="mailto:support@lurexa.org?subject=Campus%20Pilot%20Inquiry">
+                  {t("landing.pricing.campusCta")} →
+                </a>
+              </article>
 
-            {/* Lurexa Business */}
-            <article className={styles.pricingCard}>
-              <div>
-                <span className={styles.planBadge}>{t("landing.pricing.businessBadge")}</span>
-                <h3>{t("landing.pricing.businessTitle")}</h3>
-                <p className={styles.planPrice}>{t("landing.pricing.businessPrice")}</p>
-                <p className={styles.planDescription}>{t("landing.pricing.businessDesc")}</p>
-                <ul className={styles.planFeatures}>
-                  <li>✓ {t("landing.pricing.businessF1")}</li>
-                  <li>✓ {t("landing.pricing.businessF2")}</li>
-                  <li>✓ {t("landing.pricing.businessF3")}</li>
-                  <li>✓ {t("landing.pricing.businessF4")}</li>
-                  <li>✓ {t("landing.pricing.businessF5")}</li>
-                </ul>
-              </div>
-              <a className={styles.planButtonSecondary} href="mailto:contact@lurexa.org?subject=Lurexa%20Business%20BPO%20Inquiry">
-                {t("landing.pricing.businessCta")} →
-              </a>
-            </article>
+              {/* Lurexa Business */}
+              <article className={styles.pricingCard}>
+                <div>
+                  <span className={styles.planBadge}>{t("landing.pricing.businessBadge")}</span>
+                  <h3>{t("landing.pricing.businessTitle")}</h3>
+                  <p className={styles.planPrice}>{t("landing.pricing.businessPrice")}</p>
+                  <p className={styles.planDescription}>{t("landing.pricing.businessDesc")}</p>
+                  <ul className={styles.planFeatures}>
+                    <li>✓ {t("landing.pricing.businessF1")}</li>
+                    <li>✓ {t("landing.pricing.businessF2")}</li>
+                    <li>✓ {t("landing.pricing.businessF3")}</li>
+                    <li>✓ {t("landing.pricing.businessF4")}</li>
+                    <li>✓ {t("landing.pricing.businessF5")}</li>
+                  </ul>
+                </div>
+                <a className={styles.planButtonSecondary} href="mailto:support@lurexa.org?subject=Lurexa%20Business%20BPO%20Inquiry">
+                  {t("landing.pricing.businessCta")} →
+                </a>
+              </article>
+            </div>
+
+            <p
+              style={{
+                margin: "4px auto 0",
+                maxWidth: "780px",
+                textAlign: "center",
+                fontSize: "0.75rem",
+                lineHeight: 1.6,
+                color: "#64748b",
+              }}
+            >
+              {isEs ? (
+                <>
+                  Las instituciones administran cuentas estudiantiles (incluidas edades 13–17) bajo contrato institucional firmado. Los pedidos individuales con tarjeta internacional son procesados por <strong>Paddle.com</strong>. Consulta{" "}
+                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
+                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
+                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
+                </>
+              ) : (
+                <>
+                  Schools and institutional administrators manage enrolled student seats (including ages 13–17) under a signed institutional agreement. Independent paid account holders must be <strong>18+</strong>; international card orders are processed by <strong>Paddle.com</strong>. View{" "}
+                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
+                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
+                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
+                </>
+              )}
+            </p>
           </div>
         )}
       </section>
@@ -706,6 +837,96 @@ export function HomeClient() {
         </div>
       </section>
 
+      {/* Frequently Asked Questions */}
+      <section id="faq" className={styles.aboutSection} aria-labelledby="faq-heading">
+        <div className={styles.sectionHeading}>
+          <p className={styles.kicker}>{isEs ? "PREGUNTAS FRECUENTES" : "FREQUENTLY ASKED QUESTIONS"}</p>
+          <h2 id="faq-heading">
+            {isEs ? "Cómo funciona el " : "How the Lurexa "}
+            <em>{isEs ? "LMS de Lurexa." : "CEFR LMS works."}</em>
+          </h2>
+          <p>
+            {isEs
+              ? "Respuestas claras sobre nuestro currículo propietario, tecnología de voz comercial, facturación y políticas."
+              : "Clear answers about our proprietary CEFR curriculum, commercial speech technology, billing, and refund policies."}
+          </p>
+        </div>
+        <div className="mx-auto mt-8 max-w-4xl space-y-3">
+          {(isEs
+            ? [
+                {
+                  q: "¿Qué incluye exactamente la plataforma Lurexa?",
+                  a: "Lurexa es un sistema estructurado de gestión del aprendizaje (LMS) de inglés alineado al MCER (A1–C2). Incluye 144 lecciones de autoría propia, 6 Rutas de Carrera laborales (BPO, Hospitalidad, Ingeniería de Software, Operaciones Remotas y Ventas B2B, Salud y Logística), 48 escenarios preestructurados de habla y pronunciación, y 6 cursos propietarios para educadores (T1–T5 + Fonología Contrastiva).",
+                },
+                {
+                  q: "¿Cómo funcionan las simulaciones de pronunciación y voz en Lurexa Coach?",
+                  a: "Cada actividad en Coach sigue un guion pedagógico alineado al MCER y a fonología contrastiva (como aspiración de /s/ y grupos consonánticos iniciales). La síntesis de voz utiliza Google Cloud TTS comercial (Neural2 / Chirp 3: HD) para ofrecer modelos claros de pronunciación y retroalimentación automatizada de inteligibilidad sujeta a rúbricas curriculares estructuradas.",
+                },
+                {
+                  q: "¿Qué incluye Lurexa Guided y los paquetes prepagados con docentes?",
+                  a: "Lurexa Guided combina acceso completo al currículo de software Lurexa Ultra con talleres programados dirigidos por instructores y revisiones por rúbrica. También ofrecemos Paquetes de Coaching en Vivo y Paquetes de Revisión Docente con cantidad fija y vigencia de 60 días.",
+                },
+                {
+                  q: "¿Quién puede suscribirse y cómo funcionan los pagos y reembolsos?",
+                  a: "Los titulares de cuentas pagas independientes deben tener 18 años o más (los padres/tutores o colegios administran las cuentas de estudiantes de 13 a 17 años; menores de 13 años no pueden autorregistrarse). Los pagos internacionales con tarjeta, Apple Pay, Google Pay y PayPal son procesados por Paddle.com como Merchant of Record con política de reembolso de 14 días y derechos legales aplicables.",
+                },
+                {
+                  q: "¿Las credenciales de Lurexa Teach son licencias docentes gubernamentales?",
+                  a: "No. Los 6 cursos de Lurexa Teach (T1–T5 + Fonología Contrastiva) y las credenciales verificables LTX-... son 100% propiedad de Lurexa Learning Technologies y certifican exclusivamente el cumplimiento privado de competencias de desarrollo profesional, no títulos universitarios ni licencias estatales.",
+                },
+              ]
+            : [
+                {
+                  q: "What is included in the Lurexa English LMS?",
+                  a: "Lurexa is a proprietary, structured CEFR English LMS (A1–C2) featuring 144 human-authored lessons, 6 workplace Career Tracks (BPO, Hospitality, Software Engineering, Remote Ops & B2B Sales, Healthcare/Telehealth, and Supply Chain Logistics), 48 pre-scripted speaking & pronunciation scenarios, and 6 proprietary educator courses (T1–T5 + Contrastive Phonology).",
+                },
+                {
+                  q: "How do Lurexa Coach speaking & pronunciation simulations work?",
+                  a: "Every Coach activity follows a pre-scripted CEFR or workplace scenario targeting intelligibility and contrastive phonology (such as Dominican Spanish /s/ aspiration and initial consonant clusters). Voice prompts use standard commercial Google Cloud TTS (Neural2 / Chirp 3: HD) alongside automated speech & intelligibility feedback mapped strictly to structured curriculum rubrics.",
+                },
+                {
+                  q: "What is included in Lurexa Guided and Prepaid Live Coaching Packs?",
+                  a: "Lurexa Guided pairs full Lurexa Ultra software curriculum access with scheduled instructor-led workshops and rubric reviews. Standalone Prepaid Live Coaching Packs and Async Teacher Review Packs are fixed-quantity educational service packs valid for 60 days from purchase.",
+                },
+                {
+                  q: "Who can purchase a paid plan, and how do billing and refunds work?",
+                  a: "Independent paid account holders must be 18+ (parents, legal guardians, or partner schools manage seats for learners aged 13–17; under 13 self-registration is strictly prohibited). International card, Apple Pay, Google Pay, and PayPal orders are processed by Paddle.com as Merchant of Record with 14-day refund requests and statutory withdrawal rights.",
+                },
+                {
+                  q: "Are Lurexa Teach credentials government-issued teaching licenses?",
+                  a: "No. All 6 Lurexa Teach courses (T1–T5 + Contrastive Phonology) and verifiable LTX-... credentials are 100% authored and owned by Lurexa Learning Technologies and certify private professional development mastery only—they are not government teaching licenses or university degrees.",
+                },
+              ]
+          ).map((item) => (
+            <details
+              key={item.q}
+              style={{
+                borderRadius: "20px",
+                border: "1px solid rgba(71, 87, 188, 0.14)",
+                background: "#ffffff",
+                padding: "18px 22px",
+                boxShadow: "0 4px 14px rgba(31, 50, 120, 0.04)",
+              }}
+            >
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: "0.95rem",
+                  fontWeight: 800,
+                  color: "var(--color-brand-navy)",
+                  listStyle: "none",
+                }}
+              >
+                {item.q}
+              </summary>
+              <p style={{ margin: "10px 0 0", fontSize: "0.875rem", lineHeight: 1.65, color: "#475569" }}>
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       {/* Contact Section */}
       <section id="contact" className={styles.contactSection} aria-labelledby="contact-heading">
         <div className={styles.contactContainer}>
@@ -715,7 +936,7 @@ export function HomeClient() {
             <p className={styles.contactIntro}>{t("landing.contact.lead")}</p>
           </div>
           <div className={styles.contactActions}>
-            <a className={styles.contactPrimaryCta} href="mailto:contact@lurexa.org">{t("landing.contact.emailCta")} <span>✉</span></a>
+            <a className={styles.contactPrimaryCta} href="mailto:support@lurexa.org">{t("landing.contact.emailCta")} <span>✉</span></a>
             <a className={styles.contactSecondaryCta} href={getEcosystemUrl("docs")}>{t("landing.contact.docsCta")} <span>↗</span></a>
           </div>
         </div>
@@ -734,7 +955,7 @@ export function HomeClient() {
           <LegalFooter variant="inline" isRootDomain />
         </div>
         <div>
-          <a href="#why-lurexa">{t("landing.nav.whyLurexa")}</a> · <a href="#pricing">{t("landing.nav.pricing")}</a> · <a href="#about">{t("landing.footer.about")}</a> · <a href="#contact">{t("landing.footer.contact")}</a> · <a href={getEcosystemUrl("docs")}>{t("landing.footer.docs")}</a>
+          <a href="#why-lurexa">{t("landing.nav.whyLurexa")}</a> · <Link href="/pricing">{t("landing.nav.pricing")}</Link> · <a href="#faq">FAQ</a> · <a href="#about">{t("landing.footer.about")}</a> · <a href="#contact">{t("landing.footer.contact")}</a> · <a href={getEcosystemUrl("docs")}>{t("landing.footer.docs")}</a>
         </div>
       </footer>
       <DemoModal isOpen={demoModalOpen} onClose={() => setDemoModalOpen(false)} />

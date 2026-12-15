@@ -187,11 +187,11 @@ export default function CoachHomePage() {
               PEDAGOGICAL EXCELLENCE
             </p>
             <h2 className="mt-3 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
-              An AI Speaking Experience Grounded in Real Pedagogy
+              Guided Pronunciation &amp; Speaking Simulations Grounded in Real Pedagogy
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)]">
-              Coach avoids generic voice chatbots. Every turn is structured around proven CEFR competencies,
-              phonetic contrasts, and communicative confidence.
+              Every pre-scripted speaking turn is structured around proven CEFR competencies,
+              contrastive phonetics, commercial Google Cloud TTS audio models, and communicative intelligibility.
             </p>
           </div>
 
@@ -222,7 +222,7 @@ export default function CoachHomePage() {
                   SCENARIO CATALOG
                 </p>
                 <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)]">
-                  Explore Speaking Practice Packs
+                  Explore 48 Speaking Practice Scenarios
                 </h2>
               </div>
 
@@ -269,8 +269,8 @@ export default function CoachHomePage() {
                     </p>
 
                     <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-black dark:text-white flex items-center justify-between">
-                      <span>Partner: <strong className="text-black dark:text-white">{pack.scenarioRole}</strong></span>
-                      <span className="font-semibold text-emerald-600">Adaptive AI</span>
+                      <span>Scenario: <strong className="text-black dark:text-white">{pack.scenarioRole}</strong></span>
+                      <span className="font-semibold text-emerald-600">Guided Feedback</span>
                     </div>
                   </div>
 
@@ -278,7 +278,7 @@ export default function CoachHomePage() {
                     href={`/packs/${pack.id}`}
                     className="mt-6 block text-center rounded-xl bg-white border border-[var(--lx-border)] py-2.5 text-xs font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-primary)] hover:text-white transition active:scale-95 shadow-sm"
                   >
-                    Launch Practice Pack 🎙️
+                    Launch Speaking Scenario 🎙️
                   </Link>
                 </article>
               ))}
@@ -286,19 +286,19 @@ export default function CoachHomePage() {
           </div>
         </section>
 
-        {/* Career & Workplace Roleplay Packs Highlight Section */}
+        {/* Career & Workplace Speaking Simulations Highlight Section */}
         <section className="border-t border-[var(--lx-border)] bg-[var(--lx-canvas)] py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
-                  CAREER &amp; WORKPLACE ROLEPLAY PACKS
+                  CAREER &amp; WORKPLACE SPEAKING SIMULATIONS
                 </p>
                 <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)]">
-                  Train for High-Stakes Workplace Conversations
+                  Train for High-Stakes Workplace Communication
                 </h2>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[var(--lx-muted)]">
-                  {CAREER_TRACK_COACH_PACKS.length} roleplay packs across 6 live Career Tracks. BPO &amp; Hospitality packs are included in{" "}
+                  {CAREER_TRACK_COACH_PACKS.length} pre-scripted speaking simulations across 6 live Career Tracks. BPO &amp; Hospitality packs are included in{" "}
                   <strong className="text-[var(--lx-ink)]">Coach Plus &amp; Ultra</strong>; Software &amp; Tech, Remote Ops, Healthcare, and Logistics unlock with{" "}
                   <strong className="text-[var(--lx-ink)]">Lurexa Ultra</strong>.
                 </p>
@@ -364,7 +364,7 @@ export default function CoachHomePage() {
 
                       <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-[var(--lx-muted)] flex items-center justify-between">
                         <span>
-                          Partner: <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
+                          Scenario: <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
                         </span>
                         <span className="font-bold">{pack.suggestedTurns} Turns</span>
                       </div>
@@ -374,7 +374,7 @@ export default function CoachHomePage() {
                       href={`/packs/${pack.id}`}
                       className="mt-6 block text-center rounded-xl bg-[var(--lx-primary)] py-2.5 text-xs font-extrabold text-white hover:opacity-95 transition active:scale-95 shadow-sm"
                     >
-                      Launch Career Roleplay 🎙️
+                      Launch Career Simulation 🎙️
                     </Link>
                   </article>
                 );

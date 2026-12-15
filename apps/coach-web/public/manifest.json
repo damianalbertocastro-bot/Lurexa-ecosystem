@@ -1,7 +1,7 @@
 {
-  "name": "Lurexa Coach - English Speaking & Pronunciation",
+  "name": "Lurexa Coach — Guided Pronunciation & Speaking Simulations",
   "short_name": "Lurexa Coach",
-  "description": "AI-powered English speaking and pronunciation studio for Dominican and multi-L1 learners",
+  "description": "48 pre-scripted English speaking and pronunciation simulations with automated intelligibility feedback for Dominican and multi-L1 learners",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#071d67",

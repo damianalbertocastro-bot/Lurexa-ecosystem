@@ -231,7 +231,7 @@ export default function HomePage() {
                 A learning ecosystem built around how you actually speak.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[var(--lx-muted)]">
-                Forget static flashcards and robotic drills. Lurexa integrates listening, grammar, pronunciation, and AI conversation into one continuous, remembered journey.
+                Built around 144 human-authored CEFR lessons (A1–C2) and 6 workplace Career Tracks, Lurexa integrates listening, grammar, pronunciation, and guided speaking simulations into one continuous Learner Model.
               </p>
             </div>
 

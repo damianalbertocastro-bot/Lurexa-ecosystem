@@ -22,11 +22,15 @@ export async function generateMetadata({
   const { locale } = await params;
   if (!isSupportedLocale(locale)) return {};
 
-  const title = tServer(locale, "landing.hero.headline", "Lurexa Learning Technologies");
+  const title = tServer(
+    locale,
+    "landing.hero.metaTitle",
+    "Lurexa | Structured CEFR English LMS & Workplace Curriculum",
+  );
   const description = tServer(
     locale,
-    "landing.hero.subheadline",
-    "The Lurexa intelligent learning ecosystem: connected products for learners, educators, institutions, learning intelligence, and content creation.",
+    "landing.hero.metaDescription",
+    "Proprietary CEFR A1–C2 English LMS featuring 144 human-authored lessons, 6 workplace Career Tracks, 48 guided speaking & pronunciation simulations, and 6 educator development courses.",
   );
 
   return {
@@ -41,6 +45,11 @@ export async function generateMetadata({
       siteName: "Lurexa Learning Technologies",
       locale,
       url: `${WEB_ORIGIN}/${locale}`,
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
       title,
       description,
     },
