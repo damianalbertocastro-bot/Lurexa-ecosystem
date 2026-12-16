@@ -64,6 +64,7 @@ const teacherAssignments = read("apps/learn-web/app/teacher/assignments/page.tsx
 const learnerAssignments = read("apps/learn-web/app/learn/assignments/page.tsx");
 const backendBarrel = read("packages/backend/src/index.ts");
 const mobileLearn = read("apps/mobile/app/(student)/learn.tsx");
+const mobileRecorder = read("apps/mobile/src/components/SpokenEvidenceRecorder.tsx");
 const mobileCoach = read("apps/mobile/app/(student)/coach.tsx");
 const mobilePlacement = read("apps/mobile/app/(student)/placement.tsx");
 const mobileOfflineEngine = read("packages/backend/src/offline-sync-engine.ts");
@@ -85,7 +86,7 @@ forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./fie
 forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./offline-sync-engine"');
 forbidText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Completed & Synced");
 requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Mobile progress saving is not connected");
-requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Recording unavailable in this prototype");
+requireText("apps/mobile/src/components/SpokenEvidenceRecorder.tsx", mobileRecorder, "Recording unavailable in this prototype");
 forbidText("packages/backend/src/offline-sync-engine.ts", mobileOfflineEngine, 'item.syncStatus = "synced"');
 forbidText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "ProgressService");
 forbidText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "score: 86");
