@@ -1,0 +1,110 @@
+import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
+import { CoreInstitutionalManagementService } from "@lurexa/backend/core/institutional-management.server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type ActionBody = {
+  action?: unknown;
+  organizationId?: unknown;
+  cohortId?: unknown;
+  userId?: unknown;
+  name?: unknown;
+  slug?: unknown;
+  email?: unknown;
+  role?: unknown;
+  code?: unknown;
+  invitationId?: unknown;
+  description?: unknown;
+  status?: unknown;
+};
+
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    let body: ActionBody;
+    try {
+      body = await request.json() as ActionBody;
+    } catch {
+      return Response.json({ error: "Invalid request body." }, { status: 400 });
+    }
+
+    let data: unknown;
+    switch (body.action) {
+      case "create_organization":
+        data = await CoreInstitutionalManagementService.createOrganization(actor, { name: body.name, slug: body.slug });
+        break;
+      case "create_invitation":
+        data = await CoreInstitutionalManagementService.createInvitation(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          { email: body.email, role: body.role },
+        );
+        break;
+      case "redeem_invitation":
+        data = await CoreInstitutionalManagementService.redeemInvitation(actor, body.code);
+        break;
+      case "revoke_invitation":
+        await CoreInstitutionalManagementService.revokeInvitation(actor, body.invitationId);
+        data = { success: true };
+        break;
+      case "change_member_role":
+        await CoreInstitutionalManagementService.changeMemberRole(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          { userId: body.userId, role: body.role },
+        );
+        data = { success: true };
+        break;
+      case "create_organization_cohort":
+        data = await CoreInstitutionalManagementService.createOrganizationCohort(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          { name: body.name, description: body.description },
+        );
+        break;
+      case "update_organization_cohort":
+        await CoreInstitutionalManagementService.updateOrganizationCohort(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          body.cohortId,
+          { name: body.name, description: body.description, status: body.status },
+        );
+        data = { success: true };
+        break;
+      case "add_learner_to_organization_cohort":
+        await CoreInstitutionalManagementService.addLearnerToOrganizationCohort(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          body.cohortId,
+          body.userId,
+        );
+        data = { success: true };
+        break;
+      case "remove_learner_from_organization_cohort":
+        await CoreInstitutionalManagementService.removeLearnerFromOrganizationCohort(
+          actor,
+          typeof body.organizationId === "string" ? body.organizationId : "",
+          body.cohortId,
+          body.userId,
+        );
+        data = { success: true };
+        break;
+      default:
+        return Response.json({ error: "Unsupported institutional management action." }, { status: 400 });
+    }
+
+    return Response.json({ data }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to complete institutional management action.";
+    const status = message === "Authentication is required." ? 401
+      : message.includes("authorized") || message.includes("active member") ? 403
+      : 400;
+    return Response.json({ error: message }, {
+      status,
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  }
+}
