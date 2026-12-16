@@ -1,4 +1,5 @@
-import type { AssignmentV1, AssignmentSubmissionV1, LearnClassV1, LearnClassMemberV1 } from "@lurexa/types";
+import type { AssignmentV1, AssignmentSubmissionV1, LearnClassV1, LearnClassMemberV1, LearningEvidence } from "@lurexa/types";
+import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getEducatorCourseAccessDecision } from "./educator-access.server";
 import { CourseEnrollmentIndexService } from "./core/course-enrollment-index.server";
@@ -180,17 +181,40 @@ export class LearnAssignmentService {
     if (!classSnapshot.exists || classSnapshot.data()?.status !== "active" || !classMember.exists || classMember.data()?.status !== "active") {
       throw new Error("You are not an active learner in this Learn class.");
     }
+    const currentEnrollment = (await CourseEnrollmentIndexService.listCourseEnrollments(assignment.courseId))
+      .find((entry) => entry.learnerId === actor.uid && entry.status === "active");
+    if (!currentEnrollment) throw new Error("An active enrollment in this Learn course is required.");
     const member = await database.collection("organizations").doc(assignment.organizationId).collection("members").doc(actor.uid).get();
     if (!member.exists || member.data()?.role !== "student") throw new Error("An active student organization membership is required.");
     const now = new Date().toISOString();
+    const userSnapshot = await database.collection("users").doc(actor.uid).get();
+    const studentName = typeof userSnapshot.data()?.displayName === "string" ? userSnapshot.data()!.displayName : "Learner";
+    const submissionRef = assignmentRef.collection("submissions").doc(actor.uid);
+    const existing = await submissionRef.get();
+    if (existing.exists && (existing.data() as AssignmentSubmissionV1).status === "graded") {
+      throw new Error("A graded submission cannot be replaced.");
+    }
     const submission: AssignmentSubmissionV1 = {
       contractVersion: "1", id: actor.uid, assignmentId, studentId: actor.uid,
-      studentName: "", organizationId: assignment.organizationId, classId: assignment.classId,
+      studentName, organizationId: assignment.organizationId, classId: assignment.classId,
       status: "submitted", payload: { ...(textResponse ? { textResponse } : {}), ...(audioUrl ? { audioUrl } : {}),
         ...(typeof payload.audioDurationMs === "number" && payload.audioDurationMs >= 0 ? { audioDurationMs: Math.min(payload.audioDurationMs, 600000) } : {}) },
       submittedAt: now, updatedAt: now,
     };
-    await assignmentRef.collection("submissions").doc(actor.uid).create(submission);
+    await submissionRef.set(submission);
+    const evidence: LearningEvidence = {
+      contractVersion: "1",
+      id: `learn_assignment_submission_${assignmentId}_${actor.uid}_${Date.parse(now)}`,
+      learnerId: actor.uid,
+      organizationId: assignment.organizationId,
+      source: { product: "learn", courseId: assignment.courseId, activityId: assignmentId },
+      type: "activity_result",
+      observedAt: now,
+      dataClassification: "standard",
+      payload: { assignmentId, classId: assignment.classId, submitted: true, dueDate: assignment.dueDate },
+      provenance: { method: "learner_reported", actorId: actor.uid },
+    };
+    await new FirestoreLearningEvidenceRepository().append(evidence);
     return submission;
   }
 
@@ -232,6 +256,19 @@ export class LearnAssignmentService {
       updatedAt: now,
     };
     await submissionRef.set(updated);
+    const evidence: LearningEvidence = {
+      contractVersion: "1",
+      id: `learn_assignment_grade_${assignmentId}_${learnerId}_${Date.parse(now)}`,
+      learnerId,
+      organizationId: assignment.organizationId,
+      source: { product: "learn", courseId: assignment.courseId, activityId: assignmentId },
+      type: "assessment_result",
+      observedAt: now,
+      dataClassification: "standard",
+      payload: { assignmentId, classId: assignment.classId, score, maxScore, scorePercent: Math.round((score / maxScore) * 100) },
+      provenance: { method: "teacher_reported", actorId: actor.uid },
+    };
+    await new FirestoreLearningEvidenceRepository().append(evidence);
     return updated;
   }
 }
