@@ -56,4 +56,33 @@ requireText("apps/learn-web/app/teacher/studio/page.tsx", studio, "A1–C2");
 requireText("apps/learn-web/app/chat/page.tsx", chat, 'redirect("/coach")');
 forbidText("apps/learn-web/app/chat/page.tsx", chat, "ConversationWindow");
 
+
+const adminPhonetics = read("apps/admin-portal/app/analytics/phonetics/page.tsx");
+const adminFieldPilot = read("apps/admin-portal/app/analytics/field-pilot/page.tsx");
+const insightReports = read("apps/insight-web/app/reports/page.tsx");
+const teacherAssignments = read("apps/learn-web/app/teacher/assignments/page.tsx");
+const learnerAssignments = read("apps/learn-web/app/learn/assignments/page.tsx");
+const backendBarrel = read("packages/backend/src/index.ts");
+const mobileLearn = read("apps/mobile/app/(student)/learn.tsx");
+const mobileOfflineEngine = read("packages/backend/src/offline-sync-engine.ts");
+
+forbidText("apps/admin-portal/app/analytics/phonetics/page.tsx", adminPhonetics, "InstitutionalAnalyticsService");
+requireText("apps/admin-portal/app/analytics/phonetics/page.tsx", adminPhonetics, "not connected to verified institutional data");
+forbidText("apps/admin-portal/app/analytics/field-pilot/page.tsx", adminFieldPilot, "FieldTelemetryService");
+requireText("apps/admin-portal/app/analytics/field-pilot/page.tsx", adminFieldPilot, "No verified live field telemetry");
+forbidText("apps/insight-web/app/reports/page.tsx", insightReports, "InstitutionalAnalyticsService");
+forbidText("apps/insight-web/app/reports/page.tsx", insightReports, "Export Report Data");
+requireText("apps/insight-web/app/reports/page.tsx", insightReports, "Exports temporarily disabled");
+forbidText("apps/learn-web/app/teacher/assignments/page.tsx", teacherAssignments, "AssignmentService");
+requireText("apps/learn-web/app/teacher/assignments/page.tsx", teacherAssignments, "Prototype workflow disabled");
+forbidText("apps/learn-web/app/learn/assignments/page.tsx", learnerAssignments, "AssignmentService");
+requireText("apps/learn-web/app/learn/assignments/page.tsx", learnerAssignments, "no verified assignment records");
+forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./assignment.service"');
+forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./institutional-analytics.service"');
+forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./field-telemetry.service"');
+forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./offline-sync-engine"');
+forbidText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Completed & Synced");
+requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Mobile progress saving is not connected");
+forbidText("packages/backend/src/offline-sync-engine.ts", mobileOfflineEngine, 'item.syncStatus = "synced"');
+
 console.log(`Prototype containment verification passed (${checks.length} checks).`);
