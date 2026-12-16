@@ -224,7 +224,7 @@ export default function InsightOverviewPage() {
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {analytics.topTransferPatterns.map((item) => (
+                    {analytics.topTransferPatternObservations.map((item) => (
                       <div key={item.pattern} className="flex items-center justify-between rounded-xl border border-slate-200/70 dark:border-slate-800 p-3">
                         <span className="font-semibold text-sm text-slate-900 dark:text-white">
                           {item.pattern.replace(/_/g, " ")}
