@@ -151,8 +151,9 @@ export class LearnAssignmentService {
       if (classData.status !== "active") continue;
       const member = await classDoc.ref.collection("members").doc(actor.uid).get();
       if (!member.exists || member.data()?.status !== "active") continue;
-      const assignments = await database.collection("learn-assignments").where("classId", "==", classDoc.id).where("status", "==", "published").get();
+      const assignments = await database.collection("learn-assignments").where("classId", "==", classDoc.id).get();
       for (const assignmentDoc of assignments.docs) {
+        if (assignmentDoc.data()?.status !== "published") continue;
         const assignment = assignmentDoc.data() as AssignmentV1;
         const submissionDoc = await assignmentDoc.ref.collection("submissions").doc(actor.uid).get();
         output.push({ assignment, ...(submissionDoc.exists ? { submission: submissionDoc.data() as AssignmentSubmissionV1 } : {}) });
@@ -194,22 +195,26 @@ export class LearnAssignmentService {
     if (existing.exists && (existing.data() as AssignmentSubmissionV1).status === "graded") {
       throw new Error("A graded submission cannot be replaced.");
     }
-    const submission: AssignmentSubmissionV1 = {
+    const normalizedPayload = { ...(textResponse ? { textResponse } : {}), ...(audioUrl ? { audioUrl } : {}),
+      ...(typeof payload.audioDurationMs === "number" && payload.audioDurationMs >= 0 ? { audioDurationMs: Math.min(payload.audioDurationMs, 600000) } : {}) };
+    const existingSubmission = existing.exists ? existing.data() as AssignmentSubmissionV1 : null;
+    const isIdempotentRetry = existingSubmission
+      && JSON.stringify(existingSubmission.payload) === JSON.stringify(normalizedPayload);
+    const submission: AssignmentSubmissionV1 = isIdempotentRetry ? existingSubmission : {
       contractVersion: "1", id: actor.uid, assignmentId, studentId: actor.uid,
       studentName, organizationId: assignment.organizationId, classId: assignment.classId,
-      status: "submitted", payload: { ...(textResponse ? { textResponse } : {}), ...(audioUrl ? { audioUrl } : {}),
-        ...(typeof payload.audioDurationMs === "number" && payload.audioDurationMs >= 0 ? { audioDurationMs: Math.min(payload.audioDurationMs, 600000) } : {}) },
+      status: "submitted", payload: normalizedPayload,
       submittedAt: now, updatedAt: now,
     };
     await submissionRef.set(submission);
     const evidence: LearningEvidence = {
       contractVersion: "1",
-      id: `learn_assignment_submission_${assignmentId}_${actor.uid}_${Date.parse(now)}`,
+      id: `learn_assignment_submission_${assignmentId}_${actor.uid}_${Date.parse(submission.submittedAt)}`,
       learnerId: actor.uid,
       organizationId: assignment.organizationId,
       source: { product: "learn", courseId: assignment.courseId, activityId: assignmentId },
       type: "activity_result",
-      observedAt: now,
+      observedAt: submission.submittedAt,
       dataClassification: "standard",
       payload: { assignmentId, classId: assignment.classId, submitted: true, dueDate: assignment.dueDate },
       provenance: { method: "learner_reported", actorId: actor.uid },
