@@ -13,7 +13,7 @@ export default function NativeLearnScreen() {
   const [currentCardIndex, setCurrentCardIndex] = useState<number>(0);
   const [selectedSyntaxOption, setSelectedSyntaxOption] = useState<string | null>(null);
   const [spokenRecorded, setSpokenRecorded] = useState<boolean>(false);
-  const [completed, setCompleted] = useState<boolean>(false);
+  const completed = false;
   const [loading, setLoading] = useState<boolean>(false);
 
   const handleMarkComplete = async () => {
