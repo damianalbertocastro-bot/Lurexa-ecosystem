@@ -13,6 +13,8 @@
 - Disabled the Insight demo-backed report catalogue and CSV export.
 - Removed the in-memory `AssignmentService`, `InstitutionalAnalyticsService`, `FieldTelemetryService`, and native `OfflineSyncEngine` from the browser-safe backend root barrel.
 - Replaced the native mobile screen's false "saved/synced" claims with an explicit notice that progress is not persisted. The completion action no longer marks the lesson complete.
+- Disabled the native Learn screen's simulated audio recorder while the real recording/persistence path is unavailable; the recorder now states that recording is unavailable in this prototype instead of reporting mock audio as ready for phonemic analysis.
+- Extended `verify-prototype-containment.mjs` to enforce that disabled recorder state.
 - Added containment checks to `verify-prototype-containment.mjs`.
 
 **Status:** Containment complete for the audited production-facing routes. Legacy prototype files remain in the repository but are not exposed through the shared root barrel or those product screens.
