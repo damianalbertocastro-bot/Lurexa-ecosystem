@@ -39,7 +39,7 @@ jobs:
         run: pnpm verify:product-registry
       - name: Verify Prototype Containment
         run: pnpm verify:prototype-containment
-      - name: Verify Core Institutional Boundary
+      - name: Verify Core Institutional Mutation Boundary
         run: pnpm verify:core-institutional-boundary
       - name: Verify Learn Assignment Boundary
         run: pnpm verify:learn-assignment-boundary
