@@ -99,7 +99,7 @@ export async function GET(request: Request) {
         ? orgSnap.data()?.name.trim()
         : authorizedOrgId;
 
-    const studentMembers = membersSnap.docs.filter((doc) => doc.data()?.role === "student");
+    const studentMembers = membersSnap.docs.filter((doc) => doc.data()?.role === "student" && !["suspended", "removed", "inactive"].includes(String(doc.data()?.status ?? "active")));
     const activeLearnersCount = studentMembers.length;
     const publishedCoursesCount = coursesSnap.docs.filter((doc) => doc.data()?.status === "published").length;
     const privacyThresholdMet = activeLearnersCount >= MIN_COHORT_PRIVACY_THRESHOLD;
@@ -134,6 +134,7 @@ export async function GET(request: Request) {
     }
 
     const topTransferPatternObservations = [...transferCounts.entries()]
+      .filter(([, occurrences]) => occurrences >= MIN_COHORT_PRIVACY_THRESHOLD)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([pattern, occurrences]) => ({ pattern, occurrences }));
@@ -151,7 +152,7 @@ export async function GET(request: Request) {
       evidenceRecordsCount: privacyThresholdMet ? Math.min(evidenceSnap.size, 500) : 0,
       evidenceSampleLimit: 500,
       evidenceRecordsTruncated: evidenceSnap.size > 500,
-      cefrEvidenceObservations,
+      cefrEvidenceObservations: Object.fromEntries(Object.entries(cefrEvidenceObservations).filter(([, observations]) => observations >= MIN_COHORT_PRIVACY_THRESHOLD)),
       topTransferPatternObservations,
       generatedAt: new Date().toISOString(),
       ...(!privacyThresholdMet
