@@ -83,6 +83,7 @@ forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./fie
 forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./offline-sync-engine"');
 forbidText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Completed & Synced");
 requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Mobile progress saving is not connected");
+requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Recording unavailable in this prototype");
 forbidText("packages/backend/src/offline-sync-engine.ts", mobileOfflineEngine, 'item.syncStatus = "synced"');
 
 console.log(`Prototype containment verification passed (${checks.length} checks).`);
