@@ -43,7 +43,7 @@ jobs:
         run: pnpm verify:core-institutional-boundary
       - name: Verify Learn Assignment Boundary
         run: pnpm verify:learn-assignment-boundary
-      - name: Verify Insight Metric Contract
+      - name: Verify Insight Metric Contract and Distinct-Learner Privacy
         run: pnpm verify:insight-metric-contract
       - name: Verify Offline Evidence Protocol
         run: pnpm verify:offline-evidence-protocol
