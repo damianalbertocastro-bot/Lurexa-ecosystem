@@ -65,8 +65,8 @@ export default function TeacherAssignmentsPage() {
     return unsubscribe;
   }, []);
 
-  useEffect(() => { void loadClasses(courseId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load classes.")); }, [courseId, loadClasses]);
-  useEffect(() => { void loadAssignments(classId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load assignments.")); }, [classId, loadAssignments]);
+  useEffect(() => { void Promise.resolve().then(() => loadClasses(courseId)).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load classes.")); }, [courseId, loadClasses]);
+  useEffect(() => { void Promise.resolve().then(() => loadAssignments(classId)).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load assignments.")); }, [classId, loadAssignments]);
 
   const createClass = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(null); setNotice(null);
