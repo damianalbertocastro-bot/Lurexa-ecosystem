@@ -202,12 +202,20 @@ export const OfflineSyncService = {
    * Count total pending (including retryable failed) offline items
    */
   async getPendingSyncCount(): Promise<number> {
-    const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced).count();
+    const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced && m.status !== "failed").count();
     const pendingEvidence = await localDb.evidenceQueue
       .filter((item) => item.status !== "failed" || (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS)
       .count();
     const pendingDeltas = await localDb.learnerModelDeltas.where("synced").equals(0).count();
     return pendingMutations + pendingEvidence + pendingDeltas;
+  },
+
+  /** Count permanently failed items separately from work that is still retryable. */
+  async getFailedSyncCount(): Promise<number> {
+    const failedMutations = await localDb.syncQueue.filter((item) => item.status === "failed").count();
+    const failedEvidence = await localDb.evidenceQueue.filter((item) => item.status === "failed").count();
+    const failedDeltas = await localDb.learnerModelDeltas.where("synced").equals(-1).count();
+    return failedMutations + failedEvidence + failedDeltas;
   },
 
   /**
