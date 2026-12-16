@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { getServerFirestore } from "./firebase-admin.server";
+import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
 import type { AuthenticatedActor } from "./course-platform.server";
 import type { Invitation, MemberRole, Organization, OrganizationMember } from "@lurexa/types";
 
@@ -96,6 +96,10 @@ export class CoreInstitutionalManagementService {
   static async redeemInvitation(actor: AuthenticatedActor, codeValue: unknown): Promise<OrganizationMember> {
     const code = requiredString(codeValue, "invitation code", 32).toUpperCase();
     if (!actor.email) throw new Error("A verified account email is required to redeem this invitation.");
+    const authUser = await getServerFirebaseAuth().getUser(actor.uid);
+    if (!authUser.emailVerified || authUser.email?.toLowerCase() !== actor.email.toLowerCase()) {
+      throw new Error("A verified account email matching the invitation is required.");
+    }
     const database = getServerFirestore();
     const invitationRef = database.collection("invitations").doc(code);
     const now = new Date().toISOString();
