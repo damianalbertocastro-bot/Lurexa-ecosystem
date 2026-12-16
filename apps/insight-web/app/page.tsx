@@ -16,6 +16,7 @@ interface LiveInstitutionalAnalytics {
   aggregationScope: "organization";
   privacyThresholdMet: boolean;
   minimumCohortSize: number;
+  privacyCellBasis: "distinct_learners_per_cell";
   activeLearnersCount: number;
   publishedCoursesCount: number;
   evidenceRecordsCount: number;
@@ -195,6 +196,7 @@ export default function InsightOverviewPage() {
               </Card>
             </section>
 
+            <p className="text-xs text-slate-500 dark:text-slate-400">Privacy rule: each displayed breakdown cell requires at least {analytics.minimumCohortSize} distinct learners. Counts represent evidence events, not unique learners or CEFR proficiency.</p>
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-4">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">CEFR Evidence Observations</h2>
