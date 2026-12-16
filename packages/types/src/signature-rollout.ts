@@ -10,6 +10,7 @@ export interface LearnTeacherRosterLearnerV1 {
   organizationId: string;
   courseId: string;
   courseTitle: string;
+  enrollmentStatus: "active" | "completed";
   progressPercent: number;
   completedLessons: number;
   totalLessons: number;
