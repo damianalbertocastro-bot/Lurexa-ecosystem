@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
-import type { AuthenticatedActor } from "./course-platform.server";
+import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
+import type { AuthenticatedActor } from "../course-platform.server";
 import type { Invitation, MemberRole, Organization, OrganizationMember } from "@lurexa/types";
 
 type InstitutionalCohort = {
