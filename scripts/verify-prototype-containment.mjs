@@ -64,6 +64,8 @@ const teacherAssignments = read("apps/learn-web/app/teacher/assignments/page.tsx
 const learnerAssignments = read("apps/learn-web/app/learn/assignments/page.tsx");
 const backendBarrel = read("packages/backend/src/index.ts");
 const mobileLearn = read("apps/mobile/app/(student)/learn.tsx");
+const mobileCoach = read("apps/mobile/app/(student)/coach.tsx");
+const mobilePlacement = read("apps/mobile/app/(student)/placement.tsx");
 const mobileOfflineEngine = read("packages/backend/src/offline-sync-engine.ts");
 
 forbidText("apps/admin-portal/app/analytics/phonetics/page.tsx", adminPhonetics, "InstitutionalAnalyticsService");
@@ -85,5 +87,12 @@ forbidText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Completed & Sync
 requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Mobile progress saving is not connected");
 requireText("apps/mobile/app/(student)/learn.tsx", mobileLearn, "Recording unavailable in this prototype");
 forbidText("packages/backend/src/offline-sync-engine.ts", mobileOfflineEngine, 'item.syncStatus = "synced"');
+forbidText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "ProgressService");
+forbidText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "score: 86");
+requireText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "<SpokenEvidenceRecorder disabled />");
+requireText("apps/mobile/app/(student)/coach.tsx", mobileCoach, "Native Coach evaluation is not connected");
+requireText("apps/mobile/app/(student)/placement.tsx", mobilePlacement, "<SpokenEvidenceRecorder disabled />");
+requireText("apps/mobile/app/(student)/placement.tsx", mobilePlacement, "No CEFR level will be assigned");
+forbidText("apps/mobile/app/(student)/placement.tsx", mobilePlacement, 'setEvaluatedCefr("A1")');
 
 console.log(`Prototype containment verification passed (${checks.length} checks).`);
