@@ -27,17 +27,15 @@ const ALLOWED_TYPES = new Set<LearningEvidenceType>([
 const MAX_OFFLINE_EVIDENCE_BYTES = 64 * 1024; // 64 KB
 const SAFE_EVIDENCE_ID_PATTERN = /^[A-Za-z0-9_:-]{1,128}$/;
 
-const OFFLINE_EVIDENCE_RATE_LIMIT = {
-  namespace: `${product}-offline-evidence`,
-  limit: 60,
-  windowMs: 60_000,
-};
+function offlineEvidenceRateLimit(product: "learn" | "coach") {
+  return { namespace: `${product}-offline-evidence`, limit: 60, windowMs: 60_000 };
+}
 
 export async function handleOfflineEvidencePost(request: Request, product: "learn" | "coach"): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
     const limitDecision = await checkDistributedRateLimit(
-      OFFLINE_EVIDENCE_RATE_LIMIT,
+      offlineEvidenceRateLimit(product),
       buildRateLimitKey({ actorId: actor.uid, request }),
     );
     if (!limitDecision.allowed) {
