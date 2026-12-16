@@ -1135,3 +1135,139 @@ The correct architecture is:
 The practical test for every new feature is simple:
 
 > If this feature is removed from one product, which domain still owns the record, rule and lifecycle? If the answer is unclear—or two products claim to own it—the boundary is not ready for implementation.
+
+
+---
+
+## 19. Product-owner clarifications and binding interpretation (2026-12-16)
+
+This section records explicit product-owner clarifications made after the initial draft. Where earlier sections describe these matters as unresolved or merely proposed, this section supersedes that uncertainty.
+
+### 19.1 Campus is the institutional workspace of Admin
+
+Campus is the institutional workspace experience of Lurexa Admin. It is not a seventh core product, not a separate institutional product competing with Admin, and not a separate owner of institutional records or workflows.
+
+- Admin owns the institutional administration domain and its workflows.
+- Campus is the recognizable institutional workspace through which authorized institutional users experience and access Admin capabilities.
+- Campus provides the institutional home, organization context, navigation, role-aware views, coordination and presentation.
+- Core owns canonical identity, organization, membership, authorization, entitlement and trusted persistence records.
+- Campus may have its own recognizable name, visual identity, shell and routes without becoming an independent product domain.
+- The intended repository home is the Admin application, apps/admin-portal. A separate Campus deployment is not required to establish the workspace. Any future deployment split must be justified by a technical ADR and must preserve Admin ownership of the institutional domain.
+
+Campus therefore belongs in the Admin product experience. The application may internally separate workspace presentation from administrative domain services, but it must not create separate Campus services or records for membership, roles, entitlements, billing, cohorts or institutional governance.
+
+### 19.2 Organization cohorts and instructional classes are distinct
+
+- **Organization cohorts/groups:** Core owns authoritative records and tenant policy; Admin owns the institutional governance workflow; Campus presents the Admin workspace. These groups organize institutional membership, programs, access, reporting scope or institution-level operations.
+- **Instructional classes/course groups:** Learn owns these records and workflows. They organize teaching delivery, teachers, learners, lessons and instructional activity.
+- **Professional-learning cohorts:** Teach owns educator-development cohort workflows.
+- **Analytics cohort filters:** Insight owns analytical projections over authorized source cohorts; a filter is not a second membership record.
+
+An organization cohort may be a source of eligible learners for a Learn class, but it is not itself a Learn class. The relationship must be explicit and authorized; changes to one do not silently mutate the other.
+
+### 19.3 Assignment terminology and ownership
+
+The word "assignment" must always be qualified by its domain.
+
+| Assignment meaning | Owner | Example and lifecycle |
+|---|---|---|
+| Institutional allocation/assignment | Admin workflow; Core owns trusted records/enforcement; Campus presents | Add members to an organization cohort, allocate licenses, assign a program to a cohort or associate an educator with an institutional responsibility |
+| Instructional assignment | Learn | Assign a lesson/exercise/assessment to a class or learner; manage due dates, attempts, submissions, grading, feedback and progress |
+| Educator-development task | Teach | Assign professional practice, reflection or development work within an educator pathway |
+
+Campus may present and initiate Admin-owned institutional allocation workflows because it is Admin's institutional workspace. It must not implement a generic assignment engine that combines institutional allocation, student learning tasks and educator-development tasks.
+
+When an administrator wants to create a learning task, Campus should deep-link or hand off to the Learn-owned workflow with authorized context. When the administrator wants to allocate a cohort, program, responsibility or product license, Campus should use the Admin/Core owner workflow. UI labels should identify the object and action (for example, "Add members to cohort", "Allocate licenses", "Assign program to cohort", or "Create Learn assignment") rather than use an ambiguous "Assign" command.
+
+### 19.4 Analytics ownership
+
+- Insight owns learning analytics: metric definitions, learning-data aggregation, cohort comparisons, learning outcomes, intervention signals and learning reports.
+- Core owns platform-operational projections: identity/access operations, membership and entitlement status, billing/usage ledger projections, audit and platform health/operational telemetry.
+- Admin and Campus may present approved operational summaries from Core and approved learning-analytics summaries from Insight.
+- Insight may consume authorized platform-operational aggregates for a report only through an explicit contract. It does not become the source of truth for those operational records.
+- Admin and Campus must not independently calculate learning analytics or redefine Insight metrics.
+
+### 19.5 Centralization policy: centralize authority, not every workflow
+
+Centralization means one accountable owner and one authoritative implementation or contract. It does not mean one giant service, one application or one deployment. Shared modules may remain within the existing backend package when that is the safest and most cohesive implementation. Package/service splits require a technical reason and an ADR.
+
+#### A. Centralize immediately: trust, identity and access
+
+| Capability | Owner | Required shared implementation |
+|---|---|---|
+| Identity/authentication | Core | One canonical identity and trusted authentication/session lifecycle |
+| Session/token verification | Core | One server-side verification policy |
+| Organization/tenant identity | Core | One canonical organization identity and tenant resolution |
+| Organization membership | Core | One authoritative membership record and lifecycle |
+| Roles, permissions and policy evaluation | Core | One authorization model and enforcement boundary |
+| Product entitlements and grants | Core | One resolution path for consumer subscriptions and institutional contracts |
+| Billing, contracts and usage authority | Core | One trusted commercial and usage ledger with entitlement synchronization |
+| Audit infrastructure | Core | One trusted, append-oriented audit contract/service |
+| Trusted persistence conventions | Core | One authoritative write boundary for shared records |
+| Cross-product contract governance | Shared architecture/Core governance | One schema/versioning policy for shared domain concepts |
+
+Products own the relevant screens and workflows, but they invoke these shared owner contracts. They must not maintain parallel identity, membership, permission, entitlement or billing authorities.
+
+#### B. Centralize platform intelligence and evidence foundations
+
+| Capability | Shared owner | What remains product-specific |
+|---|---|---|
+| Learner Model persistence | Core | Products submit their own validated evidence |
+| Evidence envelope/validation | Core-governed contracts | Learn, Coach and approved sources define event semantics and source metadata |
+| Learner Context assembly and policy | Core | Each consumer declares product, purpose and required context domains |
+| Derived observation lifecycle | Mind produces interpretations; Core validates/persists trusted records | Products present and use authorized observations |
+| AI interpretation/orchestration | Mind | Learn tutoring, Coach speaking feedback, Teach educator reflection and Studio authoring assistance remain distinct tasks |
+| AI provider routing/policy/quota integration | Mind/AI Gateway with Core entitlement authorization | Product-specific capabilities, quotas and UX |
+| Speech provider access/metering | Shared speech/provider gateway with Core authorization | Coach owns coaching pedagogy and user-facing session workflow |
+| Curriculum/competency identifiers | Shared curriculum contracts/governance | Products sequence and teach competencies differently |
+| Published-content contract | Studio owns source/version lifecycle; shared contract governs consumption | Learn/Coach/Teach consume supported published formats |
+| Learning analytics | Insight | Admin/Campus display approved summaries but do not calculate independent learning metrics |
+| Platform-operational projections | Core | Admin/Campus present operational status; Insight consumes approved aggregates only through explicit authorization |
+
+Mind is a shared intelligence layer, not a generic product workflow. The educational task, task-specific policy and interaction design remain with the product owner.
+
+#### C. Centralize infrastructure behind contracts; keep domain workflows local
+
+| Infrastructure | Shared owner/contract | What stays product-owned |
+|---|---|---|
+| Notification delivery, preferences and provider adapters | Core/shared delivery infrastructure | Product owns notification intent, recipient rules, message content and trigger semantics |
+| Scheduling primitives and calendar-provider integration | Shared scheduling infrastructure when adopted | Product owns appointment type, participants, eligibility, cancellation rules and session lifecycle |
+| File/media storage, signed URLs and access control | Core storage/access infrastructure | Studio owns content metadata/versioning; Coach owns coaching artifacts; Learn owns instructional-resource semantics |
+| Offline sync envelope and reconciliation conventions | Core platform contract | Learn owns offline learning UX, local learning queue and task-specific reconciliation; other products adopt only when needed |
+| Search/indexing infrastructure | Shared platform infrastructure | Domain owner defines searchable fields, visibility and meaning; results are re-authorized |
+| Email/SMS/push provider adapters | Core/shared delivery infrastructure | Product owns purpose, content and recipient policy |
+| Export/download security primitives | Shared platform | Insight owns learning report definitions; Admin owns administrative export semantics |
+| Form controls and validation primitives | @lurexa/ui and shared tooling | Products own domain schemas and business validation |
+| Error/loading/empty/access-denied primitives | @lurexa/ui | Product owns contextual explanation and recovery |
+| Observability, tracing and correlation conventions | Shared platform | Products own domain-specific events and dashboards |
+| Localization infrastructure | @lurexa/i18n | Products own translations, terminology and instructional language |
+| API client/authenticated request helpers | @lurexa/sdk or approved backend clients | Domain-specific methods and workflow orchestration remain with owner |
+| Feature-flag infrastructure | Core/platform | Products own feature semantics; flags never replace authorization |
+
+Do not centralize a service merely because two screens have similar controls. Centralize when the underlying infrastructure, security policy or lifecycle is genuinely shared.
+
+#### D. Keep specialist domain workflows in their products
+
+- **Learn:** course delivery, instructional classes, enrollments, instructional assignments, submissions, assessments, grading/feedback and learning progress.
+- **Coach:** speaking sessions, pronunciation practice, coaching plans, feedback presentation and speaking goals.
+- **Teach:** educator-development pathways, teaching practice, reflection, professional portfolios and educator-development tasks.
+- **Admin:** institutional governance, organization management workflows, membership administration UX, institutional cohorts, programs, institutional allocations, licenses and configuration. Core remains authoritative for trusted membership/role/entitlement records and enforcement.
+- **Insight:** learning analytics, metric definitions, cohort comparisons, outcome analysis and learning reports.
+- **Studio:** curriculum/content authoring, review, versioning and publication.
+- **Campus:** Admin's institutional workspace presentation: institution home, administrative navigation, institutional context, role-aware views and coordination of Admin capabilities. Campus does not become an independent workflow or data owner.
+
+#### E. Centralization sequence
+
+1. **Trust first:** identity, tenant context, membership, authorization, entitlements, audit and billing/usage authority.
+2. **Learner/intelligence foundations:** evidence contracts, Learner Model persistence, Learner Context, Mind interpretation and derived-observation lifecycle.
+3. **Integration foundations:** product registry, product URLs/deep links, SDK, design tokens, shared UI primitives, localization, observability and error conventions.
+4. **Operational infrastructure:** notification delivery, scheduling primitives, storage/media access, offline synchronization, search and export infrastructure—only where a real cross-product need and stable contract exist.
+5. **Preserve specialist workflows:** do not move product-owned domain rules into Core merely to maximize reuse.
+
+This is a migration priority, not a claim that every service is already implemented.
+
+### 19.6 Remaining implementation work
+
+The product boundaries above are now clarified. The remaining work is not to decide whether Campus belongs to Admin, whether cohorts are institutional or instructional, or whether Insight owns learning analytics. Those are settled.
+
+The remaining engineering work is to reconcile the executable capability registry, inspect current implementations against these ownership boundaries, determine which shared operational services already exist, and plan migrations for any duplicated or bypassing implementations. The architecture must not claim a service is implemented centrally until its server-side owner, contracts, authorization, tests and production behavior have been verified.
