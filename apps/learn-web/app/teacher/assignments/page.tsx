@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
@@ -28,23 +28,24 @@ export default function TeacherAssignmentsPage() {
   const [title, setTitle] = useState("");
   const [instructions, setInstructions] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [targetLevel, setTargetLevel] = useState("A1");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const courseLearners = useMemo(() => learners.filter((learner) => learner.courseId === courseId), [learners, courseId]);
 
-  const loadClasses = async (selectedCourseId?: string) => {
+  const loadClasses = useCallback(async (selectedCourseId?: string) => {
     const query = selectedCourseId ? `?view=teacher-classes&courseId=${encodeURIComponent(selectedCourseId)}` : "?view=teacher-classes";
     const result = await api<LearnClass[]>(`/api/learn/classroom${query}`);
     setClasses(result);
-    if (!classId && result[0]) setClassId(result[0].id);
-  };
+    setClassId((current) => current && result.some((item) => item.id === current) ? current : result[0]?.id ?? "");
+  }, []);
 
-  const loadAssignments = async (selectedClassId: string) => {
+  const loadAssignments = useCallback(async (selectedClassId: string) => {
     if (!selectedClassId) { setAssignments([]); return; }
     setAssignments(await api<Assignment[]>(`/api/learn/classroom?view=class-assignments&classId=${encodeURIComponent(selectedClassId)}`));
-  };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = AuthService.onUserChanged(async (user) => {
@@ -57,7 +58,6 @@ export default function TeacherAssignmentsPage() {
         setCourses(courseData);
         setLearners(roster.courses.flatMap((course) => course.learners));
         if (courseData[0]) setCourseId(courseData[0].course.id);
-        await loadClasses();
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Unable to load your Learn classes.");
       }
@@ -65,8 +65,8 @@ export default function TeacherAssignmentsPage() {
     return unsubscribe;
   }, []);
 
-  useEffect(() => { void loadClasses(courseId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load classes.")); }, [courseId]);
-  useEffect(() => { void loadAssignments(classId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load assignments.")); }, [classId]);
+  useEffect(() => { void loadClasses(courseId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load classes.")); }, [courseId, loadClasses]);
+  useEffect(() => { void loadAssignments(classId).catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load assignments.")); }, [classId, loadAssignments]);
 
   const createClass = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(null); setNotice(null);
@@ -89,7 +89,7 @@ export default function TeacherAssignmentsPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create_assignment", classId, title, instructions, dueDate: new Date(dueDate).toISOString(),
-          description: "", targetType: "custom_prompt", targetRef: "", targetLevel: "A1",
+          description: "", targetType: "custom_prompt", targetRef: "", targetLevel,
           rubric: [{ id: "teacher-review", name: "Task completion", description: "Teacher-assessed completion and quality.", maxScore: 100, weight: 1 }],
         }),
       });
@@ -125,6 +125,7 @@ export default function TeacherAssignmentsPage() {
           <form onSubmit={createAssignment} className="space-y-4">
             <label className="block text-sm font-semibold">Assignment title<input required value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 block w-full rounded-lg border p-3 bg-transparent" /></label>
             <label className="block text-sm font-semibold">Instructions<textarea required value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={4} className="mt-1 block w-full rounded-lg border p-3 bg-transparent" /></label>
+            <label className="block text-sm font-semibold">Target CEFR level<select value={targetLevel} onChange={(e) => setTargetLevel(e.target.value)} className="mt-1 block w-full rounded-lg border p-3 bg-transparent">{["PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
             <label className="block text-sm font-semibold">Due date<input required type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1 block w-full rounded-lg border p-3 bg-transparent" /></label>
             <button disabled={busy || !classId} className="rounded-lg bg-[var(--lx-primary)] px-4 py-2 text-white disabled:opacity-50">{busy ? "Publishing…" : "Publish assignment"}</button>
           </form>
