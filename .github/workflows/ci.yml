@@ -194,6 +194,26 @@ jobs:
       - name: Build ${{ matrix.app }}
         run: pnpm --filter "${{ matrix.app }}" build:next
 
+  mobile-typecheck:
+    name: Native Mobile Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.3.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck native mobile application
+        run: pnpm --filter mobile check-types
+
   security-integration:
     name: Security & Integration
     runs-on: ubuntu-latest
@@ -276,7 +296,7 @@ jobs:
   verify:
     name: Verify Foundation & Build
     if: always()
-    needs: [foundation, architecture, curriculum, web-apps-matrix, security-integration, browser, phase0]
+    needs: [foundation, architecture, curriculum, web-apps-matrix, security-integration, browser, phase0, mobile-typecheck]
     runs-on: ubuntu-latest
     steps:
       - name: Require every reliability gate
@@ -289,4 +309,5 @@ jobs:
           test "${{ needs.security-integration.result }}" = "success"
           test "${{ needs.browser.result }}" = "success"
           test "${{ needs.phase0.result }}" = "success"
-          echo "All Lurexa foundation, architecture, curriculum, 8-app web parity, security, browser, and build gates passed."
+          test "${{ needs.mobile-typecheck.result }}" = "success"
+          echo "All Lurexa foundation, architecture, curriculum, 8-app web parity, native mobile typecheck, security, browser, and build gates passed."
