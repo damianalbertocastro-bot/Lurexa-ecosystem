@@ -93,7 +93,7 @@ export default function InsightOverviewPage() {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Executive CEFR Velocity &amp; Phonemic Transfer Radar
+                Institutional Evidence &amp; Phonemic Transfer Overview
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-500 font-normal dark:text-slate-400">
                 Organization-level CEFR-tagged evidence observations and Dominican Spanish transfer-pattern observations, using versioned definitions and Core privacy thresholds. These are evidence events, not a learner proficiency distribution.
