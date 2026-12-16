@@ -383,3 +383,42 @@ Do not begin by creating a new `@lurexa/core`, `@lurexa/notifications`, `@lurexa
 The next engineering work should begin with **Phase A containment**, because fake analytics and in-memory assignment/sync flows create the greatest immediate risk of misleading users or losing data. Then proceed to Core institutional authority, durable Learn assignments and Insight analytics contracts.
 
 Keep the existing package architecture unless code-level cohesion, security or deployment evidence demonstrates that a split is necessary. The objective is one clear owner and one trusted implementation for each capability—not the largest possible shared package.
+
+
+---
+
+## 13. Implementation reconciliation — review branch update
+
+**Review branch:** `docs/ecosystem-product-boundary-spec`  
+**Implementation record:** `SHARED_SERVICES_CAPABILITY_RECONCILIATION_IMPLEMENTATION_LOG_2026-12-16.md`  
+**Status:** The findings above describe the pre-remediation repository baseline. They must not be read as a statement that all listed defects remain active on the review branch.
+
+The review branch now contains implementation work for Phases A–F. The following reconciliations are confirmed by inspecting the current branch files:
+
+| Original finding | Current branch state | Remaining limitation |
+|---|---|---|
+| Admin phonetics and field-pilot dashboards displayed hard-coded analytics | Both pages now show explicit unavailable states and no longer import the demo services | Live verified Insight analytics still require approved metric definitions and source evidence |
+| Insight report export used demo analytics | Report catalogue/export page now states exports are disabled; it no longer imports the demo service | Validated report generation and export authorization remain unimplemented |
+| Learn teacher/learner pages used the in-memory `AssignmentService` | Both pages now call authenticated `/api/learn/classroom`; the route delegates to Firestore-backed `LearnAssignmentService` | Teacher grading UI, roster maintenance, emulator-backed lifecycle tests and production index validation remain |
+| Legacy in-memory assignment implementation was publicly importable | Legacy service removed from the backend root barrel; new server-only Learn service owns durable assignment records | Legacy prototype source file remains in repository for traceability and must not be reintroduced into product imports |
+| Mobile Learn could imply saved/synchronized progress | Progress completion is explicitly disabled and warns that persistence is unavailable; the prototype sync engine cannot mark items synchronized without Core acknowledgement | Native durable local storage and Core-acknowledged sync are not implemented |
+| Mobile Learn recorder simulated a successful recording | Recorder is now disabled on the Learn prototype screen and its disabled state says recording is unavailable | Other native product screens using the shared recorder require their own product-readiness review before being described as production capture |
+| Learn/Coach offline evidence ingestion was duplicated | Both product routes now delegate to a shared Core ingestion handler | Emulator/browser E2E validation for retry, idempotency, interrupted uploads and device lifecycle remains |
+| Core institutional mutations were browser-mediated | OrganizationService mutation methods now call authenticated Core institutional APIs; Firestore client writes are denied for authoritative institutional records | Existing records are not migrated/backfilled; Admin cohort/member-role management UI remains incomplete |
+| Insight analytics mixed event observations with learner proficiency | API explicitly labels bounded CEFR evidence observations, version, organization scope, truncation and distinct-learner privacy thresholds | Materialized progression/retention projections and scalable scheduled aggregation remain unavailable |
+
+### Phase A disposition
+
+Phase A containment is implemented on the review branch for the audited production-facing surfaces. This is **containment, not production completion**. In particular:
+
+- The demo service source files remain in the repository but are no longer exposed through the browser-safe backend root barrel or the audited production-facing pages.
+- The native mobile Learn experience remains a UI prototype; recording, durable offline queueing, progress persistence and synchronization are unavailable.
+- Learn assignments now have a durable server-owned implementation, but the complete educator grading and roster-management experience is not finished.
+- Insight's current authenticated API returns bounded, privacy-aware organization-level evidence observations; it is not a complete institutional analytics platform.
+
+The automated containment verifier now checks that the mobile Learn recorder remains disabled while the real recording path is unavailable.
+
+### Verification status
+
+Static verifier scripts are present and included in the repository's `verify:local` command. A successful run against the final review-branch head has not yet been independently established in this report. GitHub Actions or a local clean checkout must validate the final branch state before the PR is considered ready for review.
+
