@@ -110,6 +110,8 @@ export const OfflineSyncService = {
         payload: updatedProgress as unknown as Record<string, unknown>,
         createdAt: updatedAt,
         synced: false,
+        status: "pending",
+        syncAttempts: 0,
       });
       await requestBackgroundSync();
     };
@@ -135,7 +137,20 @@ export const OfflineSyncService = {
         payload: updatedProgress as unknown as Record<string, unknown>,
       });
       if (!response.ok) {
-        await enqueueMutation();
+        if (isPermanentClientRejection(response.status)) {
+          await localDb.syncQueue.add({
+            type: "UPDATE_PROGRESS",
+            payload: updatedProgress as unknown as Record<string, unknown>,
+            createdAt: updatedAt,
+            synced: false,
+            status: "failed",
+            syncAttempts: 0,
+            permanentFailure: true,
+            lastErrorStatus: response.status,
+          });
+        } else {
+          await enqueueMutation();
+        }
       }
     } catch {
       await enqueueMutation();
@@ -229,7 +244,7 @@ export const OfflineSyncService = {
       let failedCount = 0;
 
       // 1. Process syncQueue mutations via governed Core API
-      const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced).toArray();
+      const pendingMutations = await localDb.syncQueue.filter((m) => !m.synced && m.status !== "failed").toArray();
       for (const item of pendingMutations) {
         try {
           if (item.type === "UPDATE_PROGRESS") {
@@ -247,7 +262,11 @@ export const OfflineSyncService = {
             });
             if (!response.ok) {
               if (isPermanentClientRejection(response.status) && item.id !== undefined) {
-                await localDb.syncQueue.update(item.id, { synced: true });
+                await localDb.syncQueue.update(item.id, {
+                  status: "failed",
+                  permanentFailure: true,
+                  lastErrorStatus: response.status,
+                });
               }
               throw new Error(`Progress sync failed: ${response.status}`);
             }
@@ -258,6 +277,13 @@ export const OfflineSyncService = {
           }
         } catch (err) {
           failedCount++;
+          if (item.id !== undefined && item.status !== "failed") {
+            const attempts = (item.syncAttempts ?? 0) + 1;
+            await localDb.syncQueue.update(item.id, {
+              syncAttempts: attempts,
+              ...(attempts >= MAX_SYNC_ATTEMPTS ? { status: "failed" as const } : {}),
+            });
+          }
           console.error("Sync failed for mutation item:", item.id, err);
         }
       }
