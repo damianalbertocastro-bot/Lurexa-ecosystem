@@ -41,7 +41,11 @@ export const SpokenEvidenceRecorder: React.FC<SpokenEvidenceRecorderProps> = ({
           </View>
         ) : (
           <Text style={styles.statusText}>
-            {hasRecorded ? "Audio ready for phonemic analysis ✓" : "Tap microphone to record"}
+            {disabled
+              ? "Recording unavailable in this prototype"
+              : hasRecorded
+                ? "Audio ready for phonemic analysis ✓"
+                : "Tap microphone to record"}
           </Text>
         )}
       </View>

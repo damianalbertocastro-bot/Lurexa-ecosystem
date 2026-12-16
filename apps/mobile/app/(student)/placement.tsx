@@ -1,30 +1,10 @@
 import React, { useState } from "react";
-import {
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  ScrollView,
-} from "react-native";
-import type { CefrLevel } from "@lurexa/types";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SpokenEvidenceRecorder } from "../../src/components/SpokenEvidenceRecorder";
-import { UpgradeRecommendationCard } from "../../src/components/UpgradeRecommendationCard";
 
 export default function NativePlacementScreen() {
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const [selectedSyntaxOption, setSelectedSyntaxOption] = useState<string | null>(null);
-  const [recordedAudio, setRecordedAudio] = useState<boolean>(false);
-  const [evaluatedCefr, setEvaluatedCefr] = useState<CefrLevel | null>(null);
-
-  const handleNextStep = () => {
-    if (currentStep === 1 && selectedSyntaxOption) {
-      setCurrentStep(2);
-    } else if (currentStep === 2 && recordedAudio) {
-      // Evaluate placement
-      setEvaluatedCefr("A1");
-      setCurrentStep(3);
-    }
-  };
 
   return (
     <ScrollView style={styles.container}>
@@ -36,114 +16,63 @@ export default function NativePlacementScreen() {
         </View>
       </View>
 
-      <View style={styles.header}>
-        <Text style={styles.badgeText}>Multi-Modal Placement</Text>
-        <Text style={styles.title}>CEFR English Diagnostic</Text>
-        <Text style={styles.subtitle}>
-          {currentStep === 3
-            ? "Your diagnostic results are ready!"
-            : `Step ${currentStep} of 2 • Fast level placement`}
+      <View accessibilityRole="alert" style={styles.warning}>
+        <Text style={styles.warningTitle}>Placement results are unavailable</Text>
+        <Text style={styles.warningBody}>
+          This diagnostic is a UI prototype. It cannot currently record or evaluate spoken responses.
+          No CEFR level will be assigned from this screen. Complete placement testing will be available
+          when the validated assessment and scoring service is connected.
         </Text>
       </View>
 
-      {/* Step 1: Syntax Assessment */}
-      {currentStep === 1 && (
+      <View style={styles.header}>
+        <Text style={styles.badgeText}>Multi-Modal Placement · Preview</Text>
+        <Text style={styles.title}>CEFR English Diagnostic</Text>
+        <Text style={styles.subtitle}>Step {currentStep} of 2 · Results unavailable</Text>
+      </View>
+
+      {currentStep === 1 ? (
         <View style={styles.card}>
           <Text style={styles.cardLabel}>WRITTEN SYNTAX QUESTION</Text>
-          <Text style={styles.questionText}>
-            Choose the correct phrase to complete the sentence:
-          </Text>
-          <Text style={styles.promptSentence}>
-            &ldquo;Every morning, Maria _______ coffee before work.&rdquo;
-          </Text>
-
+          <Text style={styles.questionText}>Choose the correct phrase to complete the sentence:</Text>
+          <Text style={styles.promptSentence}>“Every morning, Maria _______ coffee before work.”</Text>
           <View style={styles.optionsList}>
             {[
               { id: "opt1", text: "drink" },
               { id: "opt2", text: "drinks" },
               { id: "opt3", text: "is drink" },
-            ].map((opt) => (
+            ].map((option) => (
               <TouchableOpacity
-                key={opt.id}
-                style={[
-                  styles.optionButton,
-                  selectedSyntaxOption === opt.id && styles.optionButtonSelected,
-                ]}
-                onPress={() => setSelectedSyntaxOption(opt.id)}
+                key={option.id}
+                style={[styles.optionButton, selectedSyntaxOption === option.id && styles.optionButtonSelected]}
+                onPress={() => setSelectedSyntaxOption(option.id)}
               >
-                <Text
-                  style={[
-                    styles.optionText,
-                    selectedSyntaxOption === opt.id && styles.optionTextSelected,
-                  ]}
-                >
-                  {opt.text}
+                <Text style={[styles.optionText, selectedSyntaxOption === option.id && styles.optionTextSelected]}>
+                  {option.text}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
-
           <TouchableOpacity
             style={[styles.nextButton, !selectedSyntaxOption && styles.buttonDisabled]}
             disabled={!selectedSyntaxOption}
-            onPress={handleNextStep}
+            onPress={() => setCurrentStep(2)}
           >
             <Text style={styles.nextButtonText}>Continue to Spoken Prompt →</Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {/* Step 2: Spoken Acoustic Diagnostic */}
-      {currentStep === 2 && (
+      ) : (
         <View style={styles.card}>
           <Text style={styles.cardLabel}>SPOKEN PHONEMIC PROMPT</Text>
-          <Text style={styles.questionText}>
-            Read this sentence out loud clearly:
-          </Text>
-          <Text style={styles.phraseText}>
-            &ldquo;These students speak English with great confidence.&rdquo;
-          </Text>
-          <Text style={styles.phoneticGuide}>
-            Targeting /s/ coda retention &amp; consonant cluster onset
-          </Text>
-
+          <Text style={styles.questionText}>Read this sentence out loud clearly:</Text>
+          <Text style={styles.phraseText}>“These students speak English with great confidence.”</Text>
+          <Text style={styles.phoneticGuide}>Targeting /s/ coda retention &amp; consonant cluster onset</Text>
           <View style={styles.recorderContainer}>
-            <SpokenEvidenceRecorder onRecordingComplete={() => setRecordedAudio(true)} />
+            <SpokenEvidenceRecorder disabled />
           </View>
-
-          <TouchableOpacity
-            style={[styles.nextButton, !recordedAudio && styles.buttonDisabled]}
-            disabled={!recordedAudio}
-            onPress={handleNextStep}
-          >
-            <Text style={styles.nextButtonText}>Calculate My Level ⚡</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Step 3: Diagnostic Results & Upgrade Card */}
-      {currentStep === 3 && evaluatedCefr && (
-        <View style={styles.resultsContainer}>
-          <View style={styles.levelCard}>
-            <Text style={styles.levelCardEyebrow}>ASSESSED CEFR STANDING</Text>
-            <Text style={styles.levelCardLevel}>{evaluatedCefr}</Text>
-            <Text style={styles.levelCardDesc}>
-              A1 Breakthrough: Ready for introductory conversational phrases and foundation phonetics.
-            </Text>
-
-            <View style={styles.transferSummary}>
-              <Text style={styles.transferSummaryTitle}>Dominican L1 Transfer Profile:</Text>
-              <Text style={styles.transferBullet}>• /s/ cluster initial epenthesis (active)</Text>
-              <Text style={styles.transferBullet}>• Final consonant coda retention (drilling)</Text>
-            </View>
-          </View>
-
-          <UpgradeRecommendationCard
-            currentTier="BASIC"
-            targetTier="ULTRA"
-            reason="Your A1 baseline is calibrated! Ultra gives you universal sync between Coach speaking drills and Learn grammar review cards."
-            onUpgradePress={(tier) => alert(`Opening checkout for ${tier} plan...`)}
-          />
+          <Text style={styles.unavailableText}>
+            The spoken assessment cannot be completed yet. Your syntax response is not a CEFR placement result.
+          </Text>
         </View>
       )}
     </ScrollView>
@@ -156,6 +85,9 @@ const styles = StyleSheet.create({
   productGlyph: { width: 34, height: 34, borderRadius: 11, backgroundColor: "#6366f1", borderRightWidth: 10, borderRightColor: "#06b6d4" },
   productMaster: { color: "#ffffff", fontSize: 17, lineHeight: 17, fontWeight: "900", letterSpacing: -0.7 },
   productName: { color: "#38bdf8", fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 1.5, marginTop: 3 },
+  warning: { backgroundColor: "#422006", borderColor: "#d97706", borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 },
+  warningTitle: { color: "#fef3c7", fontWeight: "700" },
+  warningBody: { color: "#fde68a", fontSize: 12, marginTop: 4, lineHeight: 18 },
   header: { marginBottom: 20, marginTop: 8 },
   badgeText: { color: "#38bdf8", fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 1.1, marginBottom: 6 },
   title: { fontSize: 24, fontWeight: "bold", color: "#ffffff" },
@@ -175,12 +107,5 @@ const styles = StyleSheet.create({
   nextButton: { backgroundColor: "#6366f1", paddingVertical: 15, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   buttonDisabled: { opacity: 0.4 },
   nextButtonText: { color: "#ffffff", fontSize: 15, fontWeight: "bold" },
-  resultsContainer: { marginBottom: 30 },
-  levelCard: { backgroundColor: "#131b2e", borderRadius: 20, padding: 22, borderWidth: 1, borderColor: "#1e293b", marginBottom: 16, alignItems: "center" },
-  levelCardEyebrow: { color: "#38bdf8", fontSize: 11, fontWeight: "800", letterSpacing: 1 },
-  levelCardLevel: { color: "#ffffff", fontSize: 44, fontWeight: "900", marginVertical: 4 },
-  levelCardDesc: { color: "#cbd5e1", fontSize: 13, textAlign: "center", lineHeight: 19 },
-  transferSummary: { marginTop: 16, alignSelf: "stretch", backgroundColor: "rgba(245, 158, 11, 0.1)", borderWidth: 1, borderColor: "rgba(245, 158, 11, 0.3)", padding: 12, borderRadius: 12 },
-  transferSummaryTitle: { color: "var(--lx-warning)", fontSize: 12, fontWeight: "800", marginBottom: 4 },
-  transferBullet: { color: "#fef3c7", fontSize: 12, marginTop: 2 },
+  unavailableText: { color: "#fde68a", fontSize: 12, lineHeight: 18, marginTop: 10 },
 });
