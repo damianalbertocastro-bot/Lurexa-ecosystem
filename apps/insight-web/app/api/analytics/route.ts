@@ -19,7 +19,7 @@ export interface LiveInstitutionalAnalyticsPayload {
   metricDefinitionVersion: "1.0.0";
   aggregationScope: "organization";
   privacyThresholdMet: boolean;
-  minimumCohortSize: number;
+  minimumPrivacyGroupSize: number;
   privacyCellBasis: "distinct_learners_per_cell";
   activeLearnersCount: number;
   publishedCoursesCount: number;
@@ -159,13 +159,13 @@ export async function GET(request: Request) {
       metricDefinitionVersion: "1.0.0",
       aggregationScope: "organization",
       privacyThresholdMet,
-      minimumCohortSize: MIN_COHORT_PRIVACY_THRESHOLD,
+      minimumPrivacyGroupSize: MIN_COHORT_PRIVACY_THRESHOLD,
       privacyCellBasis: "distinct_learners_per_cell",
       activeLearnersCount,
       publishedCoursesCount,
       evidenceRecordsCount: privacyThresholdMet ? Math.min(evidenceSnap.size, 500) : 0,
       evidenceSampleLimit: 500,
-      evidenceRecordsTruncated: evidenceSnap.size > 500,
+      evidenceRecordsTruncated: privacyThresholdMet && evidenceSnap.size > 500,
       cefrEvidenceObservations: Object.fromEntries(Object.entries(cefrEvidenceObservations).filter(([level]) => (cefrLearners.get(level)?.size ?? 0) >= MIN_COHORT_PRIVACY_THRESHOLD)),
       topTransferPatternObservations,
       generatedAt: new Date().toISOString(),
