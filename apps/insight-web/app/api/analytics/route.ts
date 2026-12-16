@@ -20,6 +20,7 @@ export interface LiveInstitutionalAnalyticsPayload {
   aggregationScope: "organization";
   privacyThresholdMet: boolean;
   minimumCohortSize: number;
+  privacyCellBasis: "distinct_learners_per_cell";
   activeLearnersCount: number;
   publishedCoursesCount: number;
   evidenceRecordsCount: number;
@@ -106,22 +107,29 @@ export async function GET(request: Request) {
     const publishedCoursesCount = coursesSnap.docs.filter((doc) => doc.data()?.status === "published").length;
     const privacyThresholdMet = activeLearnersCount >= MIN_COHORT_PRIVACY_THRESHOLD;
 
-    // Enforce k-anonymity cohort privacy threshold: do not expose breakdowns below threshold
+    // A cell is publishable only when at least k distinct learners contribute.
+    // Repeated events from one learner must never satisfy the privacy threshold.
     const cefrEvidenceObservations: Record<string, number> = {};
+    const cefrLearners = new Map<string, Set<string>>();
     const transferCounts = new Map<string, number>();
+    const transferLearners = new Map<string, Set<string>>();
 
     if (privacyThresholdMet) {
       for (const doc of evidenceSnap.docs) {
         const data = doc.data();
         const payload = (data?.payload ?? {}) as Record<string, unknown>;
+        const learnerId = typeof data?.learnerId === "string" ? data.learnerId : null;
         const cefr =
           typeof payload.estimatedLevel === "string"
             ? payload.estimatedLevel
             : typeof payload.cefrLevel === "string"
               ? payload.cefrLevel
               : null;
-        if (cefr && ALLOWED_CEFR_LEVELS.has(cefr)) {
+        if (cefr && ALLOWED_CEFR_LEVELS.has(cefr) && learnerId) {
           cefrEvidenceObservations[cefr] = (cefrEvidenceObservations[cefr] ?? 0) + 1;
+          const contributors = cefrLearners.get(cefr) ?? new Set<string>();
+          contributors.add(learnerId);
+          cefrLearners.set(cefr, contributors);
         }
         const transferPattern =
           typeof payload.transferPattern === "string"
@@ -129,14 +137,17 @@ export async function GET(request: Request) {
             : typeof payload.patternId === "string"
               ? payload.patternId
               : null;
-        if (transferPattern && SAFE_TRANSFER_PATTERN.test(transferPattern)) {
+        if (transferPattern && SAFE_TRANSFER_PATTERN.test(transferPattern) && learnerId) {
           transferCounts.set(transferPattern, (transferCounts.get(transferPattern) ?? 0) + 1);
+          const contributors = transferLearners.get(transferPattern) ?? new Set<string>();
+          contributors.add(learnerId);
+          transferLearners.set(transferPattern, contributors);
         }
       }
     }
 
     const topTransferPatternObservations = [...transferCounts.entries()]
-      .filter(([, occurrences]) => occurrences >= MIN_COHORT_PRIVACY_THRESHOLD)
+      .filter(([pattern]) => (transferLearners.get(pattern)?.size ?? 0) >= MIN_COHORT_PRIVACY_THRESHOLD)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([pattern, occurrences]) => ({ pattern, occurrences }));
@@ -149,12 +160,13 @@ export async function GET(request: Request) {
       aggregationScope: "organization",
       privacyThresholdMet,
       minimumCohortSize: MIN_COHORT_PRIVACY_THRESHOLD,
+      privacyCellBasis: "distinct_learners_per_cell",
       activeLearnersCount,
       publishedCoursesCount,
       evidenceRecordsCount: privacyThresholdMet ? Math.min(evidenceSnap.size, 500) : 0,
       evidenceSampleLimit: 500,
       evidenceRecordsTruncated: evidenceSnap.size > 500,
-      cefrEvidenceObservations: Object.fromEntries(Object.entries(cefrEvidenceObservations).filter(([, observations]) => observations >= MIN_COHORT_PRIVACY_THRESHOLD)),
+      cefrEvidenceObservations: Object.fromEntries(Object.entries(cefrEvidenceObservations).filter(([level]) => (cefrLearners.get(level)?.size ?? 0) >= MIN_COHORT_PRIVACY_THRESHOLD)),
       topTransferPatternObservations,
       generatedAt: new Date().toISOString(),
       ...(!privacyThresholdMet
