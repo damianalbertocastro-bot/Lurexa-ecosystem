@@ -45,7 +45,7 @@ jobs:
         run: pnpm verify:learn-assignment-boundary
       - name: Verify Insight Metric Contract and Distinct-Learner Privacy
         run: pnpm verify:insight-metric-contract
-      - name: Verify Offline Evidence Protocol
+      - name: Verify Shared Offline Evidence Acceptance Protocol
         run: pnpm verify:offline-evidence-protocol
       - name: Verify Documentation Truth
         run: pnpm verify:documentation-truth
