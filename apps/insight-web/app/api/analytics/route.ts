@@ -9,6 +9,8 @@ import {
 
 const MIN_COHORT_PRIVACY_THRESHOLD = 5;
 const ALLOWED_INSIGHT_ROLES = new Set(["owner", "admin", "teacher"]);
+const ALLOWED_CEFR_LEVELS = new Set(["PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"]);
+const SAFE_TRANSFER_PATTERN = /^[a-z0-9_-]{1,80}$/i;
 
 export interface LiveInstitutionalAnalyticsPayload {
   organizationId: string;
@@ -118,7 +120,7 @@ export async function GET(request: Request) {
             : typeof payload.cefrLevel === "string"
               ? payload.cefrLevel
               : null;
-        if (cefr) {
+        if (cefr && ALLOWED_CEFR_LEVELS.has(cefr)) {
           cefrEvidenceObservations[cefr] = (cefrEvidenceObservations[cefr] ?? 0) + 1;
         }
         const transferPattern =
@@ -127,7 +129,7 @@ export async function GET(request: Request) {
             : typeof payload.patternId === "string"
               ? payload.patternId
               : null;
-        if (transferPattern) {
+        if (transferPattern && SAFE_TRANSFER_PATTERN.test(transferPattern)) {
           transferCounts.set(transferPattern, (transferCounts.get(transferPattern) ?? 0) + 1);
         }
       }
