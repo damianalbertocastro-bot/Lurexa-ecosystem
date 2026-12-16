@@ -14,13 +14,17 @@ export interface LiveInstitutionalAnalyticsPayload {
   organizationId: string;
   organizationName: string;
   governedSource: "core_firestore";
+  metricDefinitionVersion: "1.0.0";
+  aggregationScope: "organization";
   privacyThresholdMet: boolean;
   minimumCohortSize: number;
   activeLearnersCount: number;
   publishedCoursesCount: number;
   evidenceRecordsCount: number;
-  cefrDistribution: Record<string, number>;
-  topTransferPatterns: Array<{ pattern: string; occurrences: number }>;
+  evidenceSampleLimit: 500;
+  evidenceRecordsTruncated: boolean;
+  cefrEvidenceObservations: Record<string, number>;
+  topTransferPatternObservations: Array<{ pattern: string; occurrences: number }>;
   generatedAt: string;
   notice?: string;
 }
@@ -87,7 +91,7 @@ export async function GET(request: Request) {
       database.collection("organizations").doc(authorizedOrgId).get(),
       database.collection("organizations").doc(authorizedOrgId).collection("members").get(),
       database.collection("courses").where("orgId", "==", authorizedOrgId).get(),
-      database.collection("learning-evidence").where("organizationId", "==", authorizedOrgId).limit(500).get(),
+      database.collection("learning-evidence").where("organizationId", "==", authorizedOrgId).limit(501).get(),
     ]);
 
     const organizationName =
@@ -101,7 +105,7 @@ export async function GET(request: Request) {
     const privacyThresholdMet = activeLearnersCount >= MIN_COHORT_PRIVACY_THRESHOLD;
 
     // Enforce k-anonymity cohort privacy threshold: do not expose breakdowns below threshold
-    const cefrDistribution: Record<string, number> = {};
+    const cefrEvidenceObservations: Record<string, number> = {};
     const transferCounts = new Map<string, number>();
 
     if (privacyThresholdMet) {
@@ -115,7 +119,7 @@ export async function GET(request: Request) {
               ? payload.cefrLevel
               : null;
         if (cefr) {
-          cefrDistribution[cefr] = (cefrDistribution[cefr] ?? 0) + 1;
+          cefrEvidenceObservations[cefr] = (cefrEvidenceObservations[cefr] ?? 0) + 1;
         }
         const transferPattern =
           typeof payload.transferPattern === "string"
@@ -129,7 +133,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const topTransferPatterns = [...transferCounts.entries()]
+    const topTransferPatternObservations = [...transferCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([pattern, occurrences]) => ({ pattern, occurrences }));
@@ -138,17 +142,21 @@ export async function GET(request: Request) {
       organizationId: authorizedOrgId,
       organizationName,
       governedSource: "core_firestore",
+      metricDefinitionVersion: "1.0.0",
+      aggregationScope: "organization",
       privacyThresholdMet,
       minimumCohortSize: MIN_COHORT_PRIVACY_THRESHOLD,
       activeLearnersCount,
       publishedCoursesCount,
-      evidenceRecordsCount: privacyThresholdMet ? evidenceSnap.size : 0,
-      cefrDistribution,
-      topTransferPatterns,
+      evidenceRecordsCount: privacyThresholdMet ? Math.min(evidenceSnap.size, 500) : 0,
+      evidenceSampleLimit: 500,
+      evidenceRecordsTruncated: evidenceSnap.size > 500,
+      cefrEvidenceObservations,
+      topTransferPatternObservations,
       generatedAt: new Date().toISOString(),
       ...(!privacyThresholdMet
         ? {
-            notice: `Cohort breakdown is withheld until at least ${MIN_COHORT_PRIVACY_THRESHOLD} active learners are enrolled to protect individual privacy.`,
+            notice: `Organization-level evidence breakdowns are withheld until at least ${MIN_COHORT_PRIVACY_THRESHOLD} active student members are present.`,
           }
         : {}),
     };
