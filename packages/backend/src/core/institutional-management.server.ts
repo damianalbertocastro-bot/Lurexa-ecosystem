@@ -151,7 +151,11 @@ export class CoreInstitutionalManagementService {
     const snapshot = await invitationRef.get();
     if (!snapshot.exists) return;
     const invitation = snapshot.data() as Invitation;
-    await assertOrganizationManager(actor, invitation.orgId);
+    const membership = await assertOrganizationManager(actor, invitation.orgId);
+    if (invitation.usedAt) throw new Error("A redeemed invitation cannot be revoked.");
+    if (membership.data.role === "teacher" && invitation.role !== "student") {
+      throw new Error("Teachers may revoke student invitations only.");
+    }
     await invitationRef.delete();
     await database.collection("organizations").doc(invitation.orgId).collection("audit-events").add({
       eventType: "organization.invitation_revoked", actorId: actor.uid, organizationId: invitation.orgId,
