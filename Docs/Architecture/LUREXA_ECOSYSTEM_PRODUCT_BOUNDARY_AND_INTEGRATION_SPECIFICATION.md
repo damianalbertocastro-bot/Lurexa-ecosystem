@@ -2,8 +2,8 @@
 
 - **Status:** Proposed normative architecture specification — pending product-owner ratification
 - **Owner:** Lurexa Learning Technologies
-- **Repository baseline inspected:** \`main\` at \`b3e5112cf23349da294640bd768488c8efae65d3\` (2026-12-16)
-- **Target path:** \`Docs/Architecture/LUREXA_ECOSYSTEM_PRODUCT_BOUNDARY_AND_INTEGRATION_SPECIFICATION.md\`
+- **Repository baseline inspected:** `main` at `b3e5112cf23349da294640bd768488c8efae65d3` (2026-12-16)
+- **Target path:** `Docs/Architecture/LUREXA_ECOSYSTEM_PRODUCT_BOUNDARY_AND_INTEGRATION_SPECIFICATION.md`
 - **Scope:** Core, Mind, six current products, and Campus
 - **Change class:** Architecture documentation only; this specification does not change runtime code or database schemas.
 
