@@ -74,9 +74,9 @@ forbidText("apps/insight-web/app/reports/page.tsx", insightReports, "Institution
 forbidText("apps/insight-web/app/reports/page.tsx", insightReports, "Export Report Data");
 requireText("apps/insight-web/app/reports/page.tsx", insightReports, "Exports temporarily disabled");
 forbidText("apps/learn-web/app/teacher/assignments/page.tsx", teacherAssignments, "AssignmentService");
-requireText("apps/learn-web/app/teacher/assignments/page.tsx", teacherAssignments, "Prototype workflow disabled");
+requireText("apps/learn-web/app/teacher/assignments/page.tsx", teacherAssignments, "/api/learn/classroom");
 forbidText("apps/learn-web/app/learn/assignments/page.tsx", learnerAssignments, "AssignmentService");
-requireText("apps/learn-web/app/learn/assignments/page.tsx", learnerAssignments, "no verified assignment records");
+requireText("apps/learn-web/app/learn/assignments/page.tsx", learnerAssignments, "student-assignments");
 forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./assignment.service"');
 forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./institutional-analytics.service"');
 forbidText("packages/backend/src/index.ts", backendBarrel, 'export * from "./field-telemetry.service"');
