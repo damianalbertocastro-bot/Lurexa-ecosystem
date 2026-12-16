@@ -26,20 +26,28 @@ type ProductPresentation = {
   status: string;
 };
 
+type LiveEcosystemProductId = Exclude<LurexaProductId, "campus">;
+
 const learnUrl = getEcosystemUrl("learn");
 const teachUrl = getEcosystemUrl("teach");
 const adminUrl = getEcosystemUrl("admin");
 const coachUrl = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? getEcosystemUrl("coach");
-const productOrder = ["learn", "coach", "teach", "admin", "insight", "studio", "campus"] satisfies LurexaProductId[];
+const productOrder: readonly LiveEcosystemProductId[] = [
+  "learn",
+  "coach",
+  "teach",
+  "admin",
+  "insight",
+  "studio",
+];
 
-const productPresentation: Record<LurexaProductId, ProductPresentation> = {
-  learn: { eyebrow: "Structured CEFR LMS", href: learnUrl, status: "Live • 144 CEFR Lessons (A1–C2)" },
-  coach: { eyebrow: "Guided speaking", href: coachUrl, status: "Live • 48 Speaking Scenarios" },
-  teach: { eyebrow: "Educator PD", href: teachUrl, status: "Live • 6 Educator Courses" },
-  admin: { eyebrow: "Institutional trust", href: adminUrl, status: "Live • Trust & Gov" },
-  insight: { eyebrow: "Learning evidence", href: process.env.NEXT_PUBLIC_LUREXA_INSIGHT_URL ?? getEcosystemUrl("insight"), status: "Public Preview" },
-  studio: { eyebrow: "Curriculum authoring", href: process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? getEcosystemUrl("studio"), status: "Public Preview" },
-  campus: { eyebrow: "Institutional deployment", href: process.env.NEXT_PUBLIC_LUREXA_CAMPUS_URL ?? "#pricing", status: "Institutional Pilot" },
+const productPresentation: Record<LiveEcosystemProductId, ProductPresentation> = {
+  learn: { eyebrow: "Adaptive English learning", href: learnUrl, status: "Live • 144 CEFR Lessons (A1–C2)" },
+  coach: { eyebrow: "Speaking & pronunciation", href: coachUrl, status: "Live • 48 Speaking Packs" },
+  teach: { eyebrow: "Educator development", href: teachUrl, status: "Live • 6 Educator PD Courses" },
+  admin: { eyebrow: "Institutional governance", href: adminUrl, status: "Live • Governance & Licensing" },
+  insight: { eyebrow: "Learning analytics", href: process.env.NEXT_PUBLIC_LUREXA_INSIGHT_URL ?? getEcosystemUrl("insight"), status: "Live • Cohort Heatmaps" },
+  studio: { eyebrow: "Curriculum authoring", href: process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? getEcosystemUrl("studio"), status: "Live • Authoring Workspace" },
 };
 
 const products = productOrder.map((id) => ({
@@ -49,17 +57,16 @@ const products = productOrder.map((id) => ({
   ...productPresentation[id],
 }));
 
-const productMarkSrc: Record<LurexaProductId, string> = {
+const productMarkSrc: Record<LiveEcosystemProductId, string> = {
   learn: "/brand/lurexa-learn.svg",
   coach: "/brand/lurexa-coach.svg",
   teach: "/brand/lurexa-teach.svg",
   admin: "/brand/lurexa-admin.svg",
   insight: "/brand/lurexa-insight.svg",
   studio: "/brand/lurexa-studio.svg",
-  campus: "/brand/lurexa-campus.svg",
 };
 
-function ProductLogo({ product }: { product: LurexaProductId }) {
+function ProductLogo({ product }: { product: LiveEcosystemProductId }) {
   return <Image src={productMarkSrc[product]} width={80} height={80} style={{ display: "block", width: "48px", height: "48px", maxWidth: "100%", objectFit: "contain" }} alt={`Lurexa ${products.find((item) => item.id === product)?.shortName ?? product} logo`} />;
 }
 
@@ -294,13 +301,19 @@ export function HomeClient() {
       {/* Hero Section */}
       <section id="top" className={styles.hero}>
         <div className={styles.heroCopy}>
-          <p className={styles.kicker}>{t("landing.hero.kicker", "STRUCTURED CEFR ENGLISH LMS & WORKPLACE CURRICULUM")}</p>
-          <h1>
-            {t("landing.hero.titleBefore", "Structured CEFR English LMS & ")}
-            <em>{t("landing.hero.titleHighlight", "workplace curriculum.")}</em>
+          <p className={styles.kicker}>{t("landing.hero.kicker", "LUREXA LEARNING TECHNOLOGIES")}</p>
+          <h1
+            aria-label={
+              locale === "en"
+                ? "Learning grows when everything connects."
+                : `${t("landing.hero.titleBefore", "Learning grows when ")}${t("landing.hero.titleHighlight", "everything connects.")}`
+            }
+          >
+            {t("landing.hero.titleBefore", "Learning grows when ")}
+            <em>{t("landing.hero.titleHighlight", "everything connects.")}</em>
           </h1>
           <p className={styles.intro}>
-            {t("landing.hero.subtitle", "Master English across 144 human-authored CEFR lessons (A1–C2), 6 workplace Career Tracks, 48 pre-scripted speaking & pronunciation scenarios, and 6 proprietary educator courses (T1–T5 + Contrastive Phonology) — united by one persistent Learner Model.")}
+            {t("landing.hero.subtitle", "Lurexa is an intelligent English learning ecosystem where each product understands the learner, preserves persistent pedagogical evidence, and accelerates conversational fluency.")}
           </p>
           <div className={styles.heroActions}>
             <a className={styles.primaryCta} href="#why-lurexa" aria-label="Why Lurexa">
@@ -310,9 +323,9 @@ export function HomeClient() {
               {t("landing.hero.pricingCta", "View Plans & Pricing")} <span>→</span>
             </a>
           </div>
-          <p className={styles.microcopy}>{t("landing.hero.microcopy", "144 CEFR Lessons (A1–C2) · 6 Career Tracks · 48 Speaking Scenarios · 6 Educator Courses")}</p>
+          <p className={styles.microcopy}>{t("landing.hero.microcopy", "One learner. One evolving model. Every experience adapts around it.")}</p>
         </div>
-        <div className={styles.orbit} aria-label="Interactive Lurexa product map">
+        <div className={styles.orbit} aria-label="Interactive Lurexa 6-product ecosystem map">
           <div className={styles.orbitCore}>
             <MasterMark compact size="lg" />
             <span>
@@ -335,40 +348,40 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Proprietary Curriculum & IP Proof Strip */}
+      {/* Ecosystem Proof & Grounding Strip */}
       <section
-        aria-label={isEs ? "Resumen del currículo propietario de Lurexa" : "Proprietary Lurexa curriculum overview"}
+        aria-label={isEs ? "Resumen del ecosistema educativo de Lurexa" : "Lurexa educational ecosystem overview"}
         className="mx-auto max-w-6xl px-6 pb-8"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               stat: "144",
-              title: isEs ? "Lecciones CEFR (A1–C2)" : "Human-Authored CEFR Lessons",
+              title: isEs ? "Lecciones CEFR en Learn (A1–C2)" : "Authored CEFR Lessons in Learn",
               detail: isEs
-                ? "Currículo estructurado A1–C2 con seguimiento de dominio en 7 habilidades."
-                : "Structured A1–C2 progression with mastery tracking across 7 core English skills.",
-            },
-            {
-              stat: "6",
-              title: isEs ? "Rutas de Carrera Laborales" : "Workplace Career Tracks",
-              detail: isEs
-                ? "BPO, Hospitalidad, Ingeniería de Software, Ops Remotas y B2B, Salud y Logística."
-                : "BPO, Hospitality, Software Engineering, Remote Ops & B2B Sales, Healthcare, and Logistics.",
+                ? "Cursos, clases, tareas, evaluaciones y 6 Rutas de Carrera con guía de estudio IA sujeta al currículo."
+                : "Courses, classes, enrollments, assignments, assessments, and 6 Career Tracks with curriculum-bound AI study guidance.",
             },
             {
               stat: "48",
-              title: isEs ? "Escenarios Guiados de Habla" : "Pre-Scripted Speaking Scenarios",
+              title: isEs ? "Paquetes de Habla en Coach" : "Workplace & CEFR Packs in Coach",
               detail: isEs
-                ? "Simulaciones de pronunciación con retroalimentación automatizada y Google Cloud TTS comercial."
-                : "Guided pronunciation simulations with automated intelligibility feedback via commercial Google Cloud TTS.",
+                ? "Sesiones de pronunciación y transferencia fonológica español-inglés con Google Cloud TTS comercial."
+                : "Speaking sessions, pronunciation practice, and Spanish-to-English intelligibility feedback via commercial Google Cloud speech synthesis.",
             },
             {
               stat: "6",
-              title: isEs ? "Cursos Docentes Propietarios" : "Proprietary Educator Courses",
+              title: isEs ? "Cursos Docentes en Teach" : "Proprietary PD Courses in Teach",
               detail: isEs
-                ? "Formación T1–T5 + Fonología Contrastiva con microcredenciales privadas verificables."
-                : "T1–T5 + Contrastive Phonology professional development with verifiable Lurexa micro-credentials.",
+                ? "Rutas T1–T5 + Fonología Contrastiva, simulación de aula, reflexión y portafolios con certificados privados de Lurexa."
+                : "T1–T5 + Contrastive Phonology pathways, classroom simulation, reflection, and portfolios awarding private Lurexa PD certificates.",
+            },
+            {
+              stat: "6",
+              title: isEs ? "Productos Conectados en Vivo" : "Connected Live Ecosystem Apps",
+              detail: isEs
+                ? "Learn, Coach, Teach, Studio, Insight y Admin gobernados por Lurexa Core y Lurexa Mind con autoridad docente humana."
+                : "Learn, Coach, Teach, Studio, Insight, and Admin governed by Lurexa Core and Lurexa Mind with human instructional authority.",
             },
           ].map((item) => (
             <article
@@ -400,19 +413,19 @@ export function HomeClient() {
         <div>
           <span className={styles.stepNumber}>{t("landing.trustBar.step1Num", "01")}</span>
           <b>{t("landing.trustBar.step1Title", "Lurexa Core")}</b>
-          <p>{t("landing.trustBar.step1Desc", "Protects identity, access, and trusted persistent learner records.")}</p>
+          <p>{t("landing.trustBar.step1Desc", "Protects identity, authorization, governance, and trusted persistent learner records.")}</p>
         </div>
         <span className={styles.flow}>→</span>
         <div>
           <span className={styles.stepNumber}>{t("landing.trustBar.step2Num", "02")}</span>
           <b>{t("landing.trustBar.step2Title", "Lurexa Mind")}</b>
-          <p>{t("landing.trustBar.step2Desc", "Delivers automated speech & intelligibility feedback, rubric scoring, and CEFR progression.")}</p>
+          <p>{t("landing.trustBar.step2Desc", "Interprets authorized evidence for speech feedback, rubric scoring, and CEFR progression under human educator oversight.")}</p>
         </div>
         <span className={styles.flow}>→</span>
         <div>
           <span className={styles.stepNumber}>{t("landing.trustBar.step3Num", "03")}</span>
-          <b>{t("landing.trustBar.step3Title", "Focused Products")}</b>
-          <p>{t("landing.trustBar.step3Desc", "Deliver structured curriculum, pronunciation simulations, and educator PD.")}</p>
+          <b>{t("landing.trustBar.step3Title", "6 Live Products")}</b>
+          <p>{t("landing.trustBar.step3Desc", "Learn, Coach, Teach, Studio, Insight, and Admin operate with human instructional authority.")}</p>
         </div>
       </section>
 
@@ -631,14 +644,14 @@ export function HomeClient() {
                   </p>
                   <p className={styles.planDescription}>
                     {isEs
-                      ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulaciones de aula con voz comercial Google Cloud TTS y credenciales verificables de Lurexa."
-                      : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), guided classroom simulations using commercial Google Cloud TTS, and verifiable Lurexa credentials."}
+                      ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulación de práctica en aula con voz comercial Google Cloud TTS, reflexión y portafolios que otorgan certificados privados de PD de Lurexa (sin acreditación gubernamental o de terceros)."
+                      : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), classroom practice simulations using commercial Google Cloud TTS, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation)."}
                   </p>
                   <ul className={styles.planFeatures}>
                     <li>✓ {isEs ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva)" : "All 6 proprietary courses (T1–T5 + Contrastive Phonology)"}</li>
                     <li>✓ {isEs ? "1,000 turnos de Simulación de Aula guiada/mes" : "1,000 structured Classroom Simulation turns/mo"}</li>
                     <li>✓ {isEs ? "60 min de voz comercial Google Cloud TTS/mes (Neural2)" : "60 commercial Google Cloud TTS voice mins/mo (Neural2)"}</li>
-                    <li>✓ {isEs ? "Microcredenciales privadas verificables y portafolio de evidencias" : "Verifiable private micro-credentials & evidence portfolio"}</li>
+                    <li>✓ {isEs ? "Certificados privados de desarrollo profesional de Lurexa y portafolio de evidencias" : "Verifiable private Lurexa PD certificates & evidence portfolio"}</li>
                     <li>✓ {isEs ? "25% de descuento adicional para usuarios Ultra B1+/B2+" : "25% add-on discount for B1+/B2+ Ultra learners"}</li>
                   </ul>
                 </div>
@@ -655,14 +668,14 @@ export function HomeClient() {
                   <p className={styles.planPrice}>{isEs ? "Cotización" : "Quote based"}</p>
                   <p className={styles.planDescription}>
                     {isEs
-                      ? "Licencias institucionales de desarrollo docente integradas con gobernanza de distrito y analítica de cohortes."
-                      : "Institutional educator development seats integrated with district governance and cohort analytics."}
+                      ? "Licencias institucionales de desarrollo docente integradas con gobernanza en Admin y analítica de cohortes en Insight."
+                      : "Institutional educator development seats integrated with Admin governance and Insight cohort analytics."}
                   </p>
                   <ul className={styles.planFeatures}>
                     <li>✓ {isEs ? "Licencias institucionales de PD por departamento" : "Institutional PD seats across departments"}</li>
                     <li>✓ {isEs ? "Gobernanza de roles y licencias en admin.lurexa.org" : "admin.lurexa.org role & license governance"}</li>
                     <li>✓ {isEs ? "Mapas de Calor Fonémicos en insight.lurexa.org" : "insight.lurexa.org Cohort Phonemic Heatmaps"}</li>
-                    <li>✓ {isEs ? "Reportes de credenciales docentes verificadas" : "Verified faculty credential reporting"}</li>
+                    <li>✓ {isEs ? "Reportes de certificados privados de PD verificados" : "Verified faculty private PD certificate reporting"}</li>
                     <li>✓ {isEs ? "Onboarding pedagógico dedicado y SLA" : "Dedicated pedagogical onboarding & SLA"}</li>
                   </ul>
                 </div>
@@ -684,14 +697,14 @@ export function HomeClient() {
             >
               {isEs ? (
                 <>
-                  Los pedidos internacionales son procesados por <strong>Paddle.com</strong> como Merchant of Record. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong>. Las credenciales de Lurexa Teach certifican competencias privadas de desarrollo profesional y no son licencias docentes estatales. Consulta{" "}
+                  Los pedidos internacionales son procesados por <strong>Paddle.com</strong> como Merchant of Record. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong> (padres o instituciones administran licencias para edades 13–17). Los certificados de Lurexa Teach son certificados privados de desarrollo profesional de Lurexa y no constituyen licencias docentes estatales ni acreditación gubernamental o de terceros. Consulta{" "}
                   <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
                   <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
                   <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
                 </>
               ) : (
                 <>
-                  International orders are processed by <strong>Paddle.com</strong> as Merchant of Record. Independent paid account holders must be <strong>18+</strong>. Lurexa Teach credentials certify private PD competencies and are not government teaching licenses. View{" "}
+                  International orders are processed by <strong>Paddle.com</strong> as Merchant of Record. Independent paid account holders must be <strong>18+</strong> (parents or partner institutions manage seats for ages 13–17). Lurexa Teach awards private Lurexa PD certificates only—not government teaching licenses or third-party accreditation. View{" "}
                   <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
                   <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
                   <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
@@ -722,7 +735,7 @@ export function HomeClient() {
                 </a>
               </article>
 
-              {/* Campus Pilot */}
+              {/* University & District Institutional Deployment */}
               <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
                 <div>
                   <span className={styles.planBadgeHighlight}>{t("landing.pricing.campusBadge")}</span>
@@ -737,7 +750,7 @@ export function HomeClient() {
                     <li>✓ {t("landing.pricing.campusF5")}</li>
                   </ul>
                 </div>
-                <a className={styles.planButtonPrimary} href="mailto:support@lurexa.org?subject=Campus%20Pilot%20Inquiry">
+                <a className={styles.planButtonPrimary} href="mailto:support@lurexa.org?subject=Institutional%20Ecosystem%20Inquiry">
                   {t("landing.pricing.campusCta")} →
                 </a>
               </article>
@@ -775,14 +788,14 @@ export function HomeClient() {
             >
               {isEs ? (
                 <>
-                  Las instituciones administran cuentas estudiantiles (incluidas edades 13–17) bajo contrato institucional firmado. Los pedidos individuales con tarjeta internacional son procesados por <strong>Paddle.com</strong>. Consulta{" "}
+                  Los contratos institucionales combinan <strong>Learn, Coach, Teach, Studio, Insight y Admin</strong>. Las instituciones administran cuentas estudiantiles (incluidas edades 13–17) bajo contrato institucional firmado. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong>; los pedidos internacionales son procesados por <strong>Paddle.com</strong>. Consulta{" "}
                   <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
                   <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
                   <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
                 </>
               ) : (
                 <>
-                  Schools and institutional administrators manage enrolled student seats (including ages 13–17) under a signed institutional agreement. Independent paid account holders must be <strong>18+</strong>; international card orders are processed by <strong>Paddle.com</strong>. View{" "}
+                  Institutional agreements combine <strong>Learn, Coach, Teach, Studio, Insight, and Admin</strong>. Schools and institutional administrators manage enrolled student seats (including ages 13–17) under a signed institutional agreement. Independent paid account holders must be <strong>18+</strong>; international card orders are processed by <strong>Paddle.com</strong>. View{" "}
                   <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
                   <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
                   <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
@@ -843,28 +856,28 @@ export function HomeClient() {
           <p className={styles.kicker}>{isEs ? "PREGUNTAS FRECUENTES" : "FREQUENTLY ASKED QUESTIONS"}</p>
           <h2 id="faq-heading">
             {isEs ? "Cómo funciona el " : "How the Lurexa "}
-            <em>{isEs ? "LMS de Lurexa." : "CEFR LMS works."}</em>
+            <em>{isEs ? "ecosistema Lurexa." : "learning ecosystem works."}</em>
           </h2>
           <p>
             {isEs
-              ? "Respuestas claras sobre nuestro currículo propietario, tecnología de voz comercial, facturación y políticas."
-              : "Clear answers about our proprietary CEFR curriculum, commercial speech technology, billing, and refund policies."}
+              ? "Respuestas claras sobre nuestros seis productos conectados, supervisión docente humana, voz comercial, facturación y políticas."
+              : "Clear answers about our six connected products, human educator oversight, commercial speech synthesis, billing, and refund policies."}
           </p>
         </div>
         <div className="mx-auto mt-8 max-w-4xl space-y-3">
           {(isEs
             ? [
                 {
-                  q: "¿Qué incluye exactamente la plataforma Lurexa?",
-                  a: "Lurexa es un sistema estructurado de gestión del aprendizaje (LMS) de inglés alineado al MCER (A1–C2). Incluye 144 lecciones de autoría propia, 6 Rutas de Carrera laborales (BPO, Hospitalidad, Ingeniería de Software, Operaciones Remotas y Ventas B2B, Salud y Logística), 48 escenarios preestructurados de habla y pronunciación, y 6 cursos propietarios para educadores (T1–T5 + Fonología Contrastiva).",
+                  q: "¿Qué incluye exactamente el ecosistema educativo de Lurexa?",
+                  a: "Lurexa es un ecosistema inteligente de aprendizaje y educación de inglés asistido por IA que conecta seis productos en producción: Learn (144 lecciones CEFR A1–C2 de autoría propia y 6 Rutas de Carrera laborales), Coach (48 paquetes de simulaciones de habla y pronunciación), Teach (6 cursos propietarios T1–T5 + Fonología Contrastiva), Studio, Insight y Admin—operados sobre Lurexa Core y Lurexa Mind con autoridad docente humana.",
                 },
                 {
                   q: "¿Cómo funcionan las simulaciones de pronunciación y voz en Lurexa Coach?",
-                  a: "Cada actividad en Coach sigue un guion pedagógico alineado al MCER y a fonología contrastiva (como aspiración de /s/ y grupos consonánticos iniciales). La síntesis de voz utiliza Google Cloud TTS comercial (Neural2 / Chirp 3: HD) para ofrecer modelos claros de pronunciación y retroalimentación automatizada de inteligibilidad sujeta a rúbricas curriculares estructuradas.",
+                  a: "Cada actividad en Coach sigue un paquete pedagógico alineado al MCER y a fonología contrastiva español-inglés (como aspiración de /s/ y grupos consonánticos iniciales). La síntesis de voz utiliza Google Cloud TTS comercial (Neural2 / Chirp 3: HD) para ofrecer modelos claros de pronunciación y retroalimentación automatizada de inteligibilidad sujeta a rúbricas curriculares.",
                 },
                 {
                   q: "¿Qué incluye Lurexa Guided y los paquetes prepagados con docentes?",
-                  a: "Lurexa Guided combina acceso completo al currículo de software Lurexa Ultra con talleres programados dirigidos por instructores y revisiones por rúbrica. También ofrecemos Paquetes de Coaching en Vivo y Paquetes de Revisión Docente con cantidad fija y vigencia de 60 días.",
+                  a: "Lurexa Guided combina acceso completo al ecosistema de software Lurexa Ultra con talleres programados dirigidos por instructores y revisiones por rúbrica. También ofrecemos Paquete de Coaching en Vivo y Paquete de Revisión Docente con cantidad fija y vigencia de 60 días.",
                 },
                 {
                   q: "¿Quién puede suscribirse y cómo funcionan los pagos y reembolsos?",
@@ -872,21 +885,21 @@ export function HomeClient() {
                 },
                 {
                   q: "¿Las credenciales de Lurexa Teach son licencias docentes gubernamentales?",
-                  a: "No. Los 6 cursos de Lurexa Teach (T1–T5 + Fonología Contrastiva) y las credenciales verificables LTX-... son 100% propiedad de Lurexa Learning Technologies y certifican exclusivamente el cumplimiento privado de competencias de desarrollo profesional, no títulos universitarios ni licencias estatales.",
+                  a: "No. Los 6 cursos de Lurexa Teach (T1–T5 + Fonología Contrastiva) y los certificados verificables LTX-... son 100% propiedad de Lurexa Learning Technologies y otorgan certificados privados de desarrollo profesional (PD) de Lurexa—no licencias docentes estatales ni acreditación gubernamental o de terceros.",
                 },
               ]
             : [
                 {
-                  q: "What is included in the Lurexa English LMS?",
-                  a: "Lurexa is a proprietary, structured CEFR English LMS (A1–C2) featuring 144 human-authored lessons, 6 workplace Career Tracks (BPO, Hospitality, Software Engineering, Remote Ops & B2B Sales, Healthcare/Telehealth, and Supply Chain Logistics), 48 pre-scripted speaking & pronunciation scenarios, and 6 proprietary educator courses (T1–T5 + Contrastive Phonology).",
+                  q: "What is included in the Lurexa English learning ecosystem?",
+                  a: "Lurexa is an intelligent, AI-assisted English learning and education ecosystem connecting six live products: Learn (144 authored CEFR A1–C2 lessons and 6 workplace Career Tracks), Coach (48 structured speaking and pronunciation packs), Teach (6 proprietary educator courses T1–T5 + Contrastive Phonology), Studio, Insight, and Admin—unified by Lurexa Core and Lurexa Mind with human educator oversight.",
                 },
                 {
                   q: "How do Lurexa Coach speaking & pronunciation simulations work?",
-                  a: "Every Coach activity follows a pre-scripted CEFR or workplace scenario targeting intelligibility and contrastive phonology (such as Dominican Spanish /s/ aspiration and initial consonant clusters). Voice prompts use standard commercial Google Cloud TTS (Neural2 / Chirp 3: HD) alongside automated speech & intelligibility feedback mapped strictly to structured curriculum rubrics.",
+                  a: "Every Coach session follows a structured CEFR or workplace simulation pack targeting Spanish-to-English phonological intelligibility (such as Dominican Spanish /s/ aspiration and initial consonant clusters). Audio prompts use standard commercial Google Cloud speech synthesis (Neural2 / Chirp 3: HD) alongside curriculum-bound intelligibility feedback.",
                 },
                 {
                   q: "What is included in Lurexa Guided and Prepaid Live Coaching Packs?",
-                  a: "Lurexa Guided pairs full Lurexa Ultra software curriculum access with scheduled instructor-led workshops and rubric reviews. Standalone Prepaid Live Coaching Packs and Async Teacher Review Packs are fixed-quantity educational service packs valid for 60 days from purchase.",
+                  a: "Lurexa Guided pairs full Lurexa Ultra software ecosystem access with scheduled instructor-led workshops and rubric reviews. Standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options are fixed-quantity educational service packs valid for 60 days from purchase.",
                 },
                 {
                   q: "Who can purchase a paid plan, and how do billing and refunds work?",
@@ -894,7 +907,7 @@ export function HomeClient() {
                 },
                 {
                   q: "Are Lurexa Teach credentials government-issued teaching licenses?",
-                  a: "No. All 6 Lurexa Teach courses (T1–T5 + Contrastive Phonology) and verifiable LTX-... credentials are 100% authored and owned by Lurexa Learning Technologies and certify private professional development mastery only—they are not government teaching licenses or university degrees.",
+                  a: "No. All 6 Lurexa Teach courses (T1–T5 + Contrastive Phonology) and verifiable LTX-... portfolios are 100% authored and owned by Lurexa Learning Technologies and award private Lurexa PD certificates only—they are not government teaching licenses or third-party accreditation.",
                 },
               ]
           ).map((item) => (

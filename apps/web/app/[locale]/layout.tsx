@@ -25,12 +25,12 @@ export async function generateMetadata({
   const title = tServer(
     locale,
     "landing.hero.metaTitle",
-    "Lurexa | Structured CEFR English LMS & Workplace Curriculum",
+    "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
   );
   const description = tServer(
     locale,
     "landing.hero.metaDescription",
-    "Proprietary CEFR A1–C2 English LMS featuring 144 human-authored lessons, 6 workplace Career Tracks, 48 guided speaking & pronunciation simulations, and 6 educator development courses.",
+    "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
   );
 
   return {

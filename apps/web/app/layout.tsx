@@ -22,19 +22,19 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(WEB_ORIGIN),
   title: {
-    default: "Lurexa | Structured CEFR English LMS & Workplace Curriculum",
+    default: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     template: "%s | Lurexa",
   },
   description:
-    "Proprietary CEFR A1–C2 English LMS featuring 144 human-authored lessons, 6 workplace Career Tracks, 48 pre-scripted speaking & pronunciation scenarios, and 6 educator development courses.",
+    "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
   keywords: [
-    "CEFR English LMS",
-    "structured English curriculum",
-    "workplace English training",
-    "BPO English curriculum",
-    "Dominican Spanish English pronunciation",
-    "educator professional development",
     "Lurexa Learning Technologies",
+    "English learning ecosystem",
+    "CEFR English curriculum",
+    "AI-assisted English learning",
+    "Dominican Spanish English pronunciation",
+    "workplace English training",
+    "educator professional development",
   ],
   applicationName: "Lurexa",
   manifest: "/manifest.json",
@@ -45,16 +45,16 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Lurexa Learning Technologies",
-    title: "Lurexa | Structured CEFR English LMS & Workplace Curriculum",
+    title: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     description:
-      "144 human-authored CEFR lessons (A1–C2), 6 workplace Career Tracks, 48 pre-scripted speaking & pronunciation simulations, and 6 proprietary educator courses.",
+      "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
     url: WEB_ORIGIN,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Lurexa | Structured CEFR English LMS & Workplace Curriculum",
+    title: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     description:
-      "Structured CEFR A1–C2 English LMS with 144 lessons, 6 workplace Career Tracks, 48 speaking scenarios, and 6 educator courses.",
+      "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
   },
   appleWebApp: {
     capable: true,
@@ -72,7 +72,7 @@ const LUREXA_JSON_LD = {
       url: WEB_ORIGIN,
       email: "support@lurexa.org",
       description:
-        "Structured CEFR A1–C2 English LMS and workplace curriculum platform with 144 human-authored lessons, 6 workplace Career Tracks, 48 guided speaking scenarios, and 6 proprietary educator courses.",
+        "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn (144 authored CEFR lessons and 6 workplace Career Tracks), Coach (48 speaking and pronunciation packs), Teach (6 proprietary educator PD courses), Studio, Insight, and Admin.",
       address: {
         "@type": "PostalAddress",
         addressLocality: "Santo Domingo",
@@ -82,12 +82,12 @@ const LUREXA_JSON_LD = {
     },
     {
       "@type": "SoftwareApplication",
-      name: "Lurexa English LMS",
+      name: "Lurexa Learning Ecosystem",
       applicationCategory: "EducationalApplication",
       operatingSystem: "Web, PWA",
       url: WEB_ORIGIN,
       description:
-        "Proprietary CEFR A1–C2 English learning management system with 144 structured lessons, 6 Career Tracks, 48 guided pronunciation simulations using commercial Google Cloud TTS, and 6 educator development courses.",
+        "An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin with persistent CEFR mastery evidence, commercial Google Cloud speech synthesis, and human educator oversight.",
       offers: {
         "@type": "AggregateOffer",
         priceCurrency: "USD",
