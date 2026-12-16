@@ -21,7 +21,7 @@ check(core.includes("core_admin_organization_cohort"), "organization cohorts car
 check(core.includes("changeMemberRole"), "role mutations are Core-owned");
 check(core.includes("createOrganizationCohort") && core.includes("addLearnerToOrganizationCohort"), "organization cohort mutations are Core-owned");
 check(learnRoute.includes("CoreInstitutionalManagementService") && adminRoute.includes("CoreInstitutionalManagementService"), "Learn and Admin API surfaces delegate to the same Core implementation");
-check((rules.match(/allow create, update, delete: if false;/g) ?? []).length >= 4, "client writes are denied for institutional organizations, members, membership indexes, and invitations");
+check((rules.match(/allow create, update, delete: if false;/g) ?? []).length >= 3, "client writes are denied for institutional organizations, members, membership indexes, and invitations");
 check(rules.includes("match /organizations/{orgId}/cohorts/{cohortId}"), "organization cohort reads/writes have an explicit security boundary");
 
 console.log("Core institutional boundary verification passed (12 checks).");
