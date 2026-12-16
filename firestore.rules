@@ -106,6 +106,16 @@ service cloud.firestore {
       allow update: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
       allow delete: if isOrganizationManager(resource.data.orgId);
     }
+    // Learn instructional classes and assignments are persisted by authenticated
+    // Learn/Core server services. Browser clients use scoped API projections.
+    match /learn-classes/{classId} {
+      allow read, write: if false;
+      match /members/{userId} { allow read, write: if false; }
+    }
+    match /learn-assignments/{assignmentId} {
+      allow read, write: if false;
+      match /submissions/{learnerId} { allow read, write: if false; }
+    }
     match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
     match /learner-insights/{insightId} { allow read, write: if false; }
