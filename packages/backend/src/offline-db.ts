@@ -8,6 +8,10 @@ export interface SyncMutation {
   payload: Record<string, unknown>;
   createdAt: string;
   synced: boolean;
+  status?: "pending" | "failed";
+  syncAttempts?: number;
+  permanentFailure?: boolean;
+  lastErrorStatus?: number;
 }
 
 export interface OfflineEvidenceQueueItem {
@@ -70,6 +74,15 @@ export class LurexaLocalDatabase extends Dexie {
       lessons: "id, moduleId, order",
       progress: "id, studentId, lessonId, updatedAt",
       syncQueue: "++id, type, synced, createdAt",
+      evidenceQueue: "id, learnerId, competencyId, status, createdAt",
+      learnerModelDeltas: "id, learnerId, deltaKey, synced, updatedAt",
+      audioCache: "id, courseId, lessonId, cachedAt",
+    });
+
+    this.version(4).stores({
+      lessons: "id, moduleId, order",
+      progress: "id, studentId, lessonId, updatedAt",
+      syncQueue: "++id, type, synced, createdAt, status",
       evidenceQueue: "id, learnerId, competencyId, status, createdAt",
       learnerModelDeltas: "id, learnerId, deltaKey, synced, updatedAt",
       audioCache: "id, courseId, lessonId, cachedAt",
