@@ -13,7 +13,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(url, init);
   const body = await response.json() as { data?: T; error?: string };
   if (!response.ok) throw new Error(body.error ?? "Learn classroom request failed.");
-  return body.data !== undefined ? body.data : body as T;
+  return body.data !== undefined ? body.data : body as unknown as T;
 }
 
 export default function TeacherAssignmentsPage() {
