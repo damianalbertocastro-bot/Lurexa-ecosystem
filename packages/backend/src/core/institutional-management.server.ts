@@ -49,6 +49,8 @@ export class CoreInstitutionalManagementService {
     const database = getServerFirestore();
     const organizationRef = database.collection("organizations").doc();
     const slugRef = database.collection("organization-slugs").doc(slug);
+    const legacySlugMatches = await database.collection("organizations").where("slug", "==", slug).limit(1).get();
+    if (!legacySlugMatches.empty) throw new Error("That organization URL is already in use.");
     const now = new Date().toISOString();
     const organization: Organization = {
       id: organizationRef.id,
