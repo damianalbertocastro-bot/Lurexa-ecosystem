@@ -37,7 +37,7 @@ jobs:
         run: pnpm verify:brand-system
       - name: Verify Product Registry Consumers
         run: pnpm verify:product-registry
-      - name: Verify Prototype Containment
+      - name: Verify Prototype Containment and Learn Re-entry Safety
         run: pnpm verify:prototype-containment
       - name: Verify Core Institutional Mutation Boundary
         run: pnpm verify:core-institutional-boundary
