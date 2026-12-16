@@ -1,7 +1,7 @@
 {
-  "name": "Lurexa - Intelligent Language Learning Ecosystem",
+  "name": "Lurexa — Structured CEFR English LMS & Workplace Curriculum",
   "short_name": "Lurexa",
-  "description": "Adaptive, evidence-grounded language learning technologies powered by Lurexa Mind & Core",
+  "description": "Proprietary CEFR A1–C2 English LMS with 144 human-authored lessons, 6 workplace Career Tracks, 48 speaking scenarios, and 6 educator courses.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a1c55",

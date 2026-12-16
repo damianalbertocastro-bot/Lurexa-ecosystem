@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
-interface ChatMessage {
+interface GuideMessage {
   id: string;
-  sender: "bot" | "user";
+  sender: "guide" | "user";
   text: string;
   links?: Array<{ label: string; href: string }>;
   timestamp: string;
@@ -22,19 +22,19 @@ const FAQS: FAQItem[] = [
     category: "Learn",
     question: "How do I resume my English lessons?",
     answer:
-      "Click 'Resume Learning' on any enrolled course card, or follow the 'Recommended next step' button at the top of your dashboard to continue from your latest milestone.",
+      "Click 'Resume Learning' on any enrolled course card, or follow the 'Recommended next step' button at the top of your Learn dashboard to continue through your 144 CEFR A1–C2 lessons.",
   },
   {
     category: "Coach",
-    question: "How does Lurexa Coach speaking practice work?",
+    question: "How do Lurexa Coach speaking simulations work?",
     answer:
-      "Coach provides low-pressure speaking and pronunciation practice tailored for Dominican Spanish speakers learning English. It focuses on intelligibility, stress-timed rhythm, and confidence without forcing accent erasure.",
+      "Coach delivers 48 pre-scripted speaking & pronunciation scenarios plus 6 workplace Career Tracks tailored for Dominican Spanish and multi-L1 learners. It provides automated speech & intelligibility feedback using commercial Google Cloud TTS without accent erasure.",
   },
   {
     category: "Teach",
     question: "How do teacher credentials and growth work in Teach?",
     answer:
-      "Lurexa Teach connects your pedagogical practice, classroom evidence, CEFR proficiency growth, and verified micro-credentials in an evolving educator profile governed by Core.",
+      "Lurexa Teach delivers 6 proprietary educator development courses (T1–T5 + Contrastive Phonology), connecting classroom evidence, CEFR proficiency growth, and verifiable Lurexa micro-credentials governed by Core.",
   },
   {
     category: "Insight",
@@ -52,90 +52,105 @@ const FAQS: FAQItem[] = [
     category: "General",
     question: "How do learning streaks and points calculate?",
     answer:
-      "Completing at least one lesson or speaking practice per day increments your streak. Every completed lesson awards 10 learning points toward your milestone achievements.",
+      "Completing at least one lesson or guided speaking drill per day increments your streak. Every completed lesson awards 10 learning points toward your milestone achievements.",
   },
   {
     category: "General",
     question: "How do I calibrate or take the placement diagnostic?",
     answer:
-      "Visit the Placement page at /placement to take the adaptive multi-skill diagnostic. It calibrates your listening, grammar, and pronunciation readiness across A1–C1.",
+      "Visit the Placement page on Lurexa Learn to take the adaptive multi-skill diagnostic. It calibrates your listening, grammar, and pronunciation readiness across CEFR A1–C2.",
   },
 ];
 
-const KNOWLEDGE_RESPONSES: Array<{
+function buildKnowledgeResponses(urls: {
+  learn: string;
+  coach: string;
+  teach: string;
+  insight: string;
+  docs: string;
+}): Array<{
   keywords: string[];
   response: string;
   links?: Array<{ label: string; href: string }>;
-}> = [
-  {
-    keywords: ["coach", "speaking", "pronunciation", "accent", "voice", "talk"],
-    response:
-      "Lurexa Coach is our AI speaking studio. It focuses on communicative intelligibility and spoken confidence for Dominican Spanish speakers learning English. It targets phonological patterns like initial /s/-cluster epenthesis and coda weakening without penalizing your natural accent.",
-    links: [{ label: "Open Lurexa Coach ↗", href: "/coach" }],
-  },
-  {
-    keywords: ["resume", "lesson", "course", "learn", "class", "study"],
-    response:
-      "You can jump straight back into your lessons by navigating to your Learn dashboard and clicking 'Resume Learning' on your active course or selecting your recommended next action.",
-    links: [{ label: "Go to Dashboard →", href: "/dashboard" }],
-  },
-  {
-    keywords: ["teach", "educator", "teacher", "credential", "growth"],
-    response:
-      "Lurexa Teach is dedicated to teacher development. It helps educators elevate CEFR proficiency, earn verified pedagogical credentials, and collaborate with peers.",
-    links: [{ label: "Open Lurexa Teach ↗", href: "https://teach.lurexa.org" }],
-  },
-  {
-    keywords: ["offline", "internet", "wifi", "cache", "connection"],
-    response:
-      "Lurexa Learn supports offline study! Content is automatically cached in your browser using IndexedDB/Dexie.js, allowing you to complete reading and grammar tasks offline. Your evidence will sync automatically once reconnected.",
-  },
-  {
-    keywords: ["placement", "diagnostic", "level", "cefr", "test", "calibrate"],
-    response:
-      "The adaptive placement diagnostic evaluates your listening, grammar, and pronunciation to calibrate your CEFR standing (from A1 to C1). Once taken, your pathway is tailored to your exact proficiency level.",
-    links: [{ label: "Take Placement Diagnostic 🎯", href: "/placement" }],
-  },
-  {
-    keywords: ["insight", "analytics", "data", "report", "cohort", "sla"],
-    response:
-      "Lurexa Insight provides institutional learning telemetry, longitudinal CEFR progression benchmarks, phonemic error heatmaps, and instructor grading SLA tracking.",
-    links: [{ label: "Open Lurexa Insight ↗", href: "https://insight.lurexa.org" }],
-  },
-  {
-    keywords: ["streak", "point", "gamification", "badge", "reward"],
-    response:
-      "Daily activity keeps your streak alive! Complete at least one lesson, speaking drill, or review session every day to build momentum. Each completed lesson gives you 10 points toward level milestones.",
-  },
-  {
-    keywords: ["contact", "support", "help", "email", "bug", "issue"],
-    response:
-      "Need hands-on technical or pedagogical support? You can explore our canonical documentation or reach our team at support@lurexa.org.",
-    links: [{ label: "Explore Documentation ↗", href: "https://docs.lurexa.org" }],
-  },
-];
+}> {
+  return [
+    {
+      keywords: ["coach", "speaking", "pronunciation", "accent", "voice", "talk"],
+      response:
+        "Lurexa Coach provides 48 guided pronunciation & workplace speaking simulations calibrated for Dominican Spanish and multi-L1 speakers. It targets phonological patterns like initial /s/-cluster epenthesis and coda weakening with automated speech & intelligibility feedback using commercial Google Cloud TTS.",
+      links: [{ label: "Open Lurexa Coach ↗", href: urls.coach }],
+    },
+    {
+      keywords: ["resume", "lesson", "course", "learn", "class", "study"],
+      response:
+        "You can jump straight back into your 144 CEFR A1–C2 lessons by opening your Lurexa Learn dashboard and selecting 'Resume Learning' on your active module.",
+      links: [{ label: "Go to Learn Dashboard →", href: `${urls.learn}/dashboard` }],
+    },
+    {
+      keywords: ["teach", "educator", "teacher", "credential", "growth"],
+      response:
+        "Lurexa Teach delivers 6 proprietary educator development courses (T1–T5 + Contrastive Phonology) to elevate CEFR proficiency, classroom pedagogy, and verifiable Lurexa micro-credentials.",
+      links: [{ label: "Open Lurexa Teach ↗", href: urls.teach }],
+    },
+    {
+      keywords: ["offline", "internet", "wifi", "cache", "connection"],
+      response:
+        "Lurexa Learn supports offline study. Downloaded modules are cached locally in your browser using IndexedDB/Dexie.js so you can complete tasks offline and sync automatically once reconnected.",
+    },
+    {
+      keywords: ["placement", "diagnostic", "level", "cefr", "test", "calibrate"],
+      response:
+        "The adaptive placement diagnostic evaluates listening, grammar, and pronunciation to calibrate your CEFR level (A1–C2) and recommend your starting module.",
+      links: [{ label: "Take Placement Diagnostic 🎯", href: `${urls.learn}/placement` }],
+    },
+    {
+      keywords: ["insight", "analytics", "data", "report", "cohort", "sla"],
+      response:
+        "Lurexa Insight provides institutional learning telemetry, longitudinal CEFR progression benchmarks, phonemic error heatmaps, and instructor grading SLA tracking.",
+      links: [{ label: "Open Lurexa Insight ↗", href: urls.insight }],
+    },
+    {
+      keywords: ["streak", "point", "gamification", "badge", "reward"],
+      response:
+        "Daily activity keeps your streak alive. Complete at least one lesson, guided speaking drill, or review session every day to build momentum.",
+    },
+    {
+      keywords: ["contact", "support", "help", "email", "bug", "issue", "refund", "billing"],
+      response:
+        "Need technical, billing, or pedagogical support? Explore our documentation or email our support team directly at support@lurexa.org.",
+      links: [
+        { label: "Explore Documentation ↗", href: urls.docs },
+        { label: "Email support@lurexa.org", href: "mailto:support@lurexa.org" },
+      ],
+    },
+  ];
+}
 
-function generateBotResponse(input: string): { text: string; links?: Array<{ label: string; href: string }> } {
+function generateGuideResponse(
+  input: string,
+  urls: { learn: string; coach: string; teach: string; insight: string; docs: string },
+): { text: string; links?: Array<{ label: string; href: string }> } {
   const lower = input.toLowerCase();
+  const responses = buildKnowledgeResponses(urls);
 
-  for (const item of KNOWLEDGE_RESPONSES) {
+  for (const item of responses) {
     if (item.keywords.some((kw) => lower.includes(kw))) {
       return { text: item.response, links: item.links };
     }
   }
 
   return {
-    text: "I can help you with lessons in Learn, speaking in Coach, teacher growth in Teach, institutional analytics in Insight, or CEFR placement diagnostics. What would you like to explore?",
+    text: "Browse help topics for Lurexa Learn (144 CEFR lessons), Lurexa Coach (48 speaking simulations), Lurexa Teach (6 educator courses), Lurexa Insight analytics, or placement diagnostics.",
     links: [
-      { label: "Placement Diagnostic", href: "/placement" },
-      { label: "Lurexa Documentation", href: "https://docs.lurexa.org" },
+      { label: "Placement Diagnostic", href: `${urls.learn}/placement` },
+      { label: "Lurexa Documentation", href: urls.docs },
     ],
   };
 }
 
 export function EcosystemSupportWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"chat" | "faq" | "feedback">("chat");
+  const [activeTab, setActiveTab] = useState<"faq" | "guide" | "feedback">("faq");
   const [inputQuery, setInputQuery] = useState("");
   const [pathname, setPathname] = useState<string>("");
 
@@ -146,6 +161,23 @@ export function EcosystemSupportWidget() {
   const [feedbackSubmitting, setFeedbackSubmitting] = useState<boolean>(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState<boolean>(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
+  const ecosystemUrls = useMemo(() => {
+    const safeUrl = (product: "learn" | "coach" | "teach" | "insight" | "docs", fallback: string) => {
+      try {
+        return getEcosystemUrl(product);
+      } catch {
+        return fallback;
+      }
+    };
+    return {
+      learn: safeUrl("learn", "https://learn.lurexa.org"),
+      coach: safeUrl("coach", "https://coach.lurexa.org"),
+      teach: safeUrl("teach", "https://teach.lurexa.org"),
+      insight: safeUrl("insight", "https://insight.lurexa.org"),
+      docs: safeUrl("docs", "https://docs.lurexa.org"),
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -169,30 +201,24 @@ export function EcosystemSupportWidget() {
     );
   }, [pathname]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+  const [messages, setMessages] = useState<GuideMessage[]>(() => [
     {
       id: "msg-welcome",
-      sender: "bot",
-      text: "Hello! I'm your Lurexa Assistant. How can I help your learning or teaching today?",
+      sender: "guide",
+      text: "Welcome to the Lurexa Help Center. Search quick curriculum answers or select a topic below.",
       timestamp: "Just now",
       links: [
-        { label: "Resume Lessons", href: "/dashboard" },
-        { label: "Speaking Studio", href: "/coach" },
+        { label: "Lurexa Learn", href: ecosystemUrls.learn },
+        { label: "Lurexa Coach", href: ecosystemUrls.coach },
       ],
     },
   ]);
 
-  const chatBottomRef = useRef<HTMLDivElement>(null);
+  const guideBottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const docsUrl = useMemo(() => {
-    try {
-      return getEcosystemUrl("docs");
-    } catch {
-      return "https://docs.lurexa.org";
-    }
-  }, []);
+  const docsUrl = ecosystemUrls.docs;
 
-  // Keyboard shortcut: '?' to toggle help assistant when not focused on an input
+  // Keyboard shortcut: '?' to toggle help center when not focused on an input
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -211,8 +237,8 @@ export function EcosystemSupportWidget() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (isOpen && activeTab === "chat") {
-      chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (isOpen && activeTab === "guide") {
+      guideBottomRef.current?.scrollIntoView({ behavior: "smooth" });
       inputRef.current?.focus();
     }
   }, [isOpen, activeTab, messages]);
@@ -221,7 +247,7 @@ export function EcosystemSupportWidget() {
     const query = (textToSend || inputQuery).trim();
     if (!query) return;
 
-    const userMessage: ChatMessage = {
+    const userMessage: GuideMessage = {
       id: `user-${Date.now()}`,
       sender: "user",
       text: query,
@@ -231,18 +257,18 @@ export function EcosystemSupportWidget() {
     setMessages((prev) => [...prev, userMessage]);
     if (!textToSend) setInputQuery("");
 
-    // Generate responsive reply
+    // Return structured knowledge-base help entry
     setTimeout(() => {
-      const reply = generateBotResponse(query);
-      const botMessage: ChatMessage = {
-        id: `bot-${Date.now()}`,
-        sender: "bot",
+      const reply = generateGuideResponse(query, ecosystemUrls);
+      const guideMessage: GuideMessage = {
+        id: `guide-${Date.now()}`,
+        sender: "guide",
         text: reply.text,
         links: reply.links,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
-      setMessages((prev) => [...prev, botMessage]);
-    }, 350);
+      setMessages((prev) => [...prev, guideMessage]);
+    }, 200);
   };
 
   const handleSubmitFeedback = async (e: React.FormEvent) => {
@@ -288,7 +314,7 @@ export function EcosystemSupportWidget() {
   };
 
   const quickPrompts = [
-    "How does Coach speaking practice work?",
+    "How do Coach speaking simulations work?",
     "Can I learn offline without internet?",
     "How do teacher credentials work in Teach?",
     "Where is the placement diagnostic?",
@@ -316,37 +342,30 @@ export function EcosystemSupportWidget() {
 
   return (
     <>
-      {/* Persistent Floating Bottom-Right Support Button */}
+      {/* Persistent Floating Bottom-Right Help Center Button */}
       {!isFocusedWorkflow && (
-        <aside className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 select-none" aria-label="Support and AI Assistant">
+        <aside className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 select-none" aria-label="Lurexa Help Center & FAQs">
           <button
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
             className="group relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-600 text-white shadow-2xl shadow-indigo-600/40 transition-all duration-300 hover:scale-110 hover:shadow-indigo-600/50 focus:outline-none focus:ring-4 focus:ring-indigo-400/40"
-            aria-label={isOpen ? "Close Lurexa Assistant" : "Open Lurexa Assistant & Support"}
-            title="Lurexa Assistant & FAQs (Press ?)"
+            aria-label={isOpen ? "Close Lurexa Help Center" : "Open Lurexa Help Center & FAQs"}
+            title="Lurexa Help Center & FAQs (Press ?)"
           >
-            <span className="text-2xl transition-transform duration-200 group-hover:scale-110">
-              {isOpen ? "✕" : "💬"}
+            <span className="text-xl font-black transition-transform duration-200 group-hover:scale-110">
+              {isOpen ? "✕" : "?"}
             </span>
-
-            {!isOpen && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-75" />
-                <span className="relative inline-flex h-4 w-4 rounded-full bg-teal-500 border-2 border-white" />
-              </span>
-            )}
           </button>
         </aside>
       )}
 
-      {/* Floating Assistant Modal / Window */}
+      {/* Floating Help Center Modal / Window */}
       {isOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-end p-4 sm:p-6 pointer-events-none"
           role="dialog"
           aria-modal="true"
-          aria-label="Lurexa Assistant"
+          aria-label="Lurexa Help Center"
         >
           <div
             className="pointer-events-auto flex flex-col h-[540px] max-h-[85vh] w-full max-w-sm sm:max-w-md rounded-[28px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl shadow-slate-900/20 overflow-hidden transition-all duration-200"
@@ -354,16 +373,15 @@ export function EcosystemSupportWidget() {
             {/* Window Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90 px-5 py-3.5 backdrop-blur-md">
               <div className="flex items-center gap-2.5">
-                <div className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white text-base shadow-sm">
-                  💬
+                <div className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white text-base font-black shadow-sm">
+                  ?
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white">Lurexa Assistant</h3>
-                    <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white">Lurexa Help Center</h3>
                   </div>
                   <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                    Ecosystem Intelligence · Online
+                    Structured Curriculum &amp; Support
                   </p>
                 </div>
               </div>
@@ -373,7 +391,7 @@ export function EcosystemSupportWidget() {
                   type="button"
                   onClick={() => setIsOpen(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 text-xs font-bold transition"
-                  aria-label="Close assistant"
+                  aria-label="Close help center"
                 >
                   ✕
                 </button>
@@ -384,17 +402,6 @@ export function EcosystemSupportWidget() {
             <div className="flex border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 px-5 pt-2">
               <button
                 type="button"
-                onClick={() => setActiveTab("chat")}
-                className={`flex-1 border-b-2 pb-2.5 text-xs font-extrabold transition ${
-                  activeTab === "chat"
-                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
-              >
-                🤖 AI Chat
-              </button>
-              <button
-                type="button"
                 onClick={() => setActiveTab("faq")}
                 className={`flex-1 border-b-2 pb-2.5 text-xs font-extrabold transition ${
                   activeTab === "faq"
@@ -403,6 +410,17 @@ export function EcosystemSupportWidget() {
                 }`}
               >
                 📚 FAQs
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("guide")}
+                className={`flex-1 border-b-2 pb-2.5 text-xs font-extrabold transition ${
+                  activeTab === "guide"
+                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
+                    : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
+              >
+                🧭 Quick Guide
               </button>
               <button
                 type="button"
@@ -421,9 +439,9 @@ export function EcosystemSupportWidget() {
             </div>
 
             {/* Window Content */}
-            {activeTab === "chat" ? (
+            {activeTab === "guide" ? (
               <div className="flex flex-1 flex-col overflow-hidden bg-slate-50/50 dark:bg-slate-900/30">
-                {/* Chat History */}
+                {/* Help Guide History */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {messages.map((msg) => (
                     <div
@@ -455,10 +473,10 @@ export function EcosystemSupportWidget() {
                       <span className="mt-1 px-1 text-[9px] text-slate-400">{msg.timestamp}</span>
                     </div>
                   ))}
-                  <div ref={chatBottomRef} />
+                  <div ref={guideBottomRef} />
                 </div>
 
-                {/* Quick Prompts */}
+                {/* Quick Topics */}
                 <div className="border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 p-2.5">
                   <div className="flex gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
                     {quickPrompts.map((prompt, i) => (
@@ -473,7 +491,7 @@ export function EcosystemSupportWidget() {
                     ))}
                   </div>
 
-                  {/* Input form */}
+                  {/* Topic Search Form */}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -486,14 +504,14 @@ export function EcosystemSupportWidget() {
                       type="text"
                       value={inputQuery}
                       onChange={(e) => setInputQuery(e.target.value)}
-                      placeholder="Ask about lessons, speaking, CEFR..."
+                      placeholder="Search help topics (lessons, pronunciation, CEFR)..."
                       className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
                     <button
                       type="submit"
                       disabled={!inputQuery.trim()}
                       className="inline-flex size-8 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-xs disabled:opacity-40 hover:bg-indigo-700 transition"
-                      aria-label="Send message"
+                      aria-label="Search help topic"
                     >
                       ↑
                     </button>
@@ -564,11 +582,11 @@ export function EcosystemSupportWidget() {
                       type="button"
                       onClick={() => {
                         setFeedbackSuccess(false);
-                        setActiveTab("chat");
+                        setActiveTab("faq");
                       }}
                       className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition"
                     >
-                      Back to Assistant
+                      Back to Help Center
                     </button>
                   </div>
                 ) : (

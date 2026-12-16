@@ -1,7 +1,7 @@
 {
-  "name": "Lurexa Learning Platform",
-  "short_name": "Lurexa",
-  "description": "Offline-first AI intelligent learning ecosystem",
+  "name": "Lurexa Learn — Structured CEFR English LMS",
+  "short_name": "Lurexa Learn",
+  "description": "144 human-authored CEFR A1–C2 English lessons and 6 workplace Career Tracks with offline PWA support",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#f8fafc",

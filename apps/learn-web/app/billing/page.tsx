@@ -842,9 +842,9 @@ function BillingContent() {
               <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                 {[
                   "Adaptive oral CEFR diagnostic placement",
-                  "3 foundational A1 trial modules",
-                  "40 AI tutor turns/month",
-                  "15 voice minutes/month (Google Cloud TTS Neural2)",
+                  "3 foundational A1 preview modules",
+                  "40 guided curriculum feedback turns/month",
+                  "15 voice minutes/month (commercial Google Cloud TTS Neural2)",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <span className="shrink-0 font-bold text-emerald-600">✓</span>
@@ -867,7 +867,7 @@ function BillingContent() {
           {/* Lurexa Learn Plus */}
           <Card
             title={learnPlusPricing.name}
-            subtitle="Structured A1–C2 curriculum mastery inside Lurexa Learn."
+            subtitle="144 human-authored CEFR A1–C2 lessons inside Lurexa Learn."
             action={
               isPlusRecommended ? (
                 <Badge variant="info">Recommended</Badge>
@@ -889,9 +889,9 @@ function BillingContent() {
               <div className="flex-1 space-y-4">
                 <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "Full A1–C2 Lurexa Learn curriculum",
-                    "1,000 AI tutor turns/month",
-                    "60 voice minutes/month (Google Cloud TTS Neural2)",
+                    "144 human-authored A1–C2 Lurexa Learn lessons",
+                    "1,000 guided curriculum feedback turns/month",
+                    "60 voice minutes/month (commercial Google Cloud TTS Neural2)",
                     "1 full offline module download",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
@@ -983,8 +983,8 @@ function BillingContent() {
           {/* Lurexa Coach Plus */}
           <Card
             title={coachPlusPricing.name}
-            subtitle="Dedicated spoken-English & Dominican-transfer pronunciation studio."
-            action={<Badge variant="info">Speaking Studio</Badge>}
+            subtitle="Guided pronunciation & workplace speaking simulations."
+            action={<Badge variant="info">Speaking Simulations</Badge>}
             className="flex flex-col justify-between border border-[var(--lx-border)]"
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
@@ -995,9 +995,9 @@ function BillingContent() {
               <div className="flex-1 space-y-4">
                 <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "300 AI diagnostic speaking turns/month",
-                    "180 voice minutes/month (Google Cloud TTS Chirp 3: HD + Neural2)",
-                    "48 A1–C2 speaking packs + BPO & Hospitality roleplays",
+                    "300 automated speech & intelligibility feedback turns/month",
+                    "180 voice minutes/month (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
+                    "48 pre-scripted A1–C2 scenarios + BPO & Hospitality speaking simulations",
                     "Dominican-Spanish-to-English phonological remediation",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
@@ -1106,10 +1106,10 @@ function BillingContent() {
 
               <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                 {[
-                  "Full Lurexa Learn + Lurexa Coach + All 6 Career Tracks",
+                  "Full Lurexa Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
                   "Cross-Product Universal Learner Model (Mind) Sync",
-                  "2,500 AI turns/month",
-                  "360 voice mins/mo (180m Chirp 3: HD + 180m Neural2) incl. up to 60 mins PCM16 Gemini Live",
+                  "2,500 guided curriculum & speech feedback turns/month",
+                  "360 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2) incl. up to 60 mins live speaking audio",
                   "Unlimited offline modules & B1/B2 Capstone evaluation",
                   "25% Lurexa Teach Pro bridge discount",
                 ].map((item) => (
@@ -1192,16 +1192,16 @@ function BillingContent() {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="info">Lurexa Guided &amp; Prepaid Live Coaching Packs</Badge>
-                <Badge variant="success">Live Educators + Mind Briefs</Badge>
+                <Badge variant="success">Software Curriculum + Instructor Workshops</Badge>
               </div>
               <h2
                 id="guided-prepaid-packs-heading"
                 className="text-xl font-black tracking-tight text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)] sm:text-2xl"
               >
-                Live Human Coaching Plans &amp; Prepaid Live Coaching Packs
+                Software Curriculum + Scheduled Instructor Workshops &amp; Prepaid Packs
               </h2>
               <p className="max-w-3xl text-xs leading-5 text-[var(--lx-muted)]">
-                Combine full Lurexa Ultra AI access with weekly live speaking pods or 1:1 sessions, or purchase standalone Prepaid Live Coaching Packs and Async Teacher Review Packs. Every live teacher receives your pre-class Lurexa Mind brief automatically.
+                Combine full Lurexa Ultra software curriculum access with scheduled instructor-led workshops and rubric reviews, or purchase standalone Prepaid Live Coaching Packs and Async Teacher Review Packs. Every instructor receives your pre-class Lurexa Mind progress brief automatically.
               </p>
             </div>
             <Link

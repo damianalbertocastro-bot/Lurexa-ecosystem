@@ -24,9 +24,9 @@ These Terms cover all eight Lurexa ecosystem domains: `lurexa.org`, `learn.lurex
 Shared `.lurexa.org` SSO (governed by Lurexa Core) never implies universal product access. Plan boundaries are strictly enforced:
 - **Lurexa Basic (Free):** Core A1 foundation preview modules, adaptive CEFR placement diagnostic, and capped introductory AI/voice allowances.
 - **Lurexa Learn Plus (Single Product — Learn Only):** Full A1–C2 interactive English curriculum and Learn AI/voice allowances exclusively in `learn.lurexa.org`.
-- **Lurexa Coach Plus (Single Product — Coach Only):** Dedicated speaking and pronunciation studio in `coach.lurexa.org` with Cascaded voice architecture, contrastive Dominican Spanish & multi-L1 phonology, and BPO/Hotel roleplays.
-- **Lurexa Ultra:** Combined Learn + Coach + all 6 Career Tracks + real-time cross-product Mind sync + unlimited offline downloads + capped PCM16 Gemini Live voice minutes.
-- **Lurexa Guided (`Pod`, `1:1 Tactical`, `1:1 Intensive`):** Full Lurexa Ultra AI access plus monthly live speaking pods or 1:1 educator coaching sessions.
+- **Lurexa Coach Plus (Single Product — Coach Only):** Guided pronunciation and workplace speaking simulations in `coach.lurexa.org` with commercial Google Cloud TTS architecture, contrastive Dominican Spanish & multi-L1 phonology, 48 pre-scripted scenarios, and BPO/Hospitality workplace simulations.
+- **Lurexa Ultra:** Combined Learn (144 CEFR lessons) + Coach (48 speaking scenarios) + all 6 Career Tracks + real-time cross-product Mind sync + unlimited offline downloads + capped PCM16 live speaking audio minutes.
+- **Lurexa Guided (`Pod`, `1:1 Tactical`, `1:1 Intensive`):** Full Lurexa Ultra software curriculum access plus scheduled instructor-led workshops, rubric reviews, or 1:1 educator coaching sessions.
 - **Lurexa Teach (`Starter` / `Pro` on `teach.lurexa.org`):** Educator professional development workspace strictly separate from learner plans.
 - **School Student Upgrade:** Available only to students with verified active enrollment in a participating partner school; valid only during active enrollment.
 - **Lurexa Business (Institutional):** Organization contracts for schools, universities, BPOs, and enterprises governed by signed agreement.
@@ -40,10 +40,10 @@ Shared `.lurexa.org` SSO (governed by Lurexa Core) never implies universal produ
 - Scheduled via published educator availability and delivered via **Google Meet** or **Zoom** links.
 - **24-Hour Cancellation Policy:** Canceling or rescheduling **≥24 hours** before start time restores the session entitlement; cancellations **<24 hours** prior or **>10-minute No-Shows** forfeit the session with no refund; educator cancellations restore the entitlement immediately.
 - **Expiration:** Monthly `Lurexa Guided` sessions expire at billing-cycle end; standalone **Prepaid Live Coaching Packs** and **Async Teacher Review Packs** expire **60 days** from purchase.
-- **Pedagogical Precedence:** AI-Default Progression (`Lurexa Mind`) with Human Teacher Override precedence.
+- **Pedagogical Precedence:** Automated Curriculum Progression (`Lurexa Mind`) with Human Teacher Override precedence.
 
-### 6. AI & Lurexa Teach Credential Disclaimers
-- AI (`Lurexa Mind`) is an educational aid; Lurexa makes no guarantee of exam scores or employment outcomes.
+### 6. Educational Technology & Lurexa Teach Credential Disclaimers
+- Automated speech, pronunciation, and curriculum feedback tools (`Lurexa Mind`) are educational aids; Lurexa makes no guarantee of exam scores or employment outcomes.
 - All `Lurexa Teach` courses and `LTX-...` credentials are originally authored and 100% owned by Lurexa Learning Technologies, certify completion of Lurexa's private PD competencies only, and are **NOT** government-issued teaching licenses, university degrees, or MINERD/MESCYT accreditations.
 - Purchasing `Teach Pro` does not guarantee credential issuance; full `T2–T5` credentials require verified B2+ proficiency and passing capstone review.
 
@@ -65,7 +65,7 @@ Estos Términos de Servicio constituyen un acuerdo vinculante entre usted y **Da
 - Prohibición estricta de autorregistro para menores de **13 años** (COPPA / Ley núm. 172-13 de República Dominicana).
 
 ### 3. Identidad Única, Acceso Delimitado y Planes
-El SSO compartido `.lurexa.org` nunca implica acceso universal. Se delimitan estrictamente: `Lurexa Basic` (Gratuito), `Lurexa Learn Plus` (solo Learn), `Lurexa Coach Plus` (solo Coach, voz en cascada + roleplays BPO/Hotelería), `Lurexa Ultra` (Learn + Coach + 6 Rutas de Carrera + sincronización Mind + PCM16 Gemini Live con límite), `Lurexa Guided` (`Pod`, `1:1 Tactical`, `1:1 Intensive`), `Lurexa Teach` (`Starter`/`Pro` en `teach.lurexa.org`, estrictamente separado de planes estudiantiles), `School Student Upgrade` (válido solo con matrícula activa), `Lurexa Business` (Institucional) y pruebas Plus de 7 días sin tarjeta (con tope en servidor y vencimiento sin cobro).
+El SSO compartido `.lurexa.org` nunca implica acceso universal. Se delimitan estrictamente: `Lurexa Basic` (Gratuito), `Lurexa Learn Plus` (solo Learn, 144 lecciones A1–C2), `Lurexa Coach Plus` (solo Coach, Google Cloud TTS comercial + 48 escenarios + simulaciones laborales BPO/Hotelería), `Lurexa Ultra` (Learn + Coach + 6 Rutas de Carrera + sincronización Mind + audio guiado en vivo con límite), `Lurexa Guided` (`Pod`, `1:1 Tactical`, `1:1 Intensive` — currículo de software + talleres programados con instructores), `Lurexa Teach` (`Starter`/`Pro` en `teach.lurexa.org`, estrictamente separado de planes estudiantiles), `School Student Upgrade` (válido solo con matrícula activa), `Lurexa Business` (Institucional) y pruebas Plus de 7 días sin tarjeta (con tope en servidor y vencimiento sin cobro).
 
 ### 4. Facturación de Doble Canal
 - **Canal 1 (Paddle como Merchant of Record):** Pedidos internacionales con tarjeta, Apple Pay, Google Pay y PayPal procesados por **Paddle.com** (`Paddle.com Market Limited` / `Paddle.com Inc.`) bajo los Términos del Comprador de Paddle.

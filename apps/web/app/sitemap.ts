@@ -15,16 +15,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
     alternates,
   }));
 
-  const legalEntries: MetadataRoute.Sitemap = [
+  const publicEntries: MetadataRoute.Sitemap = [
+    "/pricing",
     "/terms",
     "/privacy",
     "/refund-policy",
   ].map((path) => ({
     url: `${WEB_ORIGIN}${path}`,
     lastModified,
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
+    changeFrequency: path === "/pricing" ? ("weekly" as const) : ("monthly" as const),
+    priority: path === "/pricing" ? 0.9 : 0.7,
   }));
 
-  return [...localeEntries, ...legalEntries];
+  return [...localeEntries, ...publicEntries];
 }
