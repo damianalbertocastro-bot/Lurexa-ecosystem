@@ -9,119 +9,56 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { Organization, OrganizationMember, Invitation } from "@lurexa/types";
 
+async function institutionalMutation<T>(payload: Record<string, unknown>): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in is required.");
+  const token = await user.getIdToken();
+  const response = await fetch("/api/core/institutional", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  const result = await response.json() as { data?: T; error?: string };
+  if (!response.ok) throw new Error(result.error ?? "Institutional operation failed.");
+  if (result.data === undefined) throw new Error("Institutional API returned an invalid response.");
+  return result.data;
+}
+
 export const OrganizationService = {
-  /**
-   * Create a new organization and make the creating user the Owner/Teacher
-   */
-  async createOrganization(
-    name: string,
-    slug: string,
-    ownerUserId: string
-  ): Promise<Organization> {
-    const orgId = doc(collection(db, "organizations")).id;
-
-    const newOrg: Organization = {
-      id: orgId,
-      ownerId: ownerUserId,
-      name,
-      slug,
-      plan: "free",
-      settings: {
-        allowSelfRegistration: true,
-        aiQueryLimitPerStudent: 10,
-        offlineSyncEnabled: false,
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    // Create the owner membership and its user-scoped lookup record atomically.
-    const memberRef = doc(db, "organizations", orgId, "members", ownerUserId);
-    const memberData: OrganizationMember = {
-      id: ownerUserId,
-      orgId,
-      userId: ownerUserId,
-      role: "owner",
-      joinedAt: new Date().toISOString(),
-    };
-    const membershipIndexRef = doc(db, "user-memberships", ownerUserId, "organizations", orgId);
-    const batch = writeBatch(db);
-    batch.set(doc(db, "organizations", orgId), newOrg);
-    batch.set(memberRef, memberData);
-    batch.set(membershipIndexRef, memberData);
-    await batch.commit();
-
-    return newOrg;
+  /** Institutional mutations are executed by the authenticated Core server boundary. */
+  async createOrganization(name: string, slug: string, ownerUserId: string): Promise<Organization> {
+    if (!auth.currentUser || auth.currentUser.uid !== ownerUserId) {
+      throw new Error("The authenticated user must create their own organization.");
+    }
+    return institutionalMutation<Organization>({ action: "create_organization", name, slug });
   },
 
-  /**
-   * Generate an invitation code for students/teachers to join an org
-   */
   async createInvitation(
     orgId: string,
     email: string,
     role: "teacher" | "student" = "student"
   ): Promise<Invitation> {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const inviteRef = doc(db, "invitations", code);
-
-    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    const invitation: Invitation = {
-      id: code,
-      orgId,
+    return institutionalMutation<Invitation>({
+      action: "create_invitation",
+      organizationId: orgId,
       email,
       role,
-      code,
-      expiresAt: new Date(expiresAt).toISOString(),
-      expiresAtMillis: expiresAt,
-      usedAt: null,
-    };
-
-    await setDoc(inviteRef, invitation);
-    return invitation;
+    });
   },
 
-  /**
-   * Join an organization using an invitation code
-   */
   async joinViaCode(userId: string, email: string, code: string): Promise<OrganizationMember> {
-    const inviteRef = doc(db, "invitations", code.toUpperCase());
-    const inviteDoc = await getDoc(inviteRef);
-
-    if (!inviteDoc.exists()) {
-      throw new Error("Invalid invitation code.");
+    const currentUser = auth.currentUser;
+    if (!currentUser || currentUser.uid !== userId) {
+      throw new Error("The authenticated user can only redeem an invitation for their own account.");
     }
-
-    const invite = inviteDoc.data() as Invitation;
-
-    if (invite.email !== email) {
-      throw new Error("Invalid invitation code.");
+    if (currentUser.email && currentUser.email.toLowerCase() !== email.toLowerCase()) {
+      throw new Error("The invitation email must match the authenticated account.");
     }
-
-    if (new Date(invite.expiresAt) < new Date()) {
-      throw new Error("Invitation code has expired.");
-    }
-
-    // Add user as member of org
-    const memberRef = doc(db, "organizations", invite.orgId, "members", userId);
-    const newMember: OrganizationMember = {
-      id: userId,
-      orgId: invite.orgId,
-      userId,
-      role: invite.role,
-      invitationId: inviteDoc.id,
-      joinedAt: new Date().toISOString(),
-    };
-
-    const batch = writeBatch(db);
-    batch.set(memberRef, newMember);
-    batch.set(doc(db, "user-memberships", userId, "organizations", invite.orgId), newMember);
-    batch.update(inviteDoc.ref, { usedAt: new Date().toISOString() });
-    await batch.commit();
-    return newMember;
+    return institutionalMutation<OrganizationMember>({ action: "redeem_invitation", code });
   },
 
   async getInvitationsForOrganization(orgId: string): Promise<Invitation[]> {
@@ -135,7 +72,43 @@ export const OrganizationService = {
   },
 
   async revokeInvitation(invitationId: string): Promise<void> {
-    await deleteDoc(doc(db, "invitations", invitationId));
+    await institutionalMutation<{ success: boolean }>({
+      action: "revoke_invitation",
+      invitationId,
+    });
+  },
+
+  async changeMemberRole(orgId: string, userId: string, role: "admin" | "teacher" | "student"): Promise<void> {
+    await institutionalMutation<{ success: boolean }>({
+      action: "change_member_role",
+      organizationId: orgId,
+      userId,
+      role,
+    });
+  },
+
+  async createOrganizationCohort(orgId: string, name: string, description?: string) {
+    return institutionalMutation<{ id: string; organizationId: string; name: string; description?: string; status: "active" | "archived" }>(
+      { action: "create_organization_cohort", organizationId: orgId, name, description },
+    );
+  },
+
+  async updateOrganizationCohort(orgId: string, cohortId: string, input: { name?: string; description?: string; status?: "active" | "archived" }): Promise<void> {
+    await institutionalMutation<{ success: boolean }>({
+      action: "update_organization_cohort", organizationId: orgId, cohortId, ...input,
+    });
+  },
+
+  async addLearnerToOrganizationCohort(orgId: string, cohortId: string, userId: string): Promise<void> {
+    await institutionalMutation<{ success: boolean }>({
+      action: "add_learner_to_organization_cohort", organizationId: orgId, cohortId, userId,
+    });
+  },
+
+  async removeLearnerFromOrganizationCohort(orgId: string, cohortId: string, userId: string): Promise<void> {
+    await institutionalMutation<{ success: boolean }>({
+      action: "remove_learner_from_organization_cohort", organizationId: orgId, cohortId, userId,
+    });
   },
 
   async getMembershipsForUser(userId: string): Promise<OrganizationMember[]> {
