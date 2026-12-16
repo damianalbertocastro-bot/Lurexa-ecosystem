@@ -152,7 +152,7 @@ export default function NativeLearnScreen() {
           </Text>
 
           <View style={styles.recorderContainer}>
-            <SpokenEvidenceRecorder onRecordingComplete={() => setSpokenRecorded(true)} />
+            <SpokenEvidenceRecorder disabled />
           </View>
 
           <TouchableOpacity
