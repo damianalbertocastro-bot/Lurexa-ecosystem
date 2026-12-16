@@ -15,7 +15,7 @@ interface LiveInstitutionalAnalytics {
   metricDefinitionVersion: "1.0.0";
   aggregationScope: "organization";
   privacyThresholdMet: boolean;
-  minimumCohortSize: number;
+  minimumPrivacyGroupSize: number;
   privacyCellBasis: "distinct_learners_per_cell";
   activeLearnersCount: number;
   publishedCoursesCount: number;
@@ -150,7 +150,7 @@ export default function InsightOverviewPage() {
             {analytics.notice ? (
               <Card className="p-5 border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30">
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  Privacy Threshold Active (k-Anonymity &ge; {analytics.minimumCohortSize} learners)
+                  Privacy Threshold Active (k-Anonymity &ge; {analytics.minimumPrivacyGroupSize} learners)
                 </p>
                 <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{analytics.notice}</p>
               </Card>
