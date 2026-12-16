@@ -3,7 +3,6 @@ import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.serv
 import type { AuthenticatedActor } from "./course-platform.server";
 import type { Invitation, MemberRole, Organization, OrganizationMember } from "@lurexa/types";
 
-type ManagerRole = "owner" | "admin" | "teacher";
 type InstitutionalCohort = {
   id: string;
   organizationId: string;
@@ -49,6 +48,7 @@ export class CoreInstitutionalManagementService {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Invalid organization slug.");
     const database = getServerFirestore();
     const organizationRef = database.collection("organizations").doc();
+    const slugRef = database.collection("organization-slugs").doc(slug);
     const now = new Date().toISOString();
     const organization: Organization = {
       id: organizationRef.id,
@@ -62,9 +62,16 @@ export class CoreInstitutionalManagementService {
     };
     const member: OrganizationMember = { id: actor.uid, orgId: organizationRef.id, userId: actor.uid, role: "owner", joinedAt: now };
     await database.runTransaction(async (transaction) => {
+      const slugSnapshot = await transaction.get(slugRef);
+      if (slugSnapshot.exists) throw new Error("That organization URL is already in use.");
       transaction.create(organizationRef, organization);
+      transaction.create(slugRef, { organizationId: organizationRef.id, createdAt: now });
       transaction.create(organizationRef.collection("members").doc(actor.uid), member);
       transaction.create(database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationRef.id), member);
+      transaction.create(organizationRef.collection("audit-events").doc(), {
+        eventType: "organization.created", actorId: actor.uid, organizationId: organizationRef.id,
+        targetId: organizationRef.id, occurredAt: now, source: "core_api",
+      });
     });
     return organization;
   }
@@ -90,6 +97,11 @@ export class CoreInstitutionalManagementService {
       usedAt: null,
     };
     await invitationRef.create(invitation);
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.invitation_created", actorId: actor.uid, organizationId,
+      targetId: invitationRef.id, occurredAt: new Date().toISOString(), source: "core_api",
+      metadata: { role },
+    });
     return invitation;
   }
 
@@ -124,6 +136,10 @@ export class CoreInstitutionalManagementService {
       transaction.create(memberRef, member);
       transaction.set(indexRef, member);
       transaction.update(invitationRef, { usedAt: now, redeemedBy: actor.uid });
+      transaction.create(database.collection("organizations").doc(invitation.orgId).collection("audit-events").doc(), {
+        eventType: "organization.invitation_redeemed", actorId: actor.uid, organizationId: invitation.orgId,
+        targetId: actor.uid, occurredAt: now, source: "core_api",
+      });
       return member;
     });
   }
@@ -137,6 +153,10 @@ export class CoreInstitutionalManagementService {
     const invitation = snapshot.data() as Invitation;
     await assertOrganizationManager(actor, invitation.orgId);
     await invitationRef.delete();
+    await database.collection("organizations").doc(invitation.orgId).collection("audit-events").add({
+      eventType: "organization.invitation_revoked", actorId: actor.uid, organizationId: invitation.orgId,
+      targetId: invitationId, occurredAt: new Date().toISOString(), source: "core_api",
+    });
   }
 
   static async changeMemberRole(actor: AuthenticatedActor, organizationId: string, input: { userId: unknown; role: unknown }): Promise<void> {
@@ -155,6 +175,11 @@ export class CoreInstitutionalManagementService {
       if (current.role === "owner") throw new Error("The organization owner role cannot be changed here.");
       transaction.update(memberRef, { role, updatedAt: new Date().toISOString() });
       transaction.set(indexRef, { ...current, role, updatedAt: new Date().toISOString() });
+      transaction.create(database.collection("organizations").doc(organizationId).collection("audit-events").doc(), {
+        eventType: "organization.member_role_changed", actorId: actor.uid, organizationId,
+        targetId: userId, occurredAt: new Date().toISOString(), source: "core_api",
+        metadata: { previousRole: current.role, nextRole: role },
+      });
     });
   }
 
@@ -170,6 +195,10 @@ export class CoreInstitutionalManagementService {
       status: "active", createdBy: actor.uid, createdAt: now, updatedAt: now,
     };
     await cohortRef.create({ ...cohort, domain: "core_admin_organization_cohort" });
+    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_created", actorId: actor.uid, organizationId,
+      targetId: cohortRef.id, occurredAt: now, source: "core_api",
+    });
     return cohort;
   }
 
@@ -184,6 +213,10 @@ export class CoreInstitutionalManagementService {
       updates.status = input.status;
     }
     await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).update(updates);
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_updated", actorId: actor.uid, organizationId,
+      targetId: cohortId, occurredAt: new Date().toISOString(), source: "core_api",
+    });
   }
 
   static async addLearnerToOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, learnerIdValue: unknown): Promise<void> {
@@ -196,9 +229,14 @@ export class CoreInstitutionalManagementService {
     const [member, cohort] = await Promise.all([memberRef.get(), cohortRef.get()]);
     if (!member.exists || member.data()?.role !== "student") throw new Error("Only active student members can be added to an organization cohort.");
     if (!cohort.exists || cohort.data()?.status === "archived") throw new Error("Active organization cohort not found.");
+    const now = new Date().toISOString();
     await cohortRef.collection("members").doc(learnerId).set({
       userId: learnerId, organizationId, cohortId, domain: "core_admin_organization_cohort",
-      addedBy: actor.uid, joinedAt: new Date().toISOString(),
+      addedBy: actor.uid, joinedAt: now,
+    });
+    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_member_added", actorId: actor.uid, organizationId,
+      targetId: learnerId, occurredAt: now, source: "core_api", metadata: { cohortId },
     });
   }
 
@@ -207,5 +245,9 @@ export class CoreInstitutionalManagementService {
     const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
     const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
     await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).collection("members").doc(learnerId).delete();
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_member_removed", actorId: actor.uid, organizationId,
+      targetId: learnerId, occurredAt: new Date().toISOString(), source: "core_api", metadata: { cohortId },
+    });
   }
 }
