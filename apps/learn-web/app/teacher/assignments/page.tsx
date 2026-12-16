@@ -5,7 +5,7 @@ import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
 type CourseOption = { course: { id: string; title: string } };
-type RosterLearner = { learnerId: string; displayName: string; courseId: string };
+type RosterLearner = { learnerId: string; displayName: string; courseId: string; enrollmentStatus: "active" | "completed" };
 type LearnClass = { id: string; courseId: string; name: string; learnerIds: string[] };
 type Assignment = { id: string; classId: string; title: string; status: string; dueDate: string };
 
@@ -33,7 +33,7 @@ export default function TeacherAssignmentsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const courseLearners = useMemo(() => learners.filter((learner) => learner.courseId === courseId), [learners, courseId]);
+  const courseLearners = useMemo(() => learners.filter((learner) => learner.courseId === courseId && learner.enrollmentStatus === "active"), [learners, courseId]);
 
   const loadClasses = useCallback(async (selectedCourseId?: string) => {
     const query = selectedCourseId ? `?view=teacher-classes&courseId=${encodeURIComponent(selectedCourseId)}` : "?view=teacher-classes";
