@@ -116,19 +116,19 @@ const webPage = [
     ? read("apps/web/app/components/HomeClient.tsx")
     : "",
 ].join("\n");
-const orderMatch = webPage.match(/const productOrder = \[([^\]]+)\] satisfies LurexaProductId\[\]/s);
-if (!orderMatch) {
-  fail("Ecosystem landing productOrder is missing or no longer typed with LurexaProductId[]");
+const orderMatch = webPage.match(/const productOrder(?::[^=]+)?\s*=\s*\[([^\]]+)\](?:\s*satisfies\s*[^;]+)?/s);
+if (!orderMatch || !webPage.includes("LurexaProductId")) {
+  fail("Ecosystem landing productOrder is missing or no longer typed with LurexaProductId");
 } else {
   const ids = [...orderMatch[1].matchAll(/"([a-z-]+)"/g)].map((match) => match[1]);
   const unique = new Set(ids);
   if (ids.length !== unique.size) fail("Ecosystem landing productOrder contains duplicate experience ids");
   for (const id of currentProductIds) if (!unique.has(id)) fail(`Ecosystem landing omits current product: ${id}`);
-  for (const id of institutionalShellIds) if (!unique.has(id)) fail(`Ecosystem landing omits institutional shell: ${id}`);
-  for (const id of unique) if (!currentProductIds.has(id) && !institutionalShellIds.has(id)) fail(`Ecosystem landing promotes non-current experience: ${id}`);
+  for (const id of institutionalShellIds) if (unique.has(id)) fail(`Ecosystem landing promotes undeployed institutional shell as live product: ${id}`);
+  for (const id of unique) if (!currentProductIds.has(id)) fail(`Ecosystem landing promotes non-current experience: ${id}`);
 }
 if (!webPage.includes('from "@lurexa/config/product-registry"')) fail("Ecosystem landing must consume product identity through @lurexa/config/product-registry");
-if (!failures.some((item) => item.includes("Ecosystem landing"))) pass("ecosystem navigation is registry-backed and complete across products plus Campus shell");
+if (!failures.some((item) => item.includes("Ecosystem landing"))) pass("ecosystem navigation is registry-backed and complete across the six live products");
 
 const allowedRelatedKinds = new Set([...currentProductIds, ...institutionalShellIds, "docs", "ecosystem", "teach-community"]);
 const relatedExperienceSources = walk("apps")

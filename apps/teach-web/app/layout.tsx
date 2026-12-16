@@ -27,8 +27,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(TEACH_ORIGIN),
-  title: { default: "Lurexa Teach | Proprietary Educator LMS & Micro-Credentials", template: "%s | Lurexa Teach" },
-  description: "6 proprietary educator development courses (T1–T5 + Contrastive Phonology), CEFR proficiency growth, structured classroom practice, and verifiable Lurexa credentials.",
+  title: { default: "Lurexa Teach | Educator Professional Development & Credentials", template: "%s | Lurexa Teach" },
+  description: "Educator-development pathways across 6 proprietary courses (T1–T5 + Contrastive Phonology), classroom practice simulation, reflection, and portfolios awarding private Lurexa PD certificates.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
