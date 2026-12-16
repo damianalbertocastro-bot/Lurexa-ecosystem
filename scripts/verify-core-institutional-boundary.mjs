@@ -19,6 +19,7 @@ check(core.includes('collection("organization-slugs")'), "organization slugs hav
 check(core.includes('collection("audit-events")'), "institutional mutations produce audit events");
 check(core.includes("core_admin_organization_cohort"), "organization cohorts carry an explicit Core/Admin domain marker");
 check(core.includes("changeMemberRole"), "role mutations are Core-owned");
+check(core.includes("Teachers may revoke student invitations only.") && core.includes("A redeemed invitation cannot be revoked."), "invitation revocation is role-scoped and cannot erase redeemed invitations");
 check(core.includes("createOrganizationCohort") && core.includes("addLearnerToOrganizationCohort"), "organization cohort mutations are Core-owned");
 check(learnRoute.includes("CoreInstitutionalManagementService") && adminRoute.includes("CoreInstitutionalManagementService"), "Learn and Admin API surfaces delegate to the same Core implementation");
 check((rules.match(/allow create, update, delete: if false;/g) ?? []).length >= 3, "client writes are denied for institutional organizations, members, membership indexes, and invitations");
