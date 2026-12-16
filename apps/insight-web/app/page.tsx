@@ -12,13 +12,17 @@ interface LiveInstitutionalAnalytics {
   organizationId: string;
   organizationName: string;
   governedSource: "core_firestore";
+  metricDefinitionVersion: "1.0.0";
+  aggregationScope: "organization";
   privacyThresholdMet: boolean;
   minimumCohortSize: number;
   activeLearnersCount: number;
   publishedCoursesCount: number;
   evidenceRecordsCount: number;
-  cefrDistribution: Record<string, number>;
-  topTransferPatterns: Array<{ pattern: string; occurrences: number }>;
+  evidenceSampleLimit: 500;
+  evidenceRecordsTruncated: boolean;
+  cefrEvidenceObservations: Record<string, number>;
+  topTransferPatternObservations: Array<{ pattern: string; occurrences: number }>;
   generatedAt: string;
   notice?: string;
 }
@@ -65,7 +69,7 @@ export default function InsightOverviewPage() {
     return unsubscribe;
   }, []);
 
-  const cefrEntries = analytics ? Object.entries(analytics.cefrDistribution) : [];
+  const cefrEntries = analytics ? Object.entries(analytics.cefrEvidenceObservations) : [];
 
   return (
     <InsightShell active="Overview">
@@ -91,7 +95,7 @@ export default function InsightOverviewPage() {
                 Executive CEFR Velocity &amp; Phonemic Transfer Radar
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-500 font-normal dark:text-slate-400">
-                Cohort-level CEFR distribution and Dominican Spanish linguistic phonemic transfer radar aggregated through Lurexa Core privacy thresholds.
+                Organization-level CEFR-tagged evidence observations and Dominican Spanish transfer-pattern observations, using versioned definitions and Core privacy thresholds. These are evidence events, not a learner proficiency distribution.
               </p>
             </div>
 
@@ -178,14 +182,14 @@ export default function InsightOverviewPage() {
 
               <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                 <span className="text-xs font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-                  Governed Evidence Records
+                  Governed Evidence Sample
                 </span>
                 <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight my-2">
                   {analytics.privacyThresholdMet ? analytics.evidenceRecordsCount.toLocaleString() : "Withheld"}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {analytics.privacyThresholdMet
-                    ? "Verified Core evidence records included in aggregates"
+                    ? analytics.evidenceRecordsTruncated ? `First ${analytics.evidenceSampleLimit} records sampled; total exceeds sample limit` : "Verified Core evidence records in the current sample"
                     : `Requires ${analytics.minimumCohortSize}+ active learners`}
                 </p>
               </Card>
@@ -193,7 +197,7 @@ export default function InsightOverviewPage() {
 
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Cohort CEFR Distribution</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">CEFR Evidence Observations</h2>
                 {cefrEntries.length === 0 ? (
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     No privacy-eligible CEFR cohort observations recorded yet.
@@ -214,7 +218,7 @@ export default function InsightOverviewPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                   Observed Phonological Transfer Radar
                 </h2>
-                {analytics.topTransferPatterns.length === 0 ? (
+                {analytics.topTransferPatternObservations.length === 0 ? (
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     No privacy-eligible phonological transfer patterns observed yet for this organization.
                   </p>
