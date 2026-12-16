@@ -79,6 +79,7 @@ export async function getLearnTeacherInstructionalRoster(
         organizationId: course.orgId,
         courseId: course.id,
         courseTitle: course.title,
+        enrollmentStatus: enrollment.status as "active" | "completed",
         progressPercent: totalLessons === 0 ? 0 : Math.round((completedLessons / totalLessons) * 100),
         completedLessons,
         totalLessons,
