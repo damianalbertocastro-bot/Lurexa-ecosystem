@@ -97,6 +97,7 @@ Added these checks and included them in `verify:local`:
 - `verify:learn-assignment-boundary`
 - `verify:insight-metric-contract`
 - `verify:offline-evidence-protocol`
+- Added a dedicated CI job to typecheck the native Expo mobile app, which was not included in the existing eight-app web build matrix.
 
 These checks enforce the known ownership and maturity invariants at repository level. They are static source checks, not a replacement for runtime integration, authorization, Firestore emulator, or UI tests.
 
