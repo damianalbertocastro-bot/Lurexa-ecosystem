@@ -7,9 +7,6 @@ import {
   ScrollView,
   Alert,
 } from "react-native";
-import { ProgressService, OfflineSyncEngine } from "@lurexa/backend";
-import type { LearningEvidence } from "@lurexa/types";
-import { OfflineIndicator } from "../../src/components/OfflineIndicator";
 import { SpokenEvidenceRecorder } from "../../src/components/SpokenEvidenceRecorder";
 
 export default function NativeLearnScreen() {
@@ -18,55 +15,14 @@ export default function NativeLearnScreen() {
   const [spokenRecorded, setSpokenRecorded] = useState<boolean>(false);
   const [completed, setCompleted] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
-  const isOnline = true;
-  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
 
   const handleMarkComplete = async () => {
     setLoading(true);
     try {
-      if (!isOnline) {
-        const offlineEvidence: LearningEvidence = {
-          contractVersion: "1",
-          id: `evi_mob_${Date.now()}`,
-          learnerId: "student_mobile",
-          organizationId: "org_self_paced",
-          type: "activity_result",
-          observedAt: new Date().toISOString(),
-          dataClassification: "standard",
-          source: { product: "learn", activityId: "les_mobile_01" },
-          provenance: {
-            method: "system_observed",
-            actorId: "student_mobile",
-            confidence: 1.0,
-          },
-          payload: {
-            activityId: "les_mobile_01",
-            completed: true,
-            score: 1.0,
-          },
-        };
-        OfflineSyncEngine.createOfflineQueueItem(offlineEvidence);
-        setPendingSyncCount((c) => c + 1);
-        setCompleted(true);
-        Alert.alert("Offline Mode", "Lesson progress saved offline. Will sync when reconnected.");
-        return;
-      }
-
-      await ProgressService.syncProgress({
-        id: "mobile_prog_1",
-        studentId: "student_mobile",
-        lessonId: "les_mobile_01",
-        moduleId: "mod_mobile",
-        courseId: "crs_mobile",
-        completed: true,
-        timeSpentSeconds: 240,
-        attempts: [],
-        lastAccessedAt: new Date().toISOString(),
-      });
-      setCompleted(true);
-      Alert.alert("Awesome!", "Lesson progress synced to your Universal Learner Model.");
-    } catch {
-      Alert.alert("Sync Notice", "Progress stored locally for automatic sync.");
+      Alert.alert(
+        "Progress not saved",
+        "The native mobile progress and offline synchronization service is not connected to durable Core persistence yet. Your recording and lesson activity have not been submitted or marked complete."
+      );
     } finally {
       setLoading(false);
     }
@@ -82,11 +38,10 @@ export default function NativeLearnScreen() {
         </View>
       </View>
 
-      <OfflineIndicator
-        isOnline={isOnline}
-        queuedSyncCount={pendingSyncCount}
-        cachedModulesCount={1}
-      />
+      <View accessibilityRole="alert" style={{ backgroundColor: "#422006", borderColor: "#d97706", borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 }}>
+        <Text style={{ color: "#fef3c7", fontWeight: "700" }}>Mobile progress saving is not connected</Text>
+        <Text style={{ color: "#fde68a", fontSize: 12, marginTop: 4 }}>This lesson is a UI prototype. Offline capture, durable local queuing, and server-confirmed synchronization are not yet available. Do not rely on this screen to save learner progress.</Text>
+      </View>
 
       <View style={styles.header}>
         <Text style={styles.badgeText}>Interactive Paged Lesson</Text>
@@ -208,7 +163,7 @@ export default function NativeLearnScreen() {
             accessibilityLabel={completed ? "Lesson completed" : "Complete lesson"}
           >
             <Text style={styles.actionButtonText}>
-              {completed ? "Completed & Synced ✓" : loading ? "Syncing..." : "Finish Lesson & Save Evidence →"}
+              {completed ? "Completed" : loading ? "Checking..." : "Progress saving unavailable"}
             </Text>
           </TouchableOpacity>
         </View>
