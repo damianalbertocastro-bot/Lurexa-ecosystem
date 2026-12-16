@@ -41,7 +41,7 @@ jobs:
         run: pnpm verify:prototype-containment
       - name: Verify Core Institutional Mutation Boundary
         run: pnpm verify:core-institutional-boundary
-      - name: Verify Learn Assignment Boundary
+      - name: Verify Learn Durable Assignment Boundary
         run: pnpm verify:learn-assignment-boundary
       - name: Verify Insight Metric Contract and Distinct-Learner Privacy
         run: pnpm verify:insight-metric-contract
