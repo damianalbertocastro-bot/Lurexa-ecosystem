@@ -1,4 +1,4 @@
-import type { AssignmentV1, AssignmentSubmissionV1, LearnClassV1, LearnClassMemberV1, LearningEvidence } from "@lurexa/types";
+import type { AssignmentV1, AssignmentSubmissionV1, LearnClassV1, LearnClassMemberV1, LearningEvidence, Course } from "@lurexa/types";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { getEducatorCourseAccessDecision } from "./educator-access.server";
@@ -16,8 +16,8 @@ async function courseAndAccess(actor: AuthenticatedActor, courseId: string) {
   const database = getServerFirestore();
   const snapshot = await database.collection("courses").doc(courseId).get();
   if (!snapshot.exists) throw new Error("Learn course not found.");
-  const course = { id: snapshot.id, ...snapshot.data() } as { id: string; orgId: string };
-  const decision = await getEducatorCourseAccessDecision({ userId: actor.uid, course: course as never });
+  const course = { id: snapshot.id, ...snapshot.data() } as Course;
+  const decision = await getEducatorCourseAccessDecision({ userId: actor.uid, course });
   if (!decision.allowed) throw new Error("Exact-course teaching authorization is required.");
   return course;
 }
@@ -149,8 +149,14 @@ export class LearnAssignmentService {
     for (const classDoc of classes.docs) {
       const classData = classDoc.data() as LearnClassV1;
       if (classData.status !== "active") continue;
-      const member = await classDoc.ref.collection("members").doc(actor.uid).get();
-      if (!member.exists || member.data()?.status !== "active") continue;
+      const [member, organizationMember, enrollments] = await Promise.all([
+        classDoc.ref.collection("members").doc(actor.uid).get(),
+        database.collection("organizations").doc(classData.organizationId).collection("members").doc(actor.uid).get(),
+        CourseEnrollmentIndexService.listCourseEnrollments(classData.courseId),
+      ]);
+      const activeEnrollment = enrollments.some((entry) => entry.learnerId === actor.uid && entry.status === "active");
+      if (!member.exists || member.data()?.status !== "active" || !organizationMember.exists
+        || organizationMember.data()?.role !== "student" || !activeEnrollment) continue;
       const assignments = await database.collection("learn-assignments").where("classId", "==", classDoc.id).get();
       for (const assignmentDoc of assignments.docs) {
         if (assignmentDoc.data()?.status !== "published") continue;
