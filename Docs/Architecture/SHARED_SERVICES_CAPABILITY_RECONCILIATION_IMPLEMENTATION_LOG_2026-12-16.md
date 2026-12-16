@@ -15,6 +15,8 @@
 - Replaced the native mobile screen's false "saved/synced" claims with an explicit notice that progress is not persisted. The completion action no longer marks the lesson complete.
 - Disabled the native Learn screen's simulated audio recorder while the real recording/persistence path is unavailable; the recorder now states that recording is unavailable in this prototype instead of reporting mock audio as ready for phonemic analysis.
 - Extended `verify-prototype-containment.mjs` to enforce that disabled recorder state.
+- Contained additional native mobile prototype claims: Coach no longer generates a sample pronunciation score or writes progress under a fixed learner ID; Diagnostic no longer assigns a CEFR level from mock audio. Both screens disable the shared recorder and explain that the real assessment path is unavailable.
+- Extended `verify-prototype-containment.mjs` to reject those simulated Coach and Diagnostic outcomes.
 - Added containment checks to `verify-prototype-containment.mjs`.
 
 **Status:** Containment complete for the audited production-facing routes. Legacy prototype files remain in the repository but are not exposed through the shared root barrel or those product screens.
