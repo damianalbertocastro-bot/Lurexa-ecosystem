@@ -198,9 +198,10 @@ export class LearnAssignmentService {
     const normalizedPayload = { ...(textResponse ? { textResponse } : {}), ...(audioUrl ? { audioUrl } : {}),
       ...(typeof payload.audioDurationMs === "number" && payload.audioDurationMs >= 0 ? { audioDurationMs: Math.min(payload.audioDurationMs, 600000) } : {}) };
     const existingSubmission = existing.exists ? existing.data() as AssignmentSubmissionV1 : null;
-    const isIdempotentRetry = existingSubmission
-      && JSON.stringify(existingSubmission.payload) === JSON.stringify(normalizedPayload);
-    const submission: AssignmentSubmissionV1 = isIdempotentRetry ? existingSubmission : {
+    const submission: AssignmentSubmissionV1 = existingSubmission
+      && JSON.stringify(existingSubmission.payload) === JSON.stringify(normalizedPayload)
+      ? existingSubmission
+      : {
       contractVersion: "1", id: actor.uid, assignmentId, studentId: actor.uid,
       studentName, organizationId: assignment.organizationId, classId: assignment.classId,
       status: "submitted", payload: normalizedPayload,
