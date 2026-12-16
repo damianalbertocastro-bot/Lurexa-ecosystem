@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
@@ -23,7 +23,7 @@ export default function LearnerAssignmentsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const refresh = async () => setItems(await loadAssignments());
+  const refresh = useCallback(async () => setItems(await loadAssignments()), []);
 
   useEffect(() => {
     const unsubscribe = AuthService.onUserChanged(async (user) => {
@@ -32,7 +32,7 @@ export default function LearnerAssignmentsPage() {
       catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load assignments."); }
     });
     return unsubscribe;
-  }, []);
+  }, [refresh]);
 
   const submit = async (assignmentId: string) => {
     const textResponse = responses[assignmentId]?.trim();
