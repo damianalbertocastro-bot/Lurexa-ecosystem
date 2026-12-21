@@ -128,3 +128,62 @@ These checks enforce the known ownership and maturity invariants at repository l
 5. Build the approved Insight materialized aggregation pipeline and validated cohort progression metrics.
 6. Implement durable native mobile storage and acknowledged synchronization before re-enabling mobile progress saving.
 7. Review deployment environment routing and cross-product origins for the new institutional endpoints before production rollout.
+
+
+---
+
+## Security re-audit and revised delivery sequence — 2026-12-21
+
+**Decision:** All organization invitation redemption requires a verified Firebase email, including student signup/bootstrap. This is a platform-wide policy, not a rule limited to the Admin invitation screen.
+
+### Main-branch reconciliation
+
+- Merged the current `main` state into this review branch after confirming GitHub's synthetic PR merge had no conflicts. The branch is now based on the latest Main security changes; no implementation work was copied onto a duplicate branch.
+- Reconciled Phase B with Main's `resolveCoreActorAccessContext` and account bootstrap work.
+- The branch is now up to date with `main` at the time of this entry. Re-check the base SHA before merge because Main can continue moving.
+
+### Security changes implemented on this branch
+
+- Core institutional management now uses `resolveCoreActorAccessContext` as its authorization foundation and independently verifies that the organization and membership are active.
+- An `owner` membership must match `organizations/{orgId}.ownerId`; a canonical owner cannot be represented as a non-owner member. Ordinary role changes cannot create or transfer ownership.
+- Platform Admin's delegated organization-role mutation no longer accepts owner grants and refuses to mutate the canonical owner's membership. Owner transfer remains a separate, explicitly audited Core operation to be designed before it is exposed.
+- The Main account-bootstrap student invitation path now delegates to `CoreInstitutionalManagementService.redeemInvitation`. The duplicate bootstrap redemption transaction has been removed.
+- The single Core redemption workflow verifies Firebase `emailVerified`, exact account/invitation email match, invitation expiry and single use; rejects suspended/inactive accounts and organizations; rejects existing membership/index records rather than overwriting or reactivating them; and writes the membership, index, teacher entitlement (when applicable), invitation consumption and audit event together.
+- Firestore rules now require an active user document, active organization and active membership for organization/course access. Organization-owner reads also require the canonical active membership. The institutional client-write denials remain in place.
+- Both Learn and Admin institutional API adapters now use bounded Zod request validation with a 16 KiB payload ceiling. Authorization and inactive-resource denials map to 403 responses.
+- Platform super-admin capabilities are derived from the verified custom claim, not a Firestore user-profile role.
+- Added regression coverage for unverified direct redemption and signup/bootstrap bypass, suspended user accounts, canonical owner mismatch and suspended-organization invitation redemption.
+- Expanded Firestore tenant-isolation tests to seed active user records and prove that suspended users and suspended organizations cannot access tenant course data.
+
+### Validation corrections
+
+The first post-reconciliation CI attempt exposed two test/quality issues:
+- The institutional lifecycle test inserted a suspended fourth member but asserted that the snapshot contained only three. The assertion now expects all four members and their status values; suspended records remain visible to authorized administrators for governance.
+- The new integration test produced two lint warnings treated as errors. The unused organization result is now asserted, and `FIREBASE_AUTH_EMULATOR_HOST` is declared in Turbo's pass-through environment.
+
+These corrections are committed. The latest CI and deployment-validation runs must finish successfully before this branch can be marked review-ready. Do not infer a pass from earlier commits or from successful unrelated jobs.
+
+### Revised sequence and gates
+
+| Order | Work | Exit gate |
+|---|---|---|
+| 0 | Main reconciliation and security-policy ratification | Verified-email policy is explicit; branch is based on current Main; no merge conflict |
+| 1 | Phase B security hardening and regression validation | Auth + Firestore emulator tests, Firestore rules tests, Zod boundary checks, super-admin claim tests and full CI pass |
+| 2 | Phase B institution-workspace completion | Search/filter/pagination, richer member identity, bulk roster import and an authorized audit-event timeline are implemented and tested |
+| 3 | Phase C Learn workflow completion | Teacher grading UI, class-roster maintenance, emulator lifecycle/idempotency tests and required production indexes are verified |
+| 4 | Phase D Insight completion | Metric definitions/provenance are approved; materialized progression/retention aggregates are validated; privacy thresholds and exports are tested |
+| 5 | Phase E offline completion | Durable native queue, idempotent Core acknowledgement, retry/permanent-failure behavior and interruption recovery pass device/emulator tests |
+| 6 | Phase F enforcement and release readiness | Static architecture checks, unit tests, Firestore/Auth emulators, browser journeys, native typecheck and all app builds pass on the same final head |
+| 7 | Controlled rollout preparation | Migration/backfill plan, environment/origin review, deployment validation, monitoring and rollback procedure are approved; only then consider production rollout |
+
+### Phase status after re-evaluation
+
+- **Phase A:** remains complete for the audited production-facing routes. Do not re-enable contained prototype features without their real persistence/evaluation contracts.
+- **Phase B:** security implementation is substantially hardened, but it is not complete until the current CI passes and the remaining Admin workspace capabilities are delivered.
+- **Phase C:** remains partially complete. Do not begin Phase D implementation that depends on unverified Learn evidence semantics until Phase C's lifecycle and authorization tests pass.
+- **Phase D:** remains partially complete. Do not present event observations as learner proficiency or retention.
+- **Phase E:** remains partially complete. Native offline progress stays disabled until durable storage and Core acknowledgement are real.
+- **Phase F:** remains in progress until every required CI gate passes on one immutable final commit.
+- **Production:** no Firestore migration/backfill or production deployment has been performed. This sequence does not authorize either action.
+
+**Execution rule:** Work may proceed within the current phase when its prerequisites are met. Do not start the next phase merely because the current code has been committed; require its stated exit gate.
