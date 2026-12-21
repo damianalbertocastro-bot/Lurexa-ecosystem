@@ -120,6 +120,8 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
   it("cross-verifies org memberships against authoritative organizations/{orgId}/members/{uid}", async () => {
     const db = createFakeAccessDb({
       "users/u-teacher": { role: "teacher", organizationId: "org_alpha", status: "active" },
+      "organizations/org_alpha": { ownerId: "u-owner", status: "active" },
+      "organizations/org_suspended": { ownerId: "u-owner", status: "suspended" },
       "user-memberships/u-teacher/organizations/org_alpha": { role: "teacher", status: "active" },
       "user-memberships/u-teacher/organizations/org_spoofed": { role: "owner", status: "active" },
       "organizations/org_alpha/members/u-teacher": { role: "teacher", status: "active" },
@@ -138,6 +140,45 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
     assert.equal(ctx.canViewInsight, true);
     assert.deepEqual(ctx.teacherOrganizations, [{ organizationId: "org_alpha", role: "teacher" }]);
     assert.equal(ctx.needsTeacherOrganizationBootstrap, false);
+  });
+
+  it("rejects owner-role and organization access when canonical ownership or organization status is invalid", async () => {
+    const mismatchDb = createFakeAccessDb({
+      "users/u-owner": { role: "teacher", status: "active" },
+      "user-memberships/u-owner/organizations/org_alpha": { role: "owner", status: "active" },
+      "organizations/org_alpha": { ownerId: "u-someone-else", status: "active" },
+      "organizations/org_alpha/members/u-owner": { role: "owner", status: "active" },
+    });
+    const mismatchContext = await resolveCoreActorAccessContext(
+      { uid: "u-owner", email: "owner@lurexa.org", role: "teacher" },
+      mismatchDb,
+    );
+    assert.deepEqual(mismatchContext.teacherOrganizations, []);
+    assert.equal(mismatchContext.canAccessLearnTeacherWorkspace, false);
+
+    const canonicalOwnerMismatchDb = createFakeAccessDb({
+      "users/u-owner": { role: "teacher", status: "active" },
+      "user-memberships/u-owner/organizations/org_alpha": { role: "admin", status: "active" },
+      "organizations/org_alpha": { ownerId: "u-owner", status: "active" },
+      "organizations/org_alpha/members/u-owner": { role: "admin", status: "active" },
+    });
+    const canonicalOwnerMismatchContext = await resolveCoreActorAccessContext(
+      { uid: "u-owner", email: "owner@lurexa.org", role: "teacher" },
+      canonicalOwnerMismatchDb,
+    );
+    assert.deepEqual(canonicalOwnerMismatchContext.teacherOrganizations, []);
+
+    const suspendedOrgDb = createFakeAccessDb({
+      "users/u-owner": { role: "teacher", status: "active" },
+      "user-memberships/u-owner/organizations/org_alpha": { role: "owner", status: "active" },
+      "organizations/org_alpha": { ownerId: "u-owner", status: "suspended" },
+      "organizations/org_alpha/members/u-owner": { role: "owner", status: "active" },
+    });
+    const suspendedOrgContext = await resolveCoreActorAccessContext(
+      { uid: "u-owner", email: "owner@lurexa.org", role: "teacher" },
+      suspendedOrgDb,
+    );
+    assert.deepEqual(suspendedOrgContext.teacherOrganizations, []);
   });
 
   it("requires verified custom claim for platform super_admin and honors delegated Teach claims", async () => {
