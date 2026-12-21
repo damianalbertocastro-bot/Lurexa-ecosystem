@@ -24,7 +24,7 @@ check(!/\b(setDoc|writeBatch|deleteDoc)\s*\(/.test(service), "client organizatio
 check(core.includes("getServerFirebaseAuth().getUser(actor.uid)"), "invitation redemption verifies the authenticated email");
 check(core.includes("emailVerified"), "invitation redemption requires a verified email");
 check(core.includes("resolveCoreActorAccessContext"), "institutional authorization delegates to the centralized Core access resolver");
-check(core.includes("Forbidden: account is suspended or inactive") && integrationTest.includes("suspended account cannot create a new organization"), "inactive accounts cannot create new organizations");
+check(core.includes("Forbidden: an active initialized account is required to create an organization") && integrationTest.includes("suspended account cannot create a new organization"), "organization creation requires an initialized active account");
 check(core.includes("Organization ownership records are inconsistent"), "organization owner role is checked against canonical ownerId");
 check(core.includes("Organization owner membership can only be changed"), "ordinary role changes cannot mutate the canonical organization owner");
 check(core.includes("existingIndex.exists") && core.includes("organizationSnapshot"), "invitation redemption rejects existing membership and inactive organizations");
