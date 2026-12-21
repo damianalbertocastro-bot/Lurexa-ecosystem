@@ -5,6 +5,7 @@ import { DocsMark } from "@lurexa/ui/DocsMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useLocale, useTranslation, localizePathname } from "@lurexa/i18n";
 
 const sections = [
@@ -74,15 +75,20 @@ export function DocsShell({ active, children }: { active?: string; children: Rea
         </nav>
       </header>
       {children}
-      <footer className="border-t border-[var(--lx-surface)] bg-white">
-        <div className="mx-auto grid max-w-[1480px] gap-6 px-5 py-9 sm:px-8 md:grid-cols-[1fr_auto] md:items-end">
-          <div>
-            <DocsMark />
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">A rendered and searchable view over the canonical repository documentation in <code>Docs/</code>.</p>
+      <footer className="border-t border-[var(--lx-surface)] bg-white dark:border-[var(--lx-border)] dark:bg-[var(--lx-surface)]">
+        <div className="mx-auto flex max-w-[1480px] flex-col gap-5 px-5 py-9 sm:px-8">
+          <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
+            <div>
+              <DocsMark />
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">A rendered and searchable view over the canonical repository documentation in <code>Docs/</code>.</p>
+            </div>
+            <div className="text-left md:text-right">
+              <Link href={searchHref} className="text-sm font-extrabold text-[var(--lx-secondary)]">{t("docs.searchDocs")}</Link>
+              <p className="mt-2 text-xs font-bold text-[var(--lx-muted)]">Lurexa Learning Technologies · Canonical-source documentation</p>
+            </div>
           </div>
-          <div className="text-left md:text-right">
-            <Link href={searchHref} className="text-sm font-extrabold text-[var(--lx-secondary)]">{t("docs.searchDocs")}</Link>
-            <p className="mt-2 text-xs font-bold text-[var(--lx-muted)]">Lurexa Learning Technologies · Canonical-source documentation</p>
+          <div className="flex justify-start border-t border-[var(--lx-border)]/70 pt-4 md:justify-end">
+            <LegalFooter variant="inline" />
           </div>
         </div>
       </footer>

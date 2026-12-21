@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 
 type Goal = "work" | "daily_life" | "study" | "teaching";
 type StartingPoint = "beginner" | "placement";
@@ -136,6 +137,7 @@ export default function OnboardingPage() {
   const [startingPoint, setStartingPoint] = useState<StartingPoint>("beginner");
   const [currentUser, setCurrentUser] = useState<unknown | null>(null);
   const [ready, setReady] = useState(false);
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -154,6 +156,13 @@ export default function OnboardingPage() {
   }, []);
 
   async function handleStart() {
+    if (currentUser && !policyAccepted) {
+      setError(
+        "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies to continue.",
+      );
+      return;
+    }
+
     setSubmitting(true);
     setError("");
     try {
@@ -444,6 +453,18 @@ export default function OnboardingPage() {
             </label>
           </div>
         </div>
+
+        {currentUser ? (
+          <div className="mt-6">
+            <PolicyConsentCheckbox
+              id="onboarding-policy-consent"
+              mode="signup"
+              checked={policyAccepted}
+              onChange={setPolicyAccepted}
+              required
+            />
+          </div>
+        ) : null}
 
         {error ? (
           <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800" role="alert">

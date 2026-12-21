@@ -9,6 +9,8 @@ import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Modal } from "@lurexa/ui/Modal";
 import { ProductMark } from "@lurexa/ui/ProductMark";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import { AuthService } from "@lurexa/backend";
 import {
   DR_BANK_TRANSFER_PLANS,
@@ -139,54 +141,54 @@ const MODULAR_HUMAN_CREDIT_PACKS: readonly ModularCreditPackOffer[] = [
   {
     id: "async_review_4pack",
     priceKey: "async_review_pack_us",
-    title: "Async Educator Review 4-Pack",
+    title: "Async Teacher Review Pack (4 Reviews)",
     badge: "4 Reviews",
     usdPrice: 12,
     drBankPlanId: "async_review_pack_4",
     creditGrant: { creditType: "async_review", quantity: 4, expiresInDays: 90 },
     description: "Four personalized audio or writing rubric reviews from a verified Lurexa educator.",
-    validityNote: "Valid 90 days · Works on any tier",
+    validityNote: "Expires 60 days from purchase · Works on any tier",
   },
   {
     id: "live_25m_single",
     priceKey: "live_25m_single_us",
-    title: "25-Min 1:1 Tactical Session (Single)",
+    title: "25-Min 1:1 Prepaid Live Coaching Pack (Single)",
     badge: "1 Session",
     usdPrice: 12,
     drBankPlanId: "live_1on1_25m_single",
     creditGrant: { creditType: "live_25m", quantity: 1, expiresInDays: 60 },
     description: "One focused 25-minute live 1:1 speaking & pronunciation sprint with a Lurexa coach.",
-    validityNote: "Valid 60 days · Book directly in /coaching",
+    validityNote: "Expires 60 days from purchase · Book in /coaching",
   },
   {
     id: "live_25m_4pack",
     priceKey: "live_25m_4pack_us",
-    title: "25-Min 1:1 Tactical 4-Pack",
+    title: "25-Min 1:1 Prepaid Live Coaching Pack (4 Sessions)",
     badge: "4 Sessions · Save",
     usdPrice: 44,
     creditGrant: { creditType: "live_25m", quantity: 4, expiresInDays: 90 },
-    description: "Four 25-minute 1:1 coaching credits for weekly spoken fluency and interview prep.",
-    validityNote: "Valid 90 days · Book directly in /coaching",
+    description: "Four 25-minute 1:1 live coaching sessions for weekly spoken fluency and interview prep.",
+    validityNote: "Expires 60 days from purchase · Book in /coaching",
   },
   {
     id: "live_50m_single",
     priceKey: "live_50m_single_us",
-    title: "50-Min 1:1 Intensive Session (Single)",
+    title: "50-Min 1:1 Prepaid Live Coaching Pack (Single)",
     badge: "1 Session",
     usdPrice: 22,
     creditGrant: { creditType: "live_50m", quantity: 1, expiresInDays: 60 },
     description: "One full 50-minute deep-dive live 1:1 coaching session with Mind pre-class brief.",
-    validityNote: "Valid 60 days · Book directly in /coaching",
+    validityNote: "Expires 60 days from purchase · Book in /coaching",
   },
   {
     id: "live_50m_4pack",
     priceKey: "live_50m_4pack_us",
-    title: "50-Min 1:1 Intensive 4-Pack",
+    title: "50-Min 1:1 Prepaid Live Coaching Pack (4 Sessions)",
     badge: "4 Sessions · Save",
     usdPrice: 79,
     creditGrant: { creditType: "live_50m", quantity: 4, expiresInDays: 90 },
-    description: "Four 50-minute deep-dive 1:1 sessions for rapid CEFR advancement and capstone prep.",
-    validityNote: "Valid 90 days · Book directly in /coaching",
+    description: "Four 50-minute deep-dive 1:1 live coaching sessions for rapid CEFR advancement and capstone prep.",
+    validityNote: "Expires 60 days from purchase · Book in /coaching",
   },
 ] as const;
 
@@ -219,6 +221,7 @@ function BillingContent() {
   const [selectedDrPlanId, setSelectedDrPlanId] = useState<DrBankTransferPlanId | null>(null);
   const [selectedBankName, setSelectedBankName] = useState<string>("");
   const [copiedCode, setCopiedCode] = useState(false);
+  const [checkoutPolicyAccepted, setCheckoutPolicyAccepted] = useState(false);
 
   const [trialStatus, setTrialStatus] = useState<TrialStatusResponse | null>(null);
   const [activeCheckoutKey, setActiveCheckoutKey] = useState<string | null>(null);
@@ -229,7 +232,7 @@ function BillingContent() {
       ? {
           tone: "success",
           title: "Checkout completed",
-          body: "Your Paddle payment was submitted. Canonical Lurexa entitlements and human credits synchronize automatically via verified webhooks.",
+          body: "Your Paddle payment was submitted. Canonical Lurexa entitlements and prepaid coaching packs synchronize automatically via verified webhooks.",
         }
       : null,
   );
@@ -285,7 +288,21 @@ function BillingContent() {
     });
   }, [activeBankName, activeReferenceCode, selectedDrPlan, user?.email]);
 
+  const requireCheckoutConsent = (): boolean => {
+    if (checkoutPolicyAccepted) return true;
+    setNotice({
+      tone: "info",
+      title: "Policy & age-eligibility confirmation required",
+      body: "Please check the confirmation box above to confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms of Service, Privacy Policy, and Refund Policy before checking out.",
+    });
+    if (typeof document !== "undefined") {
+      document.getElementById("billing-policy-consent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    return false;
+  };
+
   const openDrCheckout = (planId: DrBankTransferPlanId) => {
+    if (!requireCheckoutConsent()) return;
     setCopiedCode(false);
     setSelectedBankName(bankConfig.accounts[0]?.bankName ?? "Banreservas");
     setSelectedDrPlanId(planId);
@@ -308,11 +325,13 @@ function BillingContent() {
     product?: ProductEntryPoint;
     creditGrant?: PaddleCreditGrantPayload;
   }) => {
+    if (!requireCheckoutConsent()) return;
+
     if (!user) {
       setNotice({
         tone: "info",
         title: "Sign in required for card checkout",
-        body: "Please sign in to your Lurexa account first so Paddle can attach your subscription or human credits directly to your Learner Model.",
+        body: "Please sign in to your Lurexa account first so Paddle can attach your subscription or Prepaid Live Coaching Pack directly to your Learner Model.",
       });
       return;
     }
@@ -719,6 +738,17 @@ function BillingContent() {
           </div>
         ) : null}
 
+        {/* Required Checkout Policy & Age-Eligibility Confirmation */}
+        <section aria-label="Checkout policy and age eligibility confirmation">
+          <PolicyConsentCheckbox
+            id="billing-policy-consent"
+            mode="checkout"
+            checked={checkoutPolicyAccepted}
+            onChange={setCheckoutPolicyAccepted}
+            required
+          />
+        </section>
+
         {/* Market / Currency & Billing Cycle Switchers */}
         <section
           aria-label="Market and billing cycle selection"
@@ -812,9 +842,9 @@ function BillingContent() {
               <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                 {[
                   "Adaptive oral CEFR diagnostic placement",
-                  "3 foundational A1 trial modules",
-                  "40 AI tutor turns/month",
-                  "15 voice minutes/month (Google Cloud TTS Neural2)",
+                  "3 foundational A1 preview modules",
+                  "40 guided curriculum feedback turns/month",
+                  "15 voice minutes/month (commercial Google Cloud TTS Neural2)",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <span className="shrink-0 font-bold text-emerald-600">✓</span>
@@ -837,7 +867,7 @@ function BillingContent() {
           {/* Lurexa Learn Plus */}
           <Card
             title={learnPlusPricing.name}
-            subtitle="Structured A1–C2 curriculum mastery inside Lurexa Learn."
+            subtitle="144 human-authored CEFR A1–C2 lessons inside Lurexa Learn."
             action={
               isPlusRecommended ? (
                 <Badge variant="info">Recommended</Badge>
@@ -859,9 +889,9 @@ function BillingContent() {
               <div className="flex-1 space-y-4">
                 <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "Full A1–C2 Lurexa Learn curriculum",
-                    "1,000 AI tutor turns/month",
-                    "60 voice minutes/month (Google Cloud TTS Neural2)",
+                    "144 human-authored A1–C2 Lurexa Learn lessons",
+                    "1,000 guided curriculum feedback turns/month",
+                    "60 voice minutes/month (commercial Google Cloud TTS Neural2)",
                     "1 full offline module download",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
@@ -953,8 +983,8 @@ function BillingContent() {
           {/* Lurexa Coach Plus */}
           <Card
             title={coachPlusPricing.name}
-            subtitle="Dedicated spoken-English & Dominican-transfer pronunciation studio."
-            action={<Badge variant="info">Speaking Studio</Badge>}
+            subtitle="Guided pronunciation & workplace speaking simulations."
+            action={<Badge variant="info">Speaking Simulations</Badge>}
             className="flex flex-col justify-between border border-[var(--lx-border)]"
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
@@ -965,9 +995,9 @@ function BillingContent() {
               <div className="flex-1 space-y-4">
                 <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "300 AI diagnostic speaking turns/month",
-                    "180 voice minutes/month (Google Cloud TTS Chirp 3: HD + Neural2)",
-                    "48 A1–C2 speaking packs + BPO & Hospitality roleplays",
+                    "300 automated speech & intelligibility feedback turns/month",
+                    "180 voice minutes/month (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
+                    "48 pre-scripted A1–C2 scenarios + BPO & Hospitality speaking simulations",
                     "Dominican-Spanish-to-English phonological remediation",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
@@ -1076,10 +1106,10 @@ function BillingContent() {
 
               <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                 {[
-                  "Full Lurexa Learn + Lurexa Coach + All 6 Career Tracks",
+                  "Full Lurexa Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
                   "Cross-Product Universal Learner Model (Mind) Sync",
-                  "2,500 AI turns/month",
-                  "360 voice mins/mo (180m Chirp 3: HD + 180m Neural2) incl. up to 60 mins PCM16 Gemini Live",
+                  "2,500 guided curriculum & speech feedback turns/month",
+                  "360 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2) incl. up to 60 mins live speaking audio",
                   "Unlimited offline modules & B1/B2 Capstone evaluation",
                   "25% Lurexa Teach Pro bridge discount",
                 ].map((item) => (
@@ -1152,26 +1182,26 @@ function BillingContent() {
           </Card>
         </section>
 
-        {/* Lurexa Guided & Modular Human Credits Section */}
+        {/* Lurexa Guided & Prepaid Live Coaching Packs Section */}
         <section
-          id="human-credits"
-          aria-labelledby="guided-human-credits-heading"
+          id="prepaid-coaching-packs"
+          aria-labelledby="guided-prepaid-packs-heading"
           className="space-y-6 rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8"
         >
           <div className="flex flex-col gap-4 border-b border-[var(--lx-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="info">Lurexa Guided &amp; Human Credits</Badge>
-                <Badge variant="success">Live Educators + Mind Briefs</Badge>
+                <Badge variant="info">Lurexa Guided &amp; Prepaid Live Coaching Packs</Badge>
+                <Badge variant="success">Software Curriculum + Instructor Workshops</Badge>
               </div>
               <h2
-                id="guided-human-credits-heading"
+                id="guided-prepaid-packs-heading"
                 className="text-xl font-black tracking-tight text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)] sm:text-2xl"
               >
-                Live Human Coaching Plans &amp; Modular Credit Packs
+                Software Curriculum + Scheduled Instructor Workshops &amp; Prepaid Packs
               </h2>
               <p className="max-w-3xl text-xs leading-5 text-[var(--lx-muted)]">
-                Combine full Lurexa Ultra AI access with weekly live speaking pods or 1:1 sessions, or purchase pay-as-you-go human credit packs. Every live teacher receives your pre-class Lurexa Mind brief automatically.
+                Combine full Lurexa Ultra software curriculum access with scheduled instructor-led workshops and rubric reviews, or purchase standalone Prepaid Live Coaching Packs and Async Teacher Review Packs. Every instructor receives your pre-class Lurexa Mind progress brief automatically.
               </p>
             </div>
             <Link
@@ -1194,8 +1224,8 @@ function BillingContent() {
                   badge: "4× 50m Live Pods / mo",
                   bullets: [
                     "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
-                    "4 monthly Guided Pod credits (small-group 50-min live speaking pods, max 6 seats)",
-                    "Automatic credit renewal each Paddle billing cycle",
+                    "4 monthly Guided Pod live sessions (small-group 50-min speaking pods, max 6 seats)",
+                    "Automatic monthly session allowance renewal each Paddle billing cycle",
                   ],
                 },
                 {
@@ -1206,7 +1236,7 @@ function BillingContent() {
                   badge: "4× 25m 1:1 / mo",
                   bullets: [
                     "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
-                    "4 monthly 25-minute 1:1 tactical human coaching credits",
+                    "4 monthly 25-minute 1:1 tactical live coaching sessions",
                     "Focused pronunciation, BPO/interview drills & Mind pre-class brief",
                   ],
                 },
@@ -1218,7 +1248,7 @@ function BillingContent() {
                   badge: "4× 50m 1:1 / mo",
                   bullets: [
                     "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
-                    "4 monthly 50-minute 1:1 intensive human coaching credits",
+                    "4 monthly 50-minute 1:1 intensive live coaching sessions",
                     "Deep CEFR progression, capstone prep & dedicated Mind brief tracking",
                   ],
                 },
@@ -1277,14 +1307,14 @@ function BillingContent() {
             ))}
           </div>
 
-          {/* 5 Modular Human Credit Packs */}
+          {/* 5 Prepaid Live Coaching Packs & Async Teacher Review Pack */}
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-black text-[var(--lx-ink)]">
-                Modular Human Credit Packs (No Subscription Required)
+                Prepaid Live Coaching Packs &amp; Async Teacher Review Pack (No Subscription Required)
               </h3>
               <span className="text-xs text-[var(--lx-muted)]">
-                Instant credit top-up · Redeemable in{" "}
+                Expires 60 days from purchase · Bookable in{" "}
                 <Link href="/coaching" className="font-bold text-[var(--lx-primary)] underline">
                   /coaching
                 </Link>
@@ -1520,6 +1550,8 @@ function BillingContent() {
             {EDUCATOR_TEACH_GRANT_BENEFIT.summary}
           </p>
         </section>
+
+        <LegalFooter variant="bar" className="rounded-3xl border" />
       </div>
 
       {/* DR Local Bank Transfer + WhatsApp Checkout Modal */}

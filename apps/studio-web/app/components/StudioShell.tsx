@@ -8,6 +8,7 @@ import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { CommandPalette } from "@lurexa/ui/CommandPalette";
 import { Button } from "@lurexa/ui/button";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 const nav = [
@@ -155,6 +156,8 @@ export function StudioShell({
       <main id="main-content" className="flex-1">
         {children}
       </main>
+
+      <LegalFooter variant="bar" className="mt-auto" />
 
       <CommandPalette
         isOpen={commandPaletteOpen}

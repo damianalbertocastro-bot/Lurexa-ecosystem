@@ -22,11 +22,20 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(WEB_ORIGIN),
   title: {
-    default: "Lurexa Learning Technologies",
+    default: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     template: "%s | Lurexa",
   },
   description:
-    "The Lurexa intelligent learning ecosystem: connected products for learners, educators, institutions, learning intelligence, and content creation.",
+    "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
+  keywords: [
+    "Lurexa Learning Technologies",
+    "English learning ecosystem",
+    "CEFR English curriculum",
+    "AI-assisted English learning",
+    "Dominican Spanish English pronunciation",
+    "workplace English training",
+    "educator professional development",
+  ],
   applicationName: "Lurexa",
   manifest: "/manifest.json",
   alternates: {
@@ -36,22 +45,57 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Lurexa Learning Technologies",
-    title: "Lurexa Learning Technologies",
+    title: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     description:
-      "One learner. One evolving model. Connected intelligent learning products powered by Lurexa Core & Mind.",
+      "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
     url: WEB_ORIGIN,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Lurexa Learning Technologies",
+    title: "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
     description:
-      "Connected intelligent learning products for learners, educators, and institutions.",
+      "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Lurexa",
   },
+};
+
+const LUREXA_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "EducationalOrganization",
+      name: "Lurexa Learning Technologies",
+      url: WEB_ORIGIN,
+      email: "support@lurexa.org",
+      description:
+        "Lurexa Learning Technologies — An intelligent, AI-assisted English learning and education ecosystem connecting Learn (144 authored CEFR lessons and 6 workplace Career Tracks), Coach (48 speaking and pronunciation packs), Teach (6 proprietary educator PD courses), Studio, Insight, and Admin.",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Santo Domingo",
+        addressRegion: "Distrito Nacional",
+        addressCountry: "DO",
+      },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Lurexa Learning Ecosystem",
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web, PWA",
+      url: WEB_ORIGIN,
+      description:
+        "An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin with persistent CEFR mastery evidence, commercial Google Cloud speech synthesis, and human educator oversight.",
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "USD",
+        lowPrice: "0",
+        highPrice: "69.00",
+      },
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -62,6 +106,12 @@ export default function RootLayout({
   return (
     <html lang={DEFAULT_LOCALE} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(LUREXA_JSON_LD).replace(/</g, "\\u003c"),
+          }}
+        />
         <I18nProvider initialLocale={DEFAULT_LOCALE}>
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="web" endpoint="/api/telemetry/web-vitals" />

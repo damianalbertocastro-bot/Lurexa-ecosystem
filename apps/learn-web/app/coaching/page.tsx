@@ -69,14 +69,14 @@ const SESSION_TYPE_OPTIONS: readonly SessionTypeOption[] = [
     label: "Live Pack (25m)",
     durationMinutes: 25,
     creditType: "live_25m",
-    description: "Redeem a modular 25-minute 1:1 credit pack session.",
+    description: "Book a 25-minute 1:1 session from your Prepaid Live Coaching Pack.",
   },
   {
     id: "live_pack_50m",
     label: "Live Pack (50m)",
     durationMinutes: 50,
     creditType: "live_50m",
-    description: "Redeem a modular 50-minute 1:1 credit pack session.",
+    description: "Book a 50-minute 1:1 session from your Prepaid Live Coaching Pack.",
   },
 ] as const;
 
@@ -354,7 +354,7 @@ export default function LearnerCoachingPage() {
           tone: "info",
           text:
             body.error ??
-            "Insufficient human credits for this session type. Visit Plans & Billing to add a credit pack.",
+            "No remaining sessions available for this session type. Visit Plans & Billing to purchase a Prepaid Live Coaching Pack.",
         });
         return;
       }
@@ -378,7 +378,7 @@ export default function LearnerCoachingPage() {
 
       setFeedback({
         tone: "success",
-        text: `Booked ${activeSessionOption.label} for ${formatLocalDateTime(slot.startsAtUtcIso, localTimezone)}. 1 credit deducted and your meeting link is ready below.`,
+        text: `Booked ${activeSessionOption.label} for ${formatLocalDateTime(slot.startsAtUtcIso, localTimezone)}. 1 session reserved and your meeting link is ready below.`,
       });
 
       await loadScheduling({
@@ -400,8 +400,8 @@ export default function LearnerCoachingPage() {
     const remainingHours = hoursUntil(session.startsAtUtcIso);
     const isEarlyRefund = remainingHours >= 24;
     const confirmMessage = isEarlyRefund
-      ? "Cancel this session? Because it starts in 24+ hours, your 1 human credit will be refunded automatically."
-      : "Cancel this session with less than 24 hours notice? Per Lurexa's 24-hour policy, late cancellations forfeit the credit so your educator is still compensated.";
+      ? "Cancel this session? Because it starts in 24+ hours, your session entitlement will be restored automatically."
+      : "Cancel this session with less than 24 hours notice? Per Lurexa's 24-hour policy, late cancellations forfeit the booked session so your educator is still compensated.";
 
     if (!window.confirm(confirmMessage)) {
       return;
@@ -432,8 +432,8 @@ export default function LearnerCoachingPage() {
       setFeedback({
         tone: body.refundedCredit ? "success" : "info",
         text: body.refundedCredit
-          ? "Session canceled (24+ hours notice) — your human credit has been refunded."
-          : "Session canceled (<24 hours notice) — credit forfeited per Lurexa's 24-hour cancellation policy.",
+          ? "Session canceled (24+ hours notice) — your session entitlement has been restored."
+          : "Session canceled (<24 hours notice) — booked session forfeited per Lurexa's 24-hour cancellation policy.",
       });
 
       await loadScheduling({
@@ -469,17 +469,17 @@ export default function LearnerCoachingPage() {
                 Live Human Coaching
               </h1>
               <p className="text-xs text-[var(--lx-muted)]">
-                Book Guided Pods and 1:1 sessions in your local timezone ({localTimezone}) using your Lurexa human credits.
+                Book Guided Pods and 1:1 sessions in your local timezone ({localTimezone}) using your Guided plan or Prepaid Live Coaching Pack.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              href="/billing#human-credits"
+              href="/billing#prepaid-coaching-packs"
               className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
             >
-              Top Up Credits →
+              Buy Coaching Packs →
             </Link>
             <Link
               href="/dashboard"
@@ -493,7 +493,7 @@ export default function LearnerCoachingPage() {
         {signedIn === false ? (
           <Card
             title="Sign in to book live human coaching"
-            subtitle="Your human credit balances, Mind pre-class briefs, and scheduled meetings are tied to your Lurexa account."
+            subtitle="Your available coaching sessions, Mind pre-class briefs, and scheduled meetings are tied to your Lurexa account."
             className="border border-[var(--lx-border)] bg-[var(--lx-surface)]"
           >
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -504,10 +504,10 @@ export default function LearnerCoachingPage() {
                 Sign In to Continue →
               </Link>
               <Link
-                href="/billing#human-credits"
+                href="/billing#prepaid-coaching-packs"
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2.5 text-sm font-bold text-[var(--lx-ink)]"
               >
-                Explore Guided Plans &amp; Credit Packs
+                Explore Guided Plans &amp; Prepaid Live Coaching Packs
               </Link>
             </div>
           </Card>
@@ -535,22 +535,22 @@ export default function LearnerCoachingPage() {
               </div>
             ) : null}
 
-            {/* 1. Human Credit Balances */}
-            <section aria-labelledby="credit-balances-heading">
+            {/* 1. Available Coaching Sessions & Reviews */}
+            <section aria-labelledby="session-balances-heading">
               <Card
-                title="1. Your Human Credit Balances"
-                subtitle="Credits are deducted atomically on booking and refunded automatically if you cancel 24+ hours before start time."
+                title="1. Your Available Coaching Sessions & Reviews"
+                subtitle="Sessions are reserved atomically on booking and restored automatically if you cancel 24+ hours before start time."
                 action={
                   <Link
-                    href="/billing#human-credits"
+                    href="/billing#prepaid-coaching-packs"
                     className="text-xs font-extrabold text-[var(--lx-primary)] underline"
                   >
-                    Buy credit packs →
+                    Buy Prepaid Live Coaching Packs →
                   </Link>
                 }
                 className="border border-[var(--lx-border)] bg-[var(--lx-surface)]"
               >
-                <div id="credit-balances-heading" className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div id="session-balances-heading" className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">
                   {CREDIT_CARD_META.map((item) => {
                     const count = credits?.balances[item.key] ?? 0;
                     const isRelevant = activeSessionOption.creditType === item.key;
@@ -587,7 +587,7 @@ export default function LearnerCoachingPage() {
                 subtitle={`All open times are displayed in your browser timezone: ${localTimezone}`}
                 action={
                   <Badge variant={availableMatchingCredits > 0 ? "success" : "warning"}>
-                    {availableMatchingCredits} matching {availableMatchingCredits === 1 ? "credit" : "credits"}
+                    {availableMatchingCredits} matching {availableMatchingCredits === 1 ? "session" : "sessions"}
                   </Badge>
                 }
                 className="border border-[var(--lx-border)] bg-[var(--lx-surface)]"
@@ -688,10 +688,10 @@ export default function LearnerCoachingPage() {
                       </p>
                       {availableMatchingCredits < 1 ? (
                         <Link
-                          href="/billing#human-credits"
+                          href="/billing#prepaid-coaching-packs"
                           className="text-xs font-extrabold text-[var(--lx-primary)] underline"
                         >
-                          Need {activeSessionOption.creditType.replace(/_/g, " ")} credits? Top up →
+                          Need more sessions? Buy a Prepaid Live Coaching Pack →
                         </Link>
                       ) : null}
                     </div>

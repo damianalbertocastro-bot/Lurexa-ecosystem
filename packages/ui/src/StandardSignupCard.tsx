@@ -5,6 +5,7 @@ import { Button } from "./button";
 import { Input } from "./Input";
 import { Card } from "./card";
 import { GoogleSignInButton } from "./GoogleSignInButton";
+import { PolicyConsentCheckbox } from "./PolicyConsentCheckbox";
 import { useTranslation } from "@lurexa/i18n";
 
 export interface StandardSignupPayload {
@@ -17,6 +18,7 @@ export interface StandardSignupPayload {
   orgName?: string;
   studentPath?: "self-paced" | "class";
   inviteCode?: string;
+  policyAccepted?: boolean;
 }
 
 export interface StandardSignupCardProps {
@@ -52,6 +54,7 @@ export function StandardSignupCard({
   const [orgName, setOrgName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [studentPath, setStudentPath] = useState<"self-paced" | "class">("self-paced");
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -77,6 +80,12 @@ export function StandardSignupCard({
     setError("");
 
     try {
+      if (!policyAccepted) {
+        throw new Error(
+          "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
+        );
+      }
+
       if (mode === "student" && studentPath === "class" && !inviteCode.trim()) {
         throw new Error("Invitation code is required to join a class.");
       }
@@ -96,6 +105,7 @@ export function StandardSignupCard({
         orgName: resolvedOrgName,
         studentPath: mode === "student" ? studentPath : undefined,
         inviteCode: mode === "student" && studentPath === "class" ? inviteCode.trim() : undefined,
+        policyAccepted: true,
       });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "An error occurred during sign up.");
@@ -148,13 +158,14 @@ export function StandardSignupCard({
       )}
 
       {onGoogleSignIn && (
-        <div className="mb-5 space-y-4">
+        <div className="mb-5 space-y-3">
           <GoogleSignInButton
             onClick={handleGoogleClick}
             isLoading={googleLoading}
             disabled={loading || googleLoading}
           />
-          <div className="relative flex items-center justify-center">
+          <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
+          <div className="relative flex items-center justify-center pt-1">
             <div className="w-full border-t border-[var(--lx-border)]" />
             <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
               {t("actions.orContinueWithEmail", "or continue with email")}
@@ -296,6 +307,14 @@ export function StandardSignupCard({
             )}
           </div>
         )}
+
+        <PolicyConsentCheckbox
+          id="signup-policy-consent"
+          mode="signup"
+          checked={policyAccepted}
+          onChange={setPolicyAccepted}
+          required
+        />
 
         {error && (
           <p

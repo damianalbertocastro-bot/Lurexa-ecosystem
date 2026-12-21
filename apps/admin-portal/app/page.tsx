@@ -6,6 +6,7 @@ import { ProductMark } from "@lurexa/ui/ProductMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 import { useTranslation } from "@lurexa/i18n";
@@ -452,18 +453,23 @@ export default function AdminLandingPage() {
             </div>
           </div>
 
-          <footer className="mt-16 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-medium">
-            <div className="flex items-center gap-4">
-              <ProductMark product="admin" inverse size="sm" />
-              <span>© {new Date().getFullYear()} Lurexa Learning Technologies Inc. All rights reserved.</span>
-            </div>
+          <footer className="mt-16 pt-8 border-t border-white/10 flex flex-col gap-4 text-xs text-slate-400 font-medium">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <ProductMark product="admin" inverse size="sm" />
+                <span>© {new Date().getFullYear()} Lurexa Learning Technologies. All rights reserved.</span>
+              </div>
 
-            <div className="flex items-center gap-5 text-slate-400">
-              <Link href="/dashboard" className="hover:text-white transition">Console</Link>
-              <Link href="/profile" className="hover:text-white transition">Profile</Link>
-              <a href={getEcosystemUrl("learn")} className="hover:text-white transition">Lurexa Learn</a>
-              <a href={getEcosystemUrl("coach")} className="hover:text-white transition">Lurexa Coach</a>
-              <a href={getEcosystemUrl("teach")} className="hover:text-white transition">Lurexa Teach</a>
+              <div className="flex flex-wrap items-center gap-5 text-slate-300">
+                <Link href="/dashboard" className="hover:text-white transition">Console</Link>
+                <Link href="/profile" className="hover:text-white transition">Profile</Link>
+                <a href={getEcosystemUrl("learn")} className="hover:text-white transition">Lurexa Learn</a>
+                <a href={getEcosystemUrl("coach")} className="hover:text-white transition">Lurexa Coach</a>
+                <a href={getEcosystemUrl("teach")} className="hover:text-white transition">Lurexa Teach</a>
+              </div>
+            </div>
+            <div className="flex justify-center border-t border-white/10 pt-4 sm:justify-end">
+              <LegalFooter variant="inline" inverse />
             </div>
           </footer>
         </div>

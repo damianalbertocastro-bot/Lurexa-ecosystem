@@ -10,6 +10,8 @@ import { Input } from "@lurexa/ui/Input";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import { useTranslation } from "@lurexa/i18n";
 
 function readSafeContinueTo(value: string | null): string | null {
@@ -24,6 +26,7 @@ function CoachLoginForm() {
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +54,12 @@ function CoachLoginForm() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) return;
+    if (mode === "register" && !policyAccepted) {
+      setError(
+        "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
+      );
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -155,13 +164,14 @@ function CoachLoginForm() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-3xl border border-[var(--lx-border)] bg-white p-7 sm:p-9 shadow-[0_24px_70px_rgba(31,50,120,0.1)]">
-          <div className="mb-5 space-y-4">
+          <div className="mb-5 space-y-3">
             <GoogleSignInButton
               onClick={handleGoogleLogin}
               isLoading={googleLoading}
               disabled={loading || googleLoading}
             />
-            <div className="relative flex items-center justify-center">
+            <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
+            <div className="relative flex items-center justify-center pt-1">
               <div className="w-full border-t border-slate-200" />
               <span className="relative bg-white px-3 text-[11px] font-bold text-slate-500">
                 {t("actions.orContinueWithEmail", "or continue with email")}
@@ -210,6 +220,16 @@ function CoachLoginForm() {
               />
             </div>
 
+            {mode === "register" && (
+              <PolicyConsentCheckbox
+                id="coach-signup-policy-consent"
+                mode="signup"
+                checked={policyAccepted}
+                onChange={setPolicyAccepted}
+                required
+              />
+            )}
+
             <Button
               type="submit"
               disabled={loading}
@@ -255,6 +275,9 @@ function CoachLoginForm() {
               Take Free Speaking Placement
             </Link>
           </div>
+        </div>
+        <div className="mt-6 flex justify-center">
+          <LegalFooter variant="inline" className="justify-center" />
         </div>
       </div>
     </main>

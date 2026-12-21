@@ -327,7 +327,7 @@ export default function CertificationsPage() {
 
           <section className="mt-8 grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
             <article className="rounded-[28px] bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-secondary)] p-7 text-white shadow-md">
-              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-accent)]">CREDENTIAL WALLET</p>
+              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-accent)]">VERIFIED CREDENTIALS</p>
               <h2 className="mt-3 text-3xl font-black tracking-[-.045em]">
                 {awards.length} verified credential{awards.length === 1 ? "" : "s"}
               </h2>

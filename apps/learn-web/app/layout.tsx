@@ -29,8 +29,8 @@ const LEARN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_LEARN_URL ?? "https://learn.
 
 export const metadata: Metadata = {
   metadataBase: new URL(LEARN_ORIGIN),
-  title: { default: "Lurexa Learn | Connected learning", template: "%s | Lurexa Learn" },
-  description: "Structured, adaptive learning experiences that connect learner progress, trustworthy evidence, and personalized support across Lurexa.",
+  title: { default: "Lurexa Learn | Adaptive CEFR English Learning (A1–C2)", template: "%s | Lurexa Learn" },
+  description: "Courses, instructional classes, enrollments, assignments, assessments, and progress across 144 authored CEFR English lessons (A1–C2) and 6 workplace Career Tracks with curriculum-bound AI study guidance.",
   applicationName: "Lurexa Learn",
   manifest: "/manifest.json",
   appleWebApp: {

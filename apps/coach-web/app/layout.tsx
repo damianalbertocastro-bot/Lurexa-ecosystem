@@ -28,11 +28,11 @@ const COACH_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_COACH_URL ?? "https://coach.
 export const metadata: Metadata = {
   metadataBase: new URL(COACH_ORIGIN),
   title: {
-    default: "Lurexa Coach | AI English Speaking & Pronunciation Studio",
+    default: "Lurexa Coach | Speaking & Pronunciation Practice Simulations",
     template: "%s | Lurexa Coach",
   },
   description:
-    "Focused, context-aware English speaking, pronunciation, and fluency practice optimizing for intelligibility and communicative control.",
+    "Speaking sessions, pronunciation practice, 48 structured workplace and CEFR simulation packs, and Spanish-to-English phonological intelligibility feedback powered by commercial Google Cloud speech synthesis.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

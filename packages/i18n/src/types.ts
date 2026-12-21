@@ -107,6 +107,8 @@ export interface CommonDictionary {
       titleBefore: string;
       titleHighlight: string;
       subtitle: string;
+      metaTitle: string;
+      metaDescription: string;
       whyLurexaCta: string;
       pricingCta: string;
       microcopy: string;

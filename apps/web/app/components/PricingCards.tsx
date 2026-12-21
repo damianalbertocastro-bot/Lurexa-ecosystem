@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { LUREXA_PRICING_PLANS, V2_PPP_PRICING_CATALOG } from "@lurexa/types";
-import { useTranslation } from "@lurexa/i18n";
+import { useI18n, useTranslation } from "@lurexa/i18n";
 import styles from "../page.module.css";
 
 export type PricingMarket = "dr" | "us";
@@ -34,6 +35,8 @@ export function PricingCards({
   onMarketChange,
 }: PricingCardsProps) {
   const { t } = useTranslation();
+  const { locale } = useI18n();
+  const isEs = locale === "es";
   const [internalMarket, setInternalMarket] = useState<PricingMarket>("dr");
   const market = controlledMarket ?? internalMarket;
 
@@ -63,72 +66,109 @@ export function PricingCards({
   const learnerPlans: LearnerPlanCard[] = [
     {
       id: "basic",
-      badge: "Starter",
+      badge: isEs ? "Inicial" : "Starter",
       name: "Basic",
       drPriceUsd: "$0",
-      drDopNote: "RD$0 · Free forever",
+      drDopNote: isEs ? "RD$0 · Gratis siempre" : "RD$0 · Free forever",
       usPriceUsd: "$0",
-      description: "Core A1 foundation trial, adaptive placement diagnostic, and intro speaking studio.",
-      features: [
-        "40 AI tutor turns/mo",
-        "15 voice mins/mo (Google Cloud TTS Neural2)",
-        "English A1 Foundation trial modules",
-        "Adaptive CEFR placement diagnostic",
-      ],
+      description: isEs
+        ? "Módulos de prueba A1, diagnóstico adaptativo MCER y práctica guiada inicial de pronunciación."
+        : "Core A1 foundation preview modules, adaptive CEFR placement diagnostic, and intro pronunciation drills.",
+      features: isEs
+        ? [
+            "40 turnos de retroalimentación curricular guiada/mes",
+            "15 min de voz/mes (Google Cloud TTS Neural2 comercial)",
+            "Módulos introductorios de Inglés A1",
+            "Diagnóstico adaptativo de nivel MCER",
+          ]
+        : [
+            "40 guided curriculum feedback turns/mo",
+            "15 voice mins/mo (commercial Google Cloud TTS Neural2)",
+            "English A1 Foundation preview modules",
+            "Adaptive CEFR placement diagnostic",
+          ],
       highlighted: false,
-      ctaText: "Get Started Free",
+      ctaText: isEs ? "Comenzar Gratis" : "Get Started Free",
     },
     {
       id: "learn_plus",
-      badge: "Learn Door",
+      badge: isEs ? "Currículo Learn" : "Learn Door",
       name: "Learn Plus",
       drPriceUsd: "$6.99",
-      drDopNote: `~RD$${learnPlusCatalog.drMonthlyDop ?? 430}/mo`,
+      drDopNote: `~RD$${learnPlusCatalog.drMonthlyDop ?? 430}/${isEs ? "mes" : "mo"}`,
       usPriceUsd: `$${(learnPlusCatalog.usMonthlyUsd ?? 12.99).toFixed(2)}`,
-      description: "Structured A1–C2 interactive English curriculum with adaptive mastery telemetry.",
-      features: [
-        "Complete A1–C2 interactive curriculum",
-        "1,000 AI tutor turns/mo",
-        "60 Google Neural2 voice mins/mo",
-        "1 offline module download",
-      ],
+      description: isEs
+        ? "144 lecciones estructuradas de inglés MCER (A1–C2) con telemetría adaptativa de dominio."
+        : "144 human-authored CEFR English lessons (A1–C2) with adaptive mastery tracking.",
+      features: isEs
+        ? [
+            "144 lecciones estructuradas MCER A1–C2",
+            "1,000 turnos de retroalimentación curricular guiada/mes",
+            "60 min de voz Google Cloud TTS Neural2/mes",
+            "1 descarga de módulo sin conexión",
+          ]
+        : [
+            "144 human-authored CEFR A1–C2 lessons",
+            "1,000 guided curriculum feedback turns/mo",
+            "60 commercial Google Neural2 voice mins/mo",
+            "1 offline module download",
+          ],
       highlighted: false,
-      ctaText: "Choose Learn Plus",
+      ctaText: isEs ? "Elegir Learn Plus" : "Choose Learn Plus",
     },
     {
       id: "coach_plus",
-      badge: "Coach Door",
+      badge: isEs ? "Simulaciones Coach" : "Coach Door",
       name: "Coach Plus",
       drPriceUsd: "$7.99",
-      drDopNote: `~RD$${coachPlusCatalog.drMonthlyDop ?? 490}/mo`,
+      drDopNote: `~RD$${coachPlusCatalog.drMonthlyDop ?? 490}/${isEs ? "mes" : "mo"}`,
       usPriceUsd: `$${(coachPlusCatalog.usMonthlyUsd ?? 14.99).toFixed(2)}`,
-      description: "Dedicated AI speaking & pronunciation studio for intelligibility and career confidence.",
-      features: [
-        "180 voice mins/mo (Chirp 3: HD + Neural2)",
-        "48 CEFR A1–C2 speaking packs",
-        "BPO & Hospitality career roleplay packs",
-        "Dominican & multi-L1 contrastive phonology",
-      ],
+      description: isEs
+        ? "Simulaciones guiadas de pronunciación y habla laboral con retroalimentación automatizada de inteligibilidad."
+        : "Guided pronunciation & workplace speaking simulations with automated speech & intelligibility feedback.",
+      features: isEs
+        ? [
+            "180 min de voz/mes (Google Cloud TTS Chirp 3: HD + Neural2)",
+            "48 escenarios preestructurados MCER A1–C2",
+            "Simulaciones laborales de BPO y Hospitalidad",
+            "Fonología contrastiva dominicana y multi-L1",
+          ]
+        : [
+            "180 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
+            "48 pre-scripted CEFR A1–C2 speaking scenarios",
+            "BPO & Hospitality workplace speaking simulations",
+            "Dominican & multi-L1 contrastive phonology",
+          ],
       highlighted: false,
-      ctaText: "Choose Coach Plus",
+      ctaText: isEs ? "Elegir Coach Plus" : "Choose Coach Plus",
     },
     {
       id: "ultra",
-      badge: "Best Value · All Access",
+      badge: isEs ? "Mejor Valor · Acceso Total" : "Best Value · All Access",
       name: "Lurexa Ultra",
       drPriceUsd: "$12.99",
-      drDopNote: `~RD$${ultraCatalog.drMonthlyDop ?? 800}/mo`,
+      drDopNote: `~RD$${ultraCatalog.drMonthlyDop ?? 800}/${isEs ? "mes" : "mo"}`,
       usPriceUsd: `$${(ultraCatalog.usMonthlyUsd ?? 24.99).toFixed(2)}`,
-      description: "Full Learn + Coach ecosystem, all 6 Career Tracks, real-time Mind sync, and live voice.",
-      features: [
-        "Full Learn + Coach + All 6 Career Tracks",
-        "Cross-Product Mind Sync (Coach ↔ Learn)",
-        "360 voice mins/mo (incl. 60 mins Gemini Live)",
-        "2,500 AI turns/mo & unlimited offline modules",
-        "B1/B2 Capstone evaluation",
-      ],
+      description: isEs
+        ? "Acceso completo a Learn (144 lecciones) + Coach (48 escenarios), las 6 Rutas de Carrera y sincronización Mind."
+        : "Full Learn (144 lessons) + Coach (48 scenarios), all 6 workplace Career Tracks, and real-time Mind sync.",
+      features: isEs
+        ? [
+            "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera",
+            "Sincronización Mind entre productos (Coach ↔ Learn)",
+            "360 min de voz/mes (Google Cloud TTS + 60 min audio en vivo)",
+            "2,500 turnos de retroalimentación guiada/mes y modo sin conexión",
+            "Evaluación Capstone B1/B2",
+          ]
+        : [
+            "Full Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
+            "Cross-Product Mind Sync (Coach ↔ Learn)",
+            "360 voice mins/mo (Google Cloud TTS + 60 mins live speaking audio)",
+            "2,500 guided feedback turns/mo & unlimited offline modules",
+            "B1/B2 Capstone evaluation",
+          ],
       highlighted: true,
-      ctaText: "Upgrade to Ultra",
+      ctaText: isEs ? "Mejorar a Ultra" : "Upgrade to Ultra",
     },
   ];
 
@@ -192,8 +232,12 @@ export function PricingCards({
         </div>
         <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textAlign: "center" }}>
           {market === "dr"
-            ? "Purchasing-Power Parity pricing for Dominican Republic & LATAM learners (billed in DOP or USD equivalent)."
-            : "Standard USD pricing for US Diaspora & international learners."}
+            ? isEs
+              ? "Precios de Paridad de Poder Adquisitivo para estudiantes en República Dominicana y LATAM (facturados en DOP o equivalente USD)."
+              : "Purchasing-Power Parity pricing for Dominican Republic & LATAM learners (billed in DOP or USD equivalent)."
+            : isEs
+              ? "Precios estándar en USD para la diáspora en EE. UU. y estudiantes internacionales."
+              : "Standard USD pricing for US Diaspora & international learners."}
         </p>
       </div>
 
@@ -219,7 +263,7 @@ export function PricingCards({
 
                 <p className={styles.planPrice} style={{ fontSize: "2.35rem", marginBottom: "6px" }}>
                   {displayPrice}
-                  <span>{isFree ? "" : "/mo"}</span>
+                  <span>{isFree ? "" : isEs ? "/mes" : "/mo"}</span>
                 </p>
 
                 <p
@@ -231,7 +275,15 @@ export function PricingCards({
                     minHeight: "18px",
                   }}
                 >
-                  {market === "dr" ? plan.drDopNote : isFree ? "Free forever" : "Billed monthly in USD"}
+                  {market === "dr"
+                    ? plan.drDopNote
+                    : isFree
+                      ? isEs
+                        ? "Gratis siempre"
+                        : "Free forever"
+                      : isEs
+                        ? "Facturación mensual en USD"
+                        : "Billed monthly in USD"}
                 </p>
 
                 <p className={styles.planDescription} style={{ marginBottom: "18px" }}>
@@ -305,13 +357,15 @@ export function PricingCards({
                 marginBottom: "4px",
               }}
             >
-              Hybrid AI + Live Teachers
+              {isEs ? "Ecosistema de Software + Talleres con Instructores" : "Software Ecosystem + Instructor Workshops"}
             </span>
             <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
-              Lurexa Guided — from {market === "dr" ? "$34.99/mo DR" : "$69/mo US"}
+              Lurexa Guided — {isEs ? "desde" : "from"} {market === "dr" ? "$34.99/mo DR" : "$69/mo US"}
             </p>
             <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.45 }}>
-              Includes full Lurexa Ultra + live small-group instructor pods or 1-on-1 human coaching ({market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).
+              {isEs
+                ? `Acceso completo al ecosistema de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también disponibles como Paquete de Coaching en Vivo y Paquete de Revisión Docente; ${market === "dr" ? "$69/mes EE. UU." : "desde $34.99/mes RD"}).`
+                : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
             </p>
           </div>
           <a
@@ -319,7 +373,7 @@ export function PricingCards({
             className={styles.planButtonSecondary}
             style={{ padding: "10px 16px", fontSize: "0.8125rem", whiteSpace: "nowrap" }}
           >
-            Explore Guided →
+            {isEs ? "Ver Lurexa Guided →" : "Explore Guided →"}
           </a>
         </div>
 
@@ -348,13 +402,15 @@ export function PricingCards({
                 marginBottom: "4px",
               }}
             >
-              Partner School Add-On
+              {isEs ? "Complemento para Colegios Aliados" : "Partner School Add-On"}
             </span>
             <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
-              School Student Upgrade (RD${schoolUpgradeCatalog.drMonthlyDop ?? 300}/mo)
+              School Student Upgrade (RD${schoolUpgradeCatalog.drMonthlyDop ?? 300}/{isEs ? "mes" : "mo"})
             </p>
             <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.45 }}>
-              Learn + Coach + all 6 Career Tracks + 150 Neural2 voice mins/mo &amp; unlimited offline access for enrolled DR school students.
+              {isEs
+                ? "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera + 150 min de voz Google Cloud TTS Neural2/mes para estudiantes con matrícula activa en colegios aliados de RD."
+                : "Learn (144 lessons) + Coach (48 scenarios) + all 6 Career Tracks + 150 commercial Google Cloud TTS Neural2 mins/mo & unlimited offline access for enrolled DR school students."}
             </p>
           </div>
           <a
@@ -362,10 +418,60 @@ export function PricingCards({
             className={styles.planButtonSecondary}
             style={{ padding: "10px 16px", fontSize: "0.8125rem", whiteSpace: "nowrap" }}
           >
-            Student Upgrade →
+            {isEs ? "Mejora Escolar →" : "Student Upgrade →"}
           </a>
         </div>
       </div>
+
+      {/* Merchant of Record & Legal Policy Disclosure */}
+      <p
+        style={{
+          margin: "4px auto 0",
+          maxWidth: "780px",
+          textAlign: "center",
+          fontSize: "0.75rem",
+          lineHeight: 1.6,
+          color: "#64748b",
+        }}
+      >
+        {isEs ? (
+          <>
+            Los pedidos con tarjeta internacional, Apple Pay, Google Pay y PayPal son procesados por{" "}
+            <strong>Paddle.com</strong> como Merchant of Record. Las transferencias bancarias locales en República Dominicana son procesadas directamente por Lurexa Learning Technologies. Las cuentas pagas independientes requieren ser mayor de <strong>18+</strong> (edades 13–17 únicamente bajo gestión de padre/tutor o matrícula escolar; menores de 13 años prohibidos). Consulta nuestros{" "}
+            <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Términos de Servicio
+            </Link>
+            ,{" "}
+            <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Política de Privacidad
+            </Link>
+            {" y "}
+            <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Política de Reembolsos
+            </Link>
+            .
+          </>
+        ) : (
+          <>
+            International card, Apple Pay, Google Pay, and PayPal orders are processed by{" "}
+            <strong>Paddle.com</strong> as Merchant of Record. Local Dominican Republic bank transfers are
+            fulfilled directly by Lurexa Learning Technologies. Independent paid account holders must be{" "}
+            <strong>18+</strong> (parents/guardians or schools manage seats for ages 13–17; under 13 prohibited). View our{" "}
+            <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Terms of Service
+            </Link>
+            ,{" "}
+            <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Privacy Policy
+            </Link>
+            , and{" "}
+            <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+              Refund Policy
+            </Link>
+            .
+          </>
+        )}
+      </p>
     </div>
   );
 }

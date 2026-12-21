@@ -7,21 +7,23 @@ import type { LurexaProductId } from "@lurexa/config/product-registry";
 import { useTranslation } from "@lurexa/i18n";
 import styles from "../page.module.css";
 
+type LiveProductId = Exclude<LurexaProductId, "campus">;
+
 interface AudienceSection {
   id: "learners" | "educators" | "institutions";
   tabLabel: string;
   eyebrow: string;
   heading: string;
   flagship: {
-    productId: LurexaProductId;
+    productId: LiveProductId;
     name: string;
     description: string;
     cta: string;
     href: string;
     badge?: string;
   };
-  companion: {
-    productId: LurexaProductId;
+  secondary: {
+    productId: LiveProductId;
     name: string;
     description: string;
     cta: string;
@@ -30,14 +32,13 @@ interface AudienceSection {
   };
 }
 
-const productMarkSrc: Record<LurexaProductId, string> = {
+const productMarkSrc: Record<LiveProductId, string> = {
   learn: "/brand/lurexa-learn.svg",
   coach: "/brand/lurexa-coach.svg",
   teach: "/brand/lurexa-teach.svg",
   admin: "/brand/lurexa-admin.svg",
   insight: "/brand/lurexa-insight.svg",
   studio: "/brand/lurexa-studio.svg",
-  campus: "/brand/lurexa-campus.svg",
 };
 
 interface ProductShowcaseProps {
@@ -69,7 +70,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
         cta: `${t("landing.products.learnCta")} →`,
         href: learnUrl,
       },
-      companion: {
+      secondary: {
         productId: "coach",
         name: t("landing.products.coachName"),
         description: t("landing.products.coachDesc"),
@@ -89,7 +90,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
         cta: `${t("landing.products.teachCta")} →`,
         href: teachUrl,
       },
-      companion: {
+      secondary: {
         productId: "studio",
         name: t("landing.products.studioName"),
         description: t("landing.products.studioDesc"),
@@ -109,7 +110,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
         cta: `${t("landing.products.adminCta")} →`,
         href: "#institutional-cta",
       },
-      companion: {
+      secondary: {
         productId: "insight",
         name: t("landing.products.insightName"),
         description: t("landing.products.insightDesc"),
@@ -319,7 +320,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                 </div>
               </article>
 
-              {/* Companion Card (Secondary): 40% Width, .pricingCard */}
+              {/* Secondary Card: 40% Width, .pricingCard */}
               <article
                 className={`${styles.pricingCard} group relative lg:w-[40%]`}
                 style={{
@@ -332,9 +333,9 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
               >
                 {/* Full-card link layer */}
                 <a
-                  href={section.companion.href}
+                  href={section.secondary.href}
                   className="absolute inset-0 z-10 rounded-[32px] focus:outline-none"
-                  aria-label={`${section.companion.name}: ${section.companion.description}`}
+                  aria-label={`${section.secondary.name}: ${section.secondary.description}`}
                 />
 
                 {/* Top Content */}
@@ -343,8 +344,8 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                     <div className="flex items-center gap-3.5">
                       <div className="relative size-14 shrink-0 rounded-2xl bg-[#f8fafc] p-2.5 shadow-xs border border-[rgba(74,76,173,0.08)]">
                         <Image
-                          src={productMarkSrc[section.companion.productId]}
-                          alt={`${section.companion.name} logo`}
+                          src={productMarkSrc[section.secondary.productId]}
+                          alt={`${section.secondary.name} logo`}
                           width={48}
                           height={48}
                           className="size-full object-contain"
@@ -355,27 +356,27 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                           {t("landing.products.specializedEngine")}
                         </span>
                         <h4 style={{ fontSize: "1.625rem", fontWeight: 800, margin: 0, color: "var(--color-brand-navy)", letterSpacing: "-0.03em" }}>
-                          {section.companion.name}
+                          {section.secondary.name}
                         </h4>
                       </div>
                     </div>
 
-                    {section.companion.badge && (
+                    {section.secondary.badge && (
                       <span className={styles.planBadge} style={{ margin: 0 }}>
-                        {section.companion.badge}
+                        {section.secondary.badge}
                       </span>
                     )}
                   </div>
 
                   <p className={styles.planDescription} style={{ margin: "0 0 24px", fontSize: "0.9375rem", color: "var(--color-text-secondary)", lineHeight: 1.65 }}>
-                    {section.companion.description}
+                    {section.secondary.description}
                   </p>
                 </div>
 
-                {/* Companion CTA Button matching .planButtonSecondary */}
+                {/* Secondary CTA Button matching .planButtonSecondary */}
                 <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid rgba(74, 76, 173, 0.08)" }}>
                   <span className={styles.planButtonSecondary} style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", textDecoration: "none" }}>
-                    <span>{section.companion.cta.replace(" →", "")}</span>
+                    <span>{section.secondary.cta.replace(" →", "")}</span>
                     <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
                       →
                     </span>

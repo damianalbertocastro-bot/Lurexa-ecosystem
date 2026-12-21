@@ -6,6 +6,7 @@ import { AuthService } from "@lurexa/backend";
 import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 import { StandardSignupCard, StandardSignupPayload } from "@lurexa/ui/StandardSignupCard";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 
 const ecosystemUrl = getEcosystemUrl("root");
 
@@ -135,6 +136,9 @@ function SignupContent() {
         onGoogleSignIn={handleGoogleRegister}
         loginUrl="/login"
       />
+      <div className="mt-6 flex justify-center">
+        <LegalFooter variant="inline" className="justify-center" />
+      </div>
     </div>
   );
 }

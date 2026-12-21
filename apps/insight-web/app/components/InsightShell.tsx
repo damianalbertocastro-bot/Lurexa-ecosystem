@@ -7,6 +7,7 @@ import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { CommandPalette } from "@lurexa/ui/CommandPalette";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useTranslation } from "@lurexa/i18n";
 
 const nav = [
@@ -218,26 +219,32 @@ export function InsightShell({
       </main>
 
       <footer className="mt-auto border-t border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto grid max-w-[1440px] gap-7 px-5 py-10 sm:px-8 md:grid-cols-[1fr_auto]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-600 text-white">
-                <ProductMark product="insight" compact size="sm" />
-              </span>
-              <span className="font-bold text-slate-900 dark:text-white">Lurexa Insight</span>
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 py-10 sm:px-8">
+          <div className="grid gap-7 md:grid-cols-[1fr_auto]">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-600 text-white">
+                  <ProductMark product="insight" compact size="sm" />
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Lurexa Insight</span>
+              </div>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Cross-product longitudinal analytics, CEFR velocity radar, Dominican Spanish linguistic diagnostics, and educator grade calibration.
+              </p>
             </div>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Cross-product longitudinal analytics, CEFR velocity radar, Dominican Spanish linguistic diagnostics, and educator grade calibration.
-            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-slate-600 dark:text-slate-400">
+              <Link href="/" className="hover:text-slate-900 dark:hover:text-white">Overview</Link>
+              <Link href="/cohorts" className="hover:text-slate-900 dark:hover:text-white">Phonemic Heatmaps</Link>
+              <Link href="/interventions" className="hover:text-slate-900 dark:hover:text-white">Intervention Routing</Link>
+              <Link href="/reports" className="hover:text-slate-900 dark:hover:text-white">Milestone Reports</Link>
+              <a href="https://learn.lurexa.org" className="hover:text-indigo-600">Lurexa Learn ↗</a>
+              <a href="https://teach.lurexa.org" className="hover:text-indigo-600">Lurexa Teach ↗</a>
+              <a href="https://lurexa.org" className="hover:text-indigo-600">Ecosystem ↗</a>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-slate-600 dark:text-slate-400">
-            <Link href="/" className="hover:text-slate-900 dark:hover:text-white">Overview</Link>
-            <Link href="/cohorts" className="hover:text-slate-900 dark:hover:text-white">Phonemic Heatmaps</Link>
-            <Link href="/interventions" className="hover:text-slate-900 dark:hover:text-white">Intervention Routing</Link>
-            <Link href="/reports" className="hover:text-slate-900 dark:hover:text-white">Milestone Reports</Link>
-            <a href="https://learn.lurexa.org" className="hover:text-indigo-600">Lurexa Learn ↗</a>
-            <a href="https://teach.lurexa.org" className="hover:text-indigo-600">Lurexa Teach ↗</a>
-            <a href="https://lurexa.org" className="hover:text-indigo-600">Ecosystem ↗</a>
+          <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center">
+            <span className="font-semibold">© {new Date().getFullYear()} Lurexa Learning Technologies.</span>
+            <LegalFooter variant="inline" />
           </div>
         </div>
       </footer>

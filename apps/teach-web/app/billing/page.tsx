@@ -8,6 +8,7 @@ import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
 import { Card } from "@lurexa/ui/Card";
 import { Modal } from "@lurexa/ui/Modal";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import {
   FX_DOP_PER_USD,
   buildDrBankReferenceCode,
@@ -178,6 +179,7 @@ function TeachBillingContent() {
   const [drModalOpen, setDrModalOpen] = useState(false);
   const [selectedBankName, setSelectedBankName] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
+  const [checkoutPolicyAccepted, setCheckoutPolicyAccepted] = useState(false);
   const [notice, setNotice] = useState<InlineNotice | null>(() =>
     checkoutParam === "success"
       ? {
@@ -276,11 +278,23 @@ function TeachBillingContent() {
   };
 
   const handleStartPaddleCheckout = async (priceKey: TeachPaddlePriceKey) => {
+    if (!checkoutPolicyAccepted) {
+      setNotice({
+        tone: "info",
+        title: "Policy & age-eligibility confirmation required",
+        body: "Please check the confirmation box above to confirm age eligibility (18+) and accept our Terms of Service, Privacy Policy, and Refund Policy before checking out.",
+      });
+      if (typeof document !== "undefined") {
+        document.getElementById("teach-billing-policy-consent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
+
     if (!user) {
       setNotice({
         tone: "info",
         title: "Sign in to continue to checkout",
-        body: "Please sign in with your Lurexa Educator identity first so Paddle can bind your Teach Pro entitlement or capstone credit to your account.",
+        body: "Please sign in with your Lurexa Educator identity first so Paddle can bind your Teach Pro entitlement or capstone evaluation to your account.",
       });
       return;
     }
@@ -455,6 +469,17 @@ function TeachBillingContent() {
             <Badge variant="info">Applied server-side at checkout</Badge>
           </section>
         ) : null}
+
+        {/* Required Checkout Policy & Age-Eligibility Confirmation */}
+        <section aria-label="Checkout policy and age eligibility confirmation" className="mt-6">
+          <PolicyConsentCheckbox
+            id="teach-billing-policy-consent"
+            mode="checkout"
+            checked={checkoutPolicyAccepted}
+            onChange={setCheckoutPolicyAccepted}
+            required
+          />
+        </section>
 
         {/* Current Account Entitlement Status Banner */}
         <section className="mt-6 rounded-[26px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[var(--lx-card-shadow)]">
@@ -720,7 +745,22 @@ function TeachBillingContent() {
                       type="button"
                       variant="primary"
                       className="w-full"
-                      onClick={() => setDrModalOpen(true)}
+                      onClick={() => {
+                        if (!checkoutPolicyAccepted) {
+                          setNotice({
+                            tone: "info",
+                            title: "Policy & age-eligibility confirmation required",
+                            body: "Please check the confirmation box above to confirm age eligibility (18+) and accept our Terms of Service, Privacy Policy, and Refund Policy before checking out.",
+                          });
+                          if (typeof document !== "undefined") {
+                            document
+                              .getElementById("teach-billing-policy-consent")
+                              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          }
+                          return;
+                        }
+                        setDrModalOpen(true);
+                      }}
                     >
                       Pay via DR Bank Transfer ({formatDop(drMonthlyDop)}/mo · 0% Fee) →
                     </Button>

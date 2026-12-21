@@ -6,6 +6,7 @@ import { LurexaLearnLogo } from "./components/LurexaLearnLogo";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { LearnRelatedExperiences } from "./components/LearnRelatedExperiences";
 import { useTranslation } from "@lurexa/i18n";
 
@@ -230,7 +231,7 @@ export default function HomePage() {
                 A learning ecosystem built around how you actually speak.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[var(--lx-muted)]">
-                Forget static flashcards and robotic drills. Lurexa integrates listening, grammar, pronunciation, and AI conversation into one continuous, remembered journey.
+                Built around 144 human-authored CEFR lessons (A1–C2) and 6 workplace Career Tracks, Lurexa integrates listening, grammar, pronunciation, and guided speaking simulations into one continuous Learner Model.
               </p>
             </div>
 
@@ -261,18 +262,24 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-[var(--lx-border)] bg-[var(--lx-surface)] py-12 text-[var(--lx-muted)]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-5 sm:flex-row sm:px-8">
-          <div className="flex items-center gap-3">
-            <LurexaLearnLogo />
-            <span className="text-xs font-bold text-[var(--lx-muted)]">
-              © {new Date().getFullYear()} Lurexa Learning Technologies. {t("common.allRightsReserved")}
-            </span>
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 sm:px-8">
+          <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
+            <div className="flex items-center gap-3">
+              <LurexaLearnLogo />
+              <span className="text-xs font-bold text-[var(--lx-muted)]">
+                © {new Date().getFullYear()} Lurexa Learning Technologies. {t("common.allRightsReserved")}
+              </span>
+            </div>
+            <nav aria-label="Footer" className="flex flex-wrap items-center gap-5 text-xs font-bold text-[var(--lx-muted)]">
+              <Link href="/onboarding" className="transition hover:text-[var(--lx-primary)]">Placement</Link>
+              <Link href="/billing" className="transition hover:text-[var(--lx-primary)]">Plans &amp; Billing</Link>
+              <Link href="/login" className="transition hover:text-[var(--lx-primary)]">Student Sign In</Link>
+              <Link href="/signup?role=educator" className="transition hover:text-[var(--lx-primary)]">Educator Portal</Link>
+            </nav>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-5 text-xs font-bold text-[var(--lx-muted)]">
-            <Link href="/onboarding" className="transition hover:text-[var(--lx-primary)]">Placement</Link>
-            <Link href="/login" className="transition hover:text-[var(--lx-primary)]">Student Sign In</Link>
-            <Link href="/signup?role=educator" className="transition hover:text-[var(--lx-primary)]">Educator Portal</Link>
-          </nav>
+          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end">
+            <LegalFooter variant="inline" />
+          </div>
         </div>
       </footer>
     </main>

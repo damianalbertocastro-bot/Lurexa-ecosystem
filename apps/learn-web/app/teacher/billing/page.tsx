@@ -93,8 +93,8 @@ export default function TeacherBillingPage() {
                 "Verified school educators receive governed Lurexa Coach Full access and eligible Lurexa Teach grants through Core.",
               ],
               [
-                "Individual Plans & Credit Packs",
-                "Learners and independent educators can manage personal subscriptions or human credit packs on the main Billing page.",
+                "Individual Plans & Prepaid Coaching Packs",
+                "Learners and independent educators can manage personal subscriptions, Prepaid Live Coaching Packs, or Async Teacher Review Packs on the main Billing page.",
               ],
             ].map(([title, description]) => (
               <article
@@ -128,7 +128,7 @@ export default function TeacherBillingPage() {
               href="/billing"
               className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2.5 text-sm font-bold text-[var(--lx-ink)] transition hover:border-[var(--lx-primary)]/40"
             >
-              Individual Plans &amp; Credits
+              Individual Plans &amp; Coaching Packs
             </Link>
             <Link
               href="/teacher/dashboard"

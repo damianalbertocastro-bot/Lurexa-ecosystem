@@ -5,8 +5,20 @@ import {
   resolveServerLocale,
 } from "@lurexa/i18n/server";
 
+const PUBLIC_UNLOCALIZED_ROUTES = new Set([
+  "/pricing",
+  "/terms",
+  "/privacy",
+  "/refund-policy",
+]);
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Serve canonical pricing and legal policies directly (HTTP 200, no redirect)
+  if (PUBLIC_UNLOCALIZED_ROUTES.has(pathname)) {
+    return NextResponse.next();
+  }
 
   // Pass already locale-prefixed paths straight through for full edge/static caching
   if (extractLocaleFromPathname(pathname)) {
@@ -28,6 +40,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|brand|favicon\\.ico|icon\\.svg|icon-.*\\.png|manifest\\.json|robots\\.txt|sitemap\\.xml|.*\\.[a-zA-Z0-9]+$).*)",
+    "/((?!api|_next/static|_next/image|brand|favicon\\.ico|icon\\.svg|icon-.*\\.png|manifest\\.json|robots\\.txt|sitemap\\.xml|pricing$|terms$|privacy$|refund-policy$|.*\\.[a-zA-Z0-9]+$).*)",
   ],
 };

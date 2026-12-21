@@ -8,6 +8,7 @@ import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { CommandPalette } from "@lurexa/ui/CommandPalette";
+import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
 import { useTranslation } from "@lurexa/i18n";
@@ -306,30 +307,35 @@ export function CoachShell({
 
       {/* Global Footer */}
       <footer className="border-t border-[var(--lx-border)] bg-[var(--lx-surface)] py-10 text-xs text-[var(--lx-muted)]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-5 sm:flex-row sm:px-8">
-          <div className="flex items-center gap-3">
-            <ProductMark product="coach" size="sm" />
-            <span>© {new Date().getFullYear()} Lurexa Learning Technologies. All rights reserved.</span>
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 sm:px-8">
+          <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
+            <div className="flex items-center gap-3">
+              <ProductMark product="coach" size="sm" />
+              <span>© {new Date().getFullYear()} Lurexa Learning Technologies. All rights reserved.</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 font-bold">
+              <Link href="/placement" className="hover:text-[var(--lx-primary)] transition">
+                Diagnostic Placement
+              </Link>
+              <Link href="/practice" className="hover:text-[var(--lx-primary)] transition">
+                Speaking Studio
+              </Link>
+              <a href={urls.ecosystem} className="hover:text-[var(--lx-primary)] transition">
+                Ecosystem
+              </a>
+              <a href={urls.learn} className="hover:text-[var(--lx-primary)] transition">
+                Lurexa Learn
+              </a>
+              <a href={urls.teach} className="hover:text-[var(--lx-primary)] transition">
+                Lurexa Teach
+              </a>
+              <Link href="/login" className="hover:text-[var(--lx-primary)] transition">
+                Sign In
+              </Link>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-bold">
-            <Link href="/placement" className="hover:text-[var(--lx-primary)] transition">
-              Diagnostic Placement
-            </Link>
-            <Link href="/practice" className="hover:text-[var(--lx-primary)] transition">
-              Speaking Studio
-            </Link>
-            <a href={urls.ecosystem} className="hover:text-[var(--lx-primary)] transition">
-              Ecosystem
-            </a>
-            <a href={urls.learn} className="hover:text-[var(--lx-primary)] transition">
-              Lurexa Learn
-            </a>
-            <a href={urls.teach} className="hover:text-[var(--lx-primary)] transition">
-              Lurexa Teach
-            </a>
-            <Link href="/login" className="hover:text-[var(--lx-primary)] transition">
-              Sign In
-            </Link>
+          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end">
+            <LegalFooter variant="inline" />
           </div>
         </div>
       </footer>

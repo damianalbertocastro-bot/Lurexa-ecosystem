@@ -4,6 +4,7 @@ import type { LurexaProductId } from "@lurexa/config/product-registry";
 import { HomeClient } from "./components/HomeClient";
 
 // Canonical public product marks verified against packages/ui/brand/marks/
+// (Server-only asset parity map; HomeClient renders strictly the 6 live deployed products)
 export const CANONICAL_ECOSYSTEM_MARKS: Record<LurexaProductId, string> = {
   learn: "/brand/lurexa-learn.svg",
   coach: "/brand/lurexa-coach.svg",
