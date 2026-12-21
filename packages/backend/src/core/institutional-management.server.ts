@@ -196,6 +196,17 @@ export class CoreInstitutionalManagementService {
         throw new Error("You are already a member of this institution.");
       }
 
+      const teacherEntitlementRef = invitation.role === "teacher"
+        ? database.collection("user-entitlements").doc(actor.uid).collection("products").doc("learn_teacher")
+        : null;
+      if (teacherEntitlementRef) {
+        const entitlementSnapshot = await transaction.get(teacherEntitlementRef);
+        const entitlementStatus = String(entitlementSnapshot.data()?.status ?? "active").trim().toLowerCase();
+        if (entitlementSnapshot.exists && INACTIVE_STATUSES.has(entitlementStatus)) {
+          throw new Error("A suspended teacher entitlement requires a dedicated reactivation workflow.");
+        }
+      }
+
       const member: OrganizationMember = {
         id: actor.uid,
         orgId: invitation.orgId,
@@ -207,8 +218,8 @@ export class CoreInstitutionalManagementService {
       transaction.create(memberRef, member);
       transaction.create(indexRef, member);
 
-      if (invitation.role === "teacher") {
-        transaction.set(database.collection("user-entitlements").doc(actor.uid).collection("products").doc("learn_teacher"), {
+      if (teacherEntitlementRef) {
+        transaction.set(teacherEntitlementRef, {
           contractVersion: "1",
           userId: actor.uid,
           product: "learn_teacher",
