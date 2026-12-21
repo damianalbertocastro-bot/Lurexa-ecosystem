@@ -56,7 +56,7 @@ export default function LearnProfilePage() {
               interests: profile?.interests && profile.interests.length > 0 ? profile.interests : ["Speaking Pedagogy", "Contrastive Phonetics", "AI Scaffolding"],
               goals: (rawProfile?.goals as string[]) || ["Attain C1 Certification", "Lurexa Teach Credential"],
               role: "teacher",
-              accountTypeLabel: "EDUCATOR PROFILE (LUREXA TEACH)",
+              accountTypeLabel: "EDUCATOR ACCOUNT (LUREXA LEARN)",
             });
           } else if (profile) {
             setProfileData({

@@ -1,0 +1,246 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
+import {
+  resolveCoreActorAccessContext,
+  type AccessContextFirestoreLike,
+} from "../../packages/backend/src/core/access-context.server";
+import {
+  grantManualEntitlement,
+  type ManualGrantFirestoreLike,
+} from "../../packages/backend/src/billing/manual-entitlement-grant.server";
+import { PATCH as patchAdminUser } from "../../apps/admin-portal/app/api/admin/users/route";
+
+function createFakeAccessDb(docs: Record<string, Record<string, unknown>>): AccessContextFirestoreLike {
+  const getDoc = (path: string) => ({
+    exists: path in docs,
+    id: path.split("/").pop(),
+    data: () => docs[path],
+  });
+
+  const getSubcollection = (prefix: string) => ({
+    docs: Object.entries(docs)
+      .filter(([key]) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/"))
+      .map(([key, value]) => ({
+        id: key.slice(prefix.length),
+        data: () => value,
+      })),
+  });
+
+  return {
+    collection(name: string) {
+      return {
+        doc(id: string) {
+          return {
+            async get() {
+              return getDoc(`${name}/${id}`);
+            },
+            collection(sub: string) {
+              return {
+                doc(subId: string) {
+                  return {
+                    async get() {
+                      return getDoc(`${name}/${id}/${sub}/${subId}`);
+                    },
+                  };
+                },
+                async get() {
+                  return getSubcollection(`${name}/${id}/${sub}/`);
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+function createFakeManualGrantDb(initial: Record<string, Record<string, unknown>>): {
+  db: ManualGrantFirestoreLike;
+  store: Map<string, Record<string, unknown>>;
+} {
+  const store = new Map<string, Record<string, unknown>>(
+    Object.entries(initial).map(([key, val]) => [key, { ...val }]),
+  );
+
+  const makeRef = (path: string) => ({
+    path,
+    id: path.split("/").pop(),
+    async get() {
+      const value = store.get(path);
+      return { exists: value !== undefined, id: path.split("/").pop(), data: () => value };
+    },
+  });
+
+  const db: ManualGrantFirestoreLike = {
+    collection(name: string) {
+      return {
+        doc(id: string) {
+          return makeRef(`${name}/${id}`);
+        },
+        async get() {
+          const prefix = `${name}/`;
+          const docs = Array.from(store.entries())
+            .filter(([key]) => key.startsWith(prefix))
+            .map(([key, value]) => ({ id: key.slice(prefix.length), data: () => value }));
+          return { empty: docs.length === 0, docs };
+        },
+      };
+    },
+    async runTransaction<T>(fn: (tx: { get(ref: unknown): Promise<{ exists: boolean; id?: string; data(): Record<string, unknown> | undefined }>; set(ref: unknown, data: Record<string, unknown>, options?: { merge?: boolean }): unknown }) => Promise<T>): Promise<T> {
+      const staged: Array<{ path: string; data: Record<string, unknown>; merge: boolean }> = [];
+      const result = await fn({
+        async get(ref: unknown) {
+          const target = ref as { path: string; id?: string };
+          const value = store.get(target.path);
+          return { exists: value !== undefined, id: target.id, data: () => value };
+        },
+        set(ref: unknown, data: Record<string, unknown>, options?: { merge?: boolean }) {
+          const target = ref as { path: string };
+          staged.push({ path: target.path, data, merge: options?.merge === true });
+          return undefined;
+        },
+      });
+      for (const write of staged) {
+        if (write.merge && store.has(write.path)) {
+          store.set(write.path, { ...store.get(write.path)!, ...write.data });
+        } else {
+          store.set(write.path, { ...write.data });
+        }
+      }
+      return result;
+    },
+  };
+
+  return { db, store };
+}
+
+describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role Guards", () => {
+  it("cross-verifies org memberships against authoritative organizations/{orgId}/members/{uid}", async () => {
+    const db = createFakeAccessDb({
+      "users/u-teacher": { role: "teacher", organizationId: "org_alpha", status: "active" },
+      "user-memberships/u-teacher/organizations/org_alpha": { role: "teacher", status: "active" },
+      "user-memberships/u-teacher/organizations/org_spoofed": { role: "owner", status: "active" },
+      "organizations/org_alpha/members/u-teacher": { role: "teacher", status: "active" },
+      "user-memberships/u-teacher/organizations/org_suspended": { role: "owner", status: "active" },
+      "organizations/org_suspended/members/u-teacher": { role: "owner", status: "suspended" },
+    });
+
+    const ctx = await resolveCoreActorAccessContext(
+      { uid: "u-teacher", email: "t@lurexa.org", name: "Teacher", role: "teacher" },
+      db,
+    );
+
+    assert.equal(ctx.canAccessLearnTeacherWorkspace, true);
+    assert.equal(ctx.primaryLearnRoute, "/teacher/dashboard");
+    assert.equal(ctx.canAuthorStudio, true);
+    assert.equal(ctx.canViewInsight, true);
+    assert.deepEqual(ctx.teacherOrganizations, [{ organizationId: "org_alpha", role: "teacher" }]);
+    assert.equal(ctx.needsTeacherOrganizationBootstrap, false);
+  });
+
+  it("requires verified custom claim for platform super_admin and honors delegated Teach claims", async () => {
+    const db = createFakeAccessDb({
+      "users/u-spoof": { role: "super_admin", status: "active" },
+    });
+
+    const spoofCtx = await resolveCoreActorAccessContext(
+      { uid: "u-spoof", email: "s@lurexa.org", name: "Spoof", role: "student" },
+      db,
+    );
+    assert.equal(spoofCtx.isPlatformSuperAdmin, false);
+
+    const reviewerCtx = await resolveCoreActorAccessContext(
+      {
+        uid: "u-rev",
+        email: "r@lurexa.org",
+        name: "Reviewer",
+        role: "teacher",
+        teachReviewer: true,
+        teachAssessor: false,
+      },
+      createFakeAccessDb({ "users/u-rev": { role: "teacher", status: "active" } }),
+    );
+    assert.equal(reviewerCtx.isTeachReviewer, true);
+    assert.equal(reviewerCtx.isTeachAssessor, false);
+    assert.equal(reviewerCtx.canAccessLearnTeacherWorkspace, true);
+    assert.equal(reviewerCtx.needsTeacherOrganizationBootstrap, true);
+  });
+
+  it("blocks suspended users from Learn Teacher, Studio, and Insight flags", async () => {
+    const db = createFakeAccessDb({
+      "users/u-susp": { role: "teacher", organizationId: "org_alpha", status: "suspended" },
+      "organizations/org_alpha/members/u-susp": { role: "teacher", status: "active" },
+    });
+
+    const ctx = await resolveCoreActorAccessContext(
+      { uid: "u-susp", email: "x@lurexa.org", name: "Suspended", role: "teacher" },
+      db,
+    );
+    assert.equal(ctx.canAccessLearnTeacherWorkspace, false);
+    assert.equal(ctx.canAuthorStudio, false);
+    assert.equal(ctx.canViewInsight, false);
+    assert.equal(ctx.primaryLearnRoute, "/dashboard");
+  });
+
+  it("never downgrades an ultra account or clobbers subscribedProduct when granting Teach Pro or Learn Plus", async () => {
+    const { db, store } = createFakeManualGrantDb({
+      "users/u-ultra": {
+        subscriptionTier: "ultra",
+        planKey: "ultra",
+        subscribedProduct: null,
+        subscriptionProduct: null,
+      },
+    });
+
+    await grantManualEntitlement({
+      userId: "u-ultra",
+      planKey: "teach_pro",
+      source: "educator_benefit",
+      durationDays: 365,
+      adminActorId: "admin-1",
+      databaseOverride: db,
+      now: new Date("2026-12-21T00:00:00.000Z"),
+    });
+
+    const afterTeach = store.get("users/u-ultra")!;
+    assert.equal(afterTeach.subscriptionTier, "ultra");
+    assert.equal(afterTeach.planKey, "ultra");
+    assert.equal(afterTeach.subscribedProduct, null);
+    assert.equal(afterTeach.subscriptionProduct, null);
+
+    await grantManualEntitlement({
+      userId: "u-ultra",
+      planKey: "learn_plus",
+      source: "manual_bank_transfer",
+      durationDays: 30,
+      adminActorId: "admin-1",
+      databaseOverride: db,
+      now: new Date("2026-12-21T00:00:00.000Z"),
+    });
+
+    const afterLearnPlus = store.get("users/u-ultra")!;
+    assert.equal(afterLearnPlus.subscriptionTier, "ultra");
+    assert.equal(afterLearnPlus.planKey, "ultra");
+    assert.equal(afterLearnPlus.subscribedProduct, null);
+    assert.equal(afterLearnPlus.subscriptionProduct, null);
+  });
+
+  it("rejects HTTP super_admin elevation in PATCH /api/admin/users at the validation boundary", async () => {
+    const req = new NextRequest("https://admin.lurexa.org/api/admin/users", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer dummy-token",
+      },
+      body: JSON.stringify({
+        uid: "u-target",
+        role: "super_admin",
+      }),
+    });
+
+    const res = await patchAdminUser(req);
+    assert.equal(res.status, 400);
+  });
+});

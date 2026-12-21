@@ -188,7 +188,7 @@ async function isLearnTeacher(userId: string): Promise<boolean> {
         .get();
       if (!memberSnap.exists) continue;
       const authRole = memberSnap.data()?.role;
-      if (authRole === "teacher" || authRole === "educator") {
+      if (authRole === "teacher" || authRole === "educator" || authRole === "owner" || authRole === "admin") {
         return true;
       }
     }

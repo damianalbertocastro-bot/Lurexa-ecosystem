@@ -52,14 +52,31 @@ function AuthGuardContent({ children, access = "authenticated" }: AuthGuardProps
 
         if (access === "teacher") {
           try {
-            const memberships = await OrganizationService.getMembershipsForUser(user.uid);
-            const hasTeacherAccess = memberships.some((membership) =>
-              ["owner", "admin", "teacher"].includes(membership.role),
-            );
-
-            if (!hasTeacherAccess) {
-              router.replace("/dashboard");
+            const idToken = await user.getIdToken();
+            const response = await fetch("/api/auth/session-context", {
+              headers: { authorization: `Bearer ${idToken}` },
+              cache: "no-store",
+            });
+            if (response.ok) {
+              const ctx = (await response.json()) as { canAccessLearnTeacherWorkspace?: boolean };
+              if (!ctx.canAccessLearnTeacherWorkspace) {
+                router.replace("/dashboard");
+                return;
+              }
+            } else if (response.status === 401) {
+              const query = searchParams.toString();
+              const continueTo = `${protectedPath}${query ? `?${query}` : ""}`;
+              router.replace(`/login?continue=${encodeURIComponent(continueTo)}`);
               return;
+            } else {
+              const memberships = await OrganizationService.getMembershipsForUser(user.uid);
+              const hasTeacherAccess = memberships.some((membership) =>
+                ["owner", "admin", "teacher"].includes(membership.role),
+              );
+              if (!hasTeacherAccess) {
+                router.replace("/dashboard");
+                return;
+              }
             }
           } catch {
             const query = searchParams.toString();

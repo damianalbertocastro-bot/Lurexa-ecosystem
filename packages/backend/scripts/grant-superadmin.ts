@@ -89,7 +89,17 @@ async function main(): Promise<void> {
     role: "super_admin",
   });
 
-  console.log("\nSuperadmin claim applied. The account must refresh its Firebase ID token (sign out and sign back in) before Lurexa Admin access is available.");
+  const { getServerFirestore } = await import("../src/firebase-admin.server");
+  await getServerFirestore().collection("users").doc(user.uid).set(
+    {
+      role: "super_admin",
+      status: "active",
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true },
+  );
+
+  console.log("\nSuperadmin claim and Firestore users role synced. The account must refresh its Firebase ID token (sign out and sign back in) before Lurexa Admin access is available.");
 }
 
 main().catch((error: unknown) => {

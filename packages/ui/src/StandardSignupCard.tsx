@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "./button";
 import { Input } from "./Input";
 import { Card } from "./card";
@@ -27,7 +27,7 @@ export interface StandardSignupCardProps {
   defaultMode?: "student" | "teacher";
   showModeToggle?: boolean;
   onRegister: (data: StandardSignupPayload) => Promise<void>;
-  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSignIn?: (mode: "student" | "teacher") => Promise<void>;
   loginUrl?: string;
   className?: string;
 }
@@ -43,6 +43,9 @@ export function StandardSignupCard({
   className = "",
 }: StandardSignupCardProps) {
   const [mode, setMode] = useState<"teacher" | "student">(defaultMode);
+  useEffect(() => {
+    setMode(defaultMode);
+  }, [defaultMode]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -63,7 +66,7 @@ export function StandardSignupCard({
     setGoogleLoading(true);
     setError("");
     try {
-      await onGoogleSignIn();
+      await onGoogleSignIn(mode);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
     } finally {
