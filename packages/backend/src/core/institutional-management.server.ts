@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
 import type { AuthenticatedActor } from "../course-platform.server";
 import type { Invitation, MemberRole, Organization, OrganizationMember } from "@lurexa/types";
+import { resolveCoreActorAccessContext } from "./access-context.server";
 
 type InstitutionalCohort = {
   id: string;
@@ -27,18 +28,36 @@ function assertRole(role: unknown, allowed: readonly string[]): void {
   }
 }
 
+const INACTIVE_STATUSES = new Set(["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+
 async function getMembership(actor: AuthenticatedActor, organizationId: string) {
+  const accessContext = await resolveCoreActorAccessContext(actor);
   const database = getServerFirestore();
   const organizationRef = database.collection("organizations").doc(organizationId);
   const memberRef = organizationRef.collection("members").doc(actor.uid);
   const [organizationSnapshot, memberSnapshot] = await Promise.all([organizationRef.get(), memberRef.get()]);
-  if (!organizationSnapshot.exists || ["suspended", "inactive", "deleted"].includes(String(organizationSnapshot.data()?.status ?? "active"))) {
+  const organizationData = organizationSnapshot.exists ? organizationSnapshot.data() ?? {} : {};
+  const memberData = memberSnapshot.exists ? memberSnapshot.data() ?? {} : {};
+
+  if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(String(organizationData.status ?? "active").toLowerCase())) {
     throw new Error("This institution is not active.");
   }
-  if (!memberSnapshot.exists || ["suspended", "removed", "inactive"].includes(String(memberSnapshot.data()?.status ?? "active"))) {
+  if (!memberSnapshot.exists || INACTIVE_STATUSES.has(String(memberData.status ?? "active").toLowerCase())) {
     throw new Error("You are not an active member of this institution.");
   }
-  return { ref: memberRef, data: memberSnapshot.data() as OrganizationMember };
+
+  const role = String(memberData.role ?? "");
+  const resolvedMembership = accessContext.teacherOrganizations.find((item) => item.organizationId === organizationId);
+  if (!resolvedMembership || resolvedMembership.role !== role) {
+    throw new Error("You are not an active member of this institution.");
+  }
+
+  const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
+  if ((role === "owner" && canonicalOwnerId !== actor.uid) || (canonicalOwnerId === actor.uid && role !== "owner")) {
+    throw new Error("Organization ownership records are inconsistent.");
+  }
+
+  return { ref: memberRef, data: memberData as OrganizationMember };
 }
 
 async function assertOrganizationManager(actor: AuthenticatedActor, organizationId: string, allowed: readonly string[] = ["owner", "admin", "teacher"]) {
@@ -115,24 +134,60 @@ export class CoreInstitutionalManagementService {
 
   static async redeemInvitation(actor: AuthenticatedActor, codeValue: unknown): Promise<OrganizationMember> {
     const code = requiredString(codeValue, "invitation code", 32).toUpperCase();
-    if (!actor.email) throw new Error("A verified account email is required to redeem this invitation.");
+    const actorEmail = (actor.email ?? "").trim().toLowerCase();
+    if (!actorEmail) throw new Error("A verified account email is required to redeem this invitation.");
+
     const authUser = await getServerFirebaseAuth().getUser(actor.uid);
-    if (!authUser.emailVerified || authUser.email?.toLowerCase() !== actor.email.toLowerCase()) {
+    if (!authUser.emailVerified || (authUser.email ?? "").trim().toLowerCase() !== actorEmail) {
       throw new Error("A verified account email matching the invitation is required.");
     }
+
     const database = getServerFirestore();
-    const invitationRef = database.collection("invitations").doc(code);
+    const userSnapshot = await database.collection("users").doc(actor.uid).get();
+    const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+    if (userSnapshot.exists && INACTIVE_STATUSES.has(userStatus)) {
+      throw new Error("Forbidden: account is suspended or inactive.");
+    }
+
+    const matchingInvitations = await database.collection("invitations").where("code", "==", code).limit(1).get();
+    const invitationRef = matchingInvitations.empty
+      ? database.collection("invitations").doc(code)
+      : matchingInvitations.docs[0]!.ref;
     const now = new Date().toISOString();
+
     return database.runTransaction(async (transaction) => {
       const invitationSnapshot = await transaction.get(invitationRef);
       if (!invitationSnapshot.exists) throw new Error("Invalid invitation code.");
       const invitation = invitationSnapshot.data() as Invitation;
-      if (invitation.email.toLowerCase() !== actor.email!.toLowerCase()) throw new Error("Invalid invitation code.");
-      if (invitation.usedAt || invitation.expiresAtMillis <= Date.now()) throw new Error("Invitation is expired or already used.");
-      const memberRef = database.collection("organizations").doc(invitation.orgId).collection("members").doc(actor.uid);
+      const invitationEmail = typeof invitation.email === "string" ? invitation.email.trim().toLowerCase() : "";
+      if (!invitationEmail || invitationEmail !== actorEmail) throw new Error("Invalid invitation code.");
+      if (invitation.usedAt) throw new Error("Invitation is expired or already used.");
+      if (!Number.isFinite(invitation.expiresAtMillis) || invitation.expiresAtMillis <= Date.now()) {
+        throw new Error("Invitation is expired or already used.");
+      }
+      if (!invitation.orgId || invitation.orgId.includes("/") || invitation.orgId.includes("..")) {
+        throw new Error("Invitation is missing a valid organization.");
+      }
+      if (invitation.role !== "student" && invitation.role !== "teacher") {
+        throw new Error("Invitation contains an unsupported organization role.");
+      }
+
+      const organizationRef = database.collection("organizations").doc(invitation.orgId);
+      const memberRef = organizationRef.collection("members").doc(actor.uid);
       const indexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(invitation.orgId);
-      const existingMember = await transaction.get(memberRef);
-      if (existingMember.exists) throw new Error("You are already a member of this institution.");
+      const [organizationSnapshot, existingMember, existingIndex] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(memberRef),
+        transaction.get(indexRef),
+      ]);
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(organizationStatus)) {
+        throw new Error("This institution is not active.");
+      }
+      if (existingMember.exists || existingIndex.exists) {
+        throw new Error("You are already a member of this institution.");
+      }
+
       const member: OrganizationMember = {
         id: actor.uid,
         orgId: invitation.orgId,
@@ -142,9 +197,21 @@ export class CoreInstitutionalManagementService {
         joinedAt: now,
       };
       transaction.create(memberRef, member);
-      transaction.set(indexRef, member);
+      transaction.create(indexRef, member);
+
+      if (invitation.role === "teacher") {
+        transaction.set(database.collection("user-entitlements").doc(actor.uid).collection("products").doc("learn_teacher"), {
+          contractVersion: "1",
+          userId: actor.uid,
+          product: "learn_teacher",
+          status: "active",
+          source: "institution",
+          grantedAt: now,
+        }, { merge: true });
+      }
+
       transaction.update(invitationRef, { usedAt: now, redeemedBy: actor.uid });
-      transaction.create(database.collection("organizations").doc(invitation.orgId).collection("audit-events").doc(), {
+      transaction.create(organizationRef.collection("audit-events").doc(), {
         eventType: "organization.invitation_redeemed", actorId: actor.uid, organizationId: invitation.orgId,
         targetId: actor.uid, occurredAt: now, source: "core_api",
       });
