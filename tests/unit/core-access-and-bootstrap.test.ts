@@ -226,6 +226,7 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
     assert.equal(ctx.canAuthorStudio, false);
     assert.equal(ctx.canViewInsight, false);
     assert.equal(ctx.primaryLearnRoute, "/dashboard");
+    assert.equal(ctx.primaryOrganizationId, null);
 
     const suspendedSuperAdmin = await resolveCoreActorAccessContext(
       { uid: "u-susp-admin", email: "suspended-admin@lurexa.org", role: "super_admin", teachReviewer: true, teachAssessor: true },
