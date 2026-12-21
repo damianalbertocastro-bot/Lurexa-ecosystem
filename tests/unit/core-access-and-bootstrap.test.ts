@@ -150,6 +150,9 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
       db,
     );
     assert.equal(spoofCtx.isPlatformSuperAdmin, false);
+    assert.notEqual(spoofCtx.platformRole, "super_admin");
+    assert.equal(spoofCtx.isPlatformStudioAuthor, false);
+    assert.equal(spoofCtx.canAuthorStudio, false);
 
     const reviewerCtx = await resolveCoreActorAccessContext(
       {
