@@ -239,7 +239,9 @@ export class CoreInstitutionalManagementService {
     const memberRef = database.collection("organizations").doc(organizationId).collection("members").doc(learnerId);
     const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId);
     const [member, cohort] = await Promise.all([memberRef.get(), cohortRef.get()]);
-    if (!member.exists || member.data()?.role !== "student") throw new Error("Only active student members can be added to an organization cohort.");
+    if (!member.exists || member.data()?.role !== "student" || ["suspended", "removed", "inactive"].includes(String(member.data()?.status ?? "active"))) {
+      throw new Error("Only active student members can be added to an organization cohort.");
+    }
     if (!cohort.exists || cohort.data()?.status === "archived") throw new Error("Active organization cohort not found.");
     const now = new Date().toISOString();
     await cohortRef.collection("members").doc(learnerId).set({
