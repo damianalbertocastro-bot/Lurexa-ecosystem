@@ -43,8 +43,10 @@ export async function GET(request: Request): Promise<Response> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load institutional management data.";
-    const status = message === "Authentication is required." ? 401
-      : message.includes("authorized") || message.includes("active member") || message.includes("not active") ? 403
+    const lower = message.toLowerCase();
+    const status = lower.includes("authentication") ? 401
+      : lower.includes("forbidden") || lower.includes("authorized") || lower.includes("active member")
+        || lower.includes("not active") || lower.includes("ownership records") ? 403
       : 400;
     return Response.json({ error: message }, {
       status,
