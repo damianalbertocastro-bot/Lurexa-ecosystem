@@ -257,14 +257,12 @@ export class CoreInstitutionalManagementService {
     const actorUserRef = database.collection("users").doc(actor.uid);
     const memberRef = organizationRef.collection("members").doc(userId);
     const indexRef = database.collection("user-memberships").doc(userId).collection("organizations").doc(organizationId);
-    const actorIndexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationId);
     const targetUserRef = database.collection("users").doc(userId);
     await database.runTransaction(async (transaction) => {
-      const [organizationSnapshot, actorMemberSnapshot, actorUserSnapshot, actorIndexSnapshot, memberSnapshot, indexSnapshot, targetUserSnapshot] = await Promise.all([
+      const [organizationSnapshot, actorMemberSnapshot, actorUserSnapshot, memberSnapshot, indexSnapshot, targetUserSnapshot] = await Promise.all([
         transaction.get(organizationRef),
         transaction.get(actorMemberRef),
         transaction.get(actorUserRef),
-        transaction.get(actorIndexRef),
         transaction.get(memberRef),
         transaction.get(indexRef),
         transaction.get(targetUserRef),
@@ -281,6 +279,9 @@ export class CoreInstitutionalManagementService {
         throw new Error("You are not an active member of this institution.");
       }
       if (!["owner", "admin"].includes(actorRole)) throw new Error("You are not authorized to manage this institution.");
+      if (indexSnapshot.exists && !memberSnapshot.exists) {
+        throw new Error("Organization membership index is inconsistent; reconcile it before changing roles.");
+      }
       const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
       if ((actorRole === "owner" && canonicalOwnerId !== actor.uid) || (canonicalOwnerId === actor.uid && actorRole !== "owner")) {
         throw new Error("Organization ownership records are inconsistent.");
@@ -295,9 +296,6 @@ export class CoreInstitutionalManagementService {
       }
       if (current.role === "owner" || canonicalOwnerId === userId || indexSnapshot.data()?.role === "owner") {
         throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
-      }
-      if (indexSnapshot.exists && !memberSnapshot.exists) {
-        throw new Error("Organization membership index is inconsistent; reconcile it before changing roles.");
       }
       transaction.update(memberRef, { role, updatedAt: new Date().toISOString() });
       transaction.set(indexRef, { ...current, role, updatedAt: new Date().toISOString() });
