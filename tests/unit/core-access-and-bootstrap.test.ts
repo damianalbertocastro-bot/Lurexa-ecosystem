@@ -181,6 +181,19 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
     assert.deepEqual(suspendedOrgContext.teacherOrganizations, []);
   });
 
+  it("does not grant platform or organization access before a Core user profile exists", async () => {
+    const context = await resolveCoreActorAccessContext(
+      { uid: "u-uninitialized", email: "new@lurexa.org", role: "super_admin", teachReviewer: true },
+      createFakeAccessDb({}),
+    );
+    assert.equal(context.isPlatformSuperAdmin, false);
+    assert.equal(context.isPlatformAdmin, false);
+    assert.equal(context.canAccessLearnTeacherWorkspace, false);
+    assert.equal(context.canViewInsight, false);
+    assert.equal(context.primaryOrganizationId, null);
+    assert.equal(context.platformRole, "student");
+  });
+
   it("requires verified custom claim for platform super_admin and honors delegated Teach claims", async () => {
     const db = createFakeAccessDb({
       "users/u-spoof": { role: "super_admin", status: "active" },
