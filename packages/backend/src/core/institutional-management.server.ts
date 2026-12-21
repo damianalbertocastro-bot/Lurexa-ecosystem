@@ -80,6 +80,11 @@ export class CoreInstitutionalManagementService {
     const slug = requiredString(input.slug, "organization slug", 120).toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Invalid organization slug.");
     const database = getServerFirestore();
+    const userSnapshot = await database.collection("users").doc(actor.uid).get();
+    const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+    if (userSnapshot.exists && INACTIVE_STATUSES.has(userStatus)) {
+      throw new Error("Forbidden: account is suspended or inactive.");
+    }
     const organizationRef = database.collection("organizations").doc();
     const slugRef = database.collection("organization-slugs").doc(slug);
     const legacySlugMatches = await database.collection("organizations").where("slug", "==", slug).limit(1).get();
