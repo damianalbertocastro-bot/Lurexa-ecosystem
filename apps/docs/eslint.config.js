@@ -4,6 +4,6 @@ import { nextJsConfig } from "@lurexa/eslint-config/next-js";
 export default [
   ...nextJsConfig,
   {
-    ignores: [".open-next/**", ".wrangler/**"],
+    ignores: [".open-next/**", ".wrangler/**", "lib/generated-docs.mjs"],
   },
 ];

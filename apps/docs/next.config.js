@@ -13,9 +13,6 @@ const nextConfig = {
   serverExternalPackages: ["sharp"],
   transpilePackages: ["@lurexa/ui", "@lurexa/i18n", "@lurexa/config"],
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  outputFileTracingIncludes: {
-    "/*": ["../../Docs/**/*.md"],
-  },
   async headers() {
     return createLurexaSecurityHeaders();
   },

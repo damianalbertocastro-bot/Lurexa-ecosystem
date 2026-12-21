@@ -9,6 +9,7 @@ import { Button } from "@lurexa/ui/button";
 import { Badge } from "@lurexa/ui/Badge";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
 const ecosystemUrl = getEcosystemUrl("root");
@@ -32,6 +33,7 @@ interface EcosystemUser {
 
 export default function AdminUsersPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [users, setUsers] = useState<EcosystemUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export default function AdminUsersPage() {
     try {
       const user = AuthService.getCurrentUser();
       if (!user) {
-        router.replace("/login");
+        router.replace("/login?continue=/users");
         return;
       }
       const token = await user.getIdToken();
@@ -75,10 +77,11 @@ export default function AdminUsersPage() {
   useEffect(() => {
     const unsub = AuthService.onUserChanged((user) => {
       if (!user) {
-        router.replace("/login");
-      } else {
-        void loadUsers();
+        router.replace("/login?continue=/users");
+        return;
       }
+      setAuthReady(true);
+      void loadUsers();
     });
     return unsub;
   }, [loadUsers, router]);
@@ -219,6 +222,14 @@ export default function AdminUsersPage() {
       || (roleFilter === "teach_assessor" && u.teachAssessor === true);
     return matchesSearch && matchesRole;
   });
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">

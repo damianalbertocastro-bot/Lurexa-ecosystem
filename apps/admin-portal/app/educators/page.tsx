@@ -11,6 +11,7 @@ import type {
   TeachingAuthorizationV1,
 } from "@lurexa/types";
 import { ProductMark } from "@lurexa/ui/ProductMark";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
@@ -35,6 +36,7 @@ function firstQualifiedId(person: EducatorGovernancePersonV1 | null): string {
 
 export default function EducatorGovernancePage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [organizationId, setOrganizationId] = useState("");
   const [snapshot, setSnapshot] = useState<EducatorGovernanceSnapshotV1 | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -82,7 +84,11 @@ export default function EducatorGovernancePage() {
   }, []);
 
   useEffect(() => AuthService.onUserChanged((user) => {
-    if (!user) router.replace("/login");
+    if (!user) {
+      router.replace("/login?continue=/educators");
+      return;
+    }
+    setAuthReady(true);
   }), [router]);
 
   const selected = useMemo(() => snapshot?.educators.find((person) => person.userId === selectedUserId) ?? null, [snapshot, selectedUserId]);
@@ -148,6 +154,14 @@ export default function EducatorGovernancePage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
   }
 
   return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
