@@ -253,13 +253,23 @@ export class CoreInstitutionalManagementService {
     const actorMembership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     if (role === "admin" && actorMembership.data.role !== "owner") throw new Error("Only the organization owner can grant administrator access.");
     const database = getServerFirestore();
-    const memberRef = database.collection("organizations").doc(organizationId).collection("members").doc(userId);
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const memberRef = organizationRef.collection("members").doc(userId);
     const indexRef = database.collection("user-memberships").doc(userId).collection("organizations").doc(organizationId);
     await database.runTransaction(async (transaction) => {
-      const memberSnapshot = await transaction.get(memberRef);
+      const [organizationSnapshot, memberSnapshot] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(memberRef),
+      ]);
+      if (!organizationSnapshot.exists) throw new Error("Organization not found.");
       if (!memberSnapshot.exists) throw new Error("Organization member not found.");
       const current = memberSnapshot.data() as OrganizationMember;
-      if (current.role === "owner") throw new Error("The organization owner role cannot be changed here.");
+      const canonicalOwnerId = typeof organizationSnapshot.data()?.ownerId === "string"
+        ? String(organizationSnapshot.data()?.ownerId)
+        : "";
+      if (current.role === "owner" || canonicalOwnerId === userId) {
+        throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
       transaction.update(memberRef, { role, updatedAt: new Date().toISOString() });
       transaction.set(indexRef, { ...current, role, updatedAt: new Date().toISOString() });
       transaction.create(database.collection("organizations").doc(organizationId).collection("audit-events").doc(), {
