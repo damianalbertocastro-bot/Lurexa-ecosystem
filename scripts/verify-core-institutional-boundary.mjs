@@ -8,6 +8,7 @@ const adminRoute = read("apps/admin-portal/app/api/core/institutional/route.ts")
 const adminWorkspace = read("apps/admin-portal/app/institutions/[organizationId]/page.tsx");
 const adminDirectory = read("apps/admin-portal/app/institutions/page.tsx");
 const integrationTest = read("packages/backend/scripts/test-core-institutional-management.ts");
+const accessContextTest = read("tests/unit/core-access-and-bootstrap.test.ts");
 const bootstrap = read("packages/backend/src/core/account-bootstrap.server.ts");
 const accessContext = read("packages/backend/src/core/access-context.server.ts");
 const platformAdmin = read("packages/backend/src/core/platform-admin.server.ts");
@@ -31,7 +32,7 @@ check(!bootstrap.includes("works even before email verification"), "student sign
 check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
 check(accessContext.includes("organizationSnap") && accessContext.includes("canonicalOwnerId") && accessContext.includes("isRecordActive(organizationSnap.data())"), "central access context rejects inactive organizations and ownerId mismatches");
 check(rules.includes("get(organizationPath(orgId)).data().ownerId == request.auth.uid") && rules.includes("get(organizationPath(orgId)).data().ownerId != request.auth.uid"), "Firestore tenant access enforces canonical owner membership");
-check(integrationTest.includes("canonical ownership or organization status is invalid"), "unit tests cover centralized owner and organization validation");
+check(accessContextTest.includes("rejects owner-role and organization access when canonical ownership or organization status is invalid"), "unit tests cover centralized owner and organization validation");
 check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
 check(!adminUsersRoute.includes('z.enum(["owner", "admin", "teacher", "student"])'), "Admin API does not expose ordinary owner grants");
 check(platformAdmin.indexOf('if (input.orgRole === "owner")') < platformAdmin.indexOf("await auth.setCustomUserClaims(uid, nextClaims)"), "owner role requests are rejected before account claims or profile writes");
