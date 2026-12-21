@@ -19,7 +19,7 @@ function LayerGlyph({ layer }: { layer: LurexaEcosystemLayer }) {
   if (layer === "core") {
     return (
       <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
-        <path d="M40 7 66 22v36L40 73 14 58V22L40 7Z" fill="var(--color-brand-navy)" />
+        <path d="M40 7 66 22v36L40 73 14 58V22L40 7Z" fill="var(--lx-mark-navy, #0a1c55)" />
         <path d="M40 19 55 28v24L40 61 25 52V28L40 19Z" fill="#2160df" />
         <circle cx="40" cy="40" r="9" fill="var(--lx-accent)" />
         <path d="M40 7v12M14 22l11 6M66 22l-11 6M14 58l11-6M66 58l-11-6M40 73V61" stroke="white" strokeWidth="3" strokeLinecap="round" />
@@ -37,8 +37,10 @@ function LayerGlyph({ layer }: { layer: LurexaEcosystemLayer }) {
 }
 
 export function EcosystemLayerMark({ layer, inverse = false, compact = false, size = "md", className = "", ...props }: EcosystemLayerMarkProps) {
-  const wordmark = inverse ? "text-white" : "text-[var(--color-brand-navy)]";
-  const label = layer === "core" ? "text-[#2160df]" : "text-[#592bd6]";
+  const wordmark = inverse ? "text-white" : "text-[var(--lx-ink)]";
+  const label = inverse
+    ? (layer === "core" ? "text-sky-200" : "text-violet-200")
+    : (layer === "core" ? "text-[#2160df] dark:text-[#60a5fa]" : "text-[#592bd6] dark:text-[#a78bfa]");
   const classes = brandMarkSizeClasses[size];
 
   return (

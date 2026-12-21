@@ -12,7 +12,7 @@ import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 
 function readSafeContinueTo(value: string | null): string | null {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
@@ -21,7 +21,10 @@ function readSafeContinueTo(value: string | null): string | null {
 function CoachLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const initialMode = searchParams.get("mode") === "register" ? "register" : "login";
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
@@ -44,7 +47,15 @@ function CoachLoginForm() {
       router.replace(continueTo || "/dashboard");
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
-        setError(cause instanceof Error ? cause.message : "Google sign-in failed.");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : isEs
+              ? "Error al iniciar sesión con Google."
+              : isFr
+                ? "Échec de la connexion avec Google."
+                : "Google sign-in failed.",
+        );
       }
     } finally {
       setGoogleLoading(false);
@@ -56,7 +67,11 @@ function CoachLoginForm() {
     if (!email.trim() || !password.trim()) return;
     if (mode === "register" && !policyAccepted) {
       setError(
-        "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
+        isEs
+          ? "Confirma tu elegibilidad de edad (18+, o 13–17 con permiso parental o escolar) y acepta nuestros Términos, Privacidad y Política de Reembolsos."
+          : isFr
+            ? "Veuillez confirmer votre âge (18+, ou 13–17 avec accord parental ou scolaire) et accepter nos Conditions, Confidentialité et Politique de remboursement."
+            : "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
       );
       return;
     }
@@ -78,14 +93,28 @@ function CoachLoginForm() {
           ? String((cause as { code?: unknown }).code)
           : "";
       if (code === "auth/email-already-in-use") {
-        setError("This email already belongs to a Lurexa account. Sign in with your same Lurexa account instead.");
+        setError(
+          isEs
+            ? "Este correo ya pertenece a una cuenta Lurexa. Inicia sesión con esa misma cuenta."
+            : isFr
+              ? "Cet e-mail appartient déjà à un compte Lurexa. Connectez-vous avec ce même compte."
+              : "This email already belongs to a Lurexa account. Sign in with your same Lurexa account instead.",
+        );
       } else {
         setError(
           cause instanceof Error
             ? cause.message
             : mode === "login"
-            ? "Unable to sign in with your same Lurexa account. Please verify your credentials."
-            : "Unable to create your account. Please try again."
+              ? isEs
+                ? "No se pudo iniciar sesión con tu cuenta Lurexa. Verifica tus credenciales."
+                : isFr
+                  ? "Impossible de vous connecter avec votre compte Lurexa. Vérifiez vos identifiants."
+                  : "Unable to sign in with your same Lurexa account. Please verify your credentials."
+              : isEs
+                ? "No se pudo crear tu cuenta. Inténtalo de nuevo."
+                : isFr
+                  ? "Impossible de créer votre compte. Veuillez réessayer."
+                  : "Unable to create your account. Please try again.",
         );
       }
     } finally {
@@ -116,16 +145,24 @@ function CoachLoginForm() {
       const continueTo = readSafeContinueTo(searchParams.get("continue"));
       router.replace(continueTo || "/dashboard?guest=true");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to initialize demo guest access.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "No se pudo iniciar el acceso de demostración."
+            : isFr
+              ? "Impossible d'ouvrir l'accès démo."
+              : "Unable to initialize demo guest access.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="relative min-h-screen bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-surface)] to-[var(--lx-surface)] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <main id="main-content" tabIndex={-1} className="relative min-h-screen bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-surface)] to-[var(--lx-surface)] flex flex-col justify-center pt-5 pb-12 sm:py-12 px-4 sm:px-6 lg:px-8">
       {/* Top Utility Controls */}
-      <div className="fixed right-6 top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
+      <div className="mb-6 self-end sm:mb-0 sm:fixed sm:right-6 sm:top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />
         <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
         <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
@@ -136,28 +173,66 @@ function CoachLoginForm() {
           <ProductMark product="coach" size="lg" />
         </Link>
         <p className="mt-4 text-[11px] font-black uppercase tracking-[0.2em] text-[var(--lx-primary)]">
-          One Lurexa Identity
+          {isEs ? "Una Identidad Lurexa" : isFr ? "Une identité Lurexa" : "One Lurexa Identity"}
         </p>
-        <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-[-0.04em] text-slate-900">
-          {mode === "login" ? "Continue your speaking journey" : "Create your Lurexa account"}
-        </h1>
-        <p className="mt-2 text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
+        <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-[-0.04em] text-[var(--lx-ink)]">
           {mode === "login"
-            ? "Sign in with your existing same Lurexa account across Learn and Teach. No second account is required."
-            : "One account connects your practice across Coach, Learn, and Teach."}
+            ? isEs
+              ? "Continúa tu camino oral"
+              : isFr
+                ? "Poursuivez votre progression orale"
+                : "Continue your speaking journey"
+            : isEs
+              ? "Crea tu cuenta Lurexa"
+              : isFr
+                ? "Créez votre compte Lurexa"
+                : "Create your Lurexa account"}
+        </h1>
+        <p className="mt-2 text-xs sm:text-sm text-[var(--lx-muted)] max-w-sm mx-auto">
+          {mode === "login"
+            ? isEs
+              ? "Inicia sesión con la misma cuenta Lurexa que usas en Learn y Teach. No necesitas otra cuenta."
+              : isFr
+                ? "Connectez-vous avec votre compte Lurexa existant (Learn et Teach). Aucun second compte requis."
+                : "Sign in with your existing same Lurexa account across Learn and Teach. No second account is required."
+            : isEs
+              ? "Una sola cuenta conecta tu práctica en Coach, Learn y Teach."
+              : isFr
+                ? "Un seul compte relie votre pratique entre Coach, Learn et Teach."
+                : "One account connects your practice across Coach, Learn, and Teach."}
         </p>
 
         {placementPending && (
           <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/90 p-3.5 text-xs font-semibold text-indigo-950 text-left shadow-xs">
-            <span className="font-black text-indigo-700 block mb-0.5">🎙️ Spoken Placement Completed!</span>
-            Sign in or create your Lurexa account to view, save, and sync your official oral diagnostic results.
+            <span className="font-black text-indigo-700 block mb-0.5">
+              {isEs
+                ? "🎙️ ¡Diagnóstico oral completado!"
+                : isFr
+                  ? "🎙️ Diagnostic oral terminé !"
+                  : "🎙️ Spoken Placement Completed!"}
+            </span>
+            {isEs
+              ? "Inicia sesión o crea tu cuenta Lurexa para ver, guardar y sincronizar tus resultados oficiales."
+              : isFr
+                ? "Connectez-vous ou créez votre compte Lurexa pour enregistrer et synchroniser vos résultats officiels."
+                : "Sign in or create your Lurexa account to view, save, and sync your official oral diagnostic results."}
           </div>
         )}
 
         {guestUpgrade && (
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs font-semibold text-amber-950 text-left shadow-xs">
-            <span className="font-black text-amber-700 block mb-0.5">🚀 Free Demo Lesson Completed</span>
-            Create your full Lurexa account to unlock continuous practice packs, voice minutes, and available subscription plans.
+            <span className="font-black text-amber-700 block mb-0.5">
+              {isEs
+                ? "🚀 Lección de demostración completada"
+                : isFr
+                  ? "🚀 Leçon de démonstration terminée"
+                  : "🚀 Free Demo Lesson Completed"}
+            </span>
+            {isEs
+              ? "Crea tu cuenta completa de Lurexa para desbloquear packs continuos, minutos de voz y planes disponibles."
+              : isFr
+                ? "Créez votre compte complet Lurexa pour accéder aux packs continus, minutes de voix et abonnements."
+                : "Create your full Lurexa account to unlock continuous practice packs, voice minutes, and available subscription plans."}
           </div>
         )}
       </div>
@@ -171,11 +246,12 @@ function CoachLoginForm() {
               disabled={loading || googleLoading}
             />
             <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
-            <div className="relative flex items-center justify-center pt-1">
-              <div className="w-full border-t border-slate-200" />
-              <span className="relative bg-white px-3 text-[11px] font-bold text-slate-500">
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+              <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
                 {t("actions.orContinueWithEmail", "or continue with email")}
               </span>
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
             </div>
           </div>
 
@@ -191,7 +267,7 @@ function CoachLoginForm() {
 
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Email address
+                {isEs ? "Correo electrónico" : isFr ? "Adresse e-mail" : "Email address"}
               </label>
               <Input
                 type="email"
@@ -199,14 +275,14 @@ function CoachLoginForm() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                placeholder={isEs ? "tu@ejemplo.com" : isFr ? "vous@exemple.com" : "you@example.com"}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Password
+                {isEs ? "Contraseña" : isFr ? "Mot de passe" : "Password"}
               </label>
               <Input
                 type="password"
@@ -216,7 +292,7 @@ function CoachLoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
               />
             </div>
 
@@ -236,16 +312,29 @@ function CoachLoginForm() {
               className="w-full rounded-xl bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-md shadow-purple-500/20 transition hover:opacity-95 active:scale-[0.98] disabled:opacity-50"
             >
               {loading
-                ? "Working…"
+                ? isEs
+                  ? "Procesando…"
+                  : isFr
+                    ? "Traitement…"
+                    : "Working…"
                 : mode === "login"
-                ? "Sign In to Coach"
-                : "Create Lurexa Account"}
+                  ? isEs
+                    ? "Entrar a Coach"
+                    : isFr
+                      ? "Se connecter à Coach"
+                      : "Sign In to Coach"
+                  : isEs
+                    ? "Crear cuenta Lurexa"
+                    : isFr
+                      ? "Créer un compte Lurexa"
+                      : "Create Lurexa Account"}
             </Button>
           </form>
 
           <div className="mt-4 text-center">
             <Button
               type="button"
+              variant="unstyled"
               onClick={() => {
                 setError(null);
                 setMode(mode === "login" ? "register" : "login");
@@ -253,8 +342,16 @@ function CoachLoginForm() {
               className="text-xs font-bold text-[var(--lx-secondary)] hover:underline"
             >
               {mode === "login"
-                ? "New to Lurexa? Create an account"
-                : "Already have a Learn, Teach, or Coach account? Sign in"}
+                ? isEs
+                  ? "¿Nuevo en Lurexa? Crea una cuenta"
+                  : isFr
+                    ? "Nouveau sur Lurexa ? Créer un compte"
+                    : "New to Lurexa? Create an account"
+                : isEs
+                  ? "¿Ya tienes cuenta en Learn, Teach o Coach? Inicia sesión"
+                  : isFr
+                    ? "Déjà un compte Learn, Teach ou Coach ? Se connecter"
+                    : "Already have a Learn, Teach, or Coach account? Sign in"}
             </Button>
           </div>
 
@@ -265,14 +362,28 @@ function CoachLoginForm() {
               disabled={loading}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98]"
             >
-              🚀 Quick Demo Access (Guest Learner)
+              {isEs
+                ? "🚀 Acceso rápido de prueba (Invitado)"
+                : isFr
+                  ? "🚀 Accès démo rapide (Invité)"
+                  : "🚀 Quick Demo Access (Guest Learner)"}
             </Button>
           </div>
 
           <div className="mt-6 text-center text-xs text-slate-500">
-            <span>Want to test your English speaking level first? </span>
+            <span>
+              {isEs
+                ? "¿Quieres probar tu nivel oral primero? "
+                : isFr
+                  ? "Envie de tester votre niveau oral d'abord ? "
+                  : "Want to test your English speaking level first? "}
+            </span>
             <Link href="/placement" className="font-bold text-[var(--lx-primary)] hover:underline">
-              Take Free Speaking Placement
+              {isEs
+                ? "Tomar diagnóstico oral gratis"
+                : isFr
+                  ? "Passer le placement oral gratuit"
+                  : "Take Free Speaking Placement"}
             </Link>
           </div>
         </div>

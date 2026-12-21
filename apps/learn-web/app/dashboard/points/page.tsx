@@ -14,33 +14,44 @@ interface PointsSummary {
 export default function PointsPage() {
   const router = useRouter();
   const [points, setPoints] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     void authenticatedFetch("/api/learning?studentDashboard=1", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load XP balance.");
         const dashboard = (await response.json()) as PointsSummary;
-        setPoints(dashboard.gamification.totalPoints);
+        if (active) setPoints(dashboard.gamification.totalPoints);
       })
-      .catch((error: unknown) => {
-        alert(error instanceof Error ? error.message : "Unable to load XP balance.");
+      .catch((caught: unknown) => {
+        if (active) setError(caught instanceof Error ? caught.message : "Unable to load XP balance.");
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--learn-canvas)] p-4 sm:p-8">
+    <div className="min-h-screen bg-[var(--learn-canvas)] p-4 sm:p-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--lx-border)] pb-6">
           <div>
-            <h1 className="text-4xl font-extrabold tracking-[-.06em] text-[var(--color-brand-navy)]">
-              XP &amp; rewards
-            </h1>
+            <h1 className="text-4xl font-extrabold tracking-[-.06em] text-[var(--lx-ink)]">XP &amp; rewards</h1>
             <p className="text-[var(--lx-muted)]">Your XP grows as lessons are completed.</p>
           </div>
-          <Button variant="secondary" onClick={() => router.push("/dashboard")}>
-            Back to dashboard
-          </Button>
+          <Button variant="secondary" onClick={() => router.push("/dashboard")}>Back to dashboard</Button>
         </div>
+
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-semibold text-[var(--lx-destructive)]"
+          >
+            {error}
+          </div>
+        ) : null}
+
         <Card title="XP balance" subtitle="25 XP are earned for each completed lesson.">
           <div className="py-6 text-center">
             <p className="text-6xl" aria-hidden="true">✦</p>

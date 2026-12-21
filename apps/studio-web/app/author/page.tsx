@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { StudioAuthoringService } from "@lurexa/backend";
+import { AuthService, StudioAuthoringService, type AuthenticatedUser } from "@lurexa/backend";
 import type {
   CefrLevel,
   EnglishSkill,
@@ -11,6 +11,7 @@ import type {
   StudioKnowledgeObjectV2,
   StudioL1ProfileCode,
 } from "@lurexa/types";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
@@ -78,10 +79,19 @@ export default function StudioAuthorWorkbenchPage() {
   const [l1TransferNotes, setL1TransferNotes] = useState("es-DO/es-PR/es-MX: Watch for prosthetic /e/ before /sC/ onsets.");
 
   // Mind AI Copilot state
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [copilotTopic, setCopilotTopic] = useState("");
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      setCurrentUser(user);
+      setAuthLoading(false);
+    });
+  }, []);
 
   const lintReport = useMemo(() => {
     return StudioAuthoringService.lintCefrLinguistics(promptText, cefrLevel);
@@ -248,6 +258,37 @@ export default function StudioAuthorWorkbenchPage() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <StudioShell active="Author Workbench">
+        <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8">
+          <AppLoadingState product="studio" />
+        </div>
+      </StudioShell>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <StudioShell active="Author Workbench">
+        <div className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
+          <Card className="p-8 border-[var(--lx-border)] bg-[var(--lx-surface)] space-y-4">
+            <h1 className="text-2xl font-black text-[var(--lx-ink)]">Sign in to Lurexa Studio</h1>
+            <p className="text-sm text-[var(--lx-muted)]">
+              Authoring governed Knowledge Objects requires an authenticated Lurexa author, reviewer, or admin account.
+            </p>
+            <Link
+              href="/login?continue=/author"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-black text-white transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              Sign In to Studio →
+            </Link>
+          </Card>
+        </div>
+      </StudioShell>
+    );
+  }
+
   return (
     <StudioShell active="Author Workbench">
       <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 space-y-8">
@@ -288,7 +329,11 @@ export default function StudioAuthorWorkbenchPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
+            <label htmlFor="copilot-topic" className="sr-only">
+              Topic for Mind AI Copilot
+            </label>
             <Input
+              id="copilot-topic"
               value={copilotTopic}
               onChange={(e) => setCopilotTopic(e.target.value)}
               placeholder="e.g., Negotiating delivery delays at a BPO call center (B2)"
@@ -296,9 +341,10 @@ export default function StudioAuthorWorkbenchPage() {
             />
             <Button
               type="button"
+              variant="unstyled"
               disabled={generating}
               onClick={() => void handleGenerateWithMind()}
-              className="rounded-xl bg-[var(--lx-primary)] px-5 text-xs font-black text-white"
+              className="rounded-xl bg-[var(--lx-primary)] px-5 text-xs font-black text-white hover:opacity-95"
             >
               {generating ? "Generating with Mind…" : "✨ Draft with Mind Copilot"}
             </Button>
@@ -327,8 +373,9 @@ export default function StudioAuthorWorkbenchPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-bold text-[var(--lx-ink)]">Asset Name *</label>
+                  <label htmlFor="asset-name" className="text-xs font-bold text-[var(--lx-ink)]">Asset Name *</label>
                   <Input
+                    id="asset-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Dominican /s/-Cluster Intelligibility Drill"
@@ -336,8 +383,9 @@ export default function StudioAuthorWorkbenchPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-[var(--lx-ink)]">Stable Competency IDs (comma separated) *</label>
+                  <label htmlFor="competency-ids" className="text-xs font-bold text-[var(--lx-ink)]">Stable Competency IDs (comma separated) *</label>
                   <Input
+                    id="competency-ids"
                     value={competencyIdsText}
                     onChange={(e) => setCompetencyIdsText(e.target.value)}
                     placeholder="EN.A1.PHON.S_CLUSTERS"
@@ -352,7 +400,7 @@ export default function StudioAuthorWorkbenchPage() {
                   <select
                     value={cefrLevel}
                     onChange={(e) => setCefrLevel(e.target.value as CefrLevel)}
-                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                   >
                     {CEFR_LEVELS.map((lvl) => (
                       <option key={lvl} value={lvl}>{lvl}</option>
@@ -365,7 +413,7 @@ export default function StudioAuthorWorkbenchPage() {
                   <select
                     value={domain}
                     onChange={(e) => setDomain(e.target.value as StudioKnowledgeObjectV2["domain"])}
-                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                   >
                     <option value="phonology">Phonology</option>
                     <option value="grammar">Grammar</option>
@@ -380,7 +428,7 @@ export default function StudioAuthorWorkbenchPage() {
                   <select
                     value={culturalContext}
                     onChange={(e) => setCulturalContext(e.target.value as StudioKnowledgeObjectV2["culturalContext"])}
-                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                   >
                     <option value="dominican">Dominican</option>
                     <option value="caribbean">Caribbean</option>
@@ -389,28 +437,30 @@ export default function StudioAuthorWorkbenchPage() {
                   </select>
                 </label>
 
-                <label className="text-xs font-bold text-[var(--lx-ink)]">
-                  Pacing / Core Min
+                <fieldset className="min-w-0">
+                  <legend className="text-xs font-bold text-[var(--lx-ink)]">Pacing / Core Min</legend>
                   <div className="mt-1 flex gap-1">
                     <select
+                      aria-label="Pacing mode"
                       value={pacingMode}
                       onChange={(e) => setPacingMode(e.target.value as StudioKnowledgeObjectV2["pacingMode"])}
-                      className="w-2/3 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                      className="w-2/3 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                     >
                       <option value="core">Core</option>
                       <option value="extended">Extended</option>
                       <option value="both">Both</option>
                     </select>
                     <input
+                      aria-label="Core estimated minutes"
                       type="number"
                       min={1}
                       max={60}
                       value={coreEstimatedMinutes}
                       onChange={(e) => setCoreEstimatedMinutes(Number(e.target.value) || 5)}
-                      className="w-1/3 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                      className="w-1/3 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                     />
                   </div>
-                </label>
+                </fieldset>
               </div>
 
               <div>
@@ -421,6 +471,7 @@ export default function StudioAuthorWorkbenchPage() {
                       key={skill}
                       type="button"
                       onClick={() => toggleSkill(skill)}
+                      aria-pressed={selectedSkills.includes(skill)}
                       className={`rounded-full px-3 py-1 text-xs font-bold capitalize transition ${
                         selectedSkills.includes(skill)
                           ? "bg-[var(--lx-primary)] text-white"
@@ -442,6 +493,7 @@ export default function StudioAuthorWorkbenchPage() {
                         key={l1}
                         type="button"
                         onClick={() => toggleL1(l1)}
+                        aria-pressed={selectedL1s.includes(l1)}
                         className={`rounded-xl px-2.5 py-1 text-xs font-mono font-bold ${
                           selectedL1s.includes(l1)
                             ? "bg-[var(--lx-primary)] text-white"
@@ -461,6 +513,7 @@ export default function StudioAuthorWorkbenchPage() {
                         key={m.code}
                         type="button"
                         onClick={() => toggleMode(m.code)}
+                        aria-pressed={selectedModes.includes(m.code)}
                         className={`rounded-xl px-2.5 py-1 text-xs font-bold ${
                           selectedModes.includes(m.code)
                             ? "bg-[var(--lx-primary)] text-white"
@@ -475,8 +528,9 @@ export default function StudioAuthorWorkbenchPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[var(--lx-ink)]">CEFR Can-Do Statement *</label>
+                <label htmlFor="can-do-statement" className="text-xs font-bold text-[var(--lx-ink)]">CEFR Can-Do Statement *</label>
                 <Input
+                  id="can-do-statement"
                   value={canDoStatement}
                   onChange={(e) => setCanDoStatement(e.target.value)}
                   className="mt-1 text-xs"
@@ -494,7 +548,7 @@ export default function StudioAuthorWorkbenchPage() {
                   <select
                     value={activityType}
                     onChange={(e) => setActivityType(e.target.value as LearningActivityType)}
-                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                   >
                     {ALL_ACTIVITY_TYPES.map((t) => (
                       <option key={t.value} value={t.value}>{t.label}</option>
@@ -507,7 +561,7 @@ export default function StudioAuthorWorkbenchPage() {
                   <select
                     value={evidencePurpose}
                     onChange={(e) => setEvidencePurpose(e.target.value as StudioKnowledgeObjectV2["evidencePurpose"])}
-                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2 text-xs text-[var(--lx-ink)]"
                   >
                     <option value="diagnostic">Diagnostic</option>
                     <option value="practice">Practice</option>
@@ -525,8 +579,9 @@ export default function StudioAuthorWorkbenchPage() {
               />
 
               <div>
-                <label className="text-xs font-bold text-[var(--lx-ink)]">Prompt / Input Text (Live CEFR Linted) *</label>
+                <label htmlFor="prompt-text" className="text-xs font-bold text-[var(--lx-ink)]">Prompt / Input Text (Live CEFR Linted) *</label>
                 <textarea
+                  id="prompt-text"
                   rows={3}
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
@@ -537,8 +592,9 @@ export default function StudioAuthorWorkbenchPage() {
               {activityType !== "short_response" ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="text-xs font-bold text-[var(--lx-ink)]">Options / Items (one per line)</label>
+                    <label htmlFor="options-text" className="text-xs font-bold text-[var(--lx-ink)]">Options / Items (one per line)</label>
                     <textarea
+                      id="options-text"
                       rows={3}
                       value={optionsText}
                       onChange={(e) => setOptionsText(e.target.value)}
@@ -546,8 +602,9 @@ export default function StudioAuthorWorkbenchPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[var(--lx-ink)]">Expected Correct Answer(s) (one per line)</label>
+                    <label htmlFor="correct-answers-text" className="text-xs font-bold text-[var(--lx-ink)]">Expected Correct Answer(s) (one per line)</label>
                     <textarea
+                      id="correct-answers-text"
                       rows={3}
                       value={correctAnswersText}
                       onChange={(e) => setCorrectAnswersText(e.target.value)}
@@ -585,7 +642,12 @@ export default function StudioAuthorWorkbenchPage() {
               />
 
               <div className="flex flex-wrap gap-3 pt-2">
-                <Button type="submit" disabled={saving} className="rounded-xl bg-[var(--lx-primary)] px-6 text-xs font-black text-white">
+                <Button
+                  type="submit"
+                  variant="unstyled"
+                  disabled={saving}
+                  className="rounded-xl bg-[var(--lx-primary)] px-6 text-xs font-black text-white hover:opacity-95"
+                >
                   {saving ? "Saving to Core…" : "Save Governed Draft to Core"}
                 </Button>
                 <Button

@@ -182,7 +182,7 @@ export function A1CapstoneReviewPanel({ studentId }: { studentId: string }) {
         {candidates.length ? (
           <>
             <label className="block text-sm font-semibold text-[var(--lx-ink)]">Evidence artifact
-              <select value={selectedEvidenceId} onChange={(event) => selectCandidate(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm">
+              <select value={selectedEvidenceId} onChange={(event) => selectCandidate(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm">
                 {candidates.map((candidate) => (
                   <option key={candidate.evidenceId} value={candidate.evidenceId}>
                     {evidenceLabel(candidate)} · {candidate.lessonId ?? "A1"} · {new Date(candidate.observedAt).toLocaleString()}
@@ -217,7 +217,7 @@ export function A1CapstoneReviewPanel({ studentId }: { studentId: string }) {
 
             <form onSubmit={saveJudgment} className="space-y-4">
               <label className="block text-sm font-semibold text-[var(--lx-ink)]">Capstone requirement
-                <select value={selectedRequirementId} onChange={(event) => setSelectedRequirementId(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm">
+                <select value={selectedRequirementId} onChange={(event) => setSelectedRequirementId(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm">
                   {selectedCandidate?.requirementIds.map((requirementId) => (
                     <option key={requirementId} value={requirementId}>
                       {requirementId}{selectedCandidate.validatedRequirementIds.includes(requirementId) ? " · already reviewed" : ""}
@@ -227,7 +227,7 @@ export function A1CapstoneReviewPanel({ studentId }: { studentId: string }) {
               </label>
 
               <label className="block text-sm font-semibold text-[var(--lx-ink)]">Performance judgment
-                <select value={judgment} onChange={(event) => setJudgment(event.target.value as Judgment)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm">
+                <select value={judgment} onChange={(event) => setJudgment(event.target.value as Judgment)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm">
                   <option value="meets">Meets the A1 requirement</option>
                   <option value="not_yet">Not yet</option>
                   <option value="inconclusive">Inconclusive / more evidence needed</option>
@@ -239,7 +239,7 @@ export function A1CapstoneReviewPanel({ studentId }: { studentId: string }) {
               </label>
 
               <label className="block text-sm font-semibold text-[var(--lx-ink)]">Rationale
-                <textarea value={rationale} onChange={(event) => setRationale(event.target.value)} required rows={4} placeholder="Describe what the learner demonstrated, what was still supported, and why this judgment is defensible." className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm" />
+                <textarea value={rationale} onChange={(event) => setRationale(event.target.value)} required rows={4} placeholder="Describe what the learner demonstrated, what was still supported, and why this judgment is defensible." className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm" />
               </label>
 
               {requirementAlreadyValidated ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">This artifact has already been reviewed for the selected requirement. Choose another requirement or artifact.</p> : null}

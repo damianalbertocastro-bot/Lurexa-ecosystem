@@ -17,6 +17,7 @@ import { Button } from "@lurexa/ui/button";
 
 export interface SignatureExperiencePanelProps {
   enabled: boolean;
+  compact?: boolean;
 }
 
 type SignatureState = {
@@ -38,7 +39,7 @@ async function loadProjection<T>(projection: SignatureProjectionKind): Promise<T
   return response.json() as Promise<T>;
 }
 
-export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelProps) {
+export function SignatureExperiencePanel({ enabled, compact = false }: SignatureExperiencePanelProps) {
   const active = enabled && rolloutEnabled;
   const [state, setState] = useState<SignatureState>(emptyState);
   const [loading, setLoading] = useState(active);
@@ -51,10 +52,10 @@ export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelPr
     let cancelled = false;
 
     Promise.allSettled([
-      loadProjection<LearnerPulseProjectionV1>("learner_pulse"),
-      loadProjection<AdaptiveLearningPathV1>("adaptive_path"),
+      compact ? Promise.resolve(null) : loadProjection<LearnerPulseProjectionV1>("learner_pulse"),
+      compact ? Promise.resolve(null) : loadProjection<AdaptiveLearningPathV1>("adaptive_path"),
       loadProjection<MemoryThreadV1>("memory_thread"),
-      loadProjection<MindTraceV1>("mind_trace"),
+      compact ? Promise.resolve(null) : loadProjection<MindTraceV1>("mind_trace"),
     ]).then((results) => {
       if (cancelled) return;
       const [pulse, path, thread, trace] = results;
@@ -81,7 +82,7 @@ export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelPr
     });
 
     return () => { cancelled = true; };
-  }, [active, reloadKey]);
+  }, [active, compact, reloadKey]);
 
   if (!active) return null;
 
@@ -91,6 +92,11 @@ export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelPr
     setLoading(true);
     setReloadKey((value) => value + 1);
   };
+
+  if (compact) {
+    if (!state.thread) return null;
+    return <MemoryThread thread={state.thread} />;
+  }
 
   if (loading && !state.pulse) {
     return (
@@ -109,7 +115,7 @@ export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelPr
       <section role="status" aria-live="polite" className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 text-sm text-[var(--lx-muted)]">
         <p className="font-bold text-[var(--lx-ink)]">Your evolving learning view is temporarily unavailable.</p>
         <p className="mt-1">{error}</p>
-        <Button type="button" onClick={retry} className="mt-4 rounded-full border border-indigo-200 px-4 py-2 font-bold text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">Try again</Button>
+        <Button type="button" variant="secondary" onClick={retry} className="mt-4 rounded-full px-4 py-2 font-bold">Try again</Button>
       </section>
     );
   }
@@ -118,11 +124,11 @@ export function SignatureExperiencePanel({ enabled }: SignatureExperiencePanelPr
     <section aria-labelledby="signature-learning-heading" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Your Lurexa learning model</p>
-          <h2 id="signature-learning-heading" className="mt-1 text-2xl font-black tracking-[-.04em] text-[var(--color-brand-navy)]">One learning history, adapting with you</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Your Lurexa learning model</p>
+          <h2 id="signature-learning-heading" className="mt-1 text-2xl font-black tracking-[-.04em] text-[var(--lx-ink)]">One learning history, adapting with you</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--lx-muted)]">See what Lurexa currently understands, what it recommends next, and the evidence-aware story behind that guidance.</p>
         </div>
-        <span className="rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">Signature experience · v1</span>
+        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-200">Signature experience · v1</span>
       </div>
 
       {state.pulse && <LearnerPulse pulse={state.pulse} />}

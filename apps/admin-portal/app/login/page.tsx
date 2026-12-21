@@ -64,7 +64,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="relative grid min-h-screen place-items-center bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-canvas)] to-[var(--lx-surface)] px-5 py-10 text-[var(--color-brand-navy)]">
+    <main id="main-content" tabIndex={-1} className="relative grid min-h-screen place-items-center bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-canvas)] to-[var(--lx-surface)] px-5 py-10 text-[var(--lx-ink)]">
       {/* Top Utility Controls */}
       <div className="fixed right-6 top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />
@@ -91,11 +91,12 @@ export default function AdminLoginPage() {
               isLoading={googleLoading}
               disabled={loading || googleLoading}
             />
-            <div className="relative flex items-center justify-center">
-              <div className="w-full border-t border-[var(--lx-border)]" />
-              <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+              <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
                 {t("actions.orContinueWithEmail", "or continue with email")}
               </span>
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
             </div>
           </div>
 

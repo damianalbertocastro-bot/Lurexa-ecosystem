@@ -16,7 +16,7 @@ export default function TeacherBillingPage() {
           { label: "Billing & Payouts" },
         ]}
       />
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         {/* Online Variable Payouts Card */}
         <section className="rounded-[30px] border-2 border-[var(--lx-primary)]/30 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -138,7 +138,7 @@ export default function TeacherBillingPage() {
             </Link>
           </div>
         </section>
-      </main>
+      </div>
     </>
   );
 }

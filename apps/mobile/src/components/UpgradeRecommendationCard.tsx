@@ -1,6 +1,9 @@
 import React from "react";
 import { StyleSheet, Text, View, TouchableOpacity } from "react-native";
 import type { SubscriptionTier } from "@lurexa/types";
+import { nativeColors } from "@lurexa/tokens/native";
+
+const colors = nativeColors.dark;
 
 export interface UpgradeRecommendationCardProps {
   currentTier?: SubscriptionTier;
@@ -48,11 +51,11 @@ export const UpgradeRecommendationCard: React.FC<UpgradeRecommendationCardProps>
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#0d1326",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#38bdf8",
+    borderColor: colors.info,
     marginVertical: 12,
   },
   headerRow: {
@@ -62,32 +65,32 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   badge: {
-    backgroundColor: "rgba(56, 189, 248, 0.15)",
+    backgroundColor: colors.infoSurface,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#38bdf8",
+    borderColor: colors.info,
   },
   badgeText: {
-    color: "#38bdf8",
+    color: colors.info,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.5,
   },
   currentTierText: {
-    color: "#94a3b8",
+    color: colors.textMuted,
     fontSize: 11,
     fontWeight: "600",
   },
   title: {
-    color: "#f8fafc",
+    color: colors.ink,
     fontSize: 17,
     fontWeight: "800",
     marginBottom: 6,
   },
   reasonText: {
-    color: "#cbd5e1",
+    color: colors.textSecondary,
     fontSize: 12,
     lineHeight: 18,
     marginBottom: 12,
@@ -98,19 +101,20 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   benefitItem: {
-    color: "#38bdf8",
+    color: colors.accent,
     fontSize: 11,
     fontWeight: "600",
   },
   upgradeButton: {
-    backgroundColor: "var(--lx-info)",
+    backgroundColor: colors.info,
+    minHeight: 48,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   upgradeButtonText: {
-    color: "#04101e",
+    color: colors.ctaInkOnAccent,
     fontSize: 14,
     fontWeight: "900",
   },

@@ -37,6 +37,7 @@ export function PricingCards({
   const { t } = useTranslation();
   const { locale } = useI18n();
   const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [internalMarket, setInternalMarket] = useState<PricingMarket>("dr");
   const market = controlledMarket ?? internalMarket;
 
@@ -63,17 +64,21 @@ export function PricingCards({
   const ultraCatalog = V2_PPP_PRICING_CATALOG.ultra;
   const schoolUpgradeCatalog = V2_PPP_PRICING_CATALOG.school_student_upgrade;
 
+  const perMonth = isEs ? "/mes" : isFr ? "/mois" : "/mo";
+
   const learnerPlans: LearnerPlanCard[] = [
     {
       id: "basic",
-      badge: isEs ? "Inicial" : "Starter",
+      badge: isEs ? "Inicial" : isFr ? "Débutant" : "Starter",
       name: "Basic",
       drPriceUsd: "$0",
-      drDopNote: isEs ? "RD$0 · Gratis siempre" : "RD$0 · Free forever",
+      drDopNote: isEs ? "RD$0 · Gratis siempre" : isFr ? "RD$0 · Gratuit pour toujours" : "RD$0 · Free forever",
       usPriceUsd: "$0",
       description: isEs
         ? "Módulos de prueba A1, diagnóstico adaptativo MCER y práctica guiada inicial de pronunciación."
-        : "Core A1 foundation preview modules, adaptive CEFR placement diagnostic, and intro pronunciation drills.",
+        : isFr
+          ? "Modules d'aperçu A1, diagnostic adaptatif CECRL et pratique guidée initiale de prononciation."
+          : "Core A1 foundation preview modules, adaptive CEFR placement diagnostic, and intro pronunciation drills.",
       features: isEs
         ? [
             "40 turnos de retroalimentación curricular guiada/mes",
@@ -81,25 +86,34 @@ export function PricingCards({
             "Módulos introductorios de Inglés A1",
             "Diagnóstico adaptativo de nivel MCER",
           ]
-        : [
-            "40 guided curriculum feedback turns/mo",
-            "15 voice mins/mo (commercial Google Cloud TTS Neural2)",
-            "English A1 Foundation preview modules",
-            "Adaptive CEFR placement diagnostic",
-          ],
+        : isFr
+          ? [
+              "40 tours de rétroaction pédagogique guidée/mois",
+              "15 min de voix/mois (Google Cloud TTS Neural2 commercial)",
+              "Modules d'introduction Anglais A1",
+              "Diagnostic adaptatif de niveau CECRL",
+            ]
+          : [
+              "40 guided curriculum feedback turns/mo",
+              "15 voice mins/mo (commercial Google Cloud TTS Neural2)",
+              "English A1 Foundation preview modules",
+              "Adaptive CEFR placement diagnostic",
+            ],
       highlighted: false,
-      ctaText: isEs ? "Comenzar Gratis" : "Get Started Free",
+      ctaText: isEs ? "Comenzar Gratis" : isFr ? "Commencer Gratuitement" : "Get Started Free",
     },
     {
       id: "learn_plus",
-      badge: isEs ? "Currículo Learn" : "Learn Door",
+      badge: isEs ? "Currículo Learn" : isFr ? "Parcours Learn" : "Learn Door",
       name: "Learn Plus",
       drPriceUsd: "$6.99",
-      drDopNote: `~RD$${learnPlusCatalog.drMonthlyDop ?? 430}/${isEs ? "mes" : "mo"}`,
+      drDopNote: `~RD$${learnPlusCatalog.drMonthlyDop ?? 430}${perMonth}`,
       usPriceUsd: `$${(learnPlusCatalog.usMonthlyUsd ?? 12.99).toFixed(2)}`,
       description: isEs
         ? "144 lecciones estructuradas de inglés MCER (A1–C2) con telemetría adaptativa de dominio."
-        : "144 human-authored CEFR English lessons (A1–C2) with adaptive mastery tracking.",
+        : isFr
+          ? "144 leçons d'anglais CECRL rédigées par nos pédagogues (A1–C2) avec suivi adaptatif."
+          : "144 human-authored CEFR English lessons (A1–C2) with adaptive mastery tracking.",
       features: isEs
         ? [
             "144 lecciones estructuradas MCER A1–C2",
@@ -107,25 +121,34 @@ export function PricingCards({
             "60 min de voz Google Cloud TTS Neural2/mes",
             "1 descarga de módulo sin conexión",
           ]
-        : [
-            "144 human-authored CEFR A1–C2 lessons",
-            "1,000 guided curriculum feedback turns/mo",
-            "60 commercial Google Neural2 voice mins/mo",
-            "1 offline module download",
-          ],
+        : isFr
+          ? [
+              "144 leçons structurées CECRL A1–C2",
+              "1 000 tours de rétroaction pédagogique guidée/mois",
+              "60 min de voix Google Cloud TTS Neural2/mois",
+              "1 téléchargement de module hors ligne",
+            ]
+          : [
+              "144 human-authored CEFR A1–C2 lessons",
+              "1,000 guided curriculum feedback turns/mo",
+              "60 commercial Google Neural2 voice mins/mo",
+              "1 offline module download",
+            ],
       highlighted: false,
-      ctaText: isEs ? "Elegir Learn Plus" : "Choose Learn Plus",
+      ctaText: isEs ? "Elegir Learn Plus" : isFr ? "Choisir Learn Plus" : "Choose Learn Plus",
     },
     {
       id: "coach_plus",
-      badge: isEs ? "Simulaciones Coach" : "Coach Door",
+      badge: isEs ? "Simulaciones Coach" : isFr ? "Simulations Coach" : "Coach Door",
       name: "Coach Plus",
       drPriceUsd: "$7.99",
-      drDopNote: `~RD$${coachPlusCatalog.drMonthlyDop ?? 490}/${isEs ? "mes" : "mo"}`,
+      drDopNote: `~RD$${coachPlusCatalog.drMonthlyDop ?? 490}${perMonth}`,
       usPriceUsd: `$${(coachPlusCatalog.usMonthlyUsd ?? 14.99).toFixed(2)}`,
       description: isEs
         ? "Simulaciones guiadas de pronunciación y habla laboral con retroalimentación automatizada de inteligibilidad."
-        : "Guided pronunciation & workplace speaking simulations with automated speech & intelligibility feedback.",
+        : isFr
+          ? "Simulations guidées de prononciation et d'expression professionnelle avec retour d'intelligibilité."
+          : "Guided pronunciation & workplace speaking simulations with automated speech & intelligibility feedback.",
       features: isEs
         ? [
             "180 min de voz/mes (Google Cloud TTS Chirp 3: HD + Neural2)",
@@ -133,25 +156,34 @@ export function PricingCards({
             "Simulaciones laborales de BPO y Hospitalidad",
             "Fonología contrastiva dominicana y multi-L1",
           ]
-        : [
-            "180 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
-            "48 pre-scripted CEFR A1–C2 speaking scenarios",
-            "BPO & Hospitality workplace speaking simulations",
-            "Dominican & multi-L1 contrastive phonology",
-          ],
+        : isFr
+          ? [
+              "180 min de voix/mois (Google Cloud TTS Chirp 3: HD + Neural2)",
+              "48 scénarios structurés CECRL A1–C2",
+              "Simulations orales BPO & Hôtellerie",
+              "Phonologie contrastive dominicaine et multi-L1",
+            ]
+          : [
+              "180 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
+              "48 pre-scripted CEFR A1–C2 speaking scenarios",
+              "BPO & Hospitality workplace speaking simulations",
+              "Dominican & multi-L1 contrastive phonology",
+            ],
       highlighted: false,
-      ctaText: isEs ? "Elegir Coach Plus" : "Choose Coach Plus",
+      ctaText: isEs ? "Elegir Coach Plus" : isFr ? "Choisir Coach Plus" : "Choose Coach Plus",
     },
     {
       id: "ultra",
-      badge: isEs ? "Mejor Valor · Acceso Total" : "Best Value · All Access",
+      badge: isEs ? "Mejor Valor · Acceso Total" : isFr ? "Meilleur Choix · Accès Total" : "Best Value · All Access",
       name: "Lurexa Ultra",
       drPriceUsd: "$12.99",
-      drDopNote: `~RD$${ultraCatalog.drMonthlyDop ?? 800}/${isEs ? "mes" : "mo"}`,
+      drDopNote: `~RD$${ultraCatalog.drMonthlyDop ?? 800}${perMonth}`,
       usPriceUsd: `$${(ultraCatalog.usMonthlyUsd ?? 24.99).toFixed(2)}`,
       description: isEs
         ? "Acceso completo a Learn (144 lecciones) + Coach (48 escenarios), las 6 Rutas de Carrera y sincronización Mind."
-        : "Full Learn (144 lessons) + Coach (48 scenarios), all 6 workplace Career Tracks, and real-time Mind sync.",
+        : isFr
+          ? "Accès complet Learn (144 leçons) + Coach (48 scénarios), les 6 parcours métiers et synchronisation Mind."
+          : "Full Learn (144 lessons) + Coach (48 scenarios), all 6 workplace Career Tracks, and real-time Mind sync.",
       features: isEs
         ? [
             "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera",
@@ -160,88 +192,78 @@ export function PricingCards({
             "2,500 turnos de retroalimentación guiada/mes y modo sin conexión",
             "Evaluación Capstone B1/B2",
           ]
-        : [
-            "Full Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
-            "Cross-Product Mind Sync (Coach ↔ Learn)",
-            "360 voice mins/mo (Google Cloud TTS + 60 mins live speaking audio)",
-            "2,500 guided feedback turns/mo & unlimited offline modules",
-            "B1/B2 Capstone evaluation",
-          ],
+        : isFr
+          ? [
+              "Learn (144 leçons) + Coach (48 scénarios) + 6 parcours métiers",
+              "Synchronisation Mind entre produits (Coach ↔ Learn)",
+              "360 min de voix/mois (Google Cloud TTS + 60 min audio en direct)",
+              "2 500 tours de rétroaction guidée/mois & mode hors ligne illimité",
+              "Évaluation Capstone B1/B2",
+            ]
+          : [
+              "Full Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
+              "Cross-Product Mind Sync (Coach ↔ Learn)",
+              "360 voice mins/mo (Google Cloud TTS + 60 mins live speaking audio)",
+              "2,500 guided feedback turns/mo & unlimited offline modules",
+              "B1/B2 Capstone evaluation",
+            ],
       highlighted: true,
-      ctaText: isEs ? "Mejorar a Ultra" : "Upgrade to Ultra",
+      ctaText: isEs ? "Mejorar a Ultra" : isFr ? "Passer à Ultra" : "Upgrade to Ultra",
     },
   ];
 
   const includedLabel = t("landing.pricing.includedFeatures", "Included Features");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="flex flex-col gap-6">
       {/* Regional PPP Switcher */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+      <div className="flex flex-col items-center gap-2">
         <div
           role="group"
-          aria-label="Select regional pricing market"
-          style={{
-            display: "inline-flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: "6px",
-            padding: "6px",
-            borderRadius: "999px",
-            border: "1px solid rgba(71, 87, 188, 0.18)",
-            background: "#ffffff",
-            boxShadow: "0 4px 16px rgba(31, 50, 120, 0.06)",
-          }}
+          aria-label={isEs ? "Seleccionar mercado regional de precios" : isFr ? "Choisir le marché tarifaire régional" : "Select regional pricing market"}
+          className="inline-flex flex-wrap justify-center gap-1.5 rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1.5 shadow-sm"
         >
           <button
             type="button"
             aria-pressed={market === "dr"}
             onClick={() => handleMarketSelect("dr")}
-            style={{
-              border: "none",
-              borderRadius: "999px",
-              padding: "8px 18px",
-              fontSize: "0.8125rem",
-              fontWeight: 800,
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-              background: market === "dr" ? "var(--color-brand-primary)" : "transparent",
-              color: market === "dr" ? "#ffffff" : "#475569",
-            }}
+            className={`min-h-10 cursor-pointer rounded-full px-4 py-2 text-xs font-extrabold transition ${
+              market === "dr"
+                ? "bg-[var(--lx-primary)] text-white shadow-xs"
+                : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+            }`}
           >
-            🇩🇴 DR / LATAM (RD$ DOP)
+            {isEs ? "🇩🇴 RD / LATAM (RD$ DOP)" : isFr ? "🇩🇴 RD / LATAM (RD$ DOP)" : "🇩🇴 DR / LATAM (RD$ DOP)"}
           </button>
           <button
             type="button"
             aria-pressed={market === "us"}
             onClick={() => handleMarketSelect("us")}
-            style={{
-              border: "none",
-              borderRadius: "999px",
-              padding: "8px 18px",
-              fontSize: "0.8125rem",
-              fontWeight: 800,
-              cursor: "pointer",
-              transition: "all 0.2s ease",
-              background: market === "us" ? "var(--color-brand-primary)" : "transparent",
-              color: market === "us" ? "#ffffff" : "#475569",
-            }}
+            className={`min-h-10 cursor-pointer rounded-full px-4 py-2 text-xs font-extrabold transition ${
+              market === "us"
+                ? "bg-[var(--lx-primary)] text-white shadow-xs"
+                : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+            }`}
           >
-            🌎 US Diaspora / Global (USD)
+            {isEs ? "🌎 Diáspora EE. UU. / Global (USD)" : isFr ? "🌎 Diaspora US / Global (USD)" : "🌎 US Diaspora / Global (USD)"}
           </button>
         </div>
-        <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textAlign: "center" }}>
+        <p className="m-0 text-center text-xs font-semibold text-[var(--lx-muted)]">
           {market === "dr"
             ? isEs
               ? "Precios de Paridad de Poder Adquisitivo para estudiantes en República Dominicana y LATAM (facturados en DOP o equivalente USD)."
-              : "Purchasing-Power Parity pricing for Dominican Republic & LATAM learners (billed in DOP or USD equivalent)."
+              : isFr
+                ? "Tarifs en parité de pouvoir d'achat pour la République dominicaine et l'Amérique latine (facturés en DOP ou équivalent USD)."
+                : "Purchasing-Power Parity pricing for Dominican Republic & LATAM learners (billed in DOP or USD equivalent)."
             : isEs
               ? "Precios estándar en USD para la diáspora en EE. UU. y estudiantes internacionales."
-              : "Standard USD pricing for US Diaspora & international learners."}
+              : isFr
+                ? "Tarifs standard en USD pour la diaspora aux États-Unis et les apprenants internationaux."
+                : "Standard USD pricing for US Diaspora & international learners."}
         </p>
       </div>
 
-      {/* 4-Card Asymmetric Dual-Door Learner Grid */}
+      {/* 4-Card Asymmetric Dual-Door Learner Grid with Aligned Baselines */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {learnerPlans.map((plan) => {
           const isHighlighted = plan.highlighted;
@@ -251,64 +273,60 @@ export function PricingCards({
           return (
             <article
               key={plan.id}
-              className={`${styles.pricingCard} ${isHighlighted ? styles.pricingCardFeatured : ""}`}
-              style={{ padding: "32px 24px" }}
+              className={`${styles.pricingCard} ${isHighlighted ? styles.pricingCardFeatured : ""} flex flex-col justify-between p-7 sm:p-6`}
             >
-              <div>
-                <span className={isHighlighted ? styles.planBadgeHighlight : styles.planBadge}>
-                  {plan.badge}
-                </span>
+              <div className="flex flex-1 flex-col">
+                <div className="min-h-8">
+                  <span className={isHighlighted ? styles.planBadgeHighlight : styles.planBadge}>
+                    {plan.badge}
+                  </span>
+                </div>
 
-                <h3 style={{ fontSize: "1.4rem" }}>{plan.name}</h3>
+                <h3 className="min-h-10 text-[1.35rem] leading-tight">{plan.name}</h3>
 
-                <p className={styles.planPrice} style={{ fontSize: "2.35rem", marginBottom: "6px" }}>
+                <p className={`${styles.planPrice} text-[2.3rem] mb-1.5`}>
                   {displayPrice}
-                  <span>{isFree ? "" : isEs ? "/mes" : "/mo"}</span>
+                  <span>{isFree ? "" : perMonth}</span>
                 </p>
 
                 <p
-                  style={{
-                    margin: "0 0 14px",
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    color: isHighlighted ? "var(--color-brand-primary)" : "#64748b",
-                    minHeight: "18px",
-                  }}
+                  className={`m-0 mb-3.5 min-h-[18px] text-xs font-bold ${
+                    isHighlighted ? "text-[var(--lx-primary)]" : "text-[var(--lx-muted)]"
+                  }`}
                 >
                   {market === "dr"
                     ? plan.drDopNote
                     : isFree
                       ? isEs
                         ? "Gratis siempre"
-                        : "Free forever"
+                        : isFr
+                          ? "Gratuit pour toujours"
+                          : "Free forever"
                       : isEs
                         ? "Facturación mensual en USD"
-                        : "Billed monthly in USD"}
+                        : isFr
+                          ? "Facturation mensuelle en USD"
+                          : "Billed monthly in USD"}
                 </p>
 
-                <p className={styles.planDescription} style={{ marginBottom: "18px" }}>
+                <p className={`${styles.planDescription} min-h-[60px] mb-4`}>
                   {plan.description}
                 </p>
 
-                <ul className={styles.planFeatures} style={{ paddingTop: "18px", marginBottom: "24px", gap: "10px" }}>
+                <ul className={`${styles.planFeatures} flex-1 pt-4 mb-6 gap-2.5`}>
                   <li style={{ listStyle: "none", padding: 0 }}>
                     <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.6875rem",
-                        fontWeight: 800,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.1em",
-                        color: isHighlighted ? "var(--color-brand-primary)" : "#94a3b8",
-                        marginBottom: "4px",
-                      }}
+                      className={`block text-[11px] font-extrabold uppercase tracking-[0.1em] mb-1 ${
+                        isHighlighted ? "text-[var(--lx-primary)]" : "text-[var(--lx-muted)]"
+                      }`}
                     >
                       {includedLabel}
                     </span>
                   </li>
                   {plan.features.map((feature) => (
                     <li key={feature}>
-                      <span style={{ color: "var(--color-brand-primary)", fontWeight: 700 }}>✓</span> {feature}
+                      <span className="font-bold text-[var(--lx-primary)]">✓</span>
+                      <span>{feature}</span>
                     </li>
                   ))}
                 </ul>
@@ -326,128 +344,112 @@ export function PricingCards({
       </div>
 
       {/* Compact Strip: Lurexa Guided + School Student Upgrade */}
-      <div
-        className="grid grid-cols-1 gap-4 md:grid-cols-2"
-        style={{
-          marginTop: "4px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            borderRadius: "20px",
-            border: "1px solid rgba(74, 76, 173, 0.16)",
-            background: "linear-gradient(135deg, #ffffff 0%, #f5f8ff 100%)",
-            padding: "18px 22px",
-          }}
-        >
-          <div style={{ flex: "1 1 220px" }}>
-            <span
-              style={{
-                display: "inline-block",
-                fontSize: "0.6875rem",
-                fontWeight: 800,
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
-                color: "var(--color-brand-primary)",
-                marginBottom: "4px",
-              }}
-            >
-              {isEs ? "Ecosistema de Software + Talleres con Instructores" : "Software Ecosystem + Instructor Workshops"}
+      <div className="mt-1 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-xs">
+          <div className="min-w-[220px] flex-1">
+            <span className="mb-1 inline-block text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--lx-primary)]">
+              {isEs
+                ? "Ecosistema de Software + Talleres con Instructores"
+                : isFr
+                  ? "Écosystème Logiciel + Ateliers avec Instructeurs"
+                  : "Software Ecosystem + Instructor Workshops"}
             </span>
-            <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
-              Lurexa Guided — {isEs ? "desde" : "from"} {market === "dr" ? "$34.99/mo DR" : "$69/mo US"}
+            <p className="m-0 text-[15px] font-extrabold text-[var(--lx-ink)]">
+              Lurexa Guided —{" "}
+              {isEs
+                ? market === "dr"
+                  ? "desde $34.99/mes RD"
+                  : "desde $69/mes EE. UU."
+                : isFr
+                  ? market === "dr"
+                    ? "dès $34.99/mois RD"
+                    : "dès $69/mois US"
+                  : market === "dr"
+                    ? "from $34.99/mo DR"
+                    : "from $69/mo US"}
             </p>
-            <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.45 }}>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs
                 ? `Acceso completo al ecosistema de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también disponibles como Paquete de Coaching en Vivo y Paquete de Revisión Docente; ${market === "dr" ? "$69/mes EE. UU." : "desde $34.99/mes RD"}).`
-                : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
+                : isFr
+                  ? `Accès complet à Lurexa Ultra + ateliers planifiés avec des instructeurs et révisions sur grille (également disponibles en forfait Coaching en direct et Révision enseignante ; ${market === "dr" ? "69 $/mois US" : "dès 34,99 $/mois RD"}).`
+                  : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
             </p>
           </div>
           <a
             href={resolveCtaHref("guided_pod")}
-            className={styles.planButtonSecondary}
-            style={{ padding: "10px 16px", fontSize: "0.8125rem", whiteSpace: "nowrap" }}
+            className={`${styles.planButtonSecondary} whitespace-nowrap px-4 py-2.5 text-xs`}
           >
-            {isEs ? "Ver Lurexa Guided →" : "Explore Guided →"}
+            {isEs ? "Ver Lurexa Guided →" : isFr ? "Découvrir Guided →" : "Explore Guided →"}
           </a>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            borderRadius: "20px",
-            border: "1px solid rgba(23, 207, 211, 0.3)",
-            background: "linear-gradient(135deg, #ffffff 0%, #f0fdfc 100%)",
-            padding: "18px 22px",
-          }}
-        >
-          <div style={{ flex: "1 1 220px" }}>
-            <span
-              style={{
-                display: "inline-block",
-                fontSize: "0.6875rem",
-                fontWeight: 800,
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
-                color: "#0f766e",
-                marginBottom: "4px",
-              }}
-            >
-              {isEs ? "Complemento para Colegios Aliados" : "Partner School Add-On"}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--lx-accent)]/35 bg-[var(--lx-surface)] p-5 shadow-xs">
+          <div className="min-w-[220px] flex-1">
+            <span className="mb-1 inline-block text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--lx-success-text,#047857)]">
+              {isEs
+                ? "Complemento para Colegios Aliados"
+                : isFr
+                  ? "Option pour Écoles Partenaires"
+                  : "Partner School Add-On"}
             </span>
-            <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
-              School Student Upgrade (RD${schoolUpgradeCatalog.drMonthlyDop ?? 300}/{isEs ? "mes" : "mo"})
+            <p className="m-0 text-[15px] font-extrabold text-[var(--lx-ink)]">
+              {isEs
+                ? `Mejora Estudiantil Escolar (RD$${schoolUpgradeCatalog.drMonthlyDop ?? 300}${perMonth})`
+                : isFr
+                  ? `Option Élève Partenaire (RD$${schoolUpgradeCatalog.drMonthlyDop ?? 300}${perMonth})`
+                  : `School Student Upgrade (RD$${schoolUpgradeCatalog.drMonthlyDop ?? 300}${perMonth})`}
             </p>
-            <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.45 }}>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs
                 ? "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera + 150 min de voz Google Cloud TTS Neural2/mes para estudiantes con matrícula activa en colegios aliados de RD."
-                : "Learn (144 lessons) + Coach (48 scenarios) + all 6 Career Tracks + 150 commercial Google Cloud TTS Neural2 mins/mo & unlimited offline access for enrolled DR school students."}
+                : isFr
+                  ? "Learn (144 leçons) + Coach (48 scénarios) + 6 parcours métiers + 150 min de voix Google Cloud TTS Neural2/mois et accès hors ligne pour les élèves inscrits en écoles partenaires."
+                  : "Learn (144 lessons) + Coach (48 scenarios) + all 6 Career Tracks + 150 commercial Google Cloud TTS Neural2 mins/mo & unlimited offline access for enrolled DR school students."}
             </p>
           </div>
           <a
             href={resolveCtaHref("school_student_upgrade")}
-            className={styles.planButtonSecondary}
-            style={{ padding: "10px 16px", fontSize: "0.8125rem", whiteSpace: "nowrap" }}
+            className={`${styles.planButtonSecondary} whitespace-nowrap px-4 py-2.5 text-xs`}
           >
-            {isEs ? "Mejora Escolar →" : "Student Upgrade →"}
+            {isEs ? "Mejora Escolar →" : isFr ? "Option Élève →" : "Student Upgrade →"}
           </a>
         </div>
       </div>
 
       {/* Merchant of Record & Legal Policy Disclosure */}
-      <p
-        style={{
-          margin: "4px auto 0",
-          maxWidth: "780px",
-          textAlign: "center",
-          fontSize: "0.75rem",
-          lineHeight: 1.6,
-          color: "#64748b",
-        }}
-      >
+      <p className="mx-auto mt-1 max-w-[780px] text-center text-xs leading-relaxed text-[var(--lx-muted)]">
         {isEs ? (
           <>
             Los pedidos con tarjeta internacional, Apple Pay, Google Pay y PayPal son procesados por{" "}
             <strong>Paddle.com</strong> como Merchant of Record. Las transferencias bancarias locales en República Dominicana son procesadas directamente por Lurexa Learning Technologies. Las cuentas pagas independientes requieren ser mayor de <strong>18+</strong> (edades 13–17 únicamente bajo gestión de padre/tutor o matrícula escolar; menores de 13 años prohibidos). Consulta nuestros{" "}
-            <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">
               Términos de Servicio
             </Link>
             ,{" "}
-            <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">
               Política de Privacidad
             </Link>
             {" y "}
-            <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">
               Política de Reembolsos
+            </Link>
+            .
+          </>
+        ) : isFr ? (
+          <>
+            Les paiements par carte internationale, Apple Pay, Google Pay et PayPal sont traités par{" "}
+            <strong>Paddle.com</strong> en tant que Merchant of Record. Les virements bancaires locaux en République dominicaine sont gérés directement par Lurexa Learning Technologies. Les comptes payants autonomes requièrent <strong>18 ans et plus</strong> (les parents ou établissements gèrent l&rsquo;accès pour les 13–17 ans ; interdit aux moins de 13 ans). Consultez nos{" "}
+            <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">
+              Conditions d&rsquo;utilisation
+            </Link>
+            , notre{" "}
+            <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">
+              Politique de confidentialité
+            </Link>{" "}
+            et notre{" "}
+            <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">
+              Politique de remboursement
             </Link>
             .
           </>
@@ -457,15 +459,15 @@ export function PricingCards({
             <strong>Paddle.com</strong> as Merchant of Record. Local Dominican Republic bank transfers are
             fulfilled directly by Lurexa Learning Technologies. Independent paid account holders must be{" "}
             <strong>18+</strong> (parents/guardians or schools manage seats for ages 13–17; under 13 prohibited). View our{" "}
-            <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">
               Terms of Service
             </Link>
             ,{" "}
-            <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">
               Privacy Policy
             </Link>
             , and{" "}
-            <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>
+            <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">
               Refund Policy
             </Link>
             .

@@ -355,7 +355,7 @@ export default function StudentInterventionPage() {
             <Card title="Send teacher guidance" subtitle="This returns to the learner separately from automatic feedback">
               <form onSubmit={sendGuidance} className="space-y-4 pt-2">
                 <label className="block text-sm font-semibold text-[var(--lx-ink)]">Priority
-                  <select value={priority} onChange={(event) => setPriority(event.target.value as TeacherInterventionResponse["priority"])} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm">
+                  <select value={priority} onChange={(event) => setPriority(event.target.value as TeacherInterventionResponse["priority"])} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm">
                     {priorities.map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                 </label>
@@ -363,7 +363,7 @@ export default function StudentInterventionPage() {
                 <Input label="Recommended action" placeholder="e.g. Repeat the introduction roleplay and focus on clear complete sentences." value={recommendedAction} onChange={(event) => setRecommendedAction(event.target.value)} required />
                 {brief.evidenceSummary.recentActivityIds.length ? (
                   <label className="block text-sm font-semibold text-[var(--lx-ink)]">Target a recent activity (optional)
-                    <select value={recommendedActivityId} onChange={(event) => setRecommendedActivityId(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-sm">
+                    <select value={recommendedActivityId} onChange={(event) => setRecommendedActivityId(event.target.value)} className="mt-1 block w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-3 text-base sm:text-sm">
                       <option value="">No specific activity</option>
                       {brief.evidenceSummary.recentActivityIds.map((activityId) => <option key={activityId} value={activityId}>{activityId}</option>)}
                     </select>

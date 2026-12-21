@@ -106,11 +106,12 @@ function InsightLoginForm() {
               isLoading={googleLoading}
               disabled={loading || googleLoading}
             />
-            <div className="relative flex items-center justify-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-              <span className="relative bg-white dark:bg-slate-900 px-3 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
+              <span className="shrink-0 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">
                 {t("actions.orContinueWithEmail", "or continue with email")}
               </span>
+              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
             </div>
           </div>
 

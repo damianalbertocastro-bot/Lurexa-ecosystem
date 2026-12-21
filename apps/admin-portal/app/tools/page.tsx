@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthService } from "@lurexa/backend";
@@ -9,6 +9,7 @@ import { Button } from "@lurexa/ui/button";
 import { Badge } from "@lurexa/ui/Badge";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
 const ecosystemUrl = getEcosystemUrl("root");
@@ -82,10 +83,29 @@ const PRODUCTS: Array<{
       { label: "Educator Review", href: "/educators/review" },
     ],
   },
-] as const;
+];
 
 export default function AdminToolsPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      if (!user) {
+        router.replace("/login?continue=/tools");
+        return;
+      }
+      setAuthReady(true);
+    });
+  }, [router]);
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
@@ -120,11 +140,12 @@ export default function AdminToolsPage() {
               <EcosystemDropdown currentApp="admin" inverse />
               <Button
                 type="button"
+                variant="unstyled"
                 onClick={async () => {
                   await AuthService.logout();
                   router.replace("/login");
                 }}
-                className="min-h-10 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)]"
+                className="inline-flex min-h-10 items-center rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Sign out
               </Button>
@@ -156,7 +177,7 @@ export default function AdminToolsPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <ProductMark product={prod.id} />
-                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800">
+                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                     Superadmin SSO
                   </span>
                 </div>
@@ -210,14 +231,9 @@ export default function AdminToolsPage() {
                   href={prod.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="block w-full"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-indigo-500 hover:to-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                 >
-                  <Button
-                    type="button"
-                    className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 py-2.5 text-xs font-bold text-white hover:from-indigo-500 hover:to-indigo-600 shadow-sm"
-                  >
-                    Open {prod.name} ↗
-                  </Button>
+                  Open {prod.name} ↗
                 </a>
               </div>
             </article>

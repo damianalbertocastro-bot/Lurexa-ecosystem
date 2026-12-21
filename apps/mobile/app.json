@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Lurexa Learn",
+    "slug": "lurexa-mobile",
+    "version": "0.1.0",
+    "scheme": "lurexa",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "platforms": ["ios", "android"],
+    "plugins": ["expo-router"],
+    "ios": {
+      "bundleIdentifier": "org.lurexa.mobile"
+    },
+    "android": {
+      "package": "org.lurexa.mobile"
+    }
+  }
+}

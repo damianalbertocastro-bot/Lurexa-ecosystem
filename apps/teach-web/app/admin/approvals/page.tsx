@@ -19,6 +19,19 @@ export default function EducatorApprovalsPage() {
   const [rejectModalUser, setRejectModalUser] = useState<EducatorProfile | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!rejectModalUser) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setRejectModalUser(null);
+        setRejectionReason("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [rejectModalUser]);
 
   const loadRequests = useCallback(async () => {
     if (!user) return;
@@ -40,6 +53,7 @@ export default function EducatorApprovalsPage() {
       }
     } catch (err) {
       console.error("Failed to load approval requests:", err);
+      setErrorMessage(err instanceof Error ? err.message : "Failed to load approval requests.");
     } finally {
       setLoading(false);
     }
@@ -76,6 +90,7 @@ export default function EducatorApprovalsPage() {
     if (!user) return;
     setProcessingId(targetUserId);
     setStatusMessage(null);
+    setErrorMessage(null);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/teach/approval", {
@@ -91,10 +106,10 @@ export default function EducatorApprovalsPage() {
         await loadRequests();
       } else {
         const errData = (await res.json()) as { error?: string };
-        alert(errData.error || "Failed to approve educator.");
+        setErrorMessage(errData.error || "Failed to approve educator.");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error approving educator.");
+      setErrorMessage(err instanceof Error ? err.message : "Error approving educator.");
     } finally {
       setProcessingId(null);
     }
@@ -104,6 +119,7 @@ export default function EducatorApprovalsPage() {
     if (!user || !rejectModalUser) return;
     setProcessingId(rejectModalUser.userId);
     setStatusMessage(null);
+    setErrorMessage(null);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/teach/approval", {
@@ -125,10 +141,10 @@ export default function EducatorApprovalsPage() {
         await loadRequests();
       } else {
         const errData = (await res.json()) as { error?: string };
-        alert(errData.error || "Failed to reject educator.");
+        setErrorMessage(errData.error || "Failed to reject educator.");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error rejecting educator.");
+      setErrorMessage(err instanceof Error ? err.message : "Error rejecting educator.");
     } finally {
       setProcessingId(null);
     }
@@ -142,7 +158,7 @@ export default function EducatorApprovalsPage() {
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-violet-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800">
+                <span className="rounded-full bg-violet-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                   Superuser &amp; Campus Admin Gate
                 </span>
               </div>
@@ -163,55 +179,70 @@ export default function EducatorApprovalsPage() {
           </div>
 
           {statusMessage && (
-            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm animate-fade-slide-up">
+            <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm animate-fade-slide-up dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">
               {statusMessage}
             </div>
           )}
 
-          {/* Stats Cards */}
-          <section className="grid gap-4 sm:grid-cols-3">
-            <article
+          {errorMessage && (
+            <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900 shadow-sm dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Stats Tabs */}
+          <div role="tablist" aria-label="Approval request queues" className="grid gap-4 sm:grid-cols-3">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "pending"}
               onClick={() => setActiveTab("pending")}
-              className={`cursor-pointer rounded-[24px] border p-6 transition shadow-sm ${
+              className={`text-left rounded-[24px] border p-6 transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                 activeTab === "pending"
                   ? "border-[var(--lx-primary)] bg-[var(--lx-surface)] ring-2 ring-[var(--lx-primary)]/20"
-                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-slate-400"
+                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-muted)]"
               }`}
             >
-              <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Review</p>
+              <span className="block text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending Review</span>
               <b className="mt-2 block text-3xl font-black text-[var(--lx-ink)]">{pending.length}</b>
-              <p className="mt-1 text-xs text-[var(--lx-muted)]">Awaiting administrator decision</p>
-            </article>
+              <span className="mt-1 block text-xs text-[var(--lx-muted)]">Awaiting administrator decision</span>
+            </button>
 
-            <article
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "approved"}
               onClick={() => setActiveTab("approved")}
-              className={`cursor-pointer rounded-[24px] border p-6 transition shadow-sm ${
+              className={`text-left rounded-[24px] border p-6 transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                 activeTab === "approved"
                   ? "border-emerald-500 bg-[var(--lx-surface)] ring-2 ring-emerald-500/20"
-                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-slate-400"
+                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-muted)]"
               }`}
             >
-              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Authorized Educators</p>
+              <span className="block text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Authorized Educators</span>
               <b className="mt-2 block text-3xl font-black text-[var(--lx-ink)]">{approved.length}</b>
-              <p className="mt-1 text-xs text-[var(--lx-muted)]">Approved active teachers</p>
-            </article>
+              <span className="mt-1 block text-xs text-[var(--lx-muted)]">Approved active teachers</span>
+            </button>
 
-            <article
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "rejected"}
               onClick={() => setActiveTab("rejected")}
-              className={`cursor-pointer rounded-[24px] border p-6 transition shadow-sm ${
+              className={`text-left rounded-[24px] border p-6 transition shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                 activeTab === "rejected"
                   ? "border-rose-500 bg-[var(--lx-surface)] ring-2 ring-rose-500/20"
-                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-slate-400"
+                  : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-muted)]"
               }`}
             >
-              <p className="text-[10px] font-black uppercase tracking-wider text-rose-600">Rejected / Denied</p>
+              <span className="block text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">Rejected / Denied</span>
               <b className="mt-2 block text-3xl font-black text-[var(--lx-ink)]">{rejected.length}</b>
-              <p className="mt-1 text-xs text-[var(--lx-muted)]">Unapproved requests</p>
-            </article>
-          </section>
+              <span className="mt-1 block text-xs text-[var(--lx-muted)]">Unapproved requests</span>
+            </button>
+          </div>
 
           {/* List Table / Cards */}
-          <section className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
+          <section role="tabpanel" className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
             <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-6">
               <h2 className="text-lg font-black text-[var(--lx-ink)] capitalize">
                 {activeTab === "pending" ? "Awaiting Review" : activeTab === "approved" ? "Active Educators" : "Rejected Profiles"} ({
@@ -259,10 +290,10 @@ export default function EducatorApprovalsPage() {
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                                 req.status === "approved"
-                                  ? "bg-emerald-100 text-emerald-800"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
                                   : req.status === "rejected"
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-amber-100 text-amber-800"
+                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
                               }`}
                             >
                               {req.status || "pending"}
@@ -285,7 +316,7 @@ export default function EducatorApprovalsPage() {
                           ) : null}
 
                           {req.rejectionReason ? (
-                            <p className="text-xs text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-200 mt-1">
+                            <p className="text-xs text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-200 mt-1 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
                               Reason: {req.rejectionReason}
                             </p>
                           ) : null}
@@ -296,9 +327,10 @@ export default function EducatorApprovalsPage() {
                           {req.status !== "approved" && (
                             <Button
                               type="button"
+                              variant="unstyled"
                               onClick={() => void handleApprove(req.userId)}
                               disabled={processingId === req.userId}
-                              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 transition active:scale-95 disabled:opacity-50"
+                              className="inline-flex min-h-10 items-center rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
                             >
                               {processingId === req.userId ? "Saving…" : "✓ Approve Access"}
                             </Button>
@@ -307,9 +339,10 @@ export default function EducatorApprovalsPage() {
                           {req.status !== "rejected" && (
                             <Button
                               type="button"
+                              variant="unstyled"
                               onClick={() => setRejectModalUser(req)}
                               disabled={processingId === req.userId}
-                              className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-black text-rose-800 hover:bg-rose-100 transition active:scale-95 disabled:opacity-50"
+                              className="inline-flex min-h-10 items-center rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-black text-rose-800 hover:bg-rose-100 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/70"
                             >
                               Reject Request
                             </Button>
@@ -325,22 +358,40 @@ export default function EducatorApprovalsPage() {
 
           {/* Reject Reason Modal */}
           {rejectModalUser && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs">
-              <div className="w-full max-w-md rounded-3xl bg-[var(--lx-surface)] p-6 shadow-2xl border border-[var(--lx-border)] space-y-4 animate-fade-slide-up">
-                <h3 className="text-lg font-black text-[var(--lx-ink)]">
+            <div
+              className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs"
+              onClick={() => {
+                setRejectModalUser(null);
+                setRejectionReason("");
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="reject-modal-title"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-3xl bg-[var(--lx-surface)] p-6 shadow-2xl border border-[var(--lx-border)] space-y-4 animate-fade-slide-up"
+              >
+                <h2 id="reject-modal-title" className="text-lg font-black text-[var(--lx-ink)]">
                   Reject Educator Access: {rejectModalUser.displayName}
-                </h3>
+                </h2>
                 <p className="text-xs text-[var(--lx-muted)] leading-relaxed">
                   Provide optional feedback or reason for rejecting this educator request. The user will see this note when attempting to sign in.
                 </p>
 
-                <textarea
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Please verify your institution teaching affiliation before requesting Teach access."
-                  rows={3}
-                  className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-xs font-medium text-[var(--lx-ink)] outline-none focus:border-rose-500"
-                />
+                <div>
+                  <label htmlFor="reject-reason-input" className="mb-1.5 block text-xs font-bold text-[var(--lx-ink)]">
+                    Reason (optional)
+                  </label>
+                  <textarea
+                    id="reject-reason-input"
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="e.g. Please verify your institution teaching affiliation before requesting Teach access."
+                    rows={3}
+                    className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-xs font-medium text-[var(--lx-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                  />
+                </div>
 
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <Button
@@ -358,9 +409,10 @@ export default function EducatorApprovalsPage() {
 
                   <Button
                     type="button"
+                    variant="unstyled"
                     onClick={() => void handleReject()}
                     disabled={processingId === rejectModalUser.userId}
-                    className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-black text-white hover:bg-rose-500 transition"
+                    className="inline-flex min-h-10 items-center rounded-xl bg-rose-600 px-5 py-2 text-xs font-black text-white hover:bg-rose-500 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
                   >
                     Confirm Rejection
                   </Button>

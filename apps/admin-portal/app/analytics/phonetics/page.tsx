@@ -1,19 +1,42 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { PhoneticChip } from "@lurexa/ui/PhoneticChip";
 import {
+  AuthService,
   InstitutionalAnalyticsService,
   type InstitutionalCohortAnalytics,
   type PhonemeStruggleEntry,
 } from "@lurexa/backend";
 
 export default function AdminPhoneticsAnalyticsPage() {
+  const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [data] = useState<InstitutionalCohortAnalytics>(() => InstitutionalAnalyticsService.getCohortAnalytics());
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      if (!user) {
+        router.replace("/login?continue=/analytics/phonetics");
+        return;
+      }
+      setAuthReady(true);
+    });
+  }, [router]);
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-16">
@@ -129,6 +152,7 @@ export default function AdminPhoneticsAnalyticsPage() {
 
           <div className="overflow-x-auto rounded-2xl border border-[var(--lx-border)]">
             <table className="w-full min-w-[700px] text-left text-sm">
+              <caption className="sr-only">Targeted articulatory intervention queue</caption>
               <thead className="border-b border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[10px] font-black uppercase tracking-[.13em] text-[var(--lx-muted)]">
                 <tr>
                   <th scope="col" className="px-4 py-3">Phoneme / Target</th>

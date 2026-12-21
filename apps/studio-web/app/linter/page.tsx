@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { StudioAuthoringService } from "@lurexa/backend";
+import { AuthService, StudioAuthoringService, type AuthenticatedUser } from "@lurexa/backend";
 import type { CefrLevel } from "@lurexa/types";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { StudioShell } from "../components/StudioShell";
@@ -11,14 +12,54 @@ import { StudioShell } from "../components/StudioShell";
 const CEFR_LEVELS: CefrLevel[] = ["PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"];
 
 export default function CefrLinterToolPage() {
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [targetCefr, setTargetCefr] = useState<CefrLevel>("A1");
   const [inputText, setInputText] = useState(
     "Hello! My name is Juan and I live in Santo Domingo. I want to learn English to speak with friends."
   );
 
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      setCurrentUser(user);
+      setAuthLoading(false);
+    });
+  }, []);
+
   const report = useMemo(() => {
     return StudioAuthoringService.lintCefrLinguistics(inputText, targetCefr);
   }, [inputText, targetCefr]);
+
+  if (authLoading) {
+    return (
+      <StudioShell active="CEFR Linter">
+        <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8">
+          <AppLoadingState product="studio" />
+        </div>
+      </StudioShell>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <StudioShell active="CEFR Linter">
+        <div className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
+          <Card className="p-8 border-[var(--lx-border)] bg-[var(--lx-surface)] space-y-4">
+            <h1 className="text-2xl font-black text-[var(--lx-ink)]">Sign in to Lurexa Studio</h1>
+            <p className="text-sm text-[var(--lx-muted)]">
+              The CEFR Linguistic Diagnostic Linter requires an authenticated Lurexa author, reviewer, or admin account.
+            </p>
+            <Link
+              href="/login?continue=/linter"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-black text-white transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              Sign In to Studio →
+            </Link>
+          </Card>
+        </div>
+      </StudioShell>
+    );
+  }
 
   return (
     <StudioShell active="CEFR Linter">

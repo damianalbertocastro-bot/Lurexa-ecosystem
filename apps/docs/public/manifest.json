@@ -1,4 +1,6 @@
 {
+  "id": "/en",
+  "scope": "/",
   "name": "Lurexa Docs",
   "short_name": "Lurexa Docs",
   "description": "Canonical architecture, product, curriculum, and engineering documentation.",

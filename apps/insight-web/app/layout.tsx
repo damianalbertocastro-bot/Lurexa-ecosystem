@@ -5,7 +5,6 @@ import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
-import { InsightRelatedExperiences } from "./components/InsightRelatedExperiences";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -19,7 +18,10 @@ const inter = Inter({
 const INSIGHT_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_INSIGHT_URL ?? "https://insight.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#0a192f",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a192f" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -34,6 +36,13 @@ export const metadata: Metadata = {
   description:
     "Enterprise cohort diagnostics, phonemic error heatmaps, and instructional intervention routing.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
@@ -65,7 +74,6 @@ export default async function InsightLayout({
           <WebVitalsReporter surface="insight-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
-            <InsightRelatedExperiences />
             <EcosystemSupportWidget />
           </ToastProvider>
         </I18nProvider>

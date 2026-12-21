@@ -1,8 +1,10 @@
 {
+  "id": "/",
+  "scope": "/",
   "name": "Lurexa Studio - Curriculum & Content Authoring",
   "short_name": "Lurexa Studio",
   "description": "Adaptive curriculum design, lesson schemas, and pedagogical authoring studio",
-  "start_url": "/dashboard",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#110b29",
   "theme_color": "#8b5cf6",

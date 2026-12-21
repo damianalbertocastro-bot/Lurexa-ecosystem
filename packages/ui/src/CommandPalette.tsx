@@ -148,6 +148,17 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
     setSelectedIndex(0);
   }, [query]);
 
+  const previousFocusRef = React.useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -175,18 +186,28 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
   if (!isOpen) return null;
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-20 backdrop-blur-sm sm:pt-28">
-      <div className="animate-scale-in relative w-full max-w-xl overflow-hidden rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+      onClick={onClose}
+      className="animate-fade-in fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-20 backdrop-blur-sm sm:pt-28"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-scale-in relative w-full max-w-xl overflow-hidden rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-2xl"
+      >
         {/* Search Input Header */}
         <div className="flex items-center gap-3 border-b border-[var(--lx-border)] px-5 py-4">
-          <span className="text-lg">🔍</span>
+          <span className="text-lg" aria-hidden="true">🔍</span>
           <input
             type="text"
             autoFocus
+            aria-label="Search commands, courses, or workspaces"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Type a command, course, or workspace to jump to…"
-            className="flex-1 bg-transparent text-sm font-semibold text-[var(--lx-ink)] outline-none placeholder:text-[var(--lx-muted)]"
+            className="flex-1 bg-transparent text-sm font-semibold text-[var(--lx-ink)] focus-visible:outline-none placeholder:text-[var(--lx-muted)]"
           />
           <kbd className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
             ESC

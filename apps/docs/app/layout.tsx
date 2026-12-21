@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { DocsRelatedExperiences } from "./components/DocsRelatedExperiences";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
@@ -14,9 +13,13 @@ const geistMono = localFont({ src: "./fonts/GeistMonoVF.woff", variable: "--font
 const DOCS_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_DOCS_URL ?? "https://docs.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#0a1c55",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+  ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -25,6 +28,18 @@ export const metadata: Metadata = {
   description: "Guidance for building connected learning experiences with Lurexa.",
   applicationName: "Lurexa Docs",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Lurexa Docs",
+  },
   alternates: {
     canonical: `${DOCS_ORIGIN}/${DEFAULT_LOCALE}`,
     languages: buildLocaleAlternates(DOCS_ORIGIN, "/"),
@@ -58,7 +73,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="docs" endpoint="/api/telemetry/web-vitals" />
           {children}
-          <DocsRelatedExperiences />
           <EcosystemSupportWidget />
         </I18nProvider>
       </body>

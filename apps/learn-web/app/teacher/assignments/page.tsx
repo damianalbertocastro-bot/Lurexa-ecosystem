@@ -9,15 +9,19 @@ import { Modal } from "@lurexa/ui/Modal";
 import { TeacherWorkspaceBanner } from "../components/TeacherWorkspaceBanner";
 import {
   AssignmentService,
+  AuthService,
+  OrganizationService,
   type AssignmentV1,
   type AssignmentSubmissionV1,
   type AssignmentTargetType,
+  type AuthenticatedUser,
 } from "@lurexa/backend";
-import { auth } from "@lurexa/backend";
 import type { CefrLevel } from "@lurexa/types";
 import { Input } from "@lurexa/ui/Input";
 
 export default function TeacherAssignmentsPage() {
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [orgId, setOrgId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<AssignmentV1[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -42,35 +46,60 @@ export default function TeacherAssignmentsPage() {
 
   useEffect(() => {
     let ignore = false;
-    void AssignmentService.listAssignmentsForClass("ALL").then((list) => {
-      if (!ignore) {
-        setAssignments(list);
+    const unsubscribe = AuthService.onUserChanged(async (user) => {
+      if (ignore) return;
+      setCurrentUser(user);
+      if (!user) {
+        setOrgId(null);
+        setAssignments([]);
         setLoading(false);
+        return;
       }
-    }).catch((err) => {
-      if (!ignore) {
-        console.error(err);
-        setLoading(false);
+      try {
+        const memberships = await OrganizationService.getMembershipsForUser(user.uid);
+        const teacherOrg = memberships.find((m) => ["owner", "admin", "teacher"].includes(m.role));
+        if (!ignore) setOrgId(teacherOrg?.orgId ?? null);
+        if (!teacherOrg) {
+          if (!ignore) {
+            setAssignments([]);
+            setLoading(false);
+          }
+          return;
+        }
+        const list = await AssignmentService.listAssignmentsForClass("ALL");
+        if (!ignore) {
+          setAssignments(list.filter((a) => a.organizationId === teacherOrg.orgId));
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!ignore) {
+          setErrorMessage(err instanceof Error ? err.message : "Unable to load assignments.");
+          setLoading(false);
+        }
       }
     });
     return () => {
       ignore = true;
+      unsubscribe();
     };
   }, []);
 
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
-    const user = auth.currentUser;
-    const actor = user ? { uid: user.uid, id: user.uid, email: user.email || "" } : { uid: "teacher-carolina", id: "teacher-carolina", email: "carolina@dominicanschool.edu" };
+    if (!currentUser || !orgId) {
+      setErrorMessage("Sign in with an educator organization workspace to create assignments.");
+      return;
+    }
+    const actor = { uid: currentUser.uid, id: currentUser.uid, email: currentUser.email ?? "" };
 
     setCreating(true);
     setErrorMessage(null);
     try {
       await AssignmentService.createAssignment(actor as never, {
-        organizationId: "org-demo",
+        organizationId: orgId,
         courseId: "english-a1-foundations",
-        classId: "class-dominican-morning-101",
-        teacherId: actor.uid || actor.id,
+        classId: orgId,
+        teacherId: currentUser.uid,
         title,
         description,
         instructions,
@@ -101,7 +130,7 @@ export default function TeacherAssignmentsPage() {
       setDescription("");
       setInstructions("");
       const updated = await AssignmentService.listAssignmentsForClass("ALL");
-      setAssignments(updated);
+      setAssignments(updated.filter((a) => a.organizationId === orgId));
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to create assignment.");
     } finally {
@@ -117,9 +146,8 @@ export default function TeacherAssignmentsPage() {
 
   const handleGradeSubmission = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!gradingSubmission) return;
-    const user = auth.currentUser;
-    const actor = user ? { uid: user.uid, id: user.uid, email: user.email || "" } : { uid: "teacher-demo", id: "teacher-demo", email: "teacher@school.edu" };
+    if (!gradingSubmission || !currentUser) return;
+    const actor = { uid: currentUser.uid, id: currentUser.uid, email: currentUser.email ?? "" };
 
     setGrading(true);
     setErrorMessage(null);
@@ -151,23 +179,23 @@ export default function TeacherAssignmentsPage() {
             <Link href="/teacher/dashboard" className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20">
               ← Workspace Overview
             </Link>
-            <Button variant="primary" onClick={() => setIsCreateModalOpen(true)}>
+            <Button variant="primary" disabled={!orgId} onClick={() => setIsCreateModalOpen(true)}>
               + Create Assignment
             </Button>
           </>
         }
       />
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
         {errorMessage && (
-          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-800">
+          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
             {errorMessage}
           </div>
         )}
         {/* Assignment Metrics */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card title="Active Assignments" subtitle="Currently open for submission">
-            <span className="text-3xl font-black text-indigo-600">
+            <span className="text-3xl font-black text-[var(--lx-primary)]">
               {assignments.filter((a) => a.status === "published").length}
             </span>
           </Card>
@@ -180,7 +208,7 @@ export default function TeacherAssignmentsPage() {
           </Card>
 
           <Card title="Mind AI Assistance" subtitle="Automated phonological scoring">
-            <span className="text-sm font-bold text-emerald-600">
+            <span className="text-sm font-bold text-emerald-600 dark:text-emerald-300">
               ✨ Real-time Rubric Evaluation Active
             </span>
           </Card>
@@ -190,6 +218,10 @@ export default function TeacherAssignmentsPage() {
         <Card title="Published Assignments" subtitle="Tasks assigned to your classes">
           {loading ? (
             <p className="py-6 text-sm text-[var(--lx-muted)] text-center">Loading class assignments…</p>
+          ) : !orgId ? (
+            <p className="py-6 text-sm text-[var(--lx-muted)] text-center">
+              Sign in with an educator organization workspace to manage class assignments.
+            </p>
           ) : assignments.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-sm text-[var(--lx-muted)] mb-3">No assignments created yet.</p>
@@ -198,11 +230,11 @@ export default function TeacherAssignmentsPage() {
               </Button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--lx-border)]">
               {assignments.map((assignment) => (
                 <div key={assignment.id} className="py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-[var(--lx-ink)] text-base">{assignment.title}</span>
                       <Badge variant="info">{assignment.targetLevel}</Badge>
                       <Badge variant="success">{assignment.targetType.replace("_", " ")}</Badge>
@@ -230,16 +262,17 @@ export default function TeacherAssignmentsPage() {
 
         {/* Submissions Section for Selected Assignment */}
         {selectedAssignment && (
-          <section className="rounded-3xl border border-indigo-100 bg-indigo-50/40 p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-indigo-100 pb-3">
+          <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-indigo-600">STUDENT SUBMISSIONS</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">STUDENT SUBMISSIONS</p>
                 <h3 className="text-lg font-bold text-[var(--lx-ink)]">{selectedAssignment.title}</h3>
               </div>
               <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setSelectedAssignment(null)}
-                className="text-xs font-bold text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
               >
                 Close ✕
               </Button>
@@ -261,9 +294,9 @@ export default function TeacherAssignmentsPage() {
                       <p className="text-xs text-[var(--lx-muted)] mt-1 italic">&ldquo;{sub.payload.textResponse}&rdquo;</p>
 
                       {sub.mindEvaluation && (
-                        <div className="mt-2 rounded-xl bg-teal-50 border border-teal-200 p-2 text-xs text-teal-900">
+                        <div className="mt-2 rounded-xl bg-teal-50 border border-teal-200 p-2 text-xs text-teal-900 dark:border-teal-800/60 dark:bg-teal-950/40 dark:text-teal-100">
                           <p className="font-bold">✨ Mind AI Evaluation (Score: {sub.mindEvaluation.suggestedOverallScore}/100):</p>
-                          <ul className="mt-0.5 list-disc list-inside text-[11px] text-teal-800">
+                          <ul className="mt-0.5 list-disc list-inside text-[11px] text-teal-800 dark:text-teal-200">
                             {sub.mindEvaluation.articulatoryFeedback.map((f, i) => (
                               <li key={i}>{f}</li>
                             ))}
@@ -272,7 +305,7 @@ export default function TeacherAssignmentsPage() {
                       )}
 
                       {sub.teacherGrade && (
-                        <div className="mt-2 text-xs text-indigo-900 font-semibold">
+                        <div className="mt-2 text-xs text-[var(--lx-primary)] font-semibold">
                           Teacher Grade: <strong>{sub.teacherGrade.score}/{sub.teacherGrade.maxScore}</strong> · &ldquo;{sub.teacherGrade.feedback}&rdquo;
                         </div>
                       )}
@@ -295,7 +328,7 @@ export default function TeacherAssignmentsPage() {
             )}
           </section>
         )}
-      </main>
+      </div>
 
       {/* Create Assignment Modal */}
       <Modal

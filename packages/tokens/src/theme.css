@@ -4,7 +4,7 @@
   --color-background-secondary: #f4f7ff;
   --color-text-primary: #0a1c55;
   --color-text-secondary: #4e5f8f;
-  --color-text-muted: #65749b;
+  --color-text-muted: #52628a;
   --color-border-default: rgba(12, 42, 108, 0.13);
   --color-border-focus: #592bd6;
 
@@ -18,8 +18,11 @@
 
   /* Semantic UI Tokens */
   --lx-ink: var(--color-brand-navy);
+  --lx-mark-navy: #0a1c55;
   --lx-canvas: #f6f8ff;
+  --lx-canvas-subtle: var(--lx-canvas);
   --lx-surface: #ffffff;
+  --lx-card: var(--lx-surface);
   --lx-primary: #592bd6;
   --lx-secondary: #1d5add;
   --lx-accent: #06b6d4;
@@ -31,13 +34,17 @@
 
   /* Semantic Status Tokens (Light — WCAG 2.2 AA >= 4.5:1 with white foreground) */
   --lx-success: #047857;
+  --lx-success-text: #047857;
   --lx-success-surface: rgba(4, 120, 87, 0.12);
   --lx-warning: #b45309;
+  --lx-warning-text: #b45309;
   --lx-warning-surface: rgba(180, 83, 9, 0.12);
   --lx-destructive: #dc2626;
+  --lx-destructive-text: #dc2626;
   --lx-destructive-hover: #b91c1c;
   --lx-destructive-surface: rgba(220, 38, 38, 0.12);
   --lx-info: #0369a1;
+  --lx-info-text: #0369a1;
   --lx-info-surface: rgba(3, 105, 161, 0.12);
 
   --font-family-sans: var(--font-geist-sans, 'Inter', system-ui, -apple-system, sans-serif);
@@ -89,19 +96,22 @@
   --color-background-secondary: #0f1938;
   --color-text-primary: #f0f4ff;
   --color-text-secondary: #9cb1db;
-  --color-text-muted: #7287af;
+  --color-text-muted: #93a7cf;
   --color-border-default: rgba(255, 255, 255, 0.12);
   --color-border-focus: #7c4dff;
 
-  /* Keep --color-brand-navy fixed (#0a1c55) so navy banners/code blocks & buttons never invert to white-on-white; use --lx-ink for dark-mode text */
+  /* Keep --color-brand-navy fixed (#0a1c55) so navy banners/code blocks & buttons never invert to white-on-white; use --lx-ink / --lx-mark-navy on adaptive surfaces */
   --color-brand-accent-cyan: #22d3ee;
   --color-brand-accent-violet-deep: #b388ff;
   --color-brand-accent-blue-deep: #5c9aff;
   --color-brand-accent-violet-bright: #c084fc;
 
   --lx-ink: #f0f4ff;
+  --lx-mark-navy: #93c5fd;
   --lx-canvas: #060d21;
+  --lx-canvas-subtle: var(--lx-canvas);
   --lx-surface: #0d1836;
+  --lx-card: var(--lx-surface);
   --lx-primary: #7c4dff;
   --lx-secondary: #3b82f6;
   --lx-accent: #22d3ee;
@@ -111,15 +121,19 @@
   --lx-card-hover-shadow: 0 20px 42px rgba(0, 0, 0, 0.55);
   --lx-focus-ring: #3b82f6;
 
-  /* Semantic Status Tokens (Dark — AA >= 4.5:1 for white foreground buttons/badges) */
+  /* Semantic Status Tokens (Dark — solid fills keep white AA >= 4.5:1; *-text tokens provide AA >= 4.5:1 on dark surfaces) */
   --lx-success: #047857;
+  --lx-success-text: #34d399;
   --lx-success-surface: rgba(52, 211, 153, 0.16);
   --lx-warning: #b45309;
+  --lx-warning-text: #fbbf24;
   --lx-warning-surface: rgba(251, 191, 36, 0.16);
   --lx-destructive: #dc2626;
+  --lx-destructive-text: #f87171;
   --lx-destructive-hover: #b91c1c;
   --lx-destructive-surface: rgba(248, 113, 113, 0.18);
   --lx-info: #0369a1;
+  --lx-info-text: #38bdf8;
   --lx-info-surface: rgba(56, 189, 248, 0.16);
 }
 
@@ -360,3 +374,26 @@
   overscroll-behavior-x: contain;
 }
 
+button,
+a,
+[role="button"],
+[role="tab"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.pb-safe-bottom-bar {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-above-nav {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (display-mode: standalone) {
+  .pt-standalone-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}

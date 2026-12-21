@@ -1,3 +1,4 @@
+/* global process */
 /**
  * Shared HTTP security headers builder for all Lurexa Next.js 16 applications.
  * Written as plain ESM (.mjs) so both next.config.ts and next.config.mjs/.js
@@ -32,11 +33,17 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     allowMicrophone ? "microphone=(self)" : "microphone=()",
   ].join(", ");
 
+  const allowLocalEmulators =
+    typeof process !== "undefined" &&
+    process.env.NODE_ENV !== "production" &&
+    process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true";
+
   const scriptSrc = [
     "'self'",
     "'unsafe-inline'",
     "https://apis.google.com",
     "https://accounts.google.com",
+    "https://static.cloudflareinsights.com",
     ...(allowPaddle ? ["https://cdn.paddle.com", "https://sandbox-cdn.paddle.com"] : []),
     ...(allowStripe ? ["https://js.stripe.com"] : []),
   ].join(" ");
@@ -53,6 +60,17 @@ export function buildLurexaSecurityHeaderList(options = {}) {
     "https://firestore.googleapis.com",
     "https://*.r2.dev",
     "https://*.cloudflarestorage.com",
+    "https://cloudflareinsights.com",
+    ...(allowLocalEmulators
+      ? [
+          "http://127.0.0.1:9099",
+          "http://localhost:9099",
+          "http://127.0.0.1:8080",
+          "http://localhost:8080",
+          "ws://127.0.0.1:*",
+          "ws://localhost:*",
+        ]
+      : []),
     ...(allowGeminiLiveWs ? ["wss://generativelanguage.googleapis.com"] : []),
     ...(allowPaddle
       ? [

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface PhoneticChipProps {
   ipa: string;
   example: string;
   l1Note?: string;
+  l1Label?: string;
   category?: "consonant" | "vowel" | "stress" | "cluster";
   className?: string;
   buttonClassName?: string;
@@ -16,12 +17,35 @@ export const PhoneticChip: React.FC<PhoneticChipProps> = ({
   ipa,
   example,
   l1Note,
+  l1Label = "L1 Transfer Focus",
   category = "consonant",
   className = "",
   buttonClassName = "",
   textColor = "default",
 }) => {
-  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasNote = Boolean(l1Note);
+  const open = hasNote && (pinned || hovered);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPinned(false);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setPinned(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [pinned]);
 
   const categoryStyles = {
     consonant: "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60",
@@ -38,14 +62,20 @@ export const PhoneticChip: React.FC<PhoneticChipProps> = ({
       : "";
 
   return (
-    <div className={`relative inline-block ${className}`}>
+    <div ref={containerRef} className={`relative inline-block ${className}`}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition duration-150 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${categoryStyles[category]} ${textStyle} ${buttonClassName}`}
-        aria-expanded={open}
+        onClick={() => {
+          if (hasNote) setPinned((prev) => !prev);
+        }}
+        onMouseEnter={() => {
+          if (hasNote) setHovered(true);
+        }}
+        onMouseLeave={() => {
+          if (hasNote) setHovered(false);
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition duration-150 ${hasNote ? "cursor-pointer hover:shadow-sm" : "cursor-default"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${categoryStyles[category]} ${textStyle} ${buttonClassName}`}
+        aria-expanded={hasNote ? open : undefined}
         aria-label={`Phonetic target: ${ipa} in ${example}`}
       >
         <span className={`font-mono text-xs font-black ${textStyle}`}>{ipa}</span>
@@ -61,10 +91,10 @@ export const PhoneticChip: React.FC<PhoneticChipProps> = ({
       {open && l1Note && (
         <div
           role="tooltip"
-          className="animate-scale-in absolute bottom-full left-1/2 z-50 mb-2 w-64 -translate-x-1/2 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-left text-xs shadow-xl"
+          className="animate-scale-in absolute bottom-full left-1/2 z-50 mb-2 w-64 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-left text-xs shadow-xl"
         >
           <div className="flex items-center justify-between pb-1 text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
-            <span>Dominican L1 Focus</span>
+            <span>{l1Label}</span>
             <span className="font-mono">{ipa}</span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-[var(--lx-ink)]">{l1Note}</p>

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
-import { AdminRelatedExperiences } from "./components/AdminRelatedExperiences";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
@@ -20,7 +19,10 @@ const inter = localFont({
 const ADMIN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ADMIN_URL ?? "https://admin.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#070c1d",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#070c1d" },
+    { media: "(prefers-color-scheme: dark)", color: "#070c1d" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -32,6 +34,13 @@ export const metadata: Metadata = {
   description: "Institutional administration, access, governance, programs, billing, policy, and operational oversight across Lurexa.",
   applicationName: "Lurexa Admin",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
@@ -59,7 +68,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <WebVitalsReporter surface="admin-portal" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
-            <AdminRelatedExperiences />
             <EcosystemSupportWidget />
           </ToastProvider>
         </I18nProvider>

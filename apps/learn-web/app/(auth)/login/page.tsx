@@ -11,7 +11,7 @@ import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 import { AuthService, OrganizationService } from "@lurexa/backend";
 import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
 
@@ -22,7 +22,10 @@ function readSafeContinueTo(value: string | null): string | null {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,7 +33,9 @@ function LoginForm() {
   const [error, setError] = useState("");
 
   const resolvePostLoginRoute = async (user: NonNullable<ReturnType<typeof AuthService.getCurrentUser>>): Promise<string> => {
-    const continueTo = readSafeContinueTo(searchParams.get("continue") ?? searchParams.get("next"));
+    const continueTo = readSafeContinueTo(
+      searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
+    );
     if (continueTo) return continueTo;
 
     try {
@@ -66,7 +71,9 @@ function LoginForm() {
 
     try {
       const { user, isNewUser } = await AuthService.loginWithGoogle();
-      const continueTo = readSafeContinueTo(searchParams.get("continue") ?? searchParams.get("next"));
+      const continueTo = readSafeContinueTo(
+        searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
+      );
 
       if (isNewUser) {
         router.replace(continueTo || "/onboarding");
@@ -77,7 +84,15 @@ function LoginForm() {
       router.replace(target);
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
-        setError(cause instanceof Error ? cause.message : "Google sign-in failed.");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : isEs
+              ? "Error al iniciar sesión con Google."
+              : isFr
+                ? "Échec de la connexion avec Google."
+                : "Google sign-in failed.",
+        );
       }
     } finally {
       setGoogleLoading(false);
@@ -97,14 +112,32 @@ function LoginForm() {
       const target = await resolvePostLoginRoute(user);
       router.replace(target);
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "Invalid email or password.");
+      setError(
+        error instanceof Error
+          ? error.message
+          : isEs
+            ? "Correo o contraseña inválidos."
+            : isFr
+              ? "Adresse e-mail ou mot de passe invalide."
+              : "Invalid email or password.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const activeContinueTo = readSafeContinueTo(
+    searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
+  );
+  const signupHref = activeContinueTo
+    ? `/signup?continue=${encodeURIComponent(activeContinueTo)}`
+    : "/signup";
+  const educatorSignupHref = activeContinueTo
+    ? `/signup?role=educator&continue=${encodeURIComponent(activeContinueTo)}`
+    : "/signup?role=educator";
+
   return (
-    <div className="relative grid min-h-screen lg:grid-cols-2 bg-[var(--lx-canvas)]">
+    <main id="main-content" tabIndex={-1} className="relative grid min-h-screen lg:grid-cols-2 bg-[var(--lx-canvas)]">
       {/* Top Utility Controls */}
       <div className="fixed right-6 top-6 z-30 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />
@@ -124,29 +157,46 @@ function LoginForm() {
 
         <div className="relative z-10 max-w-lg space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1 text-xs font-bold text-sky-300 backdrop-blur-md">
-            <span>✨</span> One Learner. One Evolving Model.
+            <span>✨</span>{" "}
+            {isEs
+              ? "Un Aprendiz. Un Modelo Evolutivo."
+              : isFr
+                ? "Un apprenant. Un modèle évolutif."
+                : "One Learner. One Evolving Model."}
           </div>
           <h2 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl">
-            Pick up your learning right where you left off.
+            {isEs
+              ? "Retoma tu aprendizaje justo donde lo dejaste."
+              : isFr
+                ? "Reprenez votre apprentissage exactement là où vous l'avez laissé."
+                : "Pick up your learning right where you left off."}
           </h2>
           <p className="text-sm leading-relaxed text-slate-300">
-            Every practice turn, conversational session, and assessment strengthens your personal path across the Lurexa ecosystem.
+            {isEs
+              ? "Cada práctica, conversación y evaluación fortalece tu ruta personal en todo el ecosistema Lurexa."
+              : isFr
+                ? "Chaque exercice, session orale et évaluation renforce votre parcours personnel dans tout l'écosystème Lurexa."
+                : "Every practice turn, conversational session, and assessment strengthens your personal path across the Lurexa ecosystem."}
           </p>
 
-          <div className="flex items-center gap-4 pt-4 border-t border-white/10 text-xs text-[var(--lx-muted)]">
+          <div className="flex items-center gap-4 pt-4 border-t border-white/10 text-xs text-slate-300">
             <div>
-              <p className="font-bold text-white">CEFR Aligned</p>
-              <p>Levels A1 through C2</p>
+              <p className="font-bold text-white">
+                {isEs ? "Alineado al MCER" : isFr ? "Aligné CECRL" : "CEFR Aligned"}
+              </p>
+              <p>{isEs ? "Niveles A1 a C2" : isFr ? "Niveaux A1 à C2" : "Levels A1 through C2"}</p>
             </div>
             <div className="h-8 w-px bg-white/10" />
             <div>
-              <p className="font-bold text-white">Instant Feedback</p>
-              <p>Speech & phonetic clarity</p>
+              <p className="font-bold text-white">
+                {isEs ? "Retroalimentación inmediata" : isFr ? "Retour instantané" : "Instant Feedback"}
+              </p>
+              <p>{isEs ? "Claridad oral y fonética" : isFr ? "Clarté orale et phonétique" : "Speech & phonetic clarity"}</p>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-[var(--lx-muted)]">
+        <div className="relative z-10 text-xs text-slate-300">
           © {new Date().getFullYear()} Lurexa Learning Technologies
         </div>
       </div>
@@ -159,8 +209,14 @@ function LoginForm() {
           </div>
 
           <Card
-            title="Welcome back"
-            subtitle="Sign in to continue your personalized learning journey."
+            title={isEs ? "Bienvenido de nuevo" : isFr ? "Bon retour" : "Welcome back"}
+            subtitle={
+              isEs
+                ? "Inicia sesión para continuar tu ruta de aprendizaje personalizada."
+                : isFr
+                  ? "Connectez-vous pour poursuivre votre parcours d'apprentissage personnalisé."
+                  : "Sign in to continue your personalized learning journey."
+            }
             className="border-[var(--lx-border)] p-8 shadow-[var(--lx-card-shadow)]"
           >
             <div className="space-y-3 pt-1">
@@ -170,28 +226,29 @@ function LoginForm() {
                 disabled={loading || googleLoading}
               />
               <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
-              <div className="relative flex items-center justify-center pt-1">
-                <div className="w-full border-t border-[var(--lx-border)]" />
-                <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+                <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
                   {t("actions.orContinueWithEmail", "or continue with email")}
                 </span>
+                <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
               </div>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-4 pt-3">
               <Input
                 id="email"
-                label="Email Address"
+                label={isEs ? "Correo electrónico" : isFr ? "Adresse e-mail" : "Email Address"}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@school.edu"
+                placeholder={isEs ? "tu@colegio.edu" : isFr ? "vous@ecole.edu" : "you@school.edu"}
                 required
               />
 
               <Input
                 id="password"
-                label="Password"
+                label={isEs ? "Contraseña" : isFr ? "Mot de passe" : "Password"}
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -200,26 +257,34 @@ function LoginForm() {
               />
 
               {error && (
-                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800">
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
                   {error}
                 </div>
               )}
 
               <Button type="submit" variant="primary" className="w-full" isLoading={loading}>
-                Sign In
+                {isEs ? "Iniciar sesión" : isFr ? "Se connecter" : "Sign In"}
               </Button>
 
               <div className="space-y-2 text-center text-xs text-[var(--lx-muted)] pt-3 border-t border-[var(--lx-border)]">
                 <p>
-                  Don&apos;t have an account?{" "}
-                  <Link href="/signup" className="font-bold text-[var(--lx-primary)] hover:underline">
-                    Create student account
+                  {isEs ? "¿No tienes cuenta? " : isFr ? "Pas encore de compte ? " : "Don't have an account? "}
+                  <Link href={signupHref} className="font-bold text-[var(--lx-primary)] hover:underline">
+                    {isEs
+                      ? "Crear cuenta de estudiante"
+                      : isFr
+                        ? "Créer un compte apprenant"
+                        : "Create student account"}
                   </Link>
                 </p>
                 <p>
-                  Educator?{" "}
-                  <Link href="/signup?role=educator" className="font-bold text-[var(--lx-secondary)] hover:underline">
-                    Educator portal registration
+                  {isEs ? "¿Docente? " : isFr ? "Enseignant ? " : "Educator? "}
+                  <Link href={educatorSignupHref} className="font-bold text-[var(--lx-secondary)] hover:underline">
+                    {isEs
+                      ? "Registro al portal docente"
+                      : isFr
+                        ? "Inscription au portail éducateur"
+                        : "Educator portal registration"}
                   </Link>
                 </p>
               </div>
@@ -231,7 +296,7 @@ function LoginForm() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

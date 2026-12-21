@@ -1,17 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { Card } from "@lurexa/ui/card";
-import { FieldTelemetryService, type DominicanFieldPilotTelemetryReport } from "@lurexa/backend";
+import { AuthService, FieldTelemetryService, type DominicanFieldPilotTelemetryReport } from "@lurexa/backend";
 
 export default function DominicanFieldPilotAnalyticsPage() {
-  const [telemetry] = useState<DominicanFieldPilotTelemetryReport>(
+  const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
+  const [telemetry] = useState<DominicanFieldPilotTelemetryReport>(() =>
     FieldTelemetryService.getDominicanFieldTelemetry()
   );
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      if (!user) {
+        router.replace("/login?continue=/analytics/field-pilot");
+        return;
+      }
+      setAuthReady(true);
+    });
+  }, [router]);
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-16">

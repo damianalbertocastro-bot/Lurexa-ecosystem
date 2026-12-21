@@ -150,7 +150,7 @@ export default function EducatorGovernancePage() {
     }
   }
 
-  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-surface)] text-[var(--color-brand-navy)]">
+  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
     <header className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
         <div className="flex flex-wrap items-center justify-between gap-4"><ProductMark product="admin" inverse /><Link href="/" className="rounded-xl border border-white/20 px-4 py-2 text-sm font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Platform operations</Link></div>
@@ -161,13 +161,13 @@ export default function EducatorGovernancePage() {
     </header>
 
     <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <form onSubmit={handleOrganization} className="flex flex-col gap-3 rounded-3xl border border-[var(--lx-surface)] bg-white p-5 sm:flex-row sm:items-end lg:p-6">
-        <label className="flex-1 text-sm font-extrabold">Organization ID<Input value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} placeholder="organization-id" className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)]" /></label>
-        <Button type="submit" disabled={loading || !organizationId.trim()} className="min-h-12 rounded-xl bg-[var(--color-brand-navy)] px-5 text-sm font-extrabold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)]">{loading ? "Loading…" : "Open organization"}</Button>
+      <form onSubmit={handleOrganization} className="flex flex-col gap-3 rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 sm:flex-row sm:items-end lg:p-6">
+        <label className="flex-1 text-sm font-extrabold text-[var(--lx-ink)]">Organization ID<Input value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} placeholder="organization-id" className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)]" /></label>
+        <Button type="submit" variant="unstyled" disabled={loading || !organizationId.trim()} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--color-brand-navy)] px-5 text-sm font-extrabold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)]">{loading ? "Loading…" : "Open organization"}</Button>
       </form>
 
-      {error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-bold text-rose-800">{error}</div> : null}
-      {notice ? <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-bold text-emerald-800">{notice}</div> : null}
+      {error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">{error}</div> : null}
+      {notice ? <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-bold text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</div> : null}
 
       {snapshot ? <>
         <section className="rounded-3xl border border-[var(--lx-surface)] bg-white p-6 lg:p-8"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-[10px] font-extrabold uppercase tracking-[.15em] text-[var(--lx-secondary)]">ORGANIZATION</p><h2 className="mt-2 text-3xl font-black tracking-[-.04em]">{snapshot.organizationName}</h2><p className="mt-2 text-xs font-bold text-[var(--lx-muted)]">{snapshot.organizationId}</p></div><div className="rounded-2xl bg-[var(--lx-surface)] px-4 py-3 text-right"><b className="block text-2xl">{snapshot.educators.length}</b><span className="text-xs font-bold text-[var(--lx-muted)]">educator-affiliated members</span></div></div></section>

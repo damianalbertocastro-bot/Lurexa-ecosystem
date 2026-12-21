@@ -13,7 +13,10 @@ const geistMono = localFont({ src: "./fonts/GeistMonoVF.woff", variable: "--font
 const WEB_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL ?? "https://lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#0a1c55",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -38,6 +41,13 @@ export const metadata: Metadata = {
   ],
   applicationName: "Lurexa",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   alternates: {
     canonical: `${WEB_ORIGIN}/${DEFAULT_LOCALE}`,
     languages: buildLocaleAlternates(WEB_ORIGIN, "/"),
@@ -105,7 +115,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang={DEFAULT_LOCALE} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
-      <body>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

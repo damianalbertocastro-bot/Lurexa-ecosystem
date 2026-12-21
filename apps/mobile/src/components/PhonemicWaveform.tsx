@@ -1,6 +1,9 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { PhonemicAlignmentSegment } from "@lurexa/types";
+import { nativeColors } from "@lurexa/tokens/native";
+
+const colors = nativeColors.dark;
 
 export interface PhonemicWaveformProps {
   segments: PhonemicAlignmentSegment[];
@@ -16,7 +19,7 @@ export const PhonemicWaveform: React.FC<PhonemicWaveformProps> = ({ segments }) 
           const isHigh = seg.score >= 0.85;
           const isMed = seg.score >= 0.65 && seg.score < 0.85;
 
-          const barColor = isHigh ? "var(--lx-success)" : isMed ? "var(--lx-warning)" : "var(--lx-destructive)";
+          const barColor = isHigh ? colors.success : isMed ? colors.warning : colors.destructive;
           const barHeight = Math.max(20, Math.round(seg.score * 55));
 
           return (
@@ -43,13 +46,13 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     borderRadius: 20,
-    backgroundColor: "#0d1326",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#1e293b",
+    borderColor: colors.border,
     marginVertical: 8,
   },
   title: {
-    color: "#cbd5e1",
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: "700",
     textTransform: "uppercase",
@@ -72,7 +75,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   wordLabel: {
-    color: "#f8fafc",
+    color: colors.ink,
     fontSize: 11,
     fontWeight: "600",
   },
@@ -82,15 +85,15 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   transferBadge: {
-    backgroundColor: "rgba(245, 158, 11, 0.2)",
-    paddingHorizontal: 4,
+    backgroundColor: colors.warningSurface,
+    paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.4)",
+    borderColor: "rgba(251, 191, 36, 0.4)",
   },
   transferBadgeText: {
-    color: "var(--lx-warning)",
+    color: colors.warning,
     fontSize: 9,
     fontWeight: "800",
   },

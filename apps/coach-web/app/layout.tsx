@@ -6,6 +6,7 @@ import { CoachPwaSyncProvider } from "./components/CoachPwaSyncProvider";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
+import { PwaExperienceBanner } from "@lurexa/ui/PwaExperienceBanner";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -17,7 +18,10 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#071d67",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#071d67" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -34,6 +38,13 @@ export const metadata: Metadata = {
   description:
     "Speaking sessions, pronunciation practice, 48 structured workplace and CEFR simulation packs, and Spanish-to-English phonological intelligibility feedback powered by commercial Google Cloud speech synthesis.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -61,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CoachPwaSyncProvider>
             <ToastProvider>
               {children}
+              <PwaExperienceBanner appName="Lurexa Coach" requiresMicrophone />
               <EcosystemSupportWidget />
             </ToastProvider>
           </CoachPwaSyncProvider>

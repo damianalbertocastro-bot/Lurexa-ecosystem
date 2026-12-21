@@ -9,6 +9,12 @@
       "node"
     ],
     "paths": {
+      "@lurexa/tokens": [
+        "../../packages/tokens/src/index.ts"
+      ],
+      "@lurexa/tokens/*": [
+        "../../packages/tokens/src/*.ts"
+      ],
       "@lurexa/types": [
         "../../packages/types/src/index.ts"
       ],

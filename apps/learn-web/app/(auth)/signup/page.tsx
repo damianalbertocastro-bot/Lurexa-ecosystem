@@ -7,6 +7,7 @@ import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 import { StandardSignupCard, StandardSignupPayload } from "@lurexa/ui/StandardSignupCard";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import { useLocale } from "@lurexa/i18n";
 
 const ecosystemUrl = getEcosystemUrl("root");
 
@@ -17,6 +18,9 @@ function readSafeReturnPath(value: string | null): string | null {
 function SignupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale } = useLocale();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
 
   const rawRole = (searchParams.get("role") ?? "").trim().toLowerCase();
   const defaultMode: "student" | "teacher" =
@@ -62,15 +66,21 @@ function SignupContent() {
   const handleRegister = async (data: StandardSignupPayload) => {
     const user = await AuthService.register(data.email, data.password || "");
 
+    // Store basic profile details & policy consent timestamp
     if (typeof window !== "undefined") {
-      localStorage.setItem(
-        "lurexa_user_profile",
-        JSON.stringify({
-          firstName: data.firstName,
-          lastName: data.lastName,
-          phone: data.phone,
-        }),
-      );
+      try {
+        window.localStorage.setItem("lurexa_policy_consent_v1", new Date().toISOString());
+        window.localStorage.setItem(
+          "lurexa_user_profile",
+          JSON.stringify({
+            firstName: data.firstName,
+            lastName: data.lastName,
+            phone: data.phone,
+          }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
     }
 
     const { primaryLearnRoute } = await runServerBootstrap(user, {
@@ -98,6 +108,13 @@ function SignupContent() {
   const handleGoogleRegister = async (mode: "student" | "teacher") => {
     try {
       const { user, isNewUser } = await AuthService.loginWithGoogle();
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("lurexa_policy_consent_v1", new Date().toISOString());
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
       const { primaryLearnRoute } = await runServerBootstrap(user, {
         intent: mode === "teacher" ? "educator" : "student",
         firstName: user.displayName?.split(" ")[0] || undefined,
@@ -128,13 +145,25 @@ function SignupContent() {
         <LurexaLearnLogo href={ecosystemUrl} />
       </div>
       <StandardSignupCard
-        title="Start your Lurexa path."
-        subtitle="Join a class or create your educator space."
+        title={
+          isEs
+            ? "Inicia tu ruta en Lurexa."
+            : isFr
+              ? "Commencez votre parcours Lurexa."
+              : "Start your Lurexa path."
+        }
+        subtitle={
+          isEs
+            ? "Únete a una clase o crea tu espacio docente."
+            : isFr
+              ? "Rejoignez une classe ou créez votre espace enseignant."
+              : "Join a class or create your educator space."
+        }
         defaultMode={defaultMode}
         showModeToggle={true}
         onRegister={handleRegister}
         onGoogleSignIn={handleGoogleRegister}
-        loginUrl="/login"
+        loginUrl={safeReturnUrl ? `/login?continue=${encodeURIComponent(safeReturnUrl)}` : "/login"}
       />
       <div className="mt-6 flex justify-center">
         <LegalFooter variant="inline" className="justify-center" />

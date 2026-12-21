@@ -66,7 +66,7 @@ export default async function LocalizedCanonicalDocumentPage({
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1480px] px-5 py-9 sm:px-8 sm:py-12">
         <div className="grid gap-8 xl:grid-cols-[240px_minmax(0,1fr)_260px]">
           <aside className="hidden xl:block">
-            <div className="sticky top-28 rounded-[24px] border border-[var(--lx-surface)] bg-white p-5 shadow-[0_10px_28px_rgba(32,52,128,.05)]">
+            <div className="sticky top-28 rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-[0_10px_28px_rgba(32,52,128,.05)]">
               <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-muted)]">CANONICAL SOURCE</p>
               <p className="mt-3 break-words text-xs font-bold leading-5 text-[var(--lx-muted)]">{doc.relativePath}</p>
               <Link href={sectionHref} className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
@@ -86,7 +86,7 @@ export default async function LocalizedCanonicalDocumentPage({
               <span>/</span>
               <span className="text-[var(--lx-muted)]">{doc.title}</span>
             </div>
-            <div className="rounded-[30px] border border-[var(--lx-surface)] bg-white px-6 py-8 shadow-[0_16px_40px_rgba(32,52,128,.055)] sm:px-9 sm:py-10">
+            <div className="rounded-[30px] border border-[var(--lx-border)] bg-[var(--lx-surface)] px-6 py-8 shadow-[0_16px_40px_rgba(32,52,128,.055)] sm:px-9 sm:py-10">
               <MarkdownDocument content={doc.content} relativePath={doc.relativePath} locale={locale} />
             </div>
           </section>

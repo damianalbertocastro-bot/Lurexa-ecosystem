@@ -189,6 +189,10 @@ export default function TeacherSchedulePage() {
   const [payoutLedger, setPayoutLedger] = useState<PayoutLedgerItemView[]>([]);
   const [serverPayoutSummary, setServerPayoutSummary] = useState<Partial<PayoutSummaryTotals> | null>(null);
   const [activeActionKey, setActiveActionKey] = useState<string | null>(null);
+  const [pendingSessionAction, setPendingSessionAction] = useState<{
+    sessionId: string;
+    kind: "cancel" | "no_show";
+  } | null>(null);
 
   const showFeedback = useCallback((text: string, type: "success" | "error" | "info" = "info") => {
     setFeedback({ text, type });
@@ -382,19 +386,7 @@ export default function TeacherSchedulePage() {
     session: BookedSessionView,
     kind: "complete" | "cancel" | "no_show",
   ) => {
-    if (kind === "cancel") {
-      const confirmed = window.confirm(
-        "Cancel this live session? The learner will receive an instant credit refund and a WhatsApp reschedule alert.",
-      );
-      if (!confirmed) return;
-    }
-    if (kind === "no_show") {
-      const confirmed = window.confirm(
-        "Mark this session as a Student No-Show? Your full session payout will be retained in teacher_payout_ledger.",
-      );
-      if (!confirmed) return;
-    }
-
+    setPendingSessionAction(null);
     const mutationKey = `${session.id}:${kind}`;
     setActiveActionKey(mutationKey);
 
@@ -469,7 +461,7 @@ export default function TeacherSchedulePage() {
         }
       />
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {apiUnavailable && (
           <div
             role="status"
@@ -797,7 +789,7 @@ export default function TeacherSchedulePage() {
                                 size="sm"
                                 disabled={closed || isMutatingThis}
                                 isLoading={activeActionKey === `${session.id}:cancel`}
-                                onClick={() => void handleSessionMutation(session, "cancel")}
+                                onClick={() => setPendingSessionAction({ sessionId: session.id, kind: "cancel" })}
                               >
                                 Cancel Session
                               </Button>
@@ -807,11 +799,44 @@ export default function TeacherSchedulePage() {
                                 size="sm"
                                 disabled={closed || isMutatingThis}
                                 isLoading={activeActionKey === `${session.id}:no_show`}
-                                onClick={() => void handleSessionMutation(session, "no_show")}
+                                onClick={() => setPendingSessionAction({ sessionId: session.id, kind: "no_show" })}
                               >
                                 Mark Student No-Show
                               </Button>
                             </div>
+                            {pendingSessionAction?.sessionId === session.id ? (
+                              <div
+                                role="alertdialog"
+                                aria-label={pendingSessionAction.kind === "cancel" ? "Confirm session cancellation" : "Confirm student no-show"}
+                                className="w-full max-w-md rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 space-y-2 text-xs text-[var(--lx-ink)]"
+                              >
+                                <p className="leading-5">
+                                  {pendingSessionAction.kind === "cancel"
+                                    ? "Cancel this live session? The learner will receive an instant credit refund and a WhatsApp reschedule alert."
+                                    : "Mark this session as a Student No-Show? Your full session payout will be retained in teacher_payout_ledger."}
+                                </p>
+                                <div className="flex flex-wrap gap-2 lg:justify-end">
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    disabled={isMutatingThis}
+                                    onClick={() => void handleSessionMutation(session, pendingSessionAction.kind)}
+                                  >
+                                    Confirm
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={isMutatingThis}
+                                    onClick={() => setPendingSessionAction(null)}
+                                  >
+                                    Dismiss
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : null}
                             <p className="text-[11px] text-[var(--lx-muted)] lg:text-right">
                               Cancel issues instant credit refund + WhatsApp reschedule alert · Student No-Show retains full session payout.
                             </p>
@@ -973,7 +998,7 @@ export default function TeacherSchedulePage() {
             </div>
           </Card>
         </section>
-      </main>
+      </div>
     </>
   );
 }

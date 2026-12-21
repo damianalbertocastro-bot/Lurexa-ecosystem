@@ -95,10 +95,10 @@ export default function StudioProfilePage() {
   if (loading) {
     return (
       <StudioShell active="Profile">
-        <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <div className="mx-auto max-w-6xl px-4 py-16 text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
           <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">Loading author profile...</p>
-        </main>
+        </div>
       </StudioShell>
     );
   }
@@ -106,7 +106,7 @@ export default function StudioProfilePage() {
   if (!profileData) {
     return (
       <StudioShell active="Profile">
-        <main className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
+        <div className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
           <h1 className="text-2xl font-black text-[var(--lx-ink)]">Sign in to Lurexa Studio</h1>
           <p className="text-sm text-[var(--lx-muted)]">
             Studio authoring requires an authenticated Lurexa educator, author, reviewer, or admin identity.
@@ -117,7 +117,7 @@ export default function StudioProfilePage() {
           >
             Sign In to Studio →
           </a>
-        </main>
+        </div>
       </StudioShell>
     );
   }
@@ -127,7 +127,7 @@ export default function StudioProfilePage() {
 
   return (
     <StudioShell active="Profile">
-      <main className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 space-y-8">
+      <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 space-y-8">
         <StandardProfileView
           profile={profileData}
           userType="educator"
@@ -178,7 +178,7 @@ export default function StudioProfilePage() {
             },
           ]}
         />
-      </main>
+      </div>
     </StudioShell>
   );
 }

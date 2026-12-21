@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { Card } from "@lurexa/ui/card";
 import { Button } from "@lurexa/ui/button";
 import { Badge } from "@lurexa/ui/Badge";
 import {
+  AuthService,
+  OrganizationService,
   RosterImportService,
+  type AuthenticatedUser,
   type RosterStudentEntry,
   type RosterImportBatchResult,
 } from "@lurexa/backend";
@@ -22,11 +27,33 @@ Ana Gomez,ana.gomez@dominicanschool.edu,Business English B1,B1,es-DO
 Luis Rodriguez,luis.rodriguez@dominicanschool.edu,Executive C1 Defense,C1,es-DO`;
 
 export default function AdminRosterPage() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [activeOrgId, setActiveOrgId] = useState<string>("");
+  const [authReady, setAuthReady] = useState(false);
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
   const [parsedEntries, setParsedEntries] = useState<RosterStudentEntry[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [importResult, setImportResult] = useState<RosterImportBatchResult | null>(null);
   const [importing, setImporting] = useState(false);
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      if (!user) {
+        router.replace("/login?continue=/roster");
+        return;
+      }
+      setCurrentUser(user);
+      setAuthReady(true);
+      void OrganizationService.getMembershipsForUser(user.uid)
+        .then((memberships) => {
+          setActiveOrgId(memberships[0]?.orgId ?? "");
+        })
+        .catch(() => {
+          setActiveOrgId("");
+        });
+    });
+  }, [router]);
 
   const handleParse = () => {
     const { entries, errors } = RosterImportService.parseCSV(csvText);
@@ -36,12 +63,16 @@ export default function AdminRosterPage() {
   };
 
   const handleImport = async () => {
-    if (parsedEntries.length === 0) return;
+    if (parsedEntries.length === 0 || !currentUser) return;
+    if (!activeOrgId) {
+      setParseErrors(["No active institutional tenant membership found for this account."]);
+      return;
+    }
     setImporting(true);
     try {
       const result = await RosterImportService.importRoster(
-        { uid: "admin-super", id: "admin-super", email: "admin@lurexa.org" } as never,
-        "org-demo",
+        currentUser as never,
+        activeOrgId,
         parsedEntries
       );
       setImportResult(result);
@@ -51,6 +82,14 @@ export default function AdminRosterPage() {
       setImporting(false);
     }
   };
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-16">
@@ -110,11 +149,15 @@ export default function AdminRosterPage() {
         <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
           {/* CSV Input Card */}
           <Card title="CSV Roster Input" subtitle="Paste CSV data or load standard template">
+            <label htmlFor="csv-roster-input" className="mb-2 block text-xs font-bold text-[var(--lx-ink)]">
+              Student Roster CSV
+            </label>
             <textarea
+              id="csv-roster-input"
               rows={8}
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 font-mono text-xs text-[var(--lx-ink)] outline-none focus:border-[var(--lx-primary)]"
+              className="w-full rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 font-mono text-xs text-[var(--lx-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
             />
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -127,7 +170,7 @@ export default function AdminRosterPage() {
             </div>
 
             {parseErrors.length > 0 && (
-              <div className="mt-4 rounded-xl bg-[var(--lx-destructive-surface)] border border-[var(--lx-destructive)]/30 p-3 text-xs text-[var(--lx-destructive)]">
+              <div role="alert" className="mt-4 rounded-xl bg-[var(--lx-destructive-surface)] border border-[var(--lx-destructive)]/30 p-3 text-xs text-[var(--lx-destructive)]">
                 <p className="font-bold mb-1">Validation Issues Found:</p>
                 <ul className="list-disc list-inside space-y-0.5">
                   {parseErrors.map((err, idx) => (
@@ -147,7 +190,7 @@ export default function AdminRosterPage() {
               </div>
               <div className="flex items-center justify-between text-xs font-bold border-b border-[var(--lx-border)] pb-3">
                 <span className="text-[var(--lx-muted)]">Target Institution:</span>
-                <span className="text-[var(--lx-primary)]">Dominican Language Institute (org-demo)</span>
+                <span className="text-[var(--lx-primary)]">{activeOrgId || "Active Institution Tenant"}</span>
               </div>
               <div className="flex items-center justify-between text-xs font-bold border-b border-[var(--lx-border)] pb-3">
                 <span className="text-[var(--lx-muted)]">Single Learner Model Sync:</span>
@@ -164,7 +207,7 @@ export default function AdminRosterPage() {
               </Button>
 
               {importResult && (
-                <div className="rounded-2xl bg-[var(--lx-success-surface)] border border-[var(--lx-success)]/30 p-4 text-xs text-[var(--lx-success)] mt-4">
+                <div role="status" className="rounded-2xl bg-[var(--lx-success-surface)] border border-[var(--lx-success)]/30 p-4 text-xs text-[var(--lx-success)] mt-4">
                   <p className="font-bold text-sm">🎉 Batch Import Successful!</p>
                   <p className="mt-1">
                     Successfully provisioned <strong>{importResult.importedCount}</strong> student accounts with classroom group bindings.
@@ -188,13 +231,14 @@ export default function AdminRosterPage() {
 
             <div className="overflow-x-auto rounded-2xl border border-[var(--lx-border)]">
               <table className="w-full min-w-[650px] text-left text-xs">
+                <caption className="sr-only">Validated learner accounts preview</caption>
                 <thead className="sticky top-0 z-10 border-b border-[var(--lx-border)] bg-[var(--lx-canvas)]/95 backdrop-blur-md shadow-xs text-[10px] font-black uppercase tracking-[.13em] text-[var(--lx-muted)]">
                   <tr>
-                    <th className="px-4 py-3">Full Name</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Class Cohort</th>
-                    <th className="px-4 py-3">CEFR Target</th>
-                    <th className="px-4 py-3">L1 Profile</th>
+                    <th scope="col" className="px-4 py-3">Full Name</th>
+                    <th scope="col" className="px-4 py-3">Email</th>
+                    <th scope="col" className="px-4 py-3">Class Cohort</th>
+                    <th scope="col" className="px-4 py-3">CEFR Target</th>
+                    <th scope="col" className="px-4 py-3">L1 Profile</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--lx-border)] bg-[var(--lx-surface)]">

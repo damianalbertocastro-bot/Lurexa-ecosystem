@@ -45,15 +45,15 @@ export default async function LocalizedDocsSearchPage({
               placeholder="Try: learner model, CEFR, accessibility, Teach…"
               className="min-h-12 flex-1 rounded-2xl border border-white/20 bg-white px-4 text-sm font-bold text-[var(--color-brand-navy)] outline-none placeholder:text-[var(--lx-muted)] focus:ring-4 focus:ring-[var(--lx-accent)]/25"
             />
-            <Button type="submit" className="min-h-12 rounded-2xl bg-[var(--lx-accent)] px-6 text-sm font-black text-[var(--color-brand-navy)]">
+            <Button type="submit" variant="unstyled" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[var(--lx-accent)] px-6 text-sm font-black text-[var(--color-brand-navy)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
               Search
             </Button>
           </form>
         </section>
 
         {!query ? (
-          <section className="mt-8 rounded-[26px] border border-dashed border-[var(--lx-border)] bg-white p-8 text-center">
-            <h2 className="text-xl font-black">Search the source of truth.</h2>
+          <section className="mt-8 rounded-[26px] border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center">
+            <h2 className="text-xl font-black text-[var(--lx-ink)]">Search the source of truth.</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">
               Titles, paths, and Markdown content are searchable across the canonical repository documentation.
             </p>
@@ -63,7 +63,7 @@ export default async function LocalizedDocsSearchPage({
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-primary)]">RESULTS</p>
-                <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">
+                <h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-[var(--lx-ink)]">
                   {results.length} match{results.length === 1 ? "" : "es"} for “{query}”
                 </h2>
               </div>
@@ -77,23 +77,23 @@ export default async function LocalizedDocsSearchPage({
                   <Link
                     key={result.relativePath}
                     href={localizePathname(locale, result.href)}
-                    className="block rounded-[22px] border border-[var(--lx-surface)] bg-white p-6 shadow-[0_10px_28px_rgba(32,52,128,.045)] transition hover:-translate-y-0.5 hover:border-[var(--lx-border)] hover:shadow-[0_16px_34px_rgba(32,52,128,.08)]"
+                    className="block rounded-[22px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[0_10px_28px_rgba(32,52,128,.045)] transition hover:-translate-y-0.5 hover:border-[var(--lx-primary)]/50 hover:shadow-[0_16px_34px_rgba(32,52,128,.08)]"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[var(--lx-surface)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[var(--lx-primary)]">
+                      <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[var(--lx-primary)]">
                         {result.section}
                       </span>
                       <code className="break-all text-[10px] font-bold text-[var(--lx-muted)]">{result.relativePath}</code>
                     </div>
-                    <h3 className="mt-3 text-xl font-black tracking-[-.035em]">{result.title}</h3>
+                    <h3 className="mt-3 text-xl font-black tracking-[-.035em] text-[var(--lx-ink)]">{result.title}</h3>
                     <p className="mt-2 text-sm leading-7 text-[var(--lx-muted)]">{result.matchExcerpt}</p>
                     <span className="mt-4 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">Read canonical document →</span>
                   </Link>
                 ))}
               </div>
             ) : (
-              <div className="mt-5 rounded-[24px] border border-dashed border-[var(--lx-border)] bg-white p-9 text-center">
-                <b className="text-lg">No canonical document matched that query.</b>
+              <div className="mt-5 rounded-[24px] border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-9 text-center">
+                <b className="text-lg text-[var(--lx-ink)]">No canonical document matched that query.</b>
                 <p className="mt-2 text-sm text-[var(--lx-muted)]">
                   Try a broader term or search by product, architecture concept, competency, or file topic.
                 </p>

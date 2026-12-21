@@ -607,7 +607,7 @@ export function CoachRealtimeAudio({
                 onPhonemeDiagnostics?.({
                   score: 0.88,
                   patterns: [],
-                  remedialAction: "Live turn captured via Gemini Live PCM16 stream.",
+                  remedialAction: "Live turn captured clearly. Keep speaking at a natural pace.",
                 });
               }
             } catch {
@@ -619,49 +619,47 @@ export function CoachRealtimeAudio({
             wsRef.current = null;
             setStreamingMode("cascaded_fast");
             setStatusMessage(
-              "Live stream unavailable — Cascaded Voice Fallback is active. Tap \"Speak Cascaded Turn\" to record and submit audio.",
+              "Live voice is paused — turn-by-turn recording is ready. Tap \"Record Voice Turn\" to speak.",
             );
           };
         } catch {
           wsRef.current = null;
           setStreamingMode("cascaded_fast");
           setStatusMessage(
-            "Live stream unavailable — Cascaded Voice Fallback is active. Tap \"Speak Cascaded Turn\" to record and submit audio.",
+            "Live voice is paused — turn-by-turn recording is ready. Tap \"Record Voice Turn\" to speak.",
           );
         }
       } else {
         setStreamingMode("cascaded_fast");
         setStatusMessage(
-          "Cascaded Voice Fallback active. Tap \"Speak Cascaded Turn\" to record, score, and play back Coach audio.",
+          "Turn-by-turn voice mode ready. Tap \"Record Voice Turn\" to speak and hear Coach reply.",
         );
       }
 
       setIsLiveActive(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unable to initiate audio streaming.";
+      const msg = err instanceof Error ? err.message : "Unable to start voice mode right now.";
       setStatusMessage(msg);
       onError?.(msg);
     }
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm">
+    <div className="space-y-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={`inline-block h-3 w-3 rounded-full ${
-              isLiveActive ? "animate-pulse bg-emerald-500" : "bg-slate-300"
+            className={`inline-block h-2.5 w-2.5 rounded-full ${
+              isLiveActive ? "animate-pulse bg-emerald-500 motion-reduce:animate-none" : "bg-slate-400"
             }`}
           />
           <h3 className="text-sm font-bold text-[var(--lx-ink)]">
-            {streamingMode === "live_gemini"
-              ? "Gemini Live Audio Bridge (<500ms)"
-              : "Cascaded Fast Voice Runtime"}
+            {streamingMode === "live_gemini" ? "Live Voice Mode" : "Guided Voice Mode"}
           </h3>
           {highNoiseDetected && (
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
-              Noise-Adapted Filter Active
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              Noise reduction on
             </span>
           )}
         </div>
@@ -670,14 +668,17 @@ export function CoachRealtimeAudio({
           {isLiveActive && streamingMode === "cascaded_fast" && (
             !isCapturingCascadedTurn ? (
               <Button
+                type="button"
+                variant="primary"
                 size="sm"
                 disabled={isSendingCascadedTurn}
                 onClick={startCascadedTurnCapture}
               >
-                {isSendingCascadedTurn ? "Evaluating Turn…" : "🎙️ Speak Cascaded Turn"}
+                {isSendingCascadedTurn ? "Listening & replying…" : "🎙️ Record Voice Turn"}
               </Button>
             ) : (
               <Button
+                type="button"
                 size="sm"
                 variant="destructive"
                 onClick={stopCascadedTurnCapture}
@@ -687,12 +688,12 @@ export function CoachRealtimeAudio({
             )
           )}
           {!isLiveActive ? (
-            <Button size="sm" onClick={() => void startStreaming()}>
-              Start Live Voice Practice
+            <Button type="button" variant="secondary" size="sm" onClick={() => void startStreaming()}>
+              Start Live Voice
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" onClick={stopStreaming}>
-              Pause Live Stream
+            <Button type="button" size="sm" variant="secondary" onClick={stopStreaming}>
+              Pause Voice
             </Button>
           )}
         </div>
@@ -703,16 +704,16 @@ export function CoachRealtimeAudio({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--lx-muted)]">
             <span>
-              Voice Activity:{" "}
-              <strong className={isSpeaking || isCapturingCascadedTurn ? "font-bold text-emerald-600" : "text-[var(--lx-muted)]"}>
+              Status:{" "}
+              <strong className={isSpeaking || isCapturingCascadedTurn ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-[var(--lx-muted)]"}>
                 {isCapturingCascadedTurn
-                  ? "Recording cascaded turn…"
+                  ? "Recording your turn…"
                   : isSpeaking
-                    ? "Speaking"
-                    : "Listening..."}
+                    ? "Hearing your voice"
+                    : "Speak naturally — Coach is listening"}
               </strong>
             </span>
-            <span>Acoustic Energy: {audioLevel}%</span>
+            <span>Mic level: {audioLevel}%</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-canvas)]">
             <div

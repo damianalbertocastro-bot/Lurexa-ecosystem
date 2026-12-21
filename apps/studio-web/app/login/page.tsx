@@ -99,11 +99,12 @@ function StudioLoginForm() {
               isLoading={googleLoading}
               disabled={loading || googleLoading}
             />
-            <div className="relative flex items-center justify-center">
-              <div className="w-full border-t border-[var(--lx-border)]" />
-              <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+              <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
                 {t("actions.orContinueWithEmail", "or continue with email")}
               </span>
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
             </div>
           </div>
 

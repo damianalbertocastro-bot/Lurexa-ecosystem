@@ -12,11 +12,14 @@ import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [mode, setMode] = useState<"login" | "register">("login");
   const [accountType, setAccountType] = useState<"independent" | "institutional">("independent");
   const [email, setEmail] = useState("");
@@ -67,7 +70,15 @@ export default function LoginPage() {
       }
     } catch (err: unknown) {
       if (!AuthService.isPopupDismissedError(err)) {
-        setError(err instanceof Error ? err.message : "We could not complete Google sign-in.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : isEs
+              ? "No se pudo completar el inicio con Google."
+              : isFr
+                ? "Impossible de finaliser la connexion Google."
+                : "We could not complete Google sign-in.",
+        );
       }
     } finally {
       setGoogleBusy(false);
@@ -78,7 +89,11 @@ export default function LoginPage() {
     event.preventDefault();
     if (mode === "register" && !policyAccepted) {
       setError(
-        "Please confirm age eligibility (18+) and accept our Terms of Service, Privacy Policy, and Refund Policy.",
+        isEs
+          ? "Confirma tu elegibilidad de edad (18+) y acepta nuestros Términos de Servicio, Política de Privacidad y Política de Reembolsos."
+          : isFr
+            ? "Veuillez confirmer votre âge (18+) et accepter nos Conditions d'utilisation, Politique de confidentialité et Politique de remboursement."
+            : "Please confirm age eligibility (18+) and accept our Terms of Service, Privacy Policy, and Refund Policy.",
       );
       return;
     }
@@ -98,7 +113,15 @@ export default function LoginPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "We could not complete that request.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "No pudimos completar esa solicitud."
+            : isFr
+              ? "Impossible de traiter cette demande."
+              : "We could not complete that request.",
+      );
     } finally {
       setBusy(false);
     }
@@ -122,15 +145,37 @@ export default function LoginPage() {
           <ProductMark product="teach" className="transition-transform group-hover:scale-[1.02]" />
         </Link>
         <p className="mt-8 text-[10px] font-black tracking-[.18em] text-[var(--lx-primary)]">
-          PROFESSIONAL GROWTH SPACE
+          {isEs
+            ? "ESPACIO DE DESARROLLO PROFESIONAL"
+            : isFr
+              ? "ESPACE DE DÉVELOPPEMENT PROFESSIONNEL"
+              : "PROFESSIONAL GROWTH SPACE"}
         </p>
         <h1 className="mt-3 text-3xl font-black tracking-[-.05em] text-[var(--lx-ink)]">
-          {mode === "login" ? "Continue with your Lurexa account." : "Start your Lurexa educator journey."}
+          {mode === "login"
+            ? isEs
+              ? "Continúa con tu cuenta Lurexa."
+              : isFr
+                ? "Continuez avec votre compte Lurexa."
+                : "Continue with your Lurexa account."
+            : isEs
+              ? "Inicia tu trayectoria docente en Lurexa."
+              : isFr
+                ? "Commencez votre parcours éducateur Lurexa."
+                : "Start your Lurexa educator journey."}
         </h1>
         <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">
           {mode === "login"
-            ? "Already teach in Lurexa Learn? Use the same account—no second Teach registration is required. Your professional learning stays connected to your Lurexa identity."
-            : "Create your professional educator profile to unlock personalized pedagogical development, diagnostic benchmarks, and verified credentials."}
+            ? isEs
+              ? "¿Ya enseñas en Lurexa Learn? Usa la misma cuenta: no necesitas registrarte de nuevo. Tu formación queda conectada a tu identidad Lurexa."
+              : isFr
+                ? "Vous enseignez déjà sur Lurexa Learn ? Utilisez le même compte : aucune seconde inscription requise."
+                : "Already teach in Lurexa Learn? Use the same account—no second Teach registration is required. Your professional learning stays connected to your Lurexa identity."
+            : isEs
+              ? "Crea tu perfil docente profesional para acceder a formación personalizada, diagnósticos y credenciales verificadas."
+              : isFr
+                ? "Créez votre profil enseignant pour accéder aux parcours personnalisés, diagnostics et certificats vérifiés."
+                : "Create your professional educator profile to unlock personalized pedagogical development, diagnostic benchmarks, and verified credentials."}
         </p>
 
         <div className="mt-7 mb-5 space-y-3">
@@ -140,11 +185,12 @@ export default function LoginPage() {
             disabled={busy || googleBusy}
           />
           <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
-          <div className="relative flex items-center justify-center pt-1">
-            <div className="w-full border-t border-[var(--lx-border)]" />
-            <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+          <div className="flex items-center gap-3 pt-1">
+            <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+            <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
               {t("actions.orContinueWithEmail", "or continue with email")}
             </span>
+            <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
           </div>
         </div>
 
@@ -154,7 +200,7 @@ export default function LoginPage() {
               {/* Account Pathway Selection */}
               <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5">
                 <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-muted)] mb-2.5">
-                  Educator Profile Type
+                  {isEs ? "Tipo de perfil docente" : isFr ? "Type de profil enseignant" : "Educator Profile Type"}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
@@ -166,9 +212,15 @@ export default function LoginPage() {
                         : "border-[var(--lx-border)] bg-[var(--lx-canvas)] opacity-70 hover:opacity-100"
                     }`}
                   >
-                    <span className="block text-xs font-black text-[var(--lx-ink)]">🌟 Independent Educator</span>
+                    <span className="block text-xs font-black text-[var(--lx-ink)]">
+                      {isEs ? "🌟 Docente independiente" : isFr ? "🌟 Éducateur indépendant" : "🌟 Independent Educator"}
+                    </span>
                     <span className="mt-1 block text-[11px] text-[var(--lx-muted)]">
-                      Diagnostic placement test & level-based course assignment.
+                      {isEs
+                        ? "Diagnóstico de nivel y asignación de cursos según perfil."
+                        : isFr
+                          ? "Test diagnostique et attribution de parcours selon le niveau."
+                          : "Diagnostic placement test & level-based course assignment."}
                     </span>
                   </button>
 
@@ -181,20 +233,26 @@ export default function LoginPage() {
                         : "border-[var(--lx-border)] bg-[var(--lx-canvas)] opacity-70 hover:opacity-100"
                     }`}
                   >
-                    <span className="block text-xs font-black text-[var(--lx-ink)]">🏫 School / Campus</span>
+                    <span className="block text-xs font-black text-[var(--lx-ink)]">
+                      {isEs ? "🏫 Escuela / Campus" : isFr ? "🏫 École / Campus" : "🏫 School / Campus"}
+                    </span>
                     <span className="mt-1 block text-[11px] text-[var(--lx-muted)]">
-                      Affiliated with a partner school or university campus.
+                      {isEs
+                        ? "Afiliado a una escuela o campus universitario asociado."
+                        : isFr
+                          ? "Affilié à une école ou un campus universitaire partenaire."
+                          : "Affiliated with a partner school or university campus."}
                     </span>
                   </button>
                 </div>
               </div>
 
               <label className="block text-xs font-extrabold text-[var(--lx-muted)]">
-                Full Name
+                {isEs ? "Nombre completo" : isFr ? "Nom complet" : "Full Name"}
                 <Input
                   type="text"
                   required
-                  placeholder="e.g. Professor Maria Santos"
+                  placeholder={isEs ? "ej. Prof. María Santos" : isFr ? "ex. Prof. Marie Martin" : "e.g. Professor Maria Santos"}
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -204,30 +262,30 @@ export default function LoginPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block text-xs font-extrabold text-[var(--lx-muted)]">
-                  Teaching Focus
+                  {isEs ? "Enfoque docente" : isFr ? "Domaine d'enseignement" : "Teaching Focus"}
                   <select
                     value={teachingFocus}
                     onChange={(e) => setTeachingFocus(e.target.value)}
                     className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-sm font-semibold text-[var(--lx-ink)] outline-none focus:border-[var(--lx-secondary)]"
                   >
-                    <option value="primary-esl">Primary / Elementary ESL</option>
-                    <option value="secondary-english">Secondary English / High School</option>
-                    <option value="higher-ed">Higher Education / University</option>
-                    <option value="bilingual-immersion">Bilingual / Dual Immersion</option>
-                    <option value="adult-business">Adult / Business English</option>
+                    <option value="primary-esl">{isEs ? "Primaria / ESL inicial" : isFr ? "Primaire / ESL" : "Primary / Elementary ESL"}</option>
+                    <option value="secondary-english">{isEs ? "Secundaria / Inglés escolar" : isFr ? "Secondaire / Lycée" : "Secondary English / High School"}</option>
+                    <option value="higher-ed">{isEs ? "Educación superior / Universidad" : isFr ? "Supérieur / Université" : "Higher Education / University"}</option>
+                    <option value="bilingual-immersion">{isEs ? "Bilingüe / Inmersión dual" : isFr ? "Bilingue / Immersion" : "Bilingual / Dual Immersion"}</option>
+                    <option value="adult-business">{isEs ? "Adultos / Inglés ejecutivo" : isFr ? "Adultes / Anglais pro" : "Adult / Business English"}</option>
                   </select>
                 </label>
 
                 <label className="block text-xs font-extrabold text-[var(--lx-muted)]">
-                  Target CEFR Goal
+                  {isEs ? "Meta MCER" : isFr ? "Objectif CECRL" : "Target CEFR Goal"}
                   <select
                     value={cefrGoal}
                     onChange={(e) => setCefrGoal(e.target.value)}
                     className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-sm font-semibold text-[var(--lx-ink)] outline-none focus:border-[var(--lx-secondary)]"
                   >
-                    <option value="B2">B2 (Vantage / Upper Intermediate)</option>
-                    <option value="C1">C1 (Effective Operational Proficiency)</option>
-                    <option value="C2">C2 (Mastery / Native Intelligibility)</option>
+                    <option value="B2">B2 ({isEs ? "Intermedio alto" : isFr ? "Intermédiaire avancé" : "Vantage / Upper Intermediate"})</option>
+                    <option value="C1">C1 ({isEs ? "Competencia operativa eficaz" : isFr ? "Autonome / Efficace" : "Effective Operational Proficiency"})</option>
+                    <option value="C2">C2 ({isEs ? "Dominio / Inteligibilidad plena" : isFr ? "Maîtrise complète" : "Mastery / Native Intelligibility"})</option>
                   </select>
                 </label>
               </div>
@@ -235,11 +293,11 @@ export default function LoginPage() {
           )}
 
           <label className="block text-xs font-extrabold text-[var(--lx-muted)]">
-            Email
+            {isEs ? "Correo electrónico" : isFr ? "E-mail" : "Email"}
             <Input
               type="email"
               required
-              placeholder="you@institution.edu"
+              placeholder={isEs ? "tu@institucion.edu" : isFr ? "vous@etablissement.edu" : "you@institution.edu"}
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -248,7 +306,7 @@ export default function LoginPage() {
           </label>
 
           <label className="block text-xs font-extrabold text-[var(--lx-muted)]">
-            Password
+            {isEs ? "Contraseña" : isFr ? "Mot de passe" : "Password"}
             <Input
               type="password"
               required
@@ -280,28 +338,54 @@ export default function LoginPage() {
             </p>
           )}
 
-          <Button type="submit"
+          <Button
+            type="submit"
             disabled={busy}
             className="min-h-12 w-full rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 text-sm font-extrabold text-white shadow-md transition hover:brightness-105 disabled:opacity-60"
           >
             {busy
-              ? "Working…"
+              ? isEs
+                ? "Procesando…"
+                : isFr
+                  ? "Traitement…"
+                  : "Working…"
               : mode === "login"
-              ? "Enter Lurexa Teach"
-              : accountType === "independent"
-              ? "Create Profile & Start Diagnostic Placement →"
-              : "Create Educator Profile"}
+                ? isEs
+                  ? "Entrar a Lurexa Teach"
+                  : isFr
+                    ? "Accéder à Lurexa Teach"
+                    : "Enter Lurexa Teach"
+                : accountType === "independent"
+                  ? isEs
+                    ? "Crear perfil e iniciar diagnóstico →"
+                    : isFr
+                      ? "Créer mon profil et démarrer le diagnostic →"
+                      : "Create Profile & Start Diagnostic Placement →"
+                  : isEs
+                    ? "Crear perfil docente"
+                    : isFr
+                      ? "Créer le profil enseignant"
+                      : "Create Educator Profile"}
           </Button>
         </form>
 
         <Button
           type="button"
+          variant="unstyled"
           onClick={() => setMode(mode === "login" ? "register" : "login")}
           className="mt-5 min-h-11 w-full text-sm font-extrabold text-[var(--lx-secondary)] hover:underline"
         >
           {mode === "login"
-            ? "New to all of Lurexa? Create an educator account"
-            : "Already use any Lurexa product? Sign in"}
+            ? isEs
+              ? "¿Nuevo en Lurexa? Crea una cuenta docente"
+              : isFr
+                ? "Nouveau sur Lurexa ? Créer un compte enseignant"
+                : "New to all of Lurexa? Create an educator account"
+            : isEs
+              ? "¿Ya usas algún producto Lurexa? Inicia sesión"
+              : isFr
+                ? "Déjà utilisateur Lurexa ? Se connecter"
+                : "Already use any Lurexa product? Sign in"}
         </Button>
 
         <div className="mt-5 flex justify-center border-t border-[var(--lx-border)] pt-4">

@@ -8,7 +8,9 @@ import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { CommandPalette } from "@lurexa/ui/CommandPalette";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
-import { useTranslation } from "@lurexa/i18n";
+import { getEcosystemUrl } from "@lurexa/config/domains";
+import { useLocale, useTranslation } from "@lurexa/i18n";
+import { InsightRelatedExperiences } from "./InsightRelatedExperiences";
 
 const nav = [
   ["Overview", "/"],
@@ -24,7 +26,29 @@ export function InsightShell({
   active: string;
   children: React.ReactNode;
 }) {
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const getNavLabel = (label: string) => {
+    if (locale === "es") {
+      switch (label) {
+        case "Overview": return "Resumen";
+        case "Phonemic Heatmaps": return "Mapas fonémicos";
+        case "Intervention Routing": return "Intervenciones";
+        case "Milestone Reports": return "Informes";
+        default: return label;
+      }
+    }
+    if (locale === "fr") {
+      switch (label) {
+        case "Overview": return "Aperçu";
+        case "Phonemic Heatmaps": return "Cartes phonémiques";
+        case "Intervention Routing": return "Interventions";
+        case "Milestone Reports": return "Rapports";
+        default: return label;
+      }
+    }
+    return label;
+  };
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [user, setUser] = useState<{ displayName: string | null; email: string | null } | null>(null);
@@ -39,6 +63,17 @@ export function InsightShell({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [sidebarOpen]);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -60,6 +95,7 @@ export function InsightShell({
             type="button"
             onClick={() => setSidebarOpen((prev) => !prev)}
             aria-label="Toggle navigation drawer"
+            aria-expanded={sidebarOpen}
             className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 lg:hidden dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"
           >
             ☰
@@ -99,10 +135,10 @@ export function InsightShell({
                   className={`rounded-lg px-3.5 py-1.5 text-sm transition-colors ${
                     isActive
                       ? "bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-850"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800"
                   }`}
                 >
-                  {label}
+                  {getNavLabel(label)}
                 </Link>
               );
             })}
@@ -123,7 +159,7 @@ export function InsightShell({
             </button>
 
             {/* Unified Utility Capsule (Proposal 1 Approved) */}
-            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800 p-1 shadow-2xs">
+            <div className="hidden md:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800 p-1 shadow-2xs">
               <LanguageSelector variant="segmented" compact />
               <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
               <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-slate-200 dark:hover:bg-slate-700" />
@@ -146,55 +182,9 @@ export function InsightShell({
           </div>
         </div>
 
-        {/* Mobile slide-out drawer */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <div
-              className="h-full w-72 max-w-[80vw] bg-white p-6 shadow-2xl dark:bg-slate-900"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
-                    <ProductMark product="insight" compact size="sm" />
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">Insight</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close navigation menu"
-                  onClick={() => setSidebarOpen(false)}
-                  className="rounded-lg p-1.5 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <span aria-hidden="true">✕</span>
-                </button>
-              </div>
-              <nav className="mt-4 flex flex-col gap-1.5">
-                {nav.map(([label, href]) => (
-                  <Link
-                    key={label}
-                    href={href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                      active === label
-                        ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </div>
-        )}
-
         {/* Mobile secondary tab bar */}
         <nav
-          className="flex items-center gap-1 overflow-x-auto border-t border-slate-200/80 px-4 py-2 lg:hidden dark:border-slate-800"
+          className="flex items-center gap-1 overflow-x-auto scrollbar-none border-t border-slate-200/80 px-4 py-2 lg:hidden dark:border-slate-800"
           aria-label="Mobile navigation"
         >
           {nav.map(([label, href]) => (
@@ -208,15 +198,100 @@ export function InsightShell({
                   : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
               }`}
             >
-              {label}
+              {getNavLabel(label)}
             </Link>
           ))}
         </nav>
       </header>
 
-      <main id="main-content" className="flex-1">
+      {/* Mobile slide-out drawer */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
+            className="flex h-[100dvh] w-72 max-w-[85vw] flex-col overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
+                  <ProductMark product="insight" inverse compact size="sm" />
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Insight</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setSidebarOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span aria-hidden="true">✕</span>
+              </button>
+            </div>
+            <nav className="mt-4 flex flex-col gap-1.5">
+              {nav.map(([label, href]) => (
+                <Link
+                  key={label}
+                  href={href}
+                  aria-current={active === label ? "page" : undefined}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                    active === label
+                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                      : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {getNavLabel(label)}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setCommandPaletteOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <span>{t("nav.search")}</span>
+                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300">
+                  {t("nav.searchShortcut")}
+                </kbd>
+              </button>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
+                </span>
+                <LanguageSelector variant="segmented" compact />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
+                </span>
+                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-slate-100 shadow-none dark:bg-slate-800" />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
+                </span>
+                <EcosystemDropdown currentApp="insight" compact className="border-0 bg-transparent shadow-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {children}
       </main>
+
+      <InsightRelatedExperiences />
 
       <footer className="mt-auto border-t border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 py-10 sm:px-8">
@@ -229,20 +304,26 @@ export function InsightShell({
                 <span className="font-bold text-slate-900 dark:text-white">Lurexa Insight</span>
               </div>
               <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Cross-product longitudinal analytics, CEFR velocity radar, Dominican Spanish linguistic diagnostics, and educator grade calibration.
+                {locale === "es"
+                  ? "Analítica longitudinal entre productos, radar de velocidad MCER, diagnóstico lingüístico de español dominicano y calibración docente."
+                  : locale === "fr"
+                    ? "Analytique longitudinale multi-produits, radar de vélocité CECRL, diagnostics linguistiques de l'espagnol dominicain et calibration enseignante."
+                    : "Cross-product longitudinal analytics, CEFR velocity radar, Dominican Spanish linguistic diagnostics, and educator grade calibration."}
               </p>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-slate-600 dark:text-slate-400">
-              <Link href="/" className="hover:text-slate-900 dark:hover:text-white">Overview</Link>
-              <Link href="/cohorts" className="hover:text-slate-900 dark:hover:text-white">Phonemic Heatmaps</Link>
-              <Link href="/interventions" className="hover:text-slate-900 dark:hover:text-white">Intervention Routing</Link>
-              <Link href="/reports" className="hover:text-slate-900 dark:hover:text-white">Milestone Reports</Link>
-              <a href="https://learn.lurexa.org" className="hover:text-indigo-600">Lurexa Learn ↗</a>
-              <a href="https://teach.lurexa.org" className="hover:text-indigo-600">Lurexa Teach ↗</a>
-              <a href="https://lurexa.org" className="hover:text-indigo-600">Ecosystem ↗</a>
+              <Link href="/" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Overview")}</Link>
+              <Link href="/cohorts" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Phonemic Heatmaps")}</Link>
+              <Link href="/interventions" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Intervention Routing")}</Link>
+              <Link href="/reports" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Milestone Reports")}</Link>
+              <a href={getEcosystemUrl("learn")} className="hover:text-indigo-600">Lurexa Learn ↗</a>
+              <a href={getEcosystemUrl("teach")} className="hover:text-indigo-600">Lurexa Teach ↗</a>
+              <a href={getEcosystemUrl("root")} className="hover:text-indigo-600">
+                {locale === "es" ? "Ecosistema ↗" : locale === "fr" ? "Écosystème ↗" : "Ecosystem ↗"}
+              </a>
             </div>
           </div>
-          <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-4 pr-14 sm:pr-16 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center">
             <span className="font-semibold">© {new Date().getFullYear()} Lurexa Learning Technologies.</span>
             <LegalFooter variant="inline" />
           </div>

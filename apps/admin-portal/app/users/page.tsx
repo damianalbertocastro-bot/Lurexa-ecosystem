@@ -177,6 +177,7 @@ export default function AdminUsersPage() {
   const handleResetPlacement = async (targetUser: EcosystemUser) => {
     setDeletingId(targetUser.uid);
     setStatusMessage(null);
+    setError(null);
     try {
       const user = AuthService.getCurrentUser();
       if (!user) return;
@@ -252,11 +253,12 @@ export default function AdminUsersPage() {
               <EcosystemDropdown currentApp="admin" inverse />
               <Button
                 type="button"
+                variant="unstyled"
                 onClick={async () => {
                   await AuthService.logout();
                   router.replace("/login");
                 }}
-                className="min-h-10 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)]"
+                className="inline-flex min-h-10 items-center rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Sign out
               </Button>
@@ -280,13 +282,13 @@ export default function AdminUsersPage() {
       {/* Main Content */}
       <section className="mx-auto max-w-7xl px-5 py-8 sm:px-8 space-y-6">
         {statusMessage && (
-          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm">
+          <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm animate-fade-slide-up dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">
             {statusMessage}
           </div>
         )}
 
         {error && (
-          <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900 shadow-sm">
+          <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900 shadow-sm dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
             {error}
           </div>
         )}

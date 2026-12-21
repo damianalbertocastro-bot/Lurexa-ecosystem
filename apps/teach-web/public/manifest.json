@@ -1,11 +1,28 @@
 {
+  "id": "/dashboard",
+  "scope": "/",
   "name": "Lurexa Teach - Educator Development & Certification",
   "short_name": "Lurexa Teach",
   "description": "Professional growth, CEFR proficiency development, and credentials for language educators",
   "start_url": "/dashboard",
   "display": "standalone",
+  "categories": ["education"],
   "background_color": "#0a1c55",
   "theme_color": "#1d5add",
+  "shortcuts": [
+    {
+      "name": "Educator Courses",
+      "short_name": "Courses",
+      "url": "/courses",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Teacher Community",
+      "short_name": "Community",
+      "url": "/community",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

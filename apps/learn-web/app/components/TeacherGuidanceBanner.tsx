@@ -15,21 +15,28 @@ function readError(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+const DISMISS_KEY = "lurexa_teacher_banner_dismissed";
+
 export function TeacherGuidanceBanner() {
   const pathname = usePathname();
   const router = useRouter();
   const [guidance, setGuidance] = useState<TeacherInterventionBrief | null>(null);
+  const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    if (pathname.startsWith("/teacher")) return;
+    if (pathname !== "/dashboard") return;
     const unsubscribe = AuthService.onUserChanged(async (user) => {
       if (!user) {
         setGuidance(null);
         return;
       }
       try {
+        if (typeof window !== "undefined" && window.sessionStorage.getItem(DISMISS_KEY) === "1") {
+          setDismissed(true);
+          return;
+        }
         const response = await authenticatedFetch("/api/learning/teacher-intervention?learner=1");
         const body: unknown = await response.json();
         if (!response.ok) throw new Error(readError(body, "Unable to load teacher guidance."));
@@ -42,7 +49,7 @@ export function TeacherGuidanceBanner() {
     return unsubscribe;
   }, [pathname]);
 
-  if (pathname.startsWith("/teacher") || !guidance) return null;
+  if (pathname !== "/dashboard" || dismissed || !guidance) return null;
 
   const currentGuidance = guidance;
   const response = currentGuidance.response;
@@ -51,6 +58,15 @@ export function TeacherGuidanceBanner() {
   const lessonHref = currentGuidance.recentLessonId
     ? `/learn/${currentGuidance.courseId}/${currentGuidance.recentLessonId}`
     : null;
+
+  function dismissForNow() {
+    setDismissed(true);
+    try {
+      window.sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
 
   async function acknowledge() {
     if (closing) return;
@@ -73,27 +89,30 @@ export function TeacherGuidanceBanner() {
   }
 
   return (
-    <aside className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded-3xl border border-emerald-200 bg-[var(--lx-surface)] p-5 shadow-2xl shadow-emerald-950/15 sm:bottom-6 sm:p-6" aria-live="polite">
+    <aside className="rounded-3xl border border-emerald-200 bg-[var(--lx-surface)] p-5 shadow-sm dark:border-emerald-800/60" aria-live="polite">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-emerald-700">Teacher guidance</p>
-          <h2 className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">Your teacher sent a next step.</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{response.teacherNote}</p>
-          <div className="mt-3 rounded-2xl bg-emerald-50 p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Recommended action</p>
-            <p className="mt-1 text-sm font-semibold text-[var(--color-text-primary)]">{response.recommendedAction}</p>
-            <p className="mt-2 text-xs text-[var(--color-text-muted)]">Priority: {response.priority}</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-300">Teacher guidance</p>
+          <h2 className="mt-1.5 text-lg font-bold text-[var(--lx-ink)]">Your teacher sent a next step.</h2>
+          <p className="mt-1.5 text-sm leading-6 text-[var(--lx-muted)]">{response.teacherNote}</p>
+          <div className="mt-3 rounded-2xl border border-emerald-200/70 bg-emerald-50 p-3.5 dark:border-emerald-800/50 dark:bg-emerald-950/35">
+            <p className="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Recommended action</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--lx-ink)]">{response.recommendedAction}</p>
+            <p className="mt-1 text-xs text-[var(--lx-muted)]">Priority: {response.priority}</p>
           </div>
-          {error ? <p className="mt-3 text-sm font-medium text-rose-700" role="alert">{error}</p> : null}
+          {error ? <p className="mt-3 text-sm font-medium text-rose-700 dark:text-rose-300" role="alert">{error}</p> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-[220px] sm:justify-end">
+        <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-[230px] sm:justify-end">
           {lessonHref ? (
-            <Button type="button" onClick={() => router.push(lessonHref)} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-500">
+            <Button type="button" variant="primary" size="sm" onClick={() => router.push(lessonHref)}>
               Open recommended lesson
             </Button>
           ) : null}
-          <Button type="button" onClick={() => void acknowledge()} disabled={closing} className="rounded-xl border border-[var(--color-border-default)] bg-[var(--lx-surface)] px-4 py-2.5 text-sm font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-background-secondary)] disabled:opacity-50">
+          <Button type="button" variant="secondary" size="sm" onClick={() => void acknowledge()} disabled={closing}>
             {closing ? "Saving…" : "Mark as reviewed"}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={dismissForNow}>
+            Dismiss for now
           </Button>
         </div>
       </div>

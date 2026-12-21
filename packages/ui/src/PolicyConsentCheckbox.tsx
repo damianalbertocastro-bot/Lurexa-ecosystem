@@ -25,6 +25,7 @@ export function PolicyConsentCheckbox({
 }: PolicyConsentCheckboxProps) {
   const { locale } = useI18n();
   const isEs = locale === "es";
+  const isFr = locale === "fr";
 
   const termsHref = isRootDomain ? "/terms" : CANONICAL_LEGAL_URLS.terms;
   const privacyHref = isRootDomain ? "/privacy" : CANONICAL_LEGAL_URLS.privacy;
@@ -45,6 +46,20 @@ export function PolicyConsentCheckbox({
       y{" "}
       <a href={refundHref} target="_blank" rel="noopener noreferrer" className={linkClass}>
         Política de Reembolsos
+      </a>
+    </>
+  ) : isFr ? (
+    <>
+      <a href={termsHref} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        Conditions d&apos;utilisation
+      </a>
+      ,{" "}
+      <a href={privacyHref} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        Politique de confidentialité
+      </a>{" "}
+      et{" "}
+      <a href={refundHref} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        Politique de remboursement
       </a>
     </>
   ) : (
@@ -71,6 +86,12 @@ export function PolicyConsentCheckbox({
             Al continuar con Google, confirmas que tienes <strong>18 años o más</strong> (o entre{" "}
             <strong>13 y 17 años</strong> con consentimiento verificable de tu padre/madre, tutor legal o centro
             educativo; menores de 13 años no pueden autorregistrarse) y aceptas nuestros {legalLinks}.
+          </>
+        ) : isFr ? (
+          <>
+            En continuant avec Google, vous confirmez avoir <strong>18 ans ou plus</strong> (ou entre{" "}
+            <strong>13 et 17 ans avec l&apos;autorisation vérifiable d&apos;un parent, tuteur légal ou établissement</strong> ;
+            les enfants de moins de 13 ans ne peuvent pas s&apos;inscrire seuls) et acceptez nos {legalLinks}.
           </>
         ) : (
           <>
@@ -109,6 +130,13 @@ export function PolicyConsentCheckbox({
               menores de 13 años no pueden autorregistrarse) y acepto los {legalLinks}. Los pedidos internacionales
               son procesados por <strong>Paddle.com</strong> como Merchant of Record.
             </>
+          ) : isFr ? (
+            <>
+              Je confirme avoir <strong>18 ans ou plus</strong> (ou effectuer cet achat avec le consentement vérifiable
+              d&apos;un parent, tuteur légal ou établissement autorisé pour un apprenant de <strong>13 à 17 ans</strong> ;
+              les enfants de moins de 13 ans ne peuvent pas s&apos;inscrire seuls) et j&apos;accepte nos {legalLinks}. Les
+              paiements internationaux sont traités par <strong>Paddle.com</strong> en qualité de Merchant of Record.
+            </>
           ) : (
             <>
               I confirm that I am <strong>18+</strong> (or purchasing with verifiable parent/legal guardian or
@@ -122,6 +150,12 @@ export function PolicyConsentCheckbox({
             Confirmo que tengo <strong>18 años o más</strong>, o entre <strong>13 y 17 años</strong> con
             consentimiento verificable de padre/madre, tutor legal o centro educativo (los menores de 13 años no pueden
             autorregistrarse), y acepto los {legalLinks}.
+          </>
+        ) : isFr ? (
+          <>
+            Je confirme avoir <strong>18 ans ou plus</strong>, ou entre <strong>13 et 17 ans avec le consentement
+            vérifiable d&apos;un parent, tuteur légal ou établissement</strong> (les enfants de moins de 13 ans ne peuvent
+            pas s&apos;inscrire seuls), et j&apos;accepte nos {legalLinks}.
           </>
         ) : (
           <>

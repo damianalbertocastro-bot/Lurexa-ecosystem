@@ -14,9 +14,6 @@
   --lx-primary: #4F46E5;
   --lx-secondary: #2563EB;
   --lx-accent: #0284C7;
-  --lx-success: #059669;
-  --lx-warning: #D97706;
-  --lx-destructive: #E11D48;
 }
 
 [data-theme="dark"],
@@ -31,9 +28,6 @@
   --lx-primary: #6366F1;
   --lx-secondary: #3B82F6;
   --lx-accent: #38BDF8;
-  --lx-success: #047857;
-  --lx-warning: #B45309;
-  --lx-destructive: #DC2626;
 }
 
 @theme inline {

@@ -148,7 +148,7 @@ export default function QualificationReviewPage() {
     finally { setSaving(false); }
   }
 
-  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-surface)] text-[var(--color-brand-navy)]">
+  return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
     <header className="bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] text-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
         <ProductMark product="admin" inverse />
@@ -159,15 +159,15 @@ export default function QualificationReviewPage() {
     </header>
 
     <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8 lg:px-10">
-      <form onSubmit={(event) => { event.preventDefault(); void loadOrganization(organizationId); }} className="flex flex-col gap-3 rounded-3xl border border-[var(--lx-surface)] bg-white p-5 sm:flex-row sm:items-end">
-        <label className="flex-1 text-sm font-black">Organization ID<Input value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-primary)]" placeholder="organization-id" /></label>
-        <Button type="submit" disabled={loading || !organizationId.trim()} className="min-h-12 rounded-xl bg-[var(--color-brand-navy)] px-5 text-sm font-black text-white disabled:opacity-50">{loading ? "Loading…" : "Open organization"}</Button>
+      <form onSubmit={(event) => { event.preventDefault(); void loadOrganization(organizationId); }} className="flex flex-col gap-3 rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 sm:flex-row sm:items-end">
+        <label className="flex-1 text-sm font-black text-[var(--lx-ink)]">Organization ID<Input value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-primary)]" placeholder="organization-id" /></label>
+        <Button type="submit" variant="unstyled" disabled={loading || !organizationId.trim()} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--color-brand-navy)] px-5 text-sm font-black text-white disabled:opacity-50">{loading ? "Loading…" : "Open organization"}</Button>
       </form>
-      {error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-bold text-rose-800">{error}</div> : null}
-      {notice ? <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-bold text-emerald-800">{notice}</div> : null}
+      {error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">{error}</div> : null}
+      {notice ? <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-bold text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</div> : null}
 
       {snapshot ? <div className="grid gap-6 lg:grid-cols-[.8fr_1.2fr]">
-        <section className="rounded-3xl border border-[var(--lx-surface)] bg-white p-6">
+        <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
           <p className="text-[10px] font-black uppercase tracking-[.15em] text-[var(--lx-primary)]">EDUCATOR</p>
           <select value={userId} onChange={(event) => { const next = event.target.value; setUserId(next); const person = snapshot.educators.find((item) => item.userId === next); setQualificationId(person?.qualifications[0]?.id ?? ""); setEvents([]); }} className="mt-3 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-white px-4 text-sm font-bold">
             {snapshot.educators.map((person) => <option key={person.userId} value={person.userId}>{person.displayName ?? person.email ?? person.userId}</option>)}

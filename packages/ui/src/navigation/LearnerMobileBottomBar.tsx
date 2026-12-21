@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useI18n } from "@lurexa/i18n";
 
 export interface LearnerBottomBarTab {
   id: string;
@@ -56,7 +57,7 @@ function MicrophoneIcon({ active, className = "w-6 h-6" }: { active: boolean; cl
   );
 }
 
-function SparklesIcon({ active, className = "w-6 h-6" }: { active: boolean; className?: string }) {
+function CompassIcon({ active, className = "w-6 h-6" }: { active: boolean; className?: string }) {
   return (
     <svg
       className={className}
@@ -66,11 +67,8 @@ function SparklesIcon({ active, className = "w-6 h-6" }: { active: boolean; clas
       strokeWidth={active ? 2.5 : 1.75}
       aria-hidden="true"
     >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-      />
+      <circle cx="12" cy="12" r="9" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 8.5l-2 5.5-5.5 2 2-5.5 5.5-2z" />
     </svg>
   );
 }
@@ -94,56 +92,68 @@ function UserIcon({ active, className = "w-6 h-6" }: { active: boolean; classNam
   );
 }
 
-const DEFAULT_LEARNER_TABS: LearnerBottomBarTab[] = [
-  {
-    id: "learn",
-    label: "Learn",
-    href: "/dashboard",
-    icon: (p) => <BookOpenIcon {...p} />,
-  },
-  {
-    id: "coach",
-    label: "Coach",
-    href: "/coach",
-    icon: (p) => <MicrophoneIcon {...p} />,
-  },
-  {
-    id: "practice",
-    label: "Practice",
-    href: "/learn",
-    icon: (p) => <SparklesIcon {...p} />,
-  },
-  {
-    id: "profile",
-    label: "Profile",
-    href: "/profile",
-    icon: (p) => <UserIcon {...p} />,
-  },
-];
-
 export function LearnerMobileBottomBar({
-  tabs = DEFAULT_LEARNER_TABS,
+  tabs,
   className = "",
   activeHref,
   onNavigate,
 }: LearnerMobileBottomBarProps) {
+  const { locale, t } = useI18n();
   const [currentPathname, setCurrentPathname] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setCurrentPathname(window.location.pathname);
-    }
+    if (typeof window === "undefined") return;
+    const syncPathname = () => setCurrentPathname(window.location.pathname);
+    syncPathname();
+    window.addEventListener("popstate", syncPathname);
+    return () => window.removeEventListener("popstate", syncPathname);
   }, []);
+
+  const practiceLabel = locale === "es" ? "Rutas" : locale === "fr" ? "Parcours" : "Practice";
+  const navAriaLabel =
+    locale === "es"
+      ? "Navegación móvil"
+      : locale === "fr"
+        ? "Navigation mobile"
+        : "Mobile navigation";
+
+  const resolvedTabs: LearnerBottomBarTab[] = tabs ?? [
+    {
+      id: "learn",
+      label: t("nav.learn", "Learn"),
+      href: "/dashboard",
+      icon: (p) => <BookOpenIcon {...p} />,
+    },
+    {
+      id: "coach",
+      label: t("nav.coach", "Coach"),
+      href: "/coach",
+      icon: (p) => <MicrophoneIcon {...p} />,
+    },
+    {
+      id: "practice",
+      label: practiceLabel,
+      href: "/learn/tracks",
+      icon: (p) => <CompassIcon {...p} />,
+    },
+    {
+      id: "profile",
+      label: t("nav.profile", "Profile"),
+      href: "/profile",
+      icon: (p) => <UserIcon {...p} />,
+    },
+  ];
 
   const activeTarget = activeHref || currentPathname;
 
   return (
     <nav
-      aria-label="Mobile Navigation Bar"
-      className={`fixed bottom-0 inset-x-0 z-40 block md:hidden border-t border-[var(--lx-border,#e2e8f0)] bg-[var(--lx-surface,#ffffff)]/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl pb-safe transition-all ${className}`}
+      aria-label={navAriaLabel}
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      className={`fixed bottom-0 inset-x-0 z-40 block md:hidden border-t border-[var(--lx-border)] bg-[var(--lx-surface)]/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-all ${className}`}
     >
-      <div className="flex h-16 items-center justify-around px-2 max-w-lg mx-auto">
-        {tabs.map((tab) => {
+      <div className="flex h-16 items-center justify-around px-1.5 max-w-lg mx-auto">
+        {resolvedTabs.map((tab) => {
           const isActive =
             tab.href === "/"
               ? activeTarget === "/"
@@ -153,6 +163,7 @@ export function LearnerMobileBottomBar({
             <a
               key={tab.id}
               href={tab.href}
+              aria-current={isActive ? "page" : undefined}
               onClick={(e) => {
                 if (onNavigate) {
                   e.preventDefault();
@@ -160,13 +171,13 @@ export function LearnerMobileBottomBar({
                 }
               }}
               aria-label={tab.label}
-              className={`group relative flex flex-1 flex-col items-center justify-center py-1 min-touch-target rounded-xl transition-all duration-150 active:scale-90 ${
+              className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                 isActive
-                  ? "text-[var(--lx-primary,#4f46e5)] font-bold"
-                  : "text-[var(--lx-muted,#64748b)] hover:text-[var(--lx-ink,#0a1c55)] font-medium"
+                  ? "text-[var(--lx-primary)] font-bold"
+                  : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)] font-medium"
               }`}
             >
-              {/* Icon Container with active indicator glow */}
+              {/* Icon Container */}
               <div className="relative flex items-center justify-center">
                 {tab.icon({ active: isActive })}
                 {tab.badge && (
@@ -177,13 +188,13 @@ export function LearnerMobileBottomBar({
               </div>
 
               {/* Label */}
-              <span className="mt-1 text-[11px] leading-tight tracking-tight">
+              <span className="mt-1 max-w-full truncate whitespace-nowrap text-[11px] leading-tight tracking-tight">
                 {tab.label}
               </span>
 
               {/* Active Pill Indicator */}
               {isActive && (
-                <span className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[var(--lx-primary,#4f46e5)] shadow-[0_0_8px_rgba(79,70,229,0.7)]" />
+                <span className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[var(--lx-primary)]" />
               )}
             </a>
           );

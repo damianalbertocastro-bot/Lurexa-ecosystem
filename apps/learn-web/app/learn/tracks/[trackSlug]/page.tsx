@@ -172,7 +172,7 @@ export default function TrackDetailPage() {
 
   if (!track) {
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-16 text-center text-[var(--lx-ink)]">
+      <div className="min-h-screen bg-[var(--lx-canvas)] px-4 py-16 text-center text-[var(--lx-ink)]">
         <div className="mx-auto max-w-md space-y-4">
           <h1 className="text-2xl font-bold">Career Track not found</h1>
           <p className="text-sm text-[var(--lx-muted)]">
@@ -185,7 +185,7 @@ export default function TrackDetailPage() {
             ← Back to Career &amp; Industry Tracks
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -345,7 +345,7 @@ export default function TrackDetailPage() {
     readinessQuiz.length > 0 && readinessQuiz.every((q) => Boolean(readinessAnswers[q.id]));
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
+    <div className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-8">
         <div className="space-y-4">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-bold text-[var(--lx-muted)]">
@@ -832,6 +832,6 @@ export default function TrackDetailPage() {
           ) : null}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

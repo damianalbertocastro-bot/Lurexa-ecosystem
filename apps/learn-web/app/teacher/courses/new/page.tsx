@@ -64,6 +64,8 @@ function CourseBuilderContent() {
   const [lessonsByModule, setLessonsByModule] = useState<Record<string, Lesson[]>>({});
   const [isSavingLesson, setIsSavingLesson] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [pendingDeleteLesson, setPendingDeleteLesson] = useState<{ moduleId: string; lessonId: string } | null>(null);
   const [studioObjects, setStudioObjects] = useState<Array<{
     id: string;
     name: string;
@@ -122,7 +124,7 @@ function CourseBuilderContent() {
           openLessonEditor({ id: requested.moduleId, title: moduleNames.get(requested.moduleId) ?? "Module" }, requested);
         }
       } catch (error: unknown) {
-        alert(error instanceof Error ? error.message : "Unable to load this course.");
+        setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Unable to load this course." });
       }
     });
   }, [requestedCourseId, requestedLessonId]);
@@ -168,13 +170,14 @@ function CourseBuilderContent() {
   async function handleCreateCourse(event: React.FormEvent) {
     event.preventDefault();
     setLoading(true);
+    setStatusMessage(null);
     try {
       if (!teacherContext) throw new Error("A teacher organization is required.");
       const course = await saveCourseChange<Course>({ action: "createCourse", title, description, subject: "english" });
       setActiveCourseId(course.id);
-      alert("Course draft created successfully!");
+      setStatusMessage({ tone: "success", text: "Course draft created successfully!" });
     } catch (error: unknown) {
-      alert(error instanceof Error ? error.message : "Failed to create course.");
+      setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Failed to create course." });
     } finally {
       setLoading(false);
     }
@@ -184,6 +187,7 @@ function CourseBuilderContent() {
     event.preventDefault();
     if (!activeModule || !lessonTitle.trim() || !lessonContent.trim()) return;
     setIsSavingLesson(true);
+    setStatusMessage(null);
     try {
       const textBlock: ContentBlock = {
         id: editingLesson?.contentBlocks.find((block) => block.type === "text")?.id ?? crypto.randomUUID(),
@@ -225,34 +229,38 @@ function CourseBuilderContent() {
           : [...(current[activeModule.id] ?? []), lesson],
       }));
       closeLessonEditor();
+      setStatusMessage({ tone: "success", text: editingLesson ? "Lesson updated." : "Lesson saved." });
     } catch (error: unknown) {
-      alert(error instanceof Error ? error.message : "Failed to save lesson.");
+      setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Failed to save lesson." });
     } finally {
       setIsSavingLesson(false);
     }
   }
 
   async function handleDeleteLesson(moduleId: string, lesson: Lesson) {
-    if (!window.confirm(`Delete the lesson “${lesson.title}”?`)) return;
+    setPendingDeleteLesson(null);
+    setStatusMessage(null);
     try {
       await saveCourseChange<{ ok: true }>({ action: "deleteLesson", lessonId: lesson.id });
       setLessonsByModule((current) => ({
         ...current,
         [moduleId]: (current[moduleId] ?? []).filter((item) => item.id !== lesson.id),
       }));
+      setStatusMessage({ tone: "success", text: `Deleted lesson “${lesson.title}”.` });
     } catch (error: unknown) {
-      alert(error instanceof Error ? error.message : "Failed to delete lesson.");
+      setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Failed to delete lesson." });
     }
   }
 
   async function handlePublish() {
     if (!activeCourseId) return;
     setIsPublishing(true);
+    setStatusMessage(null);
     try {
       await saveCourseChange<{ ok: true }>({ action: "publishCourse", courseId: activeCourseId });
-      alert("Course published. Students in your organization can now access it.");
+      setStatusMessage({ tone: "success", text: "Course published. Students in your organization can now access it." });
     } catch (error: unknown) {
-      alert(error instanceof Error ? error.message : "Failed to publish course.");
+      setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Failed to publish course." });
     } finally {
       setIsPublishing(false);
     }
@@ -260,6 +268,7 @@ function CourseBuilderContent() {
 
   async function handleAddModule() {
     if (!activeCourseId || !newModuleTitle.trim()) return;
+    setStatusMessage(null);
     try {
       const createdModule = await saveCourseChange<Module>({
         action: "addModule",
@@ -269,8 +278,9 @@ function CourseBuilderContent() {
       });
       setModules((current) => [...current, { id: createdModule.id, title: createdModule.title }]);
       setNewModuleTitle("");
+      setStatusMessage({ tone: "success", text: `Added module “${createdModule.title}”.` });
     } catch (error: unknown) {
-      alert(error instanceof Error ? error.message : "Failed to add module.");
+      setStatusMessage({ tone: "error", text: error instanceof Error ? error.message : "Failed to add module." });
     }
   }
 
@@ -289,6 +299,19 @@ function CourseBuilderContent() {
         }
       />
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {statusMessage ? (
+          <div
+            role={statusMessage.tone === "error" ? "alert" : "status"}
+            className={`flex items-center justify-between gap-3 rounded-xl border p-4 text-sm font-semibold ${
+              statusMessage.tone === "error"
+                ? "border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
+                : "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-100"
+            }`}
+          >
+            <span>{statusMessage.text}</span>
+            <button type="button" onClick={() => setStatusMessage(null)} className="text-xs font-bold underline">Dismiss</button>
+          </div>
+        ) : null}
 
         <Card title="1. Course Overview" subtitle="General course configuration">
           <form onSubmit={handleCreateCourse} className="space-y-4 pt-2">
@@ -312,18 +335,25 @@ function CourseBuilderContent() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <span className="text-xs font-semibold uppercase tracking-wider text-[var(--lx-primary)]">Module {index + 1}</span>
-                        <h2 className="font-semibold text-[var(--color-brand-navy)]">{module.title}</h2>
+                        <h2 className="font-semibold text-[var(--lx-ink)]">{module.title}</h2>
                         <p className="text-xs text-[var(--lx-muted)]">{lessonsByModule[module.id]?.length ?? 0} lesson(s)</p>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => openLessonEditor(module)}>+ Add Lesson</Button>
                     </div>
                     <div className="mt-3 space-y-2">
                       {(lessonsByModule[module.id] ?? []).map((lesson) => (
-                        <div key={lesson.id} className="flex items-center justify-between border-t border-[var(--lx-border)] pt-3 text-sm">
-                          <span>{lesson.title}</span>
-                          <span className="flex gap-2">
+                        <div key={lesson.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--lx-border)] pt-3 text-sm">
+                          <span className="text-[var(--lx-ink)]">{lesson.title}</span>
+                          <span className="flex flex-wrap items-center gap-2">
                             <Button variant="ghost" size="sm" onClick={() => openLessonEditor(module, lesson)}>Edit</Button>
-                            <Button variant="destructive" size="sm" onClick={() => void handleDeleteLesson(module.id, lesson)}>Delete</Button>
+                            {pendingDeleteLesson?.lessonId === lesson.id ? (
+                              <span role="group" aria-label={`Confirm deleting lesson ${lesson.title}`} className="flex items-center gap-2">
+                                <Button variant="destructive" size="sm" onClick={() => void handleDeleteLesson(module.id, lesson)}>Confirm delete</Button>
+                                <Button variant="secondary" size="sm" onClick={() => setPendingDeleteLesson(null)}>Cancel</Button>
+                              </span>
+                            ) : (
+                              <Button variant="destructive" size="sm" onClick={() => setPendingDeleteLesson({ moduleId: module.id, lessonId: lesson.id })}>Delete</Button>
+                            )}
                           </span>
                         </div>
                       ))}
@@ -345,12 +375,12 @@ function CourseBuilderContent() {
           <Input label="Lesson title" value={lessonTitle} onChange={(event) => setLessonTitle(event.target.value)} required />
           <label className="block text-sm font-medium text-[var(--lx-muted)]">
             Lesson content
-            <textarea className="mt-1 w-full rounded-xl border border-[var(--lx-border)] p-3 text-[var(--color-brand-navy)]" value={lessonContent} onChange={(event) => setLessonContent(event.target.value)} rows={8} required />
+            <textarea className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[var(--lx-ink)]" value={lessonContent} onChange={(event) => setLessonContent(event.target.value)} rows={8} required />
           </label>
 
           {studioObjects.length > 0 ? (
             <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 space-y-2">
-              <p className="text-xs font-bold text-[var(--color-brand-navy)]">
+              <p className="text-xs font-bold text-[var(--lx-ink)]">
                 Import Published Lurexa Studio Knowledge Object ({studioObjects.length} available)
               </p>
               <div className="flex flex-wrap gap-2">
@@ -372,7 +402,7 @@ function CourseBuilderContent() {
           <LearningActivityEditor drafts={activityDrafts} onChange={setActivityDrafts} />
           <LearningCapabilityEditor drafts={capabilityDrafts} onChange={setCapabilityDrafts} />
 
-          <div className="rounded-xl bg-indigo-50 p-3 text-xs leading-5 text-indigo-900">
+          <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-xs leading-5 text-[var(--lx-muted)]">
             Lesson content is validated again on the trusted server boundary. Advanced capabilities cannot supply provider models, API credentials, arbitrary system prompts, or storage configuration.
           </div>
           <Button type="submit" className="w-full" isLoading={isSavingLesson}>{editingLesson ? "Save changes" : "Save lesson"}</Button>
