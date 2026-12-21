@@ -51,7 +51,7 @@ async function main() {
       name: "Suspended Account Academy",
       slug: `suspended-account-${Date.now().toString(36)}`,
     }),
-    "account is suspended or inactive",
+    "active initialized account",
     "suspended account cannot create a new organization",
   );
 
