@@ -29,10 +29,16 @@ function assertRole(role: unknown, allowed: readonly string[]): void {
 
 async function getMembership(actor: AuthenticatedActor, organizationId: string) {
   const database = getServerFirestore();
-  const ref = database.collection("organizations").doc(organizationId).collection("members").doc(actor.uid);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) throw new Error("You are not an active member of this institution.");
-  return { ref, data: snapshot.data() as OrganizationMember };
+  const organizationRef = database.collection("organizations").doc(organizationId);
+  const memberRef = organizationRef.collection("members").doc(actor.uid);
+  const [organizationSnapshot, memberSnapshot] = await Promise.all([organizationRef.get(), memberRef.get()]);
+  if (!organizationSnapshot.exists || ["suspended", "inactive", "deleted"].includes(String(organizationSnapshot.data()?.status ?? "active"))) {
+    throw new Error("This institution is not active.");
+  }
+  if (!memberSnapshot.exists || ["suspended", "removed", "inactive"].includes(String(memberSnapshot.data()?.status ?? "active"))) {
+    throw new Error("You are not an active member of this institution.");
+  }
+  return { ref: memberRef, data: memberSnapshot.data() as OrganizationMember };
 }
 
 async function assertOrganizationManager(actor: AuthenticatedActor, organizationId: string, allowed: readonly string[] = ["owner", "admin", "teacher"]) {
@@ -256,4 +262,64 @@ export class CoreInstitutionalManagementService {
       targetId: learnerId, occurredAt: new Date().toISOString(), source: "core_api", metadata: { cohortId },
     });
   }
+  static async getOrganizationManagementSnapshot(actor: AuthenticatedActor, organizationId: string) {
+    const membership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const [organizationSnapshot, membersSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
+      organizationRef.get(),
+      organizationRef.collection("members").get(),
+      database.collection("invitations").where("orgId", "==", organizationId).get(),
+      organizationRef.collection("cohorts").get(),
+    ]);
+    if (!organizationSnapshot.exists) throw new Error("Institution not found.");
+    const organizationData = organizationSnapshot.data() ?? {};
+    const cohorts = await Promise.all(cohortsSnapshot.docs.map(async (cohortDocument) => {
+      const cohortMembers = await cohortDocument.ref.collection("members").get();
+      const data = cohortDocument.data();
+      return {
+        id: cohortDocument.id,
+        name: String(data.name ?? "Unnamed cohort"),
+        description: typeof data.description === "string" ? data.description : "",
+        status: data.status === "archived" ? "archived" as const : "active" as const,
+        createdAt: String(data.createdAt ?? ""),
+        members: cohortMembers.docs.map((memberDocument) => ({
+          userId: memberDocument.id,
+          joinedAt: String(memberDocument.data().joinedAt ?? ""),
+        })),
+      };
+    }));
+    return {
+      organization: {
+        id: organizationId,
+        name: String(organizationData.name ?? organizationId),
+        slug: String(organizationData.slug ?? ""),
+        status: String(organizationData.status ?? "active"),
+      },
+      actorRole: membership.data.role,
+      members: membersSnapshot.docs.map((memberDocument) => {
+        const data = memberDocument.data();
+        return {
+          userId: memberDocument.id,
+          role: String(data.role ?? "student"),
+          status: String(data.status ?? "active"),
+          joinedAt: String(data.joinedAt ?? ""),
+        };
+      }),
+      invitations: invitationsSnapshot.docs.map((invitationDocument) => {
+        const data = invitationDocument.data() as Invitation;
+        return {
+          id: invitationDocument.id,
+          email: data.email,
+          role: data.role,
+          expiresAt: data.expiresAt,
+          expiresAtMillis: data.expiresAtMillis,
+          usedAt: data.usedAt,
+        };
+      }).sort((a, b) => a.expiresAtMillis - b.expiresAtMillis),
+      cohorts,
+    };
+  }
+
+
 }
