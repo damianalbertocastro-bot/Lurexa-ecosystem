@@ -42,9 +42,11 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ user: updated }, { headers: PRIVATE_NO_STORE });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update ecosystem user access.";
-    const status = message.includes("Authentication")
+    const lower = message.toLowerCase();
+    const status = lower.includes("authentication")
       ? 401
-      : message.includes("Superadmin")
+      : lower.includes("superadmin") || lower.includes("forbidden") || lower.includes("inactive")
+        || lower.includes("owner membership") || lower.includes("inconsistent")
         ? 403
         : 400;
     return NextResponse.json({ error: message }, { status, headers: PRIVATE_NO_STORE });
