@@ -13,7 +13,7 @@ const updateUserAccessSchema = z.object({
   uid: z.string().trim().min(1).max(160),
   role: z.enum(["student", "teacher", "educator", "author", "reviewer", "assessor", "admin"]).optional(),
   organizationId: z.string().trim().max(160).nullable().optional(),
-  orgRole: z.enum(["owner", "admin", "teacher", "student"]).optional(),
+  orgRole: z.enum(["admin", "teacher", "student"]).optional(),
   teachReviewer: z.boolean().optional(),
   teachAssessor: z.boolean().optional(),
 });
