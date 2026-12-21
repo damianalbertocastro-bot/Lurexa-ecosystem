@@ -113,9 +113,10 @@ These checks enforce the known ownership and maturity invariants at repository l
 
 ## Validation status
 
-- Repository writes and file contents were checked after each major addition.
-- GitHub Actions runs observed for an earlier branch commit were cancelled while the branch continued to change.
-- A passing CI result for the final branch head has **not** been established in this log.
+- Repository writes and current branch source were checked after each major addition. A source-level reconciliation check passed all 11 targeted Phase A/B assertions.
+- Latest branch head at the time of this update: `2937b1fd43302796a99c19e55d2b4bbf4a21cf23`.
+- GitHub Actions CI run #1488 is in progress; Product Deployment Validation run #1493 is queued. No passing CI result is claimed until both relevant workflows finish.
+- The new Core institutional management Auth + Firestore emulator lifecycle test is included in CI but has not yet produced a result for the current head.
 - No production deployment or database migration has been performed.
 
 ## Remaining engineering work before calling these phases production-ready
