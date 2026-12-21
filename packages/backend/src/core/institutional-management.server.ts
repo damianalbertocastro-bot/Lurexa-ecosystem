@@ -82,8 +82,8 @@ export class CoreInstitutionalManagementService {
     const database = getServerFirestore();
     const userSnapshot = await database.collection("users").doc(actor.uid).get();
     const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
-    if (userSnapshot.exists && INACTIVE_STATUSES.has(userStatus)) {
-      throw new Error("Forbidden: account is suspended or inactive.");
+    if (!userSnapshot.exists || INACTIVE_STATUSES.has(userStatus)) {
+      throw new Error("Forbidden: an active initialized account is required to create an organization.");
     }
     const organizationRef = database.collection("organizations").doc();
     const slugRef = database.collection("organization-slugs").doc(slug);
