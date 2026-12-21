@@ -1,20 +1,40 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
+import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
 import { CoreInstitutionalManagementService } from "@lurexa/backend/core/institutional-management.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type ActionBody = {
-  action?: unknown; organizationId?: unknown; cohortId?: unknown; userId?: unknown;
-  name?: unknown; slug?: unknown; email?: unknown; role?: unknown; code?: unknown;
-  invitationId?: unknown; description?: unknown; status?: unknown;
-};
+const actionBodySchema = z.object({
+  action: z.enum([
+    "create_organization",
+    "create_invitation",
+    "redeem_invitation",
+    "revoke_invitation",
+    "change_member_role",
+    "create_organization_cohort",
+    "update_organization_cohort",
+    "add_learner_to_organization_cohort",
+    "remove_learner_from_organization_cohort",
+  ]),
+  organizationId: z.string().trim().min(1).max(128).optional(),
+  cohortId: z.string().trim().min(1).max(128).optional(),
+  userId: z.string().trim().min(1).max(128).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  slug: z.string().trim().min(1).max(120).optional(),
+  email: z.string().trim().email().max(254).optional(),
+  role: z.enum(["admin", "teacher", "student"]).optional(),
+  code: z.string().trim().min(1).max(32).optional(),
+  invitationId: z.string().trim().min(1).max(128).optional(),
+  description: z.string().max(1000).optional(),
+  status: z.enum(["active", "archived"]).optional(),
+}).strict();
 
 export async function GET(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
     const organizationId = new URL(request.url).searchParams.get("organizationId")?.trim() ?? "";
-    if (!organizationId || organizationId.includes("/") || organizationId.includes("..")) {
+    if (!organizationId || organizationId.length > 128 || organizationId.includes("/") || organizationId.includes("..")) {
       return Response.json({ error: "A valid organization identifier is required." }, { status: 400 });
     }
     const data = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(actor, organizationId);
@@ -36,9 +56,9 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    let body: ActionBody;
-    try { body = await request.json() as ActionBody; }
-    catch { return Response.json({ error: "Invalid request body." }, { status: 400 }); }
+    const parsed = await parseJsonBodyWithSchema(request, actionBodySchema, { maxBytes: 16 * 1024 });
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
 
     let data: unknown;
     switch (body.action) {
