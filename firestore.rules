@@ -22,7 +22,13 @@ service cloud.firestore {
       return isActiveUser()
         && isActiveOrganization(orgId)
         && exists(memberPath(orgId, request.auth.uid))
-        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"])
+        && (
+          (get(memberPath(orgId, request.auth.uid)).data.role == "owner"
+            && get(organizationPath(orgId)).data.ownerId == request.auth.uid)
+          || (get(memberPath(orgId, request.auth.uid)).data.role != "owner"
+            && get(organizationPath(orgId)).data.ownerId != request.auth.uid)
+        );
     }
     function isOrganizationOwner(orgId) {
       return isActiveOrganizationMember(orgId)
