@@ -62,6 +62,11 @@ try {
   const interventionId = `intervention_${owner.localId}`;
   const now = new Date().toISOString();
 
+  await Promise.all([
+    database.collection("users").doc(owner.localId).set({ uid: owner.localId, status: "active" }),
+    database.collection("users").doc(other.localId).set({ uid: other.localId, status: "active" }),
+  ]);
+
   await database.collection("progress").doc(progressId).set({
     id: progressId,
     studentId: owner.localId,
