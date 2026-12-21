@@ -647,7 +647,7 @@ export function EcosystemSupportWidget() {
       {/* Persistent Floating Bottom-Right Help Center Button */}
       {!isFocusedWorkflow && (
         <aside
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 md:bottom-6 md:right-6 z-50 select-none"
+          className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 md:bottom-6 md:right-6 ${isOpen ? "z-50" : "z-40"} select-none`}
           aria-label={isEs ? "Centro de Ayuda y Preguntas Frecuentes" : isFr ? "Centre d'aide et FAQ Lurexa" : "Lurexa Help Center & FAQs"}
         >
           <button
