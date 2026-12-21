@@ -40,6 +40,15 @@ async function main() {
   const outsider = await createActor("outsider");
   const unverified = await createActor("unverified", false);
   const suspendedActor = await createActor("suspended-actor");
+  await database.collection("users").doc(suspendedActor.uid).set({ status: "suspended" });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.createOrganization(suspendedActor, {
+      name: "Suspended Account Academy",
+      slug: `suspended-account-${Date.now().toString(36)}`,
+    }),
+    "account is suspended or inactive",
+    "suspended account cannot create a new organization",
+  );
 
   const suffix = Date.now().toString(36);
   const organization = await CoreInstitutionalManagementService.createOrganization(owner, {
