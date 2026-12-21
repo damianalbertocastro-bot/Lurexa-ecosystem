@@ -34,6 +34,7 @@ const INACTIVE_STATUSES = new Set([
   "inactive",
   "removed",
   "disabled",
+  "deleted",
 ]);
 
 const PLATFORM_ROLES = new Set<CorePlatformRole>([
