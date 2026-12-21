@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthService, OrganizationService } from "@lurexa/backend";
+import { AuthService } from "@lurexa/backend";
 import { LurexaLearnLogo } from "../../components/LurexaLearnLogo";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 import { StandardSignupCard, StandardSignupPayload } from "@lurexa/ui/StandardSignupCard";
@@ -11,7 +11,7 @@ import { useLocale } from "@lurexa/i18n";
 
 const ecosystemUrl = getEcosystemUrl("root");
 
-function readSafeContinueTo(value: string | null): string | null {
+function readSafeReturnPath(value: string | null): string | null {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
 }
 
@@ -21,12 +21,49 @@ function SignupContent() {
   const { locale } = useLocale();
   const isEs = locale === "es";
   const isFr = locale === "fr";
-  const continueTo = readSafeContinueTo(
-    searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
+
+  const rawRole = (searchParams.get("role") ?? "").trim().toLowerCase();
+  const defaultMode: "student" | "teacher" =
+    rawRole === "educator" || rawRole === "teacher" ? "teacher" : "student";
+  const safeReturnUrl = readSafeReturnPath(
+    searchParams.get("returnUrl") ?? searchParams.get("continue") ?? searchParams.get("next"),
   );
 
+  const runServerBootstrap = async (
+    user: NonNullable<ReturnType<typeof AuthService.getCurrentUser>>,
+    payload: {
+      intent: "student" | "educator";
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      orgName?: string;
+      inviteCode?: string;
+    },
+  ): Promise<{ primaryLearnRoute?: string }> => {
+    const token = await user.getIdToken();
+    const response = await fetch("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      context?: { primaryLearnRoute?: string };
+      claimsUpdated?: boolean;
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(body.error || "Could not finish setting up your workspace.");
+    }
+    if (body.claimsUpdated) {
+      await user.getIdToken(true);
+    }
+    return { primaryLearnRoute: body.context?.primaryLearnRoute };
+  };
+
   const handleRegister = async (data: StandardSignupPayload) => {
-    // 1. Register User in Firebase Auth
     const user = await AuthService.register(data.email, data.password || "");
 
     // Store basic profile details & policy consent timestamp
@@ -39,38 +76,36 @@ function SignupContent() {
             firstName: data.firstName,
             lastName: data.lastName,
             phone: data.phone,
-          })
+          }),
         );
       } catch {
         // Ignore storage quota errors
       }
     }
 
-    // 2. Process Organization Assignment
-    if (data.mode === "teacher") {
-      if (!data.orgName) throw new Error("Organization name is required.");
-      const slug = data.orgName.toLowerCase().replace(/[^a-z0-9]/g, "-");
-      await OrganizationService.createOrganization(data.orgName, slug, user.uid);
-    } else if (data.studentPath === "class") {
-      if (!data.inviteCode) throw new Error("Invitation code is required.");
-      await OrganizationService.joinViaCode(user.uid, user.email ?? data.email, data.inviteCode);
-    }
+    const { primaryLearnRoute } = await runServerBootstrap(user, {
+      intent: data.mode === "teacher" ? "educator" : "student",
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+      orgName: data.mode === "teacher" ? data.orgName : undefined,
+      inviteCode: data.mode === "student" && data.studentPath === "class" ? data.inviteCode : undefined,
+    });
 
-    if (continueTo) {
-      router.replace(continueTo);
+    if (data.mode === "teacher" || primaryLearnRoute === "/teacher/dashboard") {
+      router.replace(safeReturnUrl && safeReturnUrl.startsWith("/teacher") ? safeReturnUrl : "/teacher/dashboard");
       return;
     }
 
-    router.replace(
-      data.mode === "teacher"
-        ? "/teacher/dashboard"
-        : data.studentPath === "self-paced"
-          ? "/onboarding"
-          : "/dashboard"
-    );
+    if (safeReturnUrl) {
+      router.replace(safeReturnUrl);
+      return;
+    }
+
+    router.replace(data.studentPath === "self-paced" ? "/onboarding" : "/dashboard");
   };
 
-  const handleGoogleRegister = async () => {
+  const handleGoogleRegister = async (mode: "student" | "teacher") => {
     try {
       const { user, isNewUser } = await AuthService.loginWithGoogle();
       if (typeof window !== "undefined") {
@@ -80,20 +115,23 @@ function SignupContent() {
           // Ignore storage quota errors
         }
       }
-      if (continueTo) {
-        router.replace(continueTo);
+      const { primaryLearnRoute } = await runServerBootstrap(user, {
+        intent: mode === "teacher" ? "educator" : "student",
+        firstName: user.displayName?.split(" ")[0] || undefined,
+        lastName: user.displayName?.split(" ").slice(1).join(" ") || undefined,
+      });
+
+      if (mode === "teacher" || primaryLearnRoute === "/teacher/dashboard") {
+        router.replace(safeReturnUrl && safeReturnUrl.startsWith("/teacher") ? safeReturnUrl : "/teacher/dashboard");
         return;
       }
-      if (isNewUser) {
-        router.replace("/onboarding");
-      } else {
-        const claims = await AuthService.getUserClaims(user);
-        if (claims.role === "teacher" || claims.role === "admin") {
-          router.replace("/teacher/dashboard");
-        } else {
-          router.replace("/dashboard");
-        }
+
+      if (safeReturnUrl) {
+        router.replace(safeReturnUrl);
+        return;
       }
+
+      router.replace(isNewUser ? "/onboarding" : "/dashboard");
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
         throw cause;
@@ -121,11 +159,11 @@ function SignupContent() {
               ? "Rejoignez une classe ou créez votre espace enseignant."
               : "Join a class or create your educator space."
         }
-        defaultMode="student"
+        defaultMode={defaultMode}
         showModeToggle={true}
         onRegister={handleRegister}
         onGoogleSignIn={handleGoogleRegister}
-        loginUrl={continueTo ? `/login?continue=${encodeURIComponent(continueTo)}` : "/login"}
+        loginUrl={safeReturnUrl ? `/login?continue=${encodeURIComponent(safeReturnUrl)}` : "/login"}
       />
       <div className="mt-6 flex justify-center">
         <LegalFooter variant="inline" className="justify-center" />
@@ -136,9 +174,8 @@ function SignupContent() {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--learn-canvas)] p-8 text-center text-sm text-[var(--lx-muted)]">Loading sign-up…</div>}>
       <SignupContent />
     </Suspense>
   );
 }
-

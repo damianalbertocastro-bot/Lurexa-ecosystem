@@ -69,9 +69,10 @@ export function incrementSemverMajor(current?: string): string {
 export async function resolveStudioActorAccess(actor: AuthenticatedActor): Promise<StudioActorAccess> {
   const database = getServerFirestore();
   const userSnap = await database.collection("users").doc(actor.uid).get();
-  const userRole = typeof userSnap.data()?.role === "string" ? userSnap.data()!.role : "";
-  const isPlatformAuthor = PLATFORM_AUTHOR_ROLES.has(userRole);
-  let bestRole = userRole;
+  const claimRole = typeof actor.role === "string" ? actor.role.trim().toLowerCase() : "";
+  const userRole = typeof userSnap.data()?.role === "string" ? userSnap.data()!.role.trim().toLowerCase() : "";
+  const isPlatformAuthor = PLATFORM_AUTHOR_ROLES.has(claimRole) || PLATFORM_AUTHOR_ROLES.has(userRole);
+  let bestRole = PLATFORM_AUTHOR_ROLES.has(claimRole) ? claimRole : (userRole || claimRole);
   const orgRoles: Record<string, string> = {};
 
   const memberships = await database.collection("user-memberships").doc(actor.uid).collection("organizations").get();

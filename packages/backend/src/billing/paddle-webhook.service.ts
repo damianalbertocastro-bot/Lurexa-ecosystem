@@ -596,12 +596,14 @@ export class PaddleWebhookService {
           entitlementSynchronized: false,
           creditsGranted: 0,
           creditsReversed: 0,
+          activatedTeachUserId: null as string | null,
         };
       }
 
       let entitlementSynchronized = false;
       let creditsGranted = 0;
       let creditsReversed = 0;
+      let activatedTeachUserId: string | null = null;
 
       const eventType = event.event_type;
 
@@ -924,6 +926,10 @@ export class PaddleWebhookService {
                 }
               }
 
+              if (!shouldRevoke && targetProducts.includes("TEACH")) {
+                activatedTeachUserId = effectiveUserId;
+              }
+
               entitlementSynchronized = true;
             }
           }
@@ -937,6 +943,8 @@ export class PaddleWebhookService {
         const invoice = parsePaddleInvoiceFromTransactionEvent(event, occurredAt);
         const payment = parsePaddlePaymentFromTransactionEvent(event, "succeeded", occurredAt);
         const customData = extractPaddleCustomData(event.data);
+        const rawCustomData = recordValue(event.data.custom_data);
+        const priceKey = stringValue(rawCustomData?.priceKey ?? rawCustomData?.price_key);
         const txId = safeDocSegment(event.data.id);
 
         const invoiceRef = invoice ? database.collection("billing_invoices").doc(invoice.id) : null;
@@ -944,6 +952,8 @@ export class PaddleWebhookService {
         const creditUserId = customData.userId;
         const creditGrant = customData.creditGrant;
         const creditLedgerId = txId ? `paddle_tx_${txId}` : undefined;
+        const isPaidCapstoneReview = priceKey === "teach_capstone_review_us" && Boolean(creditUserId && txId);
+        const capstoneAssessmentId = isPaidCapstoneReview ? `paddle_capstone_${txId}` : undefined;
 
         const humanCreditsRef =
           creditUserId && creditGrant
@@ -953,12 +963,26 @@ export class PaddleWebhookService {
           creditUserId && creditGrant && creditLedgerId
             ? database.collection("human_credit_ledger").doc(creditLedgerId)
             : null;
+        const capstoneAssessmentRef =
+          isPaidCapstoneReview && capstoneAssessmentId
+            ? database.collection("teachAssessments").doc(capstoneAssessmentId)
+            : null;
+        const capstoneReviewRef =
+          isPaidCapstoneReview && txId
+            ? database.collection("teach_capstone_reviews").doc(txId)
+            : null;
 
         // Phase 1: reads
         const invoiceSnap = invoiceRef ? await transaction.get(invoiceRef) : null;
         const paymentSnap = paymentRef ? await transaction.get(paymentRef) : null;
         const humanCreditsSnap = humanCreditsRef ? await transaction.get(humanCreditsRef) : null;
         const txLedgerSnap = txLedgerRef ? await transaction.get(txLedgerRef) : null;
+        const capstoneAssessmentSnap = capstoneAssessmentRef
+          ? await transaction.get(capstoneAssessmentRef)
+          : null;
+        const capstoneReviewSnap = capstoneReviewRef
+          ? await transaction.get(capstoneReviewRef)
+          : null;
 
         // Phase 2: writes
         if (
@@ -987,6 +1011,52 @@ export class PaddleWebhookService {
             },
             { merge: true },
           );
+        }
+
+        if (
+          isPaidCapstoneReview
+          && creditUserId
+          && txId
+          && capstoneAssessmentId
+          && capstoneAssessmentRef
+          && capstoneReviewRef
+        ) {
+          if (!capstoneAssessmentSnap?.exists) {
+            transaction.set(
+              capstoneAssessmentRef,
+              {
+                id: capstoneAssessmentId,
+                userId: creditUserId,
+                domains: ["cefr", "teaching-competency"],
+                requestedCompetencyIds: ["capstone-certification"],
+                educatorNote: `Paid Human-Reviewed Capstone Certification (Paddle tx ${txId})`,
+                status: "requested",
+                paidTransactionId: txId,
+                requestedAt: nowIso,
+                updatedAt: nowIso,
+              },
+              { merge: false },
+            );
+          }
+          if (!capstoneReviewSnap?.exists) {
+            transaction.set(
+              capstoneReviewRef,
+              {
+                id: txId,
+                assessmentId: capstoneAssessmentId,
+                userId: creditUserId,
+                priceKey,
+                provider: "paddle",
+                providerEventId: verified.eventId,
+                providerTransactionId: txId,
+                status: "requested",
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              },
+              { merge: false },
+            );
+          }
+          entitlementSynchronized = true;
         }
 
         if (
@@ -1245,8 +1315,21 @@ export class PaddleWebhookService {
         entitlementSynchronized,
         creditsGranted,
         creditsReversed,
+        activatedTeachUserId,
       };
     });
+
+    if (txResult.activatedTeachUserId && !options?.databaseOverride) {
+      try {
+        const { TeachReviewServerService } = await import("../teach-review.server");
+        await TeachReviewServerService.reconcileEducatorState(
+          txResult.activatedTeachUserId,
+          "system:teach-entitlement-activated",
+        );
+      } catch {
+        // Non-blocking: billing activation already committed
+      }
+    }
 
     return {
       duplicate: txResult.duplicate,

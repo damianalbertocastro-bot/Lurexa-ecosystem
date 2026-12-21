@@ -317,6 +317,10 @@ export const PlatformAdminService = {
     email: string | null;
     displayName: string | null;
     role: string;
+    organizationId?: string | null;
+    teachReviewer?: boolean;
+    teachAssessor?: boolean;
+    educatorQualificationReviewer?: boolean;
     cefrLevel?: string;
     profileType: string;
     createdAt?: string;
@@ -330,6 +334,10 @@ export const PlatformAdminService = {
       email: string | null;
       displayName: string | null;
       role: string;
+      organizationId?: string | null;
+      teachReviewer?: boolean;
+      teachAssessor?: boolean;
+      educatorQualificationReviewer?: boolean;
       cefrLevel?: string;
       profileType: string;
       createdAt?: string;
@@ -339,12 +347,18 @@ export const PlatformAdminService = {
     try {
       const listAuth = await auth.listUsers(100);
       listAuth.users.forEach((u) => {
+        const claims = (u.customClaims ?? {}) as Record<string, unknown>;
+        const claimRole = typeof claims.role === "string" ? claims.role : "";
         usersList.push({
           uid: u.uid,
           email: u.email ?? null,
           displayName: u.displayName ?? null,
-          role: (u.customClaims?.role as string) || "student",
-          profileType: (u.customClaims?.role as string) || "user",
+          role: claimRole || "student",
+          organizationId: typeof claims.organizationId === "string" ? claims.organizationId : null,
+          teachReviewer: claims.teachReviewer === true,
+          teachAssessor: claims.teachAssessor === true,
+          educatorQualificationReviewer: claims.educatorQualificationReviewer === true,
+          profileType: claimRole || "user",
           createdAt: u.metadata.creationTime,
         });
       });
@@ -352,11 +366,15 @@ export const PlatformAdminService = {
       // Fallback to Firestore users
     }
 
-    // 2. Augment from Firestore educatorProfiles & learner-profiles
-    const [educatorSnap, learnerSnap] = await Promise.all([
+    // 2. Augment from Firestore users, educatorProfiles & learner-profiles
+    const [usersSnap, educatorSnap, learnerSnap] = await Promise.all([
+      database.collection("users").get(),
       database.collection("educatorProfiles").get(),
       database.collection("learner-profiles").get(),
     ]);
+
+    const userDocMap = new Map<string, FirebaseFirestore.DocumentData>();
+    usersSnap.docs.forEach((d) => userDocMap.set(d.id, d.data()));
 
     const educatorMap = new Map<string, FirebaseFirestore.DocumentData>();
     educatorSnap.docs.forEach((d) => educatorMap.set(d.id, d.data()));
@@ -365,18 +383,139 @@ export const PlatformAdminService = {
     learnerSnap.docs.forEach((d) => learnerMap.set(d.id, d.data()));
 
     usersList.forEach((u) => {
+      const userDoc = userDocMap.get(u.uid);
+      if (userDoc) {
+        if (!u.displayName && typeof userDoc.displayName === "string") {
+          u.displayName = userDoc.displayName;
+        }
+        if (u.role === "student" && typeof userDoc.role === "string" && userDoc.role.trim()) {
+          u.role = userDoc.role.trim();
+        }
+        if (!u.organizationId && typeof userDoc.organizationId === "string") {
+          u.organizationId = userDoc.organizationId;
+        }
+      }
       if (educatorMap.has(u.uid)) {
         const ed = educatorMap.get(u.uid)!;
-        u.profileType = "educator";
-        if (ed.cefrLevel) u.cefrLevel = ed.cefrLevel;
+        if (u.role !== "super_admin") {
+          u.profileType = "educator";
+        }
+        if (ed.verifiedCefrLevel || ed.cefrLevel) {
+          u.cefrLevel = ed.verifiedCefrLevel || ed.cefrLevel;
+        }
       }
       if (learnerMap.has(u.uid)) {
         const lp = learnerMap.get(u.uid)!;
-        if (lp.cefrLevel) u.cefrLevel = lp.cefrLevel;
+        if (!u.cefrLevel && lp.cefrLevel) u.cefrLevel = lp.cefrLevel;
       }
     });
 
     return usersList;
+  },
+
+  /**
+   * Superadmin-governed role, organization membership, and delegated Teach reviewer/assessor updater.
+   * Explicitly forbids HTTP elevation to `super_admin` (must remain CLI-only via `pnpm admin:grant-superadmin`).
+   */
+  async updateEcosystemUserAccess(
+    authorization: string | null,
+    input: {
+      uid: string;
+      role?: "student" | "teacher" | "educator" | "author" | "reviewer" | "assessor" | "admin";
+      organizationId?: string | null;
+      orgRole?: "owner" | "admin" | "teacher" | "student";
+      teachReviewer?: boolean;
+      teachAssessor?: boolean;
+    },
+  ): Promise<{
+    uid: string;
+    role: string;
+    organizationId: string | null;
+    teachReviewer: boolean;
+    teachAssessor: boolean;
+  }> {
+    await requireSuperAdmin(authorization);
+    const uid = input.uid.trim();
+    if (!uid || uid.includes("/") || uid.includes("..")) {
+      throw new Error("Valid target uid is required.");
+    }
+    const allowedRoles = new Set([
+      "student",
+      "teacher",
+      "educator",
+      "author",
+      "reviewer",
+      "assessor",
+      "admin",
+    ]);
+    if (input.role && !allowedRoles.has(input.role)) {
+      throw new Error("Invalid role. Superadmin elevation is disabled over HTTP.");
+    }
+
+    const auth = getServerFirebaseAuth();
+    const database = getServerFirestore();
+    const targetUser = await auth.getUser(uid);
+    const existingClaims = (targetUser.customClaims ?? {}) as Record<string, unknown>;
+    const currentRole = typeof existingClaims.role === "string" ? existingClaims.role : "student";
+    // Never allow HTTP mutation to overwrite an existing super_admin role claim
+    const nextRole = currentRole === "super_admin" ? "super_admin" : (input.role ?? currentRole);
+    const nextTeachReviewer =
+      typeof input.teachReviewer === "boolean"
+        ? input.teachReviewer
+        : existingClaims.teachReviewer === true;
+    const nextTeachAssessor =
+      typeof input.teachAssessor === "boolean"
+        ? input.teachAssessor
+        : existingClaims.teachAssessor === true;
+    const nextOrgId =
+      input.organizationId === undefined
+        ? (typeof existingClaims.organizationId === "string" ? existingClaims.organizationId : null)
+        : (input.organizationId?.trim() || null);
+
+    if (nextOrgId && (nextOrgId.includes("/") || nextOrgId.includes(".."))) {
+      throw new Error("Invalid organizationId.");
+    }
+
+    const nextClaims: Record<string, unknown> = {
+      ...existingClaims,
+      role: nextRole,
+      teachReviewer: nextTeachReviewer,
+      teachAssessor: nextTeachAssessor,
+      ...(nextOrgId ? { organizationId: nextOrgId } : {}),
+    };
+    await auth.setCustomUserClaims(uid, nextClaims);
+
+    const nowIso = new Date().toISOString();
+    const isTeacherRole = nextRole === "teacher" || nextRole === "educator" || nextRole === "admin" || nextRole === "super_admin";
+    await database.collection("users").doc(uid).set({
+      role: nextRole,
+      ...(isTeacherRole ? { isTeacher: true, isEducator: true } : {}),
+      ...(nextOrgId ? { organizationId: nextOrgId } : {}),
+      updatedAt: nowIso,
+    }, { merge: true });
+
+    if (nextOrgId && input.orgRole) {
+      const batch = database.batch();
+      batch.set(
+        database.collection("organizations").doc(nextOrgId).collection("members").doc(uid),
+        { userId: uid, orgId: nextOrgId, role: input.orgRole, status: "active", updatedAt: nowIso },
+        { merge: true },
+      );
+      batch.set(
+        database.collection("user-memberships").doc(uid).collection("organizations").doc(nextOrgId),
+        { userId: uid, orgId: nextOrgId, role: input.orgRole, status: "active", updatedAt: nowIso },
+        { merge: true },
+      );
+      await batch.commit();
+    }
+
+    return {
+      uid,
+      role: nextRole,
+      organizationId: nextOrgId,
+      teachReviewer: nextTeachReviewer,
+      teachAssessor: nextTeachAssessor,
+    };
   },
 
   /**
@@ -433,6 +572,30 @@ export const PlatformAdminService = {
         deleteQueryDocuments(
           database,
           database.collection("retrieval-schedules").where("learnerId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachEnrollments").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachEvidence").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachAssessments").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachAssessmentResults").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachCredentialAwards").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachRecommendations").where("userId", "==", entityId),
         ),
       ]);
       return { success: true, type: "user", id: entityId };

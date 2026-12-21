@@ -32,7 +32,7 @@ const nav = [
 ] as const;
 
 export function TeachShell({ active, children }: { active: string; children: React.ReactNode }) {
-  const { user, profile, isApprover, loading, logout } = useTeachAuth();
+  const { user, profile, isApprover, canReviewEvidence, canAssessEducators, loading, logout } = useTeachAuth();
   const router = useRouter();
   const pathname = usePathname();
   const { locale } = useLocale();
@@ -82,13 +82,9 @@ export function TeachShell({ active, children }: { active: string; children: Rea
 
   const visibleNav = [
     ...nav.filter(([label]) => !(user && label === "Home")),
-    ...(isApprover
-      ? [
-          ["Approvals 🛡️", "/admin/approvals"] as const,
-          ["Review", "/review"] as const,
-          ["Assessors", "/assessment/review"] as const,
-        ]
-      : []),
+    ...(isApprover ? [["Approvals", "/admin/approvals"] as const] : []),
+    ...(canReviewEvidence ? [["Review", "/review"] as const] : []),
+    ...(canAssessEducators ? [["Assessors", "/assessment/review"] as const] : []),
   ];
 
   const showMobileBottomBar = active !== "Home" || Boolean(user);

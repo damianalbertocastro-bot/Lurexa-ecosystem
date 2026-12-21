@@ -418,6 +418,9 @@ importers:
       '@lurexa/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@lurexa/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@lurexa/types':
         specifier: workspace:*
         version: link:../../packages/types

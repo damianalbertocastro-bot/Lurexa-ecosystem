@@ -5,6 +5,20 @@ import type { ContentBlock, Course } from "@lurexa/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const PRIVATE_NO_STORE = {
+  "Cache-Control": "private, no-store, max-age=0",
+};
+
+function jsonNoStore(data: unknown, init?: ResponseInit): Response {
+  return Response.json(data, {
+    ...init,
+    headers: {
+      ...PRIVATE_NO_STORE,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 function failure(error: unknown): Response {
   const rawMessage = error instanceof Error ? error.message : "Request failed.";
   const message = rawMessage.includes("unenv") || rawMessage.includes("not implemented") || rawMessage.includes("https.request") || rawMessage.includes("not extensible") || rawMessage.includes("credentials")
@@ -18,7 +32,7 @@ function failure(error: unknown): Response {
       : normalized.includes("not found")
         ? 404
         : 400;
-  return Response.json({ error: message }, { status });
+  return jsonNoStore({ error: message }, { status });
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -28,25 +42,25 @@ export async function GET(request: Request): Promise<Response> {
     const courseId = url.searchParams.get("courseId");
     const lessonId = url.searchParams.get("lessonId");
     if (url.searchParams.get("studentDashboard") === "1") {
-      return Response.json(await LearnProgressService.getLearnerDashboard(actor));
+      return jsonNoStore(await LearnProgressService.getLearnerDashboard(actor));
     }
     if (url.searchParams.get("teacherDashboard") === "1") {
-      return Response.json(await CoursePlatformService.getTeacherCourses(actor));
+      return jsonNoStore(await CoursePlatformService.getTeacherCourses(actor));
     }
     if (courseId && lessonId) {
       try {
-        return Response.json(await CoursePlatformService.getLesson(actor, courseId, lessonId));
+        return jsonNoStore(await CoursePlatformService.getLesson(actor, courseId, lessonId));
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.includes("do not have access") || message.includes("not published")) {
           throw err;
         }
         const fallback = CoursePlatformService.getFallbackLesson(courseId, lessonId);
-        if (fallback) return Response.json(fallback);
+        if (fallback) return jsonNoStore(fallback);
         throw err;
       }
     }
-    return Response.json(await CoursePlatformService.getLearnerCourses(actor));
+    return jsonNoStore(await CoursePlatformService.getLearnerCourses(actor));
   } catch (error) { return failure(error); }
 }
 
@@ -57,43 +71,43 @@ export async function POST(request: Request): Promise<Response> {
     if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("Invalid request body.");
     const payload = body as { action?: unknown; courseId?: unknown; lessonId?: unknown; quizId?: unknown; activityId?: unknown; answer?: unknown; answers?: unknown; response?: unknown; timeSpentSeconds?: unknown; title?: unknown; description?: unknown; subject?: unknown; moduleId?: unknown; contentBlocks?: unknown; order?: unknown; estimatedMinutes?: unknown };
     if (payload.action === "startLesson" && typeof payload.courseId === "string" && typeof payload.lessonId === "string") {
-      return Response.json(await LearnProgressService.startLesson(actor, payload.courseId, payload.lessonId));
+      return jsonNoStore(await LearnProgressService.startLesson(actor, payload.courseId, payload.lessonId));
     }
     if (payload.action === "submitQuizAttempt" && typeof payload.courseId === "string" && typeof payload.lessonId === "string" && typeof payload.quizId === "string" && typeof payload.answer === "string") {
-      return Response.json(await LearnProgressService.submitQuizAttempt(actor, payload.courseId, payload.lessonId, payload.quizId, payload.answer));
+      return jsonNoStore(await LearnProgressService.submitQuizAttempt(actor, payload.courseId, payload.lessonId, payload.quizId, payload.answer));
     }
     if (payload.action === "submitActivityAttempt" && typeof payload.courseId === "string" && typeof payload.lessonId === "string" && typeof payload.activityId === "string" && Array.isArray(payload.answers) && payload.answers.every((answer) => typeof answer === "string")) {
-      return Response.json(await LearnProgressService.submitActivityAttempt(actor, payload.courseId, payload.lessonId, payload.activityId, payload.answers));
+      return jsonNoStore(await LearnProgressService.submitActivityAttempt(actor, payload.courseId, payload.lessonId, payload.activityId, payload.answers));
     }
     if (payload.action === "submitShortResponse" && typeof payload.courseId === "string" && typeof payload.lessonId === "string" && typeof payload.activityId === "string" && typeof payload.response === "string") {
-      return Response.json(await LearnProgressService.submitShortResponse(actor, payload.courseId, payload.lessonId, payload.activityId, payload.response));
+      return jsonNoStore(await LearnProgressService.submitShortResponse(actor, payload.courseId, payload.lessonId, payload.activityId, payload.response));
     }
     if (payload.action === "createCourse" && typeof payload.title === "string" && typeof payload.description === "string" && ["english", "math", "science", "other"].includes(payload.subject as string)) {
-      return Response.json(await CoursePlatformService.createCourse(actor, payload.title, payload.description, payload.subject as Course["subject"]));
+      return jsonNoStore(await CoursePlatformService.createCourse(actor, payload.title, payload.description, payload.subject as Course["subject"]));
     }
     if (payload.action === "updateCourse" && typeof payload.courseId === "string" && typeof payload.title === "string" && typeof payload.description === "string") {
-      return Response.json(await CoursePlatformService.updateCourse(actor, payload.courseId, payload.title, payload.description));
+      return jsonNoStore(await CoursePlatformService.updateCourse(actor, payload.courseId, payload.title, payload.description));
     }
     if (payload.action === "addModule" && typeof payload.courseId === "string" && typeof payload.title === "string" && typeof payload.order === "number") {
-      return Response.json(await CoursePlatformService.addModule(actor, payload.courseId, payload.title, payload.order));
+      return jsonNoStore(await CoursePlatformService.addModule(actor, payload.courseId, payload.title, payload.order));
     }
     if (payload.action === "saveLesson" && typeof payload.moduleId === "string" && typeof payload.title === "string" && Array.isArray(payload.contentBlocks) && typeof payload.order === "number" && typeof payload.estimatedMinutes === "number") {
-      return Response.json(await CoursePlatformService.saveLesson(actor, payload.moduleId, payload.title, payload.contentBlocks as ContentBlock[], payload.order, payload.estimatedMinutes));
+      return jsonNoStore(await CoursePlatformService.saveLesson(actor, payload.moduleId, payload.title, payload.contentBlocks as ContentBlock[], payload.order, payload.estimatedMinutes));
     }
     if (payload.action === "updateLesson" && typeof payload.lessonId === "string" && typeof payload.title === "string" && Array.isArray(payload.contentBlocks)) {
-      return Response.json(await CoursePlatformService.updateLesson(actor, payload.lessonId, payload.title, payload.contentBlocks as ContentBlock[]));
+      return jsonNoStore(await CoursePlatformService.updateLesson(actor, payload.lessonId, payload.title, payload.contentBlocks as ContentBlock[]));
     }
     if (payload.action === "deleteLesson" && typeof payload.lessonId === "string") {
       await CoursePlatformService.deleteLesson(actor, payload.lessonId);
-      return Response.json({ ok: true });
+      return jsonNoStore({ ok: true });
     }
     if (payload.action === "publishCourse" && typeof payload.courseId === "string") {
       await CoursePlatformService.publishCourse(actor, payload.courseId);
-      return Response.json({ ok: true });
+      return jsonNoStore({ ok: true });
     }
     if (typeof payload.courseId !== "string" || typeof payload.lessonId !== "string" || typeof payload.timeSpentSeconds !== "number") {
       throw new Error("courseId, lessonId, and timeSpentSeconds are required.");
     }
-    return Response.json(await LearnProgressService.completeLesson(actor, payload.courseId, payload.lessonId, payload.timeSpentSeconds));
+    return jsonNoStore(await LearnProgressService.completeLesson(actor, payload.courseId, payload.lessonId, payload.timeSpentSeconds));
   } catch (error) { return failure(error); }
 }

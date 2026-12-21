@@ -3,7 +3,8 @@
 import React, { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthService, UserService } from "@lurexa/backend";
+import { AuthService } from "@lurexa/backend";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
@@ -22,28 +23,21 @@ function InsightLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [institutionName, setInstitutionName] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const continueTo = readSafeContinueTo(searchParams.get("continue"));
+  const educatorSignupUrl = `${getEcosystemUrl("learn")}/signup?role=educator`;
 
   async function handleGoogleLogin(): Promise<void> {
     setGoogleLoading(true);
     setError(null);
 
     try {
-      const { user, isNewUser } = await AuthService.loginWithGoogle();
-      if (isNewUser) {
-        await UserService.updateUserProfile(user.uid, {
-          headline: "Institutional Lead · Lurexa Insight",
-          primaryGoal: "institutional_analytics",
-        });
-      }
+      await AuthService.loginWithGoogle();
       router.replace(continueTo || "/");
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
@@ -61,16 +55,7 @@ function InsightLoginForm() {
     setError(null);
 
     try {
-      if (mode === "login") {
-        await AuthService.login(email.trim(), password);
-      } else {
-        const user = await AuthService.register(email.trim(), password);
-        await UserService.updateUserProfile(user.uid, {
-          displayName: institutionName.trim() || undefined,
-          headline: "Institutional Lead · Lurexa Insight",
-          primaryGoal: "institutional_analytics",
-        });
-      }
+      await AuthService.login(email.trim(), password);
       router.replace(continueTo || "/");
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : "Authentication failed.");
@@ -110,42 +95,10 @@ function InsightLoginForm() {
         </div>
 
         <Card
-          title={mode === "login" ? "Sign in to Insight" : "Institutional Access"}
-          subtitle="Institutional analytics for educational leaders, bilingual program directors, and independent teachers."
+          title="Sign in to Insight"
+          subtitle="Institutional analytics for authorized educational leaders, bilingual program directors, and teachers."
           className="border-slate-200 dark:border-slate-800 p-7 sm:p-8 shadow-[var(--lx-card-shadow)] bg-white dark:bg-slate-900"
         >
-          {/* Mode Switcher */}
-          <div className="mb-5 flex rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                mode === "login"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                mode === "register"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              New Institution
-            </button>
-          </div>
-
           {/* Google Sign-In Button */}
           <div className="mb-4 space-y-3">
             <GoogleSignInButton
@@ -164,26 +117,6 @@ function InsightLoginForm() {
 
           {/* Email / Password Form */}
           <form className="space-y-4 pt-1" onSubmit={handleSubmit}>
-            {mode === "register" && (
-              <div>
-                <label
-                  htmlFor="institutionName"
-                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
-                >
-                  Institution / School Name
-                </label>
-                <Input
-                  id="institutionName"
-                  name="institutionName"
-                  type="text"
-                  placeholder="e.g. Instituto Politécnico Loyola"
-                  value={institutionName}
-                  onChange={(e) => setInstitutionName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
             <div>
               <label
                 htmlFor="email"
@@ -214,7 +147,7 @@ function InsightLoginForm() {
                 id="password"
                 name="password"
                 type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -232,17 +165,24 @@ function InsightLoginForm() {
             )}
 
             <Button className="w-full font-bold bg-indigo-600 hover:bg-indigo-700 text-white" type="submit" disabled={loading}>
-              {loading
-                ? mode === "login"
-                  ? "Signing in…"
-                  : "Registering Institution…"
-                : mode === "login"
-                ? "Sign in to Insight →"
-                : "Create Institutional Profile →"}
+              {loading ? "Signing in…" : "Sign in to Insight →"}
             </Button>
           </form>
 
-          <p className="mt-5 text-[11px] leading-4 text-slate-400 dark:text-slate-500 text-center">
+          <div className="mt-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-center">
+            <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              New educator or institution? Create your verified workspace first through{" "}
+              <a
+                href={educatorSignupUrl}
+                className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                Lurexa Educator Signup ↗
+              </a>
+              .
+            </p>
+          </div>
+
+          <p className="mt-4 text-[11px] leading-4 text-slate-400 dark:text-slate-500 text-center">
             Insight aggregates student proficiency data governed under Lurexa Core privacy contracts.
           </p>
         </Card>

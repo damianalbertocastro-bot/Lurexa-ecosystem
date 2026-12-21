@@ -239,3 +239,46 @@ export interface CourseInstructionalIntelligenceV1 {
   recommendation: string;
   privacyBoundary: string;
 }
+
+export type CorePlatformRole =
+  | "super_admin"
+  | "admin"
+  | "teacher"
+  | "educator"
+  | "author"
+  | "curriculum_author"
+  | "reviewer"
+  | "assessor"
+  | "student";
+
+export interface CoreActorOrganizationRoleV1 {
+  organizationId: string;
+  role: "owner" | "admin" | "teacher" | "educator" | "director" | "analyst" | "insight_viewer" | "student";
+}
+
+/**
+ * Layer 1 Core workspace & role access projection.
+ * Governs authentication routing, entering Teacher Workspace, scheduling, Studio authoring,
+ * Insight organization selection, and Admin access — strictly separate from Layer 2
+ * delegated student instructional authority (getEducatorCourseAccessDecision).
+ */
+export interface CoreActorAccessContextV1 {
+  contractVersion: "1";
+  uid: string;
+  email: string | null;
+  platformRole: CorePlatformRole;
+  isPlatformSuperAdmin: boolean;
+  isPlatformAdmin: boolean;
+  isTeachReviewer: boolean;
+  isTeachAssessor: boolean;
+  teacherOrganizations: Array<{ organizationId: string; role: "owner" | "admin" | "teacher" | "educator" }>;
+  studentOrganizations: Array<{ organizationId: string }>;
+  insightOrganizations: CoreActorOrganizationRoleV1[];
+  primaryOrganizationId: string | null;
+  canAccessLearnTeacherWorkspace: boolean;
+  needsTeacherOrganizationBootstrap: boolean;
+  canAuthorStudio: boolean;
+  isPlatformStudioAuthor: boolean;
+  canViewInsight: boolean;
+  primaryLearnRoute: "/teacher/dashboard" | "/dashboard";
+}

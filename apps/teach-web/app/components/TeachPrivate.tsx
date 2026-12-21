@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import { useTeachAuth } from "./TeachAuthProvider";
+
+const learnUrl = getEcosystemUrl("learn");
 
 export function TeachPrivate({ children }: { children: React.ReactNode }) {
   const { user, profile, canAccessTeach, isPendingApproval, isRejected, loading, requestAccess, logout } = useTeachAuth();
@@ -60,7 +63,7 @@ export function TeachPrivate({ children }: { children: React.ReactNode }) {
             ) : null}
 
             <a
-              href="https://learn.lurexa.org"
+              href={learnUrl}
               className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-6 text-sm font-bold text-[var(--color-brand-navy)] hover:bg-[var(--lx-surface)] transition"
             >
               Return to Lurexa Learn →

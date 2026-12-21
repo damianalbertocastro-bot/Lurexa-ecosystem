@@ -146,13 +146,16 @@ async function hasSuspendedEducatorStatus(userId: string): Promise<boolean> {
   }
 }
 
-async function isTeachEducator(userId: string): Promise<boolean> {
+export async function isTeachEducator(
+  userId: string,
+  databaseOverride?: Pick<ReturnType<typeof getServerFirestore>, "collection">,
+): Promise<boolean> {
   try {
-    const database = getServerFirestore();
+    const database = databaseOverride ?? getServerFirestore();
     const doc = await database.collection("educatorProfiles").doc(userId).get();
     if (!doc.exists) return false;
     const data = doc.data();
-    return data?.status === "approved";
+    return data?.status === "approved" && data?.approvedBy !== "system_auto";
   } catch {
     return false;
   }
@@ -188,7 +191,7 @@ async function isLearnTeacher(userId: string): Promise<boolean> {
         .get();
       if (!memberSnap.exists) continue;
       const authRole = memberSnap.data()?.role;
-      if (authRole === "teacher" || authRole === "educator") {
+      if (authRole === "teacher" || authRole === "educator" || authRole === "owner" || authRole === "admin") {
         return true;
       }
     }

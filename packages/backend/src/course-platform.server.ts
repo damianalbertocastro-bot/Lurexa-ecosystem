@@ -38,6 +38,9 @@ export interface AuthenticatedActor {
   uid: string;
   email: string | null;
   role?: string | null;
+  teachReviewer?: boolean;
+  teachAssessor?: boolean;
+  educatorQualificationReviewer?: boolean;
 }
 
 export interface SandboxedGuestTokenPayload {
@@ -208,6 +211,9 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
     user_id?: unknown;
     email?: unknown;
     role?: unknown;
+    teachReviewer?: unknown;
+    teachAssessor?: unknown;
+    educatorQualificationReviewer?: unknown;
   };
   try {
     header = decodeBase64UrlJson<{ alg?: unknown; kid?: unknown }>(headerSegment);
@@ -286,6 +292,9 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
     uid: payload.sub,
     email: typeof payload.email === "string" ? payload.email : null,
     role: typeof payload.role === "string" ? payload.role : null,
+    teachReviewer: payload.teachReviewer === true,
+    teachAssessor: payload.teachAssessor === true,
+    educatorQualificationReviewer: payload.educatorQualificationReviewer === true,
   };
 }
 
@@ -771,7 +780,7 @@ const LEGACY_LESSON_ID_ALIASES: Record<string, string> = {
   "a2-make-a-plan": "a2-m1-lesson-1",
 };
 
-function resolveLessonAlias(lessonId: string): string {
+export function resolveLessonAlias(lessonId: string): string {
   return LEGACY_LESSON_ID_ALIASES[lessonId] ?? lessonId;
 }
 
@@ -850,6 +859,9 @@ export const CoursePlatformService = {
         uid: token.uid,
         email: token.email ?? null,
         role: typeof token.role === "string" ? token.role : null,
+        teachReviewer: token.teachReviewer === true,
+        teachAssessor: token.teachAssessor === true,
+        educatorQualificationReviewer: token.educatorQualificationReviewer === true,
       };
     } catch (error) {
       if (isEdgeAdminCompatibilityError(error)) {
@@ -874,17 +886,32 @@ export const CoursePlatformService = {
       return snapshots.docs.map((snapshot) => asCourse(snapshot.data())).filter((course) => course.status === "published" && !course.id.startsWith("track-"));
     }))).flat().filter((course) => course.orgId !== "lurexa-self-paced" || typeof recommendedCourseId !== "string" || course.id === recommendedCourseId);
 
+    const progressSnapshots = await database.collection("progress").where("studentId", "==", actor.uid).get();
+    const allProgress = progressSnapshots.docs.map((snapshot) => snapshot.data() as StudentProgress);
+
     return Promise.all(courses.map(async (course) => {
       const lessons = await getCourseLessons(course);
-      const progressSnapshots = await database.collection("progress").where("studentId", "==", actor.uid).get();
-      const completed = new Set(progressSnapshots.docs.map((snapshot) => snapshot.data() as StudentProgress)
-        .filter((progress) => progress.courseId === course.id && progress.completed).map((progress) => progress.lessonId));
+      const activeLessonIds = new Set(lessons.map(({ lesson }) => lesson.id));
+      const completed = new Set<string>();
+      for (const progress of allProgress) {
+        if (!progress.completed) continue;
+        const canonicalLessonId = resolveLessonAlias(progress.lessonId);
+        if (progress.courseId === course.id && activeLessonIds.has(canonicalLessonId)) {
+          completed.add(canonicalLessonId);
+        } else if (activeLessonIds.has(progress.lessonId) && progress.courseId === course.id) {
+          completed.add(progress.lessonId);
+        }
+      }
+      const totalLessons = lessons.length;
+      const completedLessons = Math.min(completed.size, totalLessons);
+      const progressPercent =
+        totalLessons === 0 ? 0 : Math.min(100, Math.max(0, Math.round((completedLessons / totalLessons) * 100)));
       const next = lessons.find(({ lesson }) => !completed.has(lesson.id))?.lesson ?? null;
       return {
         course,
-        completedLessons: completed.size,
-        totalLessons: lessons.length,
-        progressPercent: lessons.length === 0 ? 0 : Math.round((completed.size / lessons.length) * 100),
+        completedLessons,
+        totalLessons,
+        progressPercent,
         nextLesson: next,
       };
     }));
@@ -947,7 +974,7 @@ export const CoursePlatformService = {
       courses,
       gamification: {
         streakDays: calculateStreak(progress),
-        totalPoints: completed.length * 10,
+        totalPoints: completed.length * 25,
         lastActivityAt: completed.sort((first, second) => second.lastAccessedAt.localeCompare(first.lastAccessedAt))[0]?.lastAccessedAt ?? null,
       },
       placement,

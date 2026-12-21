@@ -116,7 +116,7 @@ function nextActionSource(action: NextLearningAction): string {
 }
 
 async function fetchGovernedJson<T>(url: string, fallbackError: string): Promise<T> {
-  const response = await authenticatedFetch(url);
+  const response = await authenticatedFetch(url, { cache: "no-store" });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? fallbackError);
@@ -145,6 +145,20 @@ export default function StudentDashboardPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [activeFooterTab, setActiveFooterTab] = useState<"tracks" | "milestones">("tracks");
+
+  useEffect(() => {
+    let lastRefreshAt = Date.now();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRefreshAt > 2000) {
+        lastRefreshAt = Date.now();
+        setReloadKey((current) => current + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,7 +289,9 @@ export default function StudentDashboardPage() {
     (accum, item) => accum + item.completedLessons,
     0,
   );
-  const hasCompletedCourse = courses.some((c) => c.progressPercent === 100);
+  const hasCompletedCourse = courses.some(
+    (c) => c.totalLessons > 0 && c.completedLessons >= c.totalLessons,
+  );
   const activeCourse = courses[0] ?? null;
 
   const placementCompleted = Boolean(
@@ -581,7 +597,9 @@ export default function StudentDashboardPage() {
                       >
                         {nextLesson
                           ? isEs ? "Continuar →" : isFr ? "Reprendre →" : "Continue →"
-                          : isEs ? "Curso completado ✓" : isFr ? "Cours terminé ✓" : "Course Complete ✓"}
+                          : totalLessons > 0 && completedLessons >= totalLessons
+                            ? isEs ? "Curso completado ✓" : isFr ? "Cours terminé ✓" : "Course Complete ✓"
+                            : isEs ? "Lecciones próximamente" : isFr ? "Leçons à venir" : "Lessons Coming Soon"}
                       </Button>
                     </div>
                   </Card>

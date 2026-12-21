@@ -101,8 +101,12 @@ export async function POST(request: Request): Promise<Response> {
           updatedAt: now,
         };
 
+    const existingCompletedIds = Array.isArray(existing.completedModuleIds)
+      ? existing.completedModuleIds
+      : [];
+
     const nextCompleted = new Set(
-      existing.completedModuleIds.filter((id) => {
+      existingCompletedIds.filter((id) => {
         if (!validModuleIds.has(id)) return false;
         if (access.tier === "teach_starter") {
           return evaluateTeachModuleAccess({

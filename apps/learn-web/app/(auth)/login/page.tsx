@@ -32,6 +32,39 @@ function LoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const resolvePostLoginRoute = async (user: NonNullable<ReturnType<typeof AuthService.getCurrentUser>>): Promise<string> => {
+    const continueTo = readSafeContinueTo(
+      searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
+    );
+    if (continueTo) return continueTo;
+
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("/api/auth/session-context", {
+        headers: { authorization: `Bearer ${idToken}` },
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const ctx = (await response.json()) as { primaryLearnRoute?: string };
+        if (ctx.primaryLearnRoute === "/teacher/dashboard" || ctx.primaryLearnRoute === "/dashboard") {
+          return ctx.primaryLearnRoute;
+        }
+      }
+    } catch {
+      // Fallback to claims + memberships below
+    }
+
+    const claims = await AuthService.getUserClaims(user);
+    const memberships = await OrganizationService.getMembershipsForUser(user.uid);
+    const isTeacher = memberships.some((membership) =>
+      ["owner", "admin", "teacher"].includes(membership.role),
+    );
+    if (claims.role === "teacher" || claims.role === "admin" || claims.role === "super_admin" || isTeacher) {
+      return "/teacher/dashboard";
+    }
+    return "/dashboard";
+  };
+
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError("");
@@ -47,19 +80,8 @@ function LoginForm() {
         return;
       }
 
-      const claims = await AuthService.getUserClaims(user);
-      const memberships = await OrganizationService.getMembershipsForUser(user.uid);
-      const isTeacher = memberships.some((membership) =>
-        ["owner", "admin", "teacher"].includes(membership.role),
-      );
-
-      if (continueTo) {
-        router.replace(continueTo);
-      } else if (claims.role === "teacher" || claims.role === "admin" || isTeacher) {
-        router.replace("/teacher/dashboard");
-      } else {
-        router.replace("/dashboard");
-      }
+      const target = await resolvePostLoginRoute(user);
+      router.replace(target);
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
         setError(
@@ -86,24 +108,9 @@ function LoginForm() {
       // 1. Authenticate credentials
       const user = await AuthService.login(email, password);
 
-      // 2. Validate session & claims
-      const claims = await AuthService.getUserClaims(user);
-      const memberships = await OrganizationService.getMembershipsForUser(user.uid);
-      const isTeacher = memberships.some((membership) =>
-        ["owner", "admin", "teacher"].includes(membership.role),
-      );
-
-      // Preserve an explicitly requested, same-origin route after authentication.
-      const continueTo = readSafeContinueTo(
-        searchParams.get("continue") ?? searchParams.get("returnUrl") ?? searchParams.get("next")
-      );
-      if (continueTo) {
-        router.replace(continueTo);
-      } else if (claims.role === "teacher" || claims.role === "admin" || isTeacher) {
-        router.replace("/teacher/dashboard");
-      } else {
-        router.replace("/dashboard");
-      }
+      // 2. Resolve canonical Core post-login route
+      const target = await resolvePostLoginRoute(user);
+      router.replace(target);
     } catch (error: unknown) {
       setError(
         error instanceof Error

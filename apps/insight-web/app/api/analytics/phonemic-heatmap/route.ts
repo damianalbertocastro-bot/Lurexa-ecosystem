@@ -137,7 +137,13 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
-    const organizationId = requestedOrgId ?? (await resolveDefaultAuthorizedOrgId(actor.uid));
+    let organizationId = requestedOrgId ?? (await resolveDefaultAuthorizedOrgId(actor.uid));
+    if (!organizationId && actor.role === "super_admin") {
+      const firstOrgSnap = await getServerFirestore().collection("organizations").limit(1).get();
+      if (!firstOrgSnap.empty) {
+        organizationId = firstOrgSnap.docs[0]!.id;
+      }
+    }
     if (!organizationId) {
       return Response.json(
         {

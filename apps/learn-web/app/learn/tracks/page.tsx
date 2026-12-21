@@ -30,9 +30,15 @@ interface TrackAccessView {
 interface TrackProgressView {
   completedModules: number;
   totalModules: number;
-  percent: number;
+  progressPercent?: number;
+  percent?: number;
   completedLessonIds: string[];
   nextLessonId: string | null;
+}
+
+function readTrackProgressPercent(progress: TrackProgressView): number {
+  const raw = progress.progressPercent ?? progress.percent ?? 0;
+  return Number.isFinite(raw) ? Math.min(100, Math.max(0, Math.round(raw))) : 0;
 }
 
 interface TrackCatalogItem {
@@ -116,7 +122,7 @@ function buildUnauthenticatedCatalog(): TrackCatalogItem[] {
     progress: {
       completedModules: 0,
       totalModules: track.modules.length,
-      percent: 0,
+      progressPercent: 0,
       completedLessonIds: [],
       nextLessonId: track.modules[0] ? `${track.modules[0].id}-lesson` : null,
     },
@@ -309,29 +315,32 @@ export default function SpecializedTracksPage() {
                 </div>
 
                 {/* Progress Bar (authenticated) */}
-                {authenticated ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className="text-[var(--lx-muted)]">Track Progress</span>
-                      <span className="text-[var(--lx-ink)]">
-                        {progress.completedModules}/{progress.totalModules} modules ({progress.percent}%)
-                      </span>
-                    </div>
-                    <div
-                      className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)]"
-                      role="progressbar"
-                      aria-valuenow={progress.percent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`${track.title} completion`}
-                    >
+                {authenticated ? (() => {
+                  const pct = readTrackProgressPercent(progress);
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-[var(--lx-muted)]">Track Progress</span>
+                        <span className="text-[var(--lx-ink)]">
+                          {progress.completedModules}/{progress.totalModules} modules ({pct}%)
+                        </span>
+                      </div>
                       <div
-                        className="h-full rounded-full bg-[var(--lx-primary)] transition-all duration-300"
-                        style={{ width: `${progress.percent}%` }}
-                      />
+                        className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-border)]"
+                        role="progressbar"
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${track.title} completion`}
+                      >
+                        <div
+                          className={`h-full rounded-full bg-[var(--lx-primary)] transition-all duration-300 ${pct > 0 ? "min-w-[6px]" : ""}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  );
+                })() : null}
 
                 {/* Access Status Explainer Box */}
                 <div

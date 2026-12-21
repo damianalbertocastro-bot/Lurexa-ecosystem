@@ -171,7 +171,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             `/api/learning?courseId=${encodeURIComponent(courseId)}&lessonId=${encodeURIComponent(lessonId)}`
           ),
           authenticatedFetch(
-            `/api/learner-context?learnerId=${encodeURIComponent(user.uid)}&domains=proficiency,goal,pronunciation,fluency,vocabulary,grammar&includeSummary=1`
+            `/api/learner-context?learnerId=${encodeURIComponent(user.uid)}&domain=proficiency&domain=goal&domain=pronunciation&domain=fluency&domain=vocabulary&domain=grammar&includeSummary=1`
           ).catch(() => null),
         ]);
 
@@ -179,7 +179,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           try {
             const ctxBody = (await contextResponse.json()) as {
               context?: {
-                proficiency?: { cefrLevel?: string };
+                proficiency?: { cefr?: string; cefrLevel?: string };
                 goals?: string[];
                 adaptationGuidance?: Array<{ mode?: string; summary?: string }>;
               };
@@ -188,7 +188,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 dailyTimeBudgetMinutes?: number | null;
                 l1Profile?: { isDominicanSpanish?: boolean; label?: string | null };
                 observedTransferFocus?: string[];
-                proficiencyEstimate?: { cefrLevel?: string | null };
+                proficiencyEstimate?: { cefr?: string | null; cefrLevel?: string | null };
               };
             };
             const guidance = ctxBody.context?.adaptationGuidance?.[0];
@@ -199,7 +199,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   ? "independent_transfer"
                   : "guided";
             setAdaptation({
-              cefrLevel: ctxBody.summary?.proficiencyEstimate?.cefrLevel ?? ctxBody.context?.proficiency?.cefrLevel ?? null,
+              cefrLevel:
+                ctxBody.summary?.proficiencyEstimate?.cefr
+                ?? ctxBody.context?.proficiency?.cefr
+                ?? ctxBody.summary?.proficiencyEstimate?.cefrLevel
+                ?? ctxBody.context?.proficiency?.cefrLevel
+                ?? null,
               primaryGoal: ctxBody.summary?.activeGoals?.[0] ?? ctxBody.context?.goals?.[0] ?? null,
               dailyTimeBudgetMinutes: ctxBody.summary?.dailyTimeBudgetMinutes ?? null,
               isDominicanSpanish: ctxBody.summary?.l1Profile?.isDominicanSpanish === true,
@@ -265,34 +270,33 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
     return match ? match[1].toUpperCase() : "A1";
   }, [courseId]);
 
-  const totalInteractiveBlocks = useMemo(() => {
+  const visibleInteractiveBlocks = useMemo(() => {
+    const extensionIds = new Set(payload?.lesson?.extensionBlockIds ?? []);
     return blocks.filter((b) => {
       if (b.type === "quiz_embed") return true;
       if (b.type === "interactive") {
+        const isExtension = extensionIds.has(b.id) || readActivity(b.data)?.isExtension === true;
+        if (isExtension && !showExtensions) return false;
         const cap = readCapability(b.data);
         return cap?.kind !== "model_listening";
       }
       return false;
-    }).length;
-  }, [blocks]);
+    });
+  }, [blocks, payload?.lesson?.extensionBlockIds, showExtensions]);
+
+  const totalInteractiveBlocks = visibleInteractiveBlocks.length;
 
   const completedInteractiveBlocks = useMemo(() => {
+    if (payload?.progress?.completed) return totalInteractiveBlocks;
     const completedSet = new Set(payload?.progress?.attempts.map((a) => a.quizId) ?? []);
-    return blocks.filter((b) => {
-      if (b.type === "quiz_embed") return completedSet.has(b.id);
-      if (b.type === "interactive") {
-        const cap = readCapability(b.data);
-        if (cap?.kind === "model_listening") return false;
-        return completedSet.has(b.id);
-      }
-      return false;
-    }).length;
-  }, [blocks, payload?.progress?.attempts]);
+    return visibleInteractiveBlocks.filter((b) => completedSet.has(b.id)).length;
+  }, [payload?.progress?.attempts, payload?.progress?.completed, totalInteractiveBlocks, visibleInteractiveBlocks]);
 
   const progressPercent = useMemo(() => {
+    if (payload?.progress?.completed) return 100;
     if (totalInteractiveBlocks === 0) return 100;
     return Math.min(100, Math.round((completedInteractiveBlocks / totalInteractiveBlocks) * 100));
-  }, [completedInteractiveBlocks, totalInteractiveBlocks]);
+  }, [completedInteractiveBlocks, payload?.progress?.completed, totalInteractiveBlocks]);
 
   function scrollToBlock(blockId: string) {
     setHighlightedBlockId(blockId);
@@ -305,30 +309,50 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
     }, 4500);
   }
 
+  function appendOptimisticAttempt(
+    current: LessonPayload,
+    attempt: StudentProgress["attempts"][number],
+  ): StudentProgress {
+    const existing = current.progress;
+    if (existing) {
+      return {
+        ...existing,
+        lastAccessedAt: attempt.completedAt,
+        attempts: [
+          ...existing.attempts.filter((a) => a.quizId !== attempt.quizId),
+          attempt,
+        ],
+      };
+    }
+    return {
+      id: lessonId,
+      studentId: "",
+      lessonId,
+      moduleId: current.lesson.moduleId,
+      courseId,
+      completed: false,
+      status: "in_progress",
+      timeSpentSeconds: 0,
+      attempts: [attempt],
+      lastAccessedAt: attempt.completedAt,
+    };
+  }
+
   function handleCapabilityCompleted(activityId: string, score: number = 100) {
     setPayload((current) => {
       if (!current) return current;
-      const existingAttempts = current.progress?.attempts ?? [];
-      const updatedAttempts = [
-        ...existingAttempts.filter((a) => a.quizId !== activityId),
-        {
-          quizId: activityId,
-          score: Math.max(0, Math.min(100, Math.round(score))),
-          maxScore: 100,
-          passed: score >= 60,
-          completedAt: new Date().toISOString(),
-          firstAttemptPassed: score >= 60,
-          timeSpentSeconds: 15,
-        },
-      ];
+      const attempt: StudentProgress["attempts"][number] = {
+        quizId: activityId,
+        activityId,
+        score: Math.max(0, Math.min(100, Math.round(score))),
+        maxScore: 100,
+        passed: score >= 60,
+        completedAt: new Date().toISOString(),
+        firstAttempt: true,
+      };
       return {
         ...current,
-        progress: current.progress
-          ? {
-              ...current.progress,
-              attempts: updatedAttempts,
-            }
-          : null,
+        progress: appendOptimisticAttempt(current, attempt),
       };
     });
   }
@@ -408,16 +432,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
         current
           ? {
               ...current,
-              progress: current.progress
-                ? {
-                    ...current.progress,
-                    lastAccessedAt: result.attempt.completedAt,
-                    attempts: [
-                      ...current.progress.attempts.filter((a) => a.quizId !== blockId),
-                      result.attempt,
-                    ],
-                  }
-                : current.progress,
+              progress: appendOptimisticAttempt(current, { ...result.attempt, quizId: blockId }),
             }
           : current
       );
@@ -459,16 +474,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
         current
           ? {
               ...current,
-              progress: current.progress
-                ? {
-                    ...current.progress,
-                    lastAccessedAt: result.attempt.completedAt,
-                    attempts: [
-                      ...current.progress.attempts.filter((a) => a.quizId !== blockId),
-                      result.attempt,
-                    ],
-                  }
-                : current.progress,
+              progress: appendOptimisticAttempt(current, { ...result.attempt, quizId: blockId }),
             }
           : current
       );
@@ -750,9 +756,18 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
           {/* Progress Bar */}
           <div className="mt-3 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--lx-canvas)]">
+            <div
+              role="progressbar"
+              aria-valuenow={progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Lesson progress"
+              className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--lx-border)]"
+            >
               <div
-                className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500 ease-out"
+                className={`h-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-success)] transition-all duration-500 ease-out ${
+                  progressPercent > 0 ? "min-w-[6px]" : ""
+                }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -1129,7 +1144,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     courseId={courseId}
                     lessonId={lessonId}
                     capability={capability}
-                    onCompleted={handleCapabilityCompleted}
+                    onCompleted={(_activityId, score) => handleCapabilityCompleted(block.id, score)}
                   />
                 </div>
               );
@@ -1143,7 +1158,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     lessonId={lessonId}
                     capability={capability}
                     scaffoldMode={activeScaffoldMode}
-                    onCompleted={handleCapabilityCompleted}
+                    onCompleted={() => handleCapabilityCompleted(block.id)}
                   />
                 </div>
               );
