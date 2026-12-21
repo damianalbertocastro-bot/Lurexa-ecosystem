@@ -253,7 +253,7 @@ export async function resolveCoreActorAccessContext(
       teacherOrganizations[0]?.organizationId
       ?? insightOrganizations[0]?.organizationId
       ?? studentOrganizations[0]?.organizationId
-      ?? (userOrgId && !NON_INSTITUTIONAL_ORGS.has(userOrgId) ? userOrgId : null)
+      ?? null
     )
     : null;
 
