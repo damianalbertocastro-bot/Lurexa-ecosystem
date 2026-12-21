@@ -29,6 +29,9 @@ check(core.includes("existingIndex.exists") && core.includes("organizationSnapsh
 check(bootstrap.includes("CoreInstitutionalManagementService.redeemInvitation"), "student signup delegates to the authoritative verified-email redemption workflow");
 check(!bootstrap.includes("works even before email verification"), "student signup no longer documents or supports unverified invitation redemption");
 check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
+check(accessContext.includes("organizationSnap") && accessContext.includes("canonicalOwnerId") && accessContext.includes("isRecordActive(organizationSnap.data())"), "central access context rejects inactive organizations and ownerId mismatches");
+check(rules.includes("get(organizationPath(orgId)).data().ownerId == request.auth.uid") && rules.includes("get(organizationPath(orgId)).data().ownerId != request.auth.uid"), "Firestore tenant access enforces canonical owner membership");
+check(integrationTest.includes("canonical ownership or organization status is invalid"), "unit tests cover centralized owner and organization validation");
 check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
 check(!adminUsersRoute.includes('z.enum(["owner", "admin", "teacher", "student"])'), "Admin API does not expose ordinary owner grants");
 check(platformAdmin.indexOf('if (input.orgRole === "owner")') < platformAdmin.indexOf("await auth.setCustomUserClaims(uid, nextClaims)"), "owner role requests are rejected before account claims or profile writes");
