@@ -14,7 +14,7 @@ import { useToast } from "@lurexa/ui/Toast";
 import { Button } from "@lurexa/ui/button";
 import { LearnerMobileBottomBar } from "@lurexa/ui/navigation";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 
 interface ProductShellProps {
   children: ReactNode;
@@ -26,6 +26,7 @@ interface ProductShellProps {
 export function ProductShell({ children, area, homeHref, product = "learn" }: ProductShellProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const { locale } = useLocale();
   const { t } = useTranslation();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -42,17 +43,26 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Close mobile account menu on outside click
+  // Close mobile account menu on outside click or Escape
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
         setMobileMenuOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
     if (mobileMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
     }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [mobileMenuOpen]);
 
   async function signOut() {
@@ -71,7 +81,7 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
   const isLearnerSpace = area === "Learner space" || area === "Practice space";
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[var(--learn-canvas)] text-[var(--learn-ink)]">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[var(--learn-canvas)] text-[var(--learn-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--lx-border)] bg-[var(--lx-surface)]/90 shadow-[0_8px_24px_rgba(32,52,128,.05)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[64px] sm:min-h-[72px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -91,6 +101,7 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
           <nav aria-label="Account controls" className="flex items-center gap-1.5 sm:gap-2">
             <Button
               type="button"
+              variant="secondary"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Open command search palette"
               className="hidden items-center gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-muted)] shadow-sm transition hover:border-[var(--lx-border)] hover:text-[var(--lx-ink)] sm:inline-flex"
@@ -120,6 +131,7 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
               </Link>
               <Button
                 type="button"
+                variant="secondary"
                 onClick={signOut}
                 className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs font-extrabold text-[var(--lx-ink)] shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--lx-border)] hover:bg-[var(--lx-canvas)] sm:text-sm"
               >
@@ -139,18 +151,24 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
                 <span aria-hidden="true">👤</span>
               </button>
               {mobileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 shadow-2xl z-50 animate-scale-in">
+                <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 shadow-2xl z-50 animate-scale-in">
                   <div className="flex flex-col gap-2 pb-2.5 border-b border-[var(--lx-border)]">
                     <div className="flex items-center justify-between gap-1 px-1 py-1">
-                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">Language</span>
+                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                        {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
+                      </span>
                       <LanguageSelector variant="segmented" compact />
                     </div>
                     <div className="flex items-center justify-between gap-1 px-1 py-1">
-                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">Theme</span>
+                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                        {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
+                      </span>
                       <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-[var(--lx-canvas)] shadow-none" />
                     </div>
                     <div className="flex items-center justify-between gap-1 px-1 py-1">
-                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">Ecosystem</span>
+                      <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                        {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
+                      </span>
                       <EcosystemDropdown currentApp="learn" compact className="border-0 bg-transparent shadow-none" />
                     </div>
                   </div>

@@ -14,7 +14,6 @@ import { TeachPrivate } from "../../components/TeachPrivate";
 import { useTeachAuth } from "../../components/TeachAuthProvider";
 import { ClassroomSimulatorPanel } from "../../components/ClassroomSimulatorPanel";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
-import { useConfetti } from "@lurexa/ui/useConfetti";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
 import { teachAuthenticatedFetch } from "../../../lib/authenticated-fetch";
@@ -32,7 +31,6 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
   const resolvedCourseId = forcedCourseId ?? params?.courseId ?? "";
   const { user } = useTeachAuth();
   const { playSuccess, playAchievement } = useSoundEffects();
-  const { triggerConfetti } = useConfetti();
 
   const [course, setCourse] = useState<TeachCourse | null>(null);
   const [enrollment, setEnrollment] = useState<TeachEnrollment | null>(null);
@@ -48,6 +46,21 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [stageOrderInputs, setStageOrderInputs] = useState<Record<string, string>>({});
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const persistDrillState = (
+    nextOptions: Record<string, string>,
+    nextStages: Record<string, string>,
+  ) => {
+    if (typeof window === "undefined" || !resolvedCourseId) return;
+    try {
+      window.localStorage.setItem(
+        `lurexa_teach_drills_${resolvedCourseId}`,
+        JSON.stringify({ selectedOptions: nextOptions, stageOrderInputs: nextStages }),
+      );
+    } catch {
+      // localStorage unavailable
+    }
+  };
 
   useEffect(() => {
     if (!user || !resolvedCourseId) return;
@@ -74,6 +87,25 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
         setCommercialTier(resolvedTier);
         setCourse(nextCourse);
         setEnrollment(enrollments.find((item) => item.courseId === resolvedCourseId) ?? null);
+        if (typeof window !== "undefined") {
+          try {
+            const raw = window.localStorage.getItem(`lurexa_teach_drills_${resolvedCourseId}`);
+            if (raw) {
+              const saved = JSON.parse(raw) as {
+                selectedOptions?: Record<string, string>;
+                stageOrderInputs?: Record<string, string>;
+              };
+              if (saved.selectedOptions && typeof saved.selectedOptions === "object") {
+                setSelectedOptions(saved.selectedOptions);
+              }
+              if (saved.stageOrderInputs && typeof saved.stageOrderInputs === "object") {
+                setStageOrderInputs(saved.stageOrderInputs);
+              }
+            }
+          } catch {
+            // ignore corrupted storage
+          }
+        }
         if (nextCourse?.modules.length) {
           const sorted = [...nextCourse.modules].sort((a, b) => a.order - b.order);
           const canExpandFirst =
@@ -127,11 +159,33 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
 
   const toggleModule = async (moduleId: string) => {
     if (!course) return;
+    const isCompleting = !completed.has(moduleId);
+
+    if (isCompleting) {
+      const targetModule = course.modules.find((m) => m.id === moduleId);
+      const moduleBlocks = targetModule?.blocks ?? [];
+      const missingDrill = moduleBlocks.find(
+        (b) => b.type === "error_diagnosis_drill" && !selectedOptions[b.id],
+      );
+      if (missingDrill) {
+        setActiveModuleId(moduleId);
+        setError(`Complete the diagnosis drill "${missingDrill.title}" before marking this module complete.`);
+        return;
+      }
+      const missingStage = moduleBlocks.find(
+        (b) => b.type === "lesson_stage_builder" && (stageOrderInputs[b.id] ?? "").trim().length < 10,
+      );
+      if (missingStage) {
+        setActiveModuleId(moduleId);
+        setError(`Draft your CCQ / stage plan (at least 10 characters) in "${missingStage.title}" before marking this module complete.`);
+        return;
+      }
+    }
+
     setSaving(moduleId);
     setError("");
     setAwardNotice(null);
     setCommercialGateNotice(null);
-    const isCompleting = !completed.has(moduleId);
 
     try {
       const response = await teachAuthenticatedFetch("/api/teach/course-progress", {
@@ -174,7 +228,6 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
       if (isCompleting) {
         if (payload.enrollment.progressPercent === 100) {
           playAchievement();
-          triggerConfetti();
         } else {
           playSuccess();
         }
@@ -269,7 +322,13 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setSelectedOptions((prev) => ({ ...prev, [block.id]: opt.id }))}
+                onClick={() => {
+                  setSelectedOptions((prev) => {
+                    const next = { ...prev, [block.id]: opt.id };
+                    persistDrillState(next, stageOrderInputs);
+                    return next;
+                  });
+                }}
                 className={`w-full rounded-xl border p-3 text-left text-xs font-semibold transition ${
                   pickedId === opt.id
                     ? opt.isCorrect
@@ -351,7 +410,14 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
           <textarea
             rows={2}
             value={stageOrderInputs[block.id] ?? ""}
-            onChange={(e) => setStageOrderInputs((prev) => ({ ...prev, [block.id]: e.target.value }))}
+            onChange={(e) => {
+              const value = e.target.value;
+              setStageOrderInputs((prev) => {
+                const next = { ...prev, [block.id]: value };
+                persistDrillState(selectedOptions, next);
+                return next;
+              });
+            }}
             placeholder={`Draft your CCQ (e.g. "${block.exampleCcq}") and how you keep TTT ≤ 35%…`}
             className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs text-[var(--lx-ink)]"
           />
@@ -531,10 +597,11 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
                             ) : (
                               <Button
                                 type="button"
+                                variant="unstyled"
                                 onClick={() => void toggleModule(module.id)}
                                 disabled={saving === module.id}
                                 aria-pressed={isDone}
-                                className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black ${
+                                className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                                   isDone
                                     ? "border-[var(--lx-success)] bg-emerald-500/10 text-[var(--lx-success)]"
                                     : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
@@ -601,6 +668,7 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
                             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                               <Button
                                 type="button"
+                                variant="primary"
                                 disabled={saving === module.id}
                                 onClick={() => void toggleModule(module.id)}
                               >

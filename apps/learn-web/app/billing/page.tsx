@@ -11,6 +11,9 @@ import { Modal } from "@lurexa/ui/Modal";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
+import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { useLocale } from "@lurexa/i18n";
 import { AuthService } from "@lurexa/backend";
 import {
   DR_BANK_TRANSFER_PLANS,
@@ -212,6 +215,9 @@ function formatShortDate(iso: string): string {
 
 function BillingContent() {
   const searchParams = useSearchParams();
+  const { locale } = useLocale();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const recommendedParam = (searchParams.get("recommendedTier") ?? "").trim().toLowerCase();
   const checkoutParam = (searchParams.get("checkout") ?? "").trim().toLowerCase();
 
@@ -642,16 +648,29 @@ function BillingContent() {
               <ProductMark product="learn" size="sm" />
             </Link>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)] sm:text-3xl">
-                Plans, Live Coaching &amp; Billing
+              <h1 className="text-2xl font-black tracking-tight text-[var(--lx-ink)] sm:text-3xl">
+                {isEs
+                  ? "Planes, Coaching en Vivo y Facturación"
+                  : isFr
+                    ? "Forfaits, coaching en direct et facturation"
+                    : "Plans, Live Coaching & Billing"}
               </h1>
               <p className="text-xs text-[var(--lx-muted)]">
-                Commercial v2.0 dual-market pricing powered by Paddle Billing v2, 0%-fee DR Bank Transfers, Google Cloud TTS Chirp 3: HD + Neural2, and Gemini Live.
+                {isEs
+                  ? "Precios duales para RD y el extranjero con Paddle Billing v2, transferencias locales RD$ sin comisión y voz comercial Google Cloud TTS."
+                  : isFr
+                    ? "Tarification double marché via Paddle Billing v2, virements locaux RD$ sans frais et synthèse vocale commerciale Google Cloud TTS."
+                    : "Commercial v2.0 dual-market pricing powered by Paddle Billing v2, 0%-fee DR Bank Transfers, Google Cloud TTS Chirp 3: HD + Neural2, and Gemini Live."}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1 shadow-xs">
+              <LanguageSelector variant="segmented" compact />
+              <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
+            </div>
             {user ? (
               <Button
                 type="button"
@@ -660,27 +679,27 @@ function BillingContent() {
                 isLoading={openingPortal}
                 onClick={() => void handleOpenPaddlePortal()}
               >
-                Manage Billing &amp; Invoices (Paddle Portal)
+                {isEs ? "Gestionar facturación" : isFr ? "Gérer la facturation" : "Manage Billing & Invoices (Paddle Portal)"}
               </Button>
             ) : (
               <Link
                 href="/login?next=/billing"
                 className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--lx-primary)]/40 bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--lx-primary)] shadow-sm transition hover:border-[var(--lx-primary)]"
               >
-                Sign In to Checkout →
+                {isEs ? "Iniciar sesión →" : isFr ? "Se connecter →" : "Sign In to Checkout →"}
               </Link>
             )}
             <Link
               href="/coaching"
               className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
             >
-              Book Live Coaching →
+              {isEs ? "Reservar coaching →" : isFr ? "Réserver un coaching →" : "Book Live Coaching →"}
             </Link>
             <Link
               href="/dashboard"
               className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-bold text-[var(--lx-ink)] shadow-sm transition hover:border-[var(--lx-secondary)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
             >
-              ← Dashboard
+              ← {isEs ? "Panel" : isFr ? "Tableau de bord" : "Dashboard"}
             </Link>
           </div>
         </header>
@@ -688,13 +707,16 @@ function BillingContent() {
         {/* Active 7-Day Trial Banner */}
         {trialStatus?.active && trialStatus.trial ? (
           <section
-            aria-label="Active 7-day trial status"
+            aria-label={isEs ? "Estado de prueba de 7 días" : isFr ? "Statut de l'essai de 7 jours" : "Active 7-day trial status"}
             className="flex flex-col gap-3 rounded-2xl border border-[var(--lx-primary)]/35 bg-[var(--lx-info-surface)]/70 p-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="info">7-Day No-Card Trial Active</Badge>
-                <Badge variant="success">{trialStatus.daysRemaining} days remaining</Badge>
+                <Badge variant="info">{isEs ? "Prueba gratis de 7 días activa" : isFr ? "Essai de 7 jours actif" : "7-Day No-Card Trial Active"}</Badge>
+                <Badge variant="success">
+                  {trialStatus.daysRemaining}{" "}
+                  {isEs ? "días restantes" : isFr ? "jours restants" : "days remaining"}
+                </Badge>
               </div>
               <p className="text-sm font-bold text-[var(--lx-ink)]">
                 {trialStatus.trial.planKey === "learn_plus" ? "Lurexa Learn Plus" : "Lurexa Coach Plus"} trial expires on {formatShortDate(trialStatus.trial.expiresAt)}.
@@ -707,7 +729,7 @@ function BillingContent() {
               href="/dashboard"
               className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
             >
-              Continue Learning →
+              {isEs ? "Seguir aprendiendo →" : isFr ? "Continuer à apprendre →" : "Continue Learning →"}
             </Link>
           </section>
         ) : null}
@@ -733,7 +755,7 @@ function BillingContent() {
               onClick={() => setNotice(null)}
               className="shrink-0 text-[11px] font-bold uppercase tracking-wider opacity-75 hover:opacity-100"
             >
-              Dismiss
+              {isEs ? "Cerrar" : isFr ? "Fermer" : "Dismiss"}
             </button>
           </div>
         ) : null}
@@ -770,7 +792,11 @@ function BillingContent() {
                     : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
                 }`}
               >
-                Dominican Republic / LATAM (RD$ DOP — 0% Bank Fee)
+                {isEs
+                  ? "Rep. Dominicana / LATAM (RD$ · 0% comisión)"
+                  : isFr
+                    ? "Rép. dom. / LATAM (RD$ · 0 % frais)"
+                    : "Dominican Republic / LATAM (RD$ DOP — 0% Bank Fee)"}
               </button>
               <button
                 type="button"
@@ -782,7 +808,11 @@ function BillingContent() {
                     : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
                 }`}
               >
-                US Diaspora / Global (USD · Paddle Card)
+                {isEs
+                  ? "Diáspora US / Global (USD · Tarjeta)"
+                  : isFr
+                    ? "Diaspora US / Global (USD · Carte)"
+                    : "US Diaspora / Global (USD · Paddle Card)"}
               </button>
             </div>
 
@@ -797,11 +827,11 @@ function BillingContent() {
                 onClick={() => setBillingCycle("monthly")}
                 className={`rounded-xl px-4 py-2 text-xs font-black transition ${
                   billingCycle === "monthly"
-                    ? "bg-[var(--color-brand-navy)] text-white shadow-sm"
+                    ? "bg-[var(--lx-ink)] text-[var(--lx-canvas)] shadow-sm"
                     : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
                 }`}
               >
-                Monthly
+                {isEs ? "Mensual" : isFr ? "Mensuel" : "Monthly"}
               </button>
               <button
                 type="button"
@@ -809,11 +839,11 @@ function BillingContent() {
                 onClick={() => setBillingCycle("annual")}
                 className={`rounded-xl px-4 py-2 text-xs font-black transition ${
                   billingCycle === "annual"
-                    ? "bg-[var(--color-brand-navy)] text-white shadow-sm"
+                    ? "bg-[var(--lx-ink)] text-[var(--lx-canvas)] shadow-sm"
                     : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
                 }`}
               >
-                Annual (Save ~17%)
+                {isEs ? "Anual (Ahorra ~17%)" : isFr ? "Annuel (-17 %)" : "Annual (Save ~17%)"}
               </button>
             </div>
           </div>
@@ -835,7 +865,7 @@ function BillingContent() {
             className="flex flex-col justify-between border border-[var(--lx-border)]"
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="border-b border-[var(--lx-border)] pb-4">
+              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
                 {renderPlanPrice("basic")}
               </div>
 
@@ -882,7 +912,7 @@ function BillingContent() {
             }`}
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="border-b border-[var(--lx-border)] pb-4">
+              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
                 {renderPlanPrice("learn_plus")}
               </div>
 
@@ -988,7 +1018,7 @@ function BillingContent() {
             className="flex flex-col justify-between border border-[var(--lx-border)]"
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="border-b border-[var(--lx-border)] pb-4">
+              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
                 {renderPlanPrice("coach_plus")}
               </div>
 
@@ -1100,7 +1130,7 @@ function BillingContent() {
             className="relative flex flex-col justify-between border-2 border-[var(--lx-primary)] shadow-xl"
           >
             <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="border-b border-[var(--lx-border)] pb-4">
+              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
                 {renderPlanPrice("ultra")}
               </div>
 

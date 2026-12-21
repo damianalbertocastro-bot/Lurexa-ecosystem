@@ -195,7 +195,7 @@ export default function CefrPortfolioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
+    <div className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-6xl space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -442,6 +442,6 @@ export default function CefrPortfolioPage() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

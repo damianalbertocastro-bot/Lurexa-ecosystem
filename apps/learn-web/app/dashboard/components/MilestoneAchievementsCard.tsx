@@ -6,7 +6,6 @@ import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
-import { useConfetti } from "@lurexa/ui/useConfetti";
 
 interface Milestone {
   id: string;
@@ -34,7 +33,6 @@ export const MilestoneAchievementsCard: React.FC<MilestoneAchievementsCardProps>
 }) => {
   const router = useRouter();
   const { playAchievement, playClick } = useSoundEffects();
-  const { triggerConfetti } = useConfetti();
 
   // Authentic system milestones mapped strictly from verified progress events
   const earnedMilestones = useMemo<Milestone[]>(() => {
@@ -89,7 +87,7 @@ export const MilestoneAchievementsCard: React.FC<MilestoneAchievementsCardProps>
 
   return (
     <Card
-      className="border-0 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none"
+      className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm"
       title="Recent milestones"
       subtitle="Authentic learning achievements"
       action={
@@ -102,16 +100,14 @@ export const MilestoneAchievementsCard: React.FC<MilestoneAchievementsCardProps>
         {earnedMilestones.length > 0 ? (
           <div className="space-y-3">
             {earnedMilestones.map((milestone) => (
-              <div
+              <button
                 key={milestone.id}
+                type="button"
                 onClick={() => {
                   playAchievement();
-                  triggerConfetti();
                 }}
-                role="button"
-                tabIndex={0}
                 aria-label={`Milestone: ${milestone.title}`}
-                className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--lx-primary)]/40 hover:bg-[var(--lx-canvas)] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] active:scale-[0.99] motion-reduce:transform-none"
+                className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60 p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--lx-primary)]/40 hover:bg-[var(--lx-canvas)] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] active:scale-[0.99] motion-reduce:transform-none"
               >
                 <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] text-xl shadow-xs transition-transform duration-200 group-hover:scale-110 motion-reduce:transform-none">
                   {milestone.icon}
@@ -124,10 +120,10 @@ export const MilestoneAchievementsCard: React.FC<MilestoneAchievementsCardProps>
                     {milestone.description}
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--lx-primary)]">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--lx-primary)]">
                   {milestone.earnedDate}
                 </span>
-              </div>
+              </button>
             ))}
 
             <div className="pt-1 text-right">

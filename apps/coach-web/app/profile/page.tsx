@@ -136,7 +136,7 @@ export default function CoachProfilePage() {
 
   return (
     <CoachShell active="Profile">
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
         <StandardProfileView
           profile={profileData}
           userType="student"

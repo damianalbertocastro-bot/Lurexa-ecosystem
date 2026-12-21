@@ -105,7 +105,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang={DEFAULT_LOCALE} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
-      <body>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

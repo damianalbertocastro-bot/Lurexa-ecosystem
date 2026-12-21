@@ -152,17 +152,18 @@ export default function TeacherStudentsPage() {
       <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr]">
         <section aria-label="Authorized course rosters" className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm sm:p-6">
           <div className="flex items-end justify-between gap-4">
-            <div><p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-secondary)]">COURSE ROSTERS</p><h2 className="mt-2 text-xl font-black text-[var(--color-brand-navy)]">Choose a learner</h2></div>
-            <div className="text-right text-xs font-bold text-[var(--lx-muted)]"><b className="block text-2xl text-[var(--color-brand-navy)]">{loading ? "—" : learnerCount}</b>participating</div>
+            <div><p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-secondary)]">COURSE ROSTERS</p><h2 className="mt-2 text-xl font-black text-[var(--lx-ink)]">Choose a learner</h2></div>
+            <div className="text-right text-xs font-bold text-[var(--lx-muted)]"><b className="block text-2xl text-[var(--lx-ink)]">{loading ? "—" : learnerCount}</b>participating</div>
           </div>
 
           <div className="mt-4">
             <input
               type="search"
+              aria-label="Search students by name"
               placeholder="Search students by name…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-xs text-[var(--color-brand-navy)] placeholder:text-[var(--lx-muted)] focus:border-[var(--lx-secondary)] focus:outline-none focus:ring-1 focus:ring-[var(--lx-secondary)]"
+              className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-xs text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] focus:border-[var(--lx-secondary)] focus:outline-none focus:ring-1 focus:ring-[var(--lx-secondary)]"
             />
           </div>
 
@@ -182,6 +183,7 @@ export default function TeacherStudentsPage() {
                           <Button
                             key={`${course.courseId}:${learner.learnerId}`}
                             type="button"
+                            variant="unstyled"
                             onClick={() => selectLearner(learner)}
                             aria-pressed={isSelected}
                             className={`w-full rounded-2xl border p-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)] ${
@@ -200,7 +202,7 @@ export default function TeacherStudentsPage() {
                               </span>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between gap-2">
-                                  <b className="truncate text-sm text-[var(--color-brand-navy)]">{learner.displayName}</b>
+                                  <b className="truncate text-sm text-[var(--lx-ink)]">{learner.displayName}</b>
                                   <span className="shrink-0 text-xs font-black text-[var(--lx-secondary)]">{learner.progressPercent}%</span>
                                 </div>
                                 <div className="mt-1 flex items-center justify-between text-xs text-[var(--lx-muted)]">
@@ -231,13 +233,13 @@ export default function TeacherStudentsPage() {
           </div>
         </section>
 
-        <section id="learner-projection-section" aria-label="Learner instructional support" className="min-w-0">
-          {!selected ? <div className="rounded-3xl border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-sm text-[var(--lx-muted)]">Select a learner from an authorized Learn course roster to review instructional support.</div> : <>
+        <section id="learner-projection-section" aria-label="Learner Pulse and instructional support" className="min-w-0">
+          {!selected ? <div className="rounded-3xl border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-sm text-[var(--lx-muted)]">Select a learner from an authorized Learn course roster to review their Learner Pulse and instructional support.</div> : <>
             <article className="mb-5 rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm">
               <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-secondary)]">SELECTED LEARNER</p>
-              <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-2xl font-black text-[var(--color-brand-navy)]">{selected.displayName}</h2><p className="mt-1 text-sm text-[var(--lx-muted)]">{selected.courseTitle} · {selected.progressPercent}% course progress</p></div><span className="rounded-full bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-bold text-[var(--lx-secondary)] border border-[var(--lx-border)]">Learn instructional support</span></div>
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-2xl font-black text-[var(--lx-ink)]">{selected.displayName}</h2><p className="mt-1 text-sm text-[var(--lx-muted)]">{selected.courseTitle} · {selected.progressPercent}% course progress</p></div><span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-bold text-[var(--lx-secondary)] border border-[var(--lx-border)]">Learn instructional support</span></div>
             </article>
-            {!signatureEnabled ? <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7"><p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-secondary)]">SIGNATURE EXPERIENCE</p><h3 className="mt-2 text-xl font-black text-[var(--color-brand-navy)]">Learner Pulse rollout is currently off.</h3><p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">Enable <code className="rounded bg-[var(--lx-surface)] px-1.5 py-1">NEXT_PUBLIC_LEARN_TEACHER_SIGNATURE_V1=on</code> in a controlled environment to expose the purpose-scoped projection to authorized Learn educators.</p></div> : loadingPulse ? <div role="status" aria-live="polite" className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 text-sm text-[var(--lx-muted)]">Loading evidence-aware learner support…</div> : pulse ? <LearnerPulse pulse={pulse} /> : <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 text-sm text-[var(--lx-muted)]">No learner projection is available for this selection.</div>}
+            {!signatureEnabled ? <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7"><p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-secondary)]">INSTRUCTIONAL SUPPORT</p><h3 className="mt-2 text-xl font-black text-[var(--lx-ink)]">Live learner progress summaries are turned off.</h3><p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">Learner instructional support summaries are currently disabled for this workspace. Contact your Lurexa administrator to enable live class progress projections.</p></div> : loadingPulse ? <div role="status" aria-live="polite" className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 text-sm text-[var(--lx-muted)]">Loading evidence-aware learner support…</div> : pulse ? <LearnerPulse pulse={pulse} /> : <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 text-sm text-[var(--lx-muted)]">No learner projection is available for this selection.</div>}
           </>}
         </section>
       </div>
@@ -247,7 +249,7 @@ export default function TeacherStudentsPage() {
       </Card>
 
       <Card title="Student invitations" subtitle="A student becomes active after accepting an invitation">
-        {loading ? <p className="text-[var(--lx-muted)]">Loading invitations...</p> : invitations.length === 0 ? <p className="text-[var(--lx-muted)]">No active invitations yet.</p> : <div className="divide-y divide-[var(--lx-surface)]">{invitations.map((invitation) => <div key={invitation.id} className="flex items-center justify-between py-3"><div><p className="font-medium text-[var(--color-brand-navy)]">{invitation.email}</p><p className="text-xs text-[var(--lx-muted)]">Code: {invitation.code}</p></div><Badge variant={invitation.usedAt ? "success" : "info"}>{invitation.usedAt ? "Active" : "Invited"}</Badge></div>)}</div>}
+        {loading ? <p className="text-[var(--lx-muted)]">Loading invitations...</p> : invitations.length === 0 ? <p className="text-[var(--lx-muted)]">No active invitations yet.</p> : <div className="divide-y divide-[var(--lx-border)]">{invitations.map((invitation) => <div key={invitation.id} className="flex items-center justify-between py-3"><div><p className="font-medium text-[var(--lx-ink)]">{invitation.email}</p><p className="text-xs text-[var(--lx-muted)]">Code: {invitation.code}</p></div><Badge variant={invitation.usedAt ? "success" : "info"}>{invitation.usedAt ? "Active" : "Invited"}</Badge></div>)}</div>}
       </Card>
 
       {roster?.limitations?.length ? <aside className="rounded-2xl bg-[var(--lx-surface)] px-5 py-4 text-xs leading-5 text-[var(--lx-muted)]"><b className="text-[var(--lx-muted)]">Roster limitations:</b> {roster.limitations.join(" ")}</aside> : null}

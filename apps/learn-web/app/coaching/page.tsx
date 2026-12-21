@@ -177,6 +177,7 @@ export default function LearnerCoachingPage() {
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>("");
   const [bookingSlotId, setBookingSlotId] = useState<string | null>(null);
   const [cancelingSessionId, setCancelingSessionId] = useState<string | null>(null);
+  const [pendingCancelSessionId, setPendingCancelSessionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: "success" | "error" | "info";
     text: string;
@@ -397,16 +398,7 @@ export default function LearnerCoachingPage() {
   };
 
   const handleCancelSession = async (session: ScheduledSession) => {
-    const remainingHours = hoursUntil(session.startsAtUtcIso);
-    const isEarlyRefund = remainingHours >= 24;
-    const confirmMessage = isEarlyRefund
-      ? "Cancel this session? Because it starts in 24+ hours, your session entitlement will be restored automatically."
-      : "Cancel this session with less than 24 hours notice? Per Lurexa's 24-hour policy, late cancellations forfeit the booked session so your educator is still compensated.";
-
-    if (!window.confirm(confirmMessage)) {
-      return;
-    }
-
+    setPendingCancelSessionId(null);
     setCancelingSessionId(session.id);
     setFeedback(null);
     try {
@@ -828,18 +820,53 @@ export default function LearnerCoachingPage() {
                               </a>
                             ) : null}
                             {isScheduled ? (
-                              <Button
-                                type="button"
-                                variant={qualifiesForRefund ? "secondary" : "destructive"}
-                                size="sm"
-                                disabled={cancelingSessionId !== null}
-                                isLoading={cancelingSessionId === session.id}
-                                onClick={() => void handleCancelSession(session)}
-                              >
-                                {qualifiesForRefund
-                                  ? "Cancel (Refund Credit)"
-                                  : "Cancel (Forfeit Credit)"}
-                              </Button>
+                              pendingCancelSessionId === session.id ? (
+                                <div
+                                  role="alertdialog"
+                                  aria-label="Confirm session cancellation"
+                                  className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 space-y-2 text-xs text-[var(--lx-ink)] sm:w-auto"
+                                >
+                                  <p className="max-w-sm leading-5">
+                                    {qualifiesForRefund
+                                      ? "Cancel this session? Because it starts in 24+ hours, your session entitlement will be restored automatically."
+                                      : "Cancel with less than 24 hours notice? Per Lurexa\u2019s 24-hour policy, late cancellations forfeit the booked session so your educator is still compensated."}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="destructive"
+                                      size="sm"
+                                      disabled={cancelingSessionId !== null}
+                                      isLoading={cancelingSessionId === session.id}
+                                      onClick={() => void handleCancelSession(session)}
+                                    >
+                                      Confirm cancel
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      size="sm"
+                                      disabled={cancelingSessionId !== null}
+                                      onClick={() => setPendingCancelSessionId(null)}
+                                    >
+                                      Keep session
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant={qualifiesForRefund ? "secondary" : "destructive"}
+                                  size="sm"
+                                  disabled={cancelingSessionId !== null}
+                                  isLoading={cancelingSessionId === session.id}
+                                  onClick={() => setPendingCancelSessionId(session.id)}
+                                >
+                                  {qualifiesForRefund
+                                    ? "Cancel (Refund Credit)"
+                                    : "Cancel (Forfeit Credit)"}
+                                </Button>
+                              )
                             ) : null}
                           </div>
                         </article>

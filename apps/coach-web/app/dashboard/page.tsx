@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CoachShell } from "../components/CoachShell";
@@ -112,6 +112,7 @@ export default function CoachDashboardPage() {
   const [isGuest, setIsGuest] = useState(false);
   const [guestLessonsCompleted, setGuestLessonsCompleted] = useState(0);
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | "ALL">("ALL");
+  const userChangedLevelRef = useRef(false);
   const [selectedCareerTrack, setSelectedCareerTrack] = useState<string>("ALL");
   const urls = resolveLurexaPublicUrls();
   const [learnerCefr, setLearnerCefr] = useState<CefrLevel>("A1");
@@ -150,7 +151,11 @@ export default function CoachDashboardPage() {
             const data = (await response.json()) as CoachOverviewPayload;
             setOverview(data);
             if (data.learnerContext?.proficiency?.cefr) {
-              setLearnerCefr(data.learnerContext.proficiency.cefr);
+              const detectedCefr = data.learnerContext.proficiency.cefr;
+              setLearnerCefr(detectedCefr);
+              if (!userChangedLevelRef.current) {
+                setSelectedLevel(detectedCefr);
+              }
             }
           }
         } catch {
@@ -443,12 +448,13 @@ export default function CoachDashboardPage() {
                     <Button
                       key={lvl}
                       type="button"
-                      onClick={() => setSelectedLevel(lvl)}
-                      className={`rounded-xl px-3 py-1 text-xs font-black transition ${
-                        selectedLevel === lvl
-                          ? "bg-[var(--lx-primary)] text-white shadow-sm"
-                          : "bg-[var(--lx-surface)] text-[var(--lx-ink)] border border-[var(--lx-border)] hover:border-[var(--lx-primary)]"
-                      }`}
+                      variant={selectedLevel === lvl ? "primary" : "secondary"}
+                      aria-pressed={selectedLevel === lvl}
+                      onClick={() => {
+                        userChangedLevelRef.current = true;
+                        setSelectedLevel(lvl);
+                      }}
+                      className="rounded-xl px-3 py-1 text-xs font-black transition"
                     >
                       {lvl}
                     </Button>
@@ -527,7 +533,7 @@ export default function CoachDashboardPage() {
 
                     <div>
                       <div className="flex justify-between text-xs font-bold mb-1">
-                        <span className="text-rose-700 dark:text-rose-400">🔴 Struggling (1-day cycle)</span>
+                        <span className="text-rose-700 dark:text-rose-400">Active focus (1-day cycle)</span>
                         <span className="font-mono">{summary?.strugglingCount ?? 0} Sounds</span>
                       </div>
                       <ProgressBar value={strugglingPct} />

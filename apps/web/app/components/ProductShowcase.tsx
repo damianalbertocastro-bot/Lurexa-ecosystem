@@ -164,15 +164,15 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
   };
 
   return (
-    <section id="products" className={styles.pricingSection} style={{ padding: "96px 40px" }} aria-labelledby="products-heading">
+    <section id="products" className={`${styles.pricingSection} px-5 py-16 sm:px-10 sm:py-24`} aria-labelledby="products-heading">
       {/* Section Heading matching .sectionHeading */}
       <div className={styles.sectionHeading} style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: "48px" }}>
         <p className={styles.kicker}>{t("landing.products.kicker")}</p>
-        <h2 id="products-heading" style={{ fontSize: "clamp(36px, 4.8vw, 60px)", fontWeight: 900, letterSpacing: "-0.05em", margin: "16px 0 0", color: "var(--color-brand-navy)", lineHeight: 1.08 }}>
+        <h2 id="products-heading" className="mt-4 text-[clamp(34px,4.8vw,60px)] font-black tracking-[-0.05em] text-[var(--lx-ink)] leading-[1.08]">
           {t("landing.products.heading")} <br className="hidden sm:inline" />
           <em style={{ fontStyle: "normal" }}>{t("landing.products.headingEm")}</em>
         </h2>
-        <p style={{ maxWidth: "620px", margin: "18px auto 0", color: "var(--color-text-secondary)", fontSize: "1.0625rem", lineHeight: 1.6 }}>
+        <p className="mx-auto mt-4 max-w-[620px] text-[1.0625rem] leading-relaxed text-[var(--lx-muted)]">
           {t("landing.products.lead")}
         </p>
       </div>
@@ -182,20 +182,9 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
         ref={navRef}
         role="tablist"
         aria-label="Product audiences"
-        style={{
-          position: "sticky",
-          top: "70px",
-          zIndex: 30,
-          padding: "10px 0 16px",
-          marginBottom: "48px",
-          background: "rgba(255, 255, 255, 0.85)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          display: "flex",
-          justifyContent: "center",
-        }}
+        className="sticky top-[70px] z-30 mb-12 flex justify-center bg-[var(--lx-canvas)]/85 py-3 backdrop-blur-md"
       >
-        <div className={styles.pricingTabs} style={{ margin: 0 }}>
+        <div className={`${styles.pricingTabs} flex-wrap`} style={{ margin: 0 }}>
           {audienceSections.map((section) => {
             const isActive = activeTab === section.id;
             return (
@@ -207,8 +196,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                 aria-controls={section.id}
                 aria-current={isActive ? "location" : undefined}
                 onClick={(e) => handleTabClick(e, section.id)}
-                className={`${styles.pricingTab} ${isActive ? styles.pricingTabActive : ""}`}
-                style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                className={`${styles.pricingTab} ${isActive ? styles.pricingTabActive : ""} inline-flex items-center justify-center no-underline`}
               >
                 {section.tabLabel}
               </a>
@@ -218,7 +206,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
       </nav>
 
       {/* Audience Sections */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "96px" }}>
+      <div className="flex flex-col gap-20 sm:gap-24">
         {audienceSections.map((section) => (
           <section
             key={section.id}
@@ -228,20 +216,13 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
             className="scroll-mt-28 lg:scroll-mt-32"
           >
             {/* Audience Section Header (Centered with .planBadge) */}
-            <div style={{ textAlign: "center", maxWidth: "680px", margin: "0 auto 36px" }}>
-              <span className={styles.planBadge} style={{ display: "inline-block", margin: "0 auto 12px" }}>
+            <div className="mx-auto mb-9 max-w-[680px] text-center">
+              <span className={`${styles.planBadge} mx-auto mb-3 inline-block`}>
                 {section.eyebrow}
               </span>
               <h3
                 id={`${section.id}-heading`}
-                style={{
-                  fontSize: "clamp(24px, 3.2vw, 36px)",
-                  fontWeight: 900,
-                  letterSpacing: "-0.04em",
-                  margin: 0,
-                  color: "var(--color-brand-navy)",
-                  lineHeight: 1.15,
-                }}
+                className="m-0 text-[clamp(24px,3.2vw,36px)] font-black leading-[1.15] tracking-[-0.04em] text-[var(--lx-ink)]"
               >
                 {section.heading}
               </h3>
@@ -251,14 +232,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
             <div className="flex flex-col lg:flex-row gap-6 items-stretch justify-center max-w-5xl mx-auto">
               {/* Flagship Card (Primary): 60% Width, .pricingCard + .pricingCardFeatured */}
               <article
-                className={`${styles.pricingCard} ${styles.pricingCardFeatured} group relative lg:w-[60%]`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  padding: "40px 36px",
-                  borderRadius: "32px",
-                }}
+                className={`${styles.pricingCard} ${styles.pricingCardFeatured} group relative flex flex-col justify-between rounded-[32px] p-8 sm:p-10 lg:w-[60%]`}
               >
                 {/* Full-card link layer */}
                 <a
@@ -281,7 +255,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                 <div>
                   <div className="flex items-center justify-between gap-4 mb-6">
                     <div className="flex items-center gap-3.5">
-                      <div className="relative size-14 shrink-0 rounded-2xl bg-gradient-to-br from-white to-[#eef2ff] p-2.5 shadow-xs border border-[rgba(74,76,173,0.12)]">
+                      <div className="relative size-14 shrink-0 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2.5 shadow-xs">
                         <Image
                           src={productMarkSrc[section.flagship.productId]}
                           alt={`${section.flagship.name} logo`}
@@ -294,27 +268,27 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                         <span className={styles.planBadgeHighlight} style={{ marginBottom: "4px", fontSize: "0.625rem", padding: "3px 10px" }}>
                           {t("landing.products.primaryPlatform")}
                         </span>
-                        <h4 style={{ fontSize: "1.625rem", fontWeight: 800, margin: 0, color: "var(--color-brand-navy)", letterSpacing: "-0.03em" }}>
+                        <h4 className="m-0 text-[1.625rem] font-extrabold tracking-[-0.03em] text-[var(--lx-ink)]">
                           {section.flagship.name}
                         </h4>
                       </div>
                     </div>
 
                     {section.flagship.badge && (
-                      <span className={styles.planBadge} style={{ margin: 0 }}>
+                      <span className={`${styles.planBadge} m-0`}>
                         {section.flagship.badge}
                       </span>
                     )}
                   </div>
 
-                  <p className={styles.planDescription} style={{ margin: "0 0 24px", fontSize: "0.9375rem", color: "var(--color-text-secondary)", lineHeight: 1.65 }}>
+                  <p className={`${styles.planDescription} m-0 mb-6 text-[0.9375rem] leading-[1.65]`}>
                     {section.flagship.description}
                   </p>
                 </div>
 
                 {/* Flagship CTA Button matching .planButtonPrimary */}
-                <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid rgba(74, 76, 173, 0.08)" }}>
-                  <span className={styles.planButtonPrimary} style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", textDecoration: "none" }}>
+                <div className="mt-6 border-t border-[var(--lx-border)] pt-5">
+                  <span className={`${styles.planButtonPrimary} inline-flex w-full cursor-pointer items-center justify-center gap-2 no-underline`}>
                     {section.flagship.cta}
                   </span>
                 </div>
@@ -322,14 +296,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
 
               {/* Secondary Card: 40% Width, .pricingCard */}
               <article
-                className={`${styles.pricingCard} group relative lg:w-[40%]`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  padding: "40px 32px",
-                  borderRadius: "32px",
-                }}
+                className={`${styles.pricingCard} group relative flex flex-col justify-between rounded-[32px] p-8 lg:w-[40%]`}
               >
                 {/* Full-card link layer */}
                 <a
@@ -342,7 +309,7 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                 <div>
                   <div className="flex items-center justify-between gap-4 mb-6">
                     <div className="flex items-center gap-3.5">
-                      <div className="relative size-14 shrink-0 rounded-2xl bg-[#f8fafc] p-2.5 shadow-xs border border-[rgba(74,76,173,0.08)]">
+                      <div className="relative size-14 shrink-0 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-2.5 shadow-xs">
                         <Image
                           src={productMarkSrc[section.secondary.productId]}
                           alt={`${section.secondary.name} logo`}
@@ -355,27 +322,27 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
                         <span className={styles.planBadge} style={{ marginBottom: "4px", fontSize: "0.625rem", padding: "3px 10px" }}>
                           {t("landing.products.specializedEngine")}
                         </span>
-                        <h4 style={{ fontSize: "1.625rem", fontWeight: 800, margin: 0, color: "var(--color-brand-navy)", letterSpacing: "-0.03em" }}>
+                        <h4 className="m-0 text-[1.625rem] font-extrabold tracking-[-0.03em] text-[var(--lx-ink)]">
                           {section.secondary.name}
                         </h4>
                       </div>
                     </div>
 
                     {section.secondary.badge && (
-                      <span className={styles.planBadge} style={{ margin: 0 }}>
+                      <span className={`${styles.planBadge} m-0`}>
                         {section.secondary.badge}
                       </span>
                     )}
                   </div>
 
-                  <p className={styles.planDescription} style={{ margin: "0 0 24px", fontSize: "0.9375rem", color: "var(--color-text-secondary)", lineHeight: 1.65 }}>
+                  <p className={`${styles.planDescription} m-0 mb-6 text-[0.9375rem] leading-[1.65]`}>
                     {section.secondary.description}
                   </p>
                 </div>
 
                 {/* Secondary CTA Button matching .planButtonSecondary */}
-                <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid rgba(74, 76, 173, 0.08)" }}>
-                  <span className={styles.planButtonSecondary} style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", textDecoration: "none" }}>
+                <div className="mt-6 border-t border-[var(--lx-border)] pt-5">
+                  <span className={`${styles.planButtonSecondary} inline-flex w-full cursor-pointer items-center justify-center gap-2 no-underline`}>
                     <span>{section.secondary.cta.replace(" →", "")}</span>
                     <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
                       →

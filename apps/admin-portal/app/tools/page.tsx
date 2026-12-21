@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthService } from "@lurexa/backend";
@@ -9,6 +9,7 @@ import { Button } from "@lurexa/ui/button";
 import { Badge } from "@lurexa/ui/Badge";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { getEcosystemUrl } from "@lurexa/config/domains";
 
 const ecosystemUrl = getEcosystemUrl("root");
@@ -19,60 +20,72 @@ const PRODUCTS: Array<{
   url: string;
   desc: string;
   roleCapability: string;
-  color: string;
 }> = [
   {
     id: "learn",
     name: "Lurexa Learn",
-    url: "http://localhost:3000",
+    url: getEcosystemUrl("learn"),
     desc: "Primary learner platform: A1–C2 interactive lessons, roleplay simulator, diagnostic placement test, and teacher delivery.",
     roleCapability: "Access all courses, preview lessons, test placement diagnostics, and oversee classes.",
-    color: "from-indigo-600 to-blue-700",
   },
   {
     id: "coach",
     name: "Lurexa Coach",
-    url: "http://localhost:3002",
+    url: getEcosystemUrl("coach"),
     desc: "AI spoken English & pronunciation coach: Live acoustic speech analyzer, phonetics workouts, Dominican L1 transfer remediation.",
     roleCapability: "Access speaking acoustic studio, test voice probes, and inspect phonemic diagnostic profiles.",
-    color: "from-teal-600 to-emerald-700",
   },
   {
     id: "teach",
     name: "Lurexa Teach",
-    url: "http://localhost:3005",
+    url: getEcosystemUrl("teach"),
     desc: "Educator professional development: Teacher diagnostic placement, CEFR growth courses, T1–T5 credentials, and educator approvals.",
     roleCapability: "Review educator approval requests, inspect teacher growth trajectories, and award credentials.",
-    color: "from-violet-600 to-purple-800",
   },
   {
     id: "insight",
     name: "Lurexa Insight",
-    url: "http://localhost:3003",
+    url: getEcosystemUrl("insight"),
     desc: "Institutional learning intelligence: Campus cohort analytics, proficiency progression tracking, and privacy-preserved metrics.",
     roleCapability: "View platform-wide institutional analytics, macro CEFR distribution, and campus engagement metrics.",
-    color: "from-cyan-600 to-sky-800",
   },
   {
     id: "studio",
     name: "Lurexa Studio",
-    url: "http://localhost:3001",
+    url: getEcosystemUrl("studio"),
     desc: "Curriculum authoring & instructional design: Knowledge Object builder, lesson schema generator, publication pipelines.",
     roleCapability: "Create and publish official ecosystem curriculum, modify modules, and review drafted knowledge objects.",
-    color: "from-amber-600 to-orange-700",
   },
   {
     id: "admin",
     name: "Lurexa Admin",
-    url: "http://localhost:3004",
+    url: getEcosystemUrl("admin"),
     desc: "Ecosystem master operations: User directory, master data pruning, tenant license billing, and platform audit logs.",
     roleCapability: "Full root authority: user management, data reset, file deletion, and platform governance.",
-    color: "from-slate-800 to-slate-950",
   },
-] as const;
+];
 
 export default function AdminToolsPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    return AuthService.onUserChanged((user) => {
+      if (!user) {
+        router.replace("/login?continue=/tools");
+        return;
+      }
+      setAuthReady(true);
+    });
+  }, [router]);
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
@@ -104,11 +117,12 @@ export default function AdminToolsPage() {
               <EcosystemDropdown currentApp="admin" inverse />
               <Button
                 type="button"
+                variant="unstyled"
                 onClick={async () => {
                   await AuthService.logout();
                   router.replace("/login");
                 }}
-                className="min-h-10 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)]"
+                className="inline-flex min-h-10 items-center rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Sign out
               </Button>
@@ -140,7 +154,7 @@ export default function AdminToolsPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <ProductMark product={prod.id} />
-                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800">
+                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                     Superadmin SSO
                   </span>
                 </div>
@@ -163,14 +177,9 @@ export default function AdminToolsPage() {
                   href={prod.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="block w-full"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-indigo-500 hover:to-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                 >
-                  <Button
-                    type="button"
-                    className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 py-2.5 text-xs font-bold text-white hover:from-indigo-500 hover:to-indigo-600 shadow-sm"
-                  >
-                    Open {prod.name} ↗
-                  </Button>
+                  Open {prod.name} ↗
                 </a>
               </div>
             </article>

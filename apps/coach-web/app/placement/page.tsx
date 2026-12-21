@@ -8,6 +8,7 @@ import { AudioWaveform } from "@lurexa/ui/AudioWaveform";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
 import type { CefrLevel } from "@lurexa/types";
 import { Button } from "@lurexa/ui/button";
+import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
 import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 
@@ -111,15 +112,32 @@ function encodeBlobToBase64(blob?: Blob): Promise<string | undefined> {
   });
 }
 
+function decodeBase64ToBlob(base64?: string, mimeType = "audio/webm"): Blob | undefined {
+  if (!base64 || typeof atob !== "function") return undefined;
+  try {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.byteLength > 0 ? new Blob([bytes], { type: mimeType }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function CoachPlacementPage() {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordedBlobs, setRecordedBlobs] = useState<Blob[]>([]);
+  const [recordedBlobs, setRecordedBlobs] = useState<Array<Blob | undefined>>([]);
   const [durationsMs, setDurationsMs] = useState<number[]>([]);
   const [transcripts, setTranscripts] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
+  const [showPreflight, setShowPreflight] = useState(false);
+  const [showTextFallback, setShowTextFallback] = useState(false);
   const [result, setResult] = useState<OralPlacementResult | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -128,6 +146,7 @@ export default function CoachPlacementPage() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const activeTranscriptRef = useRef<string>("");
   const recordStartRef = useRef<number>(0);
+  const resumedRef = useRef(false);
 
   const { playClick, playSuccess, playAchievement } = useSoundEffects();
 
@@ -281,18 +300,21 @@ export default function CoachPlacementPage() {
   };
 
   const finishDiagnostic = useCallback(
-    async (overrideTranscripts?: string[]) => {
+    async (overrideTranscripts?: string[], overrideBlobs?: Array<Blob | undefined>) => {
       const activeTranscripts = overrideTranscripts || transcripts;
+      const activeBlobs = overrideBlobs || recordedBlobs;
 
       const tasks = await Promise.all(
         DIAGNOSTIC_PROMPTS.map(async (prompt, idx) => {
-          const audioBase64 = await encodeBlobToBase64(recordedBlobs[idx]);
+          const blob = activeBlobs[idx];
+          const audioBase64 = await encodeBlobToBase64(blob);
+          const audioMimeType = blob?.type || "audio/webm";
           return {
             taskIndex: idx,
             targetLevel: prompt.level,
             prompt: prompt.prompt,
             transcript: (activeTranscripts[idx] ?? "").trim(),
-            ...(audioBase64 ? { audioBase64, audioMimeType: "audio/webm" } : {}),
+            ...(audioBase64 ? { audioBase64, audioMimeType } : {}),
             durationMs: durationsMs[idx] ?? 0,
           };
         })
@@ -300,25 +322,48 @@ export default function CoachPlacementPage() {
 
       const hasAnySpeech = tasks.some((t) => t.transcript.length >= 3 || Boolean(t.audioBase64));
       if (!hasAnySpeech) {
-        setError("Please record your spoken answer for at least one prompt before finishing placement.");
+        setError("Please record your spoken answer or type a response for at least one prompt before finishing placement.");
         return;
       }
+
+      const persistPendingPlacement = () => {
+        if (typeof window === "undefined") return;
+        const strippedTasks = tasks.map(({ taskIndex, targetLevel, prompt, transcript, durationMs }) => ({
+          taskIndex,
+          targetLevel,
+          prompt,
+          transcript,
+          durationMs,
+        }));
+        const withAudio = JSON.stringify({ tasks, transcripts: activeTranscripts });
+        const payload = withAudio.length < 2_000_000
+          ? withAudio
+          : JSON.stringify({ tasks: strippedTasks, transcripts: activeTranscripts });
+        try {
+          window.sessionStorage.setItem("lurexa.coach.pending-placement", payload);
+        } catch {
+          try {
+            window.sessionStorage.setItem(
+              "lurexa.coach.pending-placement",
+              JSON.stringify({ tasks: strippedTasks, transcripts: activeTranscripts })
+            );
+          } catch {
+            // sessionStorage unavailable
+          }
+        }
+      };
 
       // If user is not signed in, save progress and redirect to Log in / Sign up page
       const currentUser = AuthService.getCurrentUser();
       if (!currentUser || AuthService.isGuestUser(currentUser)) {
-        if (typeof window !== "undefined") {
-          window.sessionStorage.setItem(
-            "lurexa.coach.pending-placement",
-            JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
-          );
-        }
+        persistPendingPlacement();
         router.push("/login?continue=/placement&placementPending=true");
         return;
       }
 
       setAnalyzing(true);
       setError(null);
+      setPendingNotice(null);
       playAchievement();
 
       try {
@@ -340,12 +385,7 @@ export default function CoachPlacementPage() {
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Unable to complete oral diagnostic assessment.";
         if (msg === "Sign in is required.") {
-          if (typeof window !== "undefined") {
-            window.sessionStorage.setItem(
-              "lurexa.coach.pending-placement",
-              JSON.stringify({ tasks: tasks.map((t) => ({ taskIndex: t.taskIndex, targetLevel: t.targetLevel, prompt: t.prompt, transcript: t.transcript, durationMs: t.durationMs })), transcripts: activeTranscripts })
-            );
-          }
+          persistPendingPlacement();
           router.push("/login?continue=/placement&placementPending=true");
           return;
         }
@@ -360,21 +400,55 @@ export default function CoachPlacementPage() {
   useEffect(() => {
     // Auto-resume pending placement if returning from login/signup
     const unsubscribe = AuthService.onUserChanged((user) => {
-      if (typeof window !== "undefined" && user) {
-        try {
-          const savedData = window.sessionStorage.getItem("lurexa.coach.pending-placement");
-          if (savedData) {
-            const parsed = JSON.parse(savedData) as { transcripts?: string[] };
-            if (Array.isArray(parsed.transcripts) && parsed.transcripts.length === DIAGNOSTIC_PROMPTS.length) {
-              setTranscripts(parsed.transcripts);
-              setRecordedBlobs(parsed.transcripts.map(() => new Blob(["saved-audio"], { type: "audio/webm" })));
-              setCurrentStep(DIAGNOSTIC_PROMPTS.length - 1);
-              void finishDiagnostic(parsed.transcripts);
-            }
-          }
-        } catch {
-          // safe
+      if (typeof window === "undefined" || !user || AuthService.isGuestUser(user) || resumedRef.current) {
+        return;
+      }
+      try {
+        const savedData = window.sessionStorage.getItem("lurexa.coach.pending-placement");
+        if (!savedData) return;
+
+        const parsed = JSON.parse(savedData) as {
+          transcripts?: string[];
+          tasks?: Array<{
+            taskIndex?: number;
+            transcript?: string;
+            audioBase64?: string;
+            audioMimeType?: string;
+            durationMs?: number;
+          }>;
+        };
+
+        const restoredTranscripts = Array.isArray(parsed.transcripts) && parsed.transcripts.length === DIAGNOSTIC_PROMPTS.length
+          ? parsed.transcripts.map((t) => (typeof t === "string" ? t : ""))
+          : DIAGNOSTIC_PROMPTS.map((_, idx) => {
+              const matchingTask = parsed.tasks?.find((t) => t.taskIndex === idx);
+              return typeof matchingTask?.transcript === "string" ? matchingTask.transcript : "";
+            });
+
+        const restoredBlobs = DIAGNOSTIC_PROMPTS.map((_, idx) => {
+          const matchingTask = parsed.tasks?.find((t) => t.taskIndex === idx);
+          return decodeBase64ToBlob(matchingTask?.audioBase64, matchingTask?.audioMimeType);
+        });
+
+        const hasRealTranscripts = restoredTranscripts.some((t) => t.trim().length >= 3);
+        const hasRealAudio = restoredBlobs.some((b) => Boolean(b && b.size > 0));
+
+        resumedRef.current = true;
+        setTranscripts(restoredTranscripts);
+        setRecordedBlobs(restoredBlobs);
+
+        if (hasRealTranscripts || hasRealAudio) {
+          setCurrentStep(DIAGNOSTIC_PROMPTS.length - 1);
+          void finishDiagnostic(restoredTranscripts, restoredBlobs);
+        } else {
+          window.sessionStorage.removeItem("lurexa.coach.pending-placement");
+          setPendingNotice(
+            "Welcome back! Browser storage could not retain your previous audio clips. Please record a short answer or type your response below to continue placement."
+          );
+          setShowTextFallback(true);
         }
+      } catch {
+        // safe
       }
     });
     return () => unsubscribe();
@@ -400,9 +474,39 @@ export default function CoachPlacementPage() {
           </span>
         </header>
 
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-[-.03em] text-[var(--lx-ink)]">
+              Oral Placement Diagnostic
+            </h1>
+            <p className="mt-1 text-xs text-[var(--lx-muted)]">
+              Short spoken prompts across CEFR A1–C1 so Coach starts at your real level.
+            </p>
+          </div>
+          {!result ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowPreflight(true)}
+              className="min-h-10 rounded-xl px-4 text-xs font-bold"
+            >
+              Test Mic
+            </Button>
+          ) : null}
+        </div>
+
+        {pendingNotice ? (
+          <div
+            className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200"
+            role="status"
+          >
+            {pendingNotice}
+          </div>
+        ) : null}
+
         {error ? (
           <div
-            className="mb-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs font-bold text-rose-800"
+            className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-200"
             role="alert"
           >
             {error}
@@ -410,7 +514,7 @@ export default function CoachPlacementPage() {
         ) : null}
 
         {!result ? (
-          <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm">
+          <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
             {/* Step Progress */}
             <div className="flex items-center justify-between text-xs font-bold text-[var(--lx-muted)] mb-4">
               <span>
@@ -419,7 +523,14 @@ export default function CoachPlacementPage() {
               <span>Level Benchmark: {currentPrompt?.level}</span>
             </div>
 
-            <div className="h-2 w-full bg-[var(--lx-canvas)] rounded-full overflow-hidden mb-6">
+            <div
+              role="progressbar"
+              aria-label="Placement diagnostic progress"
+              aria-valuenow={Math.round(((currentStep + 1) / DIAGNOSTIC_PROMPTS.length) * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-2 w-full bg-[var(--lx-canvas)] rounded-full overflow-hidden mb-6"
+            >
               <div
                 className="h-full bg-gradient-to-r from-[var(--lx-accent)] to-[var(--lx-primary)] transition-all duration-300"
                 style={{ width: `${((currentStep + 1) / DIAGNOSTIC_PROMPTS.length) * 100}%` }}
@@ -442,7 +553,7 @@ export default function CoachPlacementPage() {
               {isRecording ? (
                 <div className="flex flex-col items-center gap-2">
                   <AudioWaveform active={true} variant="recording" barCount={20} />
-                  <span className="text-xs font-black text-rose-500 animate-pulse">
+                  <span className="text-xs font-black text-rose-500 animate-pulse motion-reduce:animate-none">
                     ● Recording your voice… Speak naturally
                   </span>
                 </div>
@@ -458,20 +569,58 @@ export default function CoachPlacementPage() {
                   ) : null}
                 </div>
               ) : (
-                <span className="text-xs text-[var(--lx-muted)]">
-                  Press Record and read or answer the prompt aloud
+                <span className="text-xs text-[var(--lx-muted)] text-center">
+                  Press Start Speaking and answer the prompt aloud, or type your response if you do not have a microphone right now.
                 </span>
               )}
             </div>
 
+            {/* Inline Text Fallback */}
+            {showTextFallback || Boolean(error) || (transcripts[currentStep] ?? "").length > 0 ? (
+              <div className="mb-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                <label
+                  htmlFor={`placement-fallback-${currentStep}`}
+                  className="block text-xs font-bold text-[var(--lx-ink)] mb-2"
+                >
+                  Written response (fallback if microphone is unavailable)
+                </label>
+                <textarea
+                  id={`placement-fallback-${currentStep}`}
+                  rows={3}
+                  value={transcripts[currentStep] ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setTranscripts((prev) => {
+                      const next = [...prev];
+                      next[currentStep] = value;
+                      return next;
+                    });
+                  }}
+                  placeholder="Type your answer in English…"
+                  className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                />
+              </div>
+            ) : (
+              <div className="mb-5">
+                <button
+                  type="button"
+                  onClick={() => setShowTextFallback(true)}
+                  className="text-xs font-semibold text-[var(--lx-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] rounded"
+                >
+                  No microphone right now? Type your response instead
+                </button>
+              </div>
+            )}
+
             {/* Actions */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               {!isRecording ? (
                 <Button
                   type="button"
+                  variant="primary"
                   onClick={startRecording}
                   disabled={analyzing}
-                  className="rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[var(--lx-primary)] transition active:scale-95 flex items-center gap-2"
+                  className="min-h-11 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider flex items-center gap-2"
                 >
                   <span>🎙️</span>
                   <span>{recordedBlobs[currentStep] ? "Record Again" : "Start Speaking"}</span>
@@ -479,20 +628,22 @@ export default function CoachPlacementPage() {
               ) : (
                 <Button
                   type="button"
+                  variant="unstyled"
                   onClick={stopRecording}
-                  className="rounded-xl bg-rose-600 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:bg-rose-500 transition active:scale-95 flex items-center gap-2"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-rose-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                 >
                   <span>⏹</span>
                   <span>Stop Recording</span>
                 </Button>
               )}
 
-              {recordedBlobs[currentStep] && !isRecording && (
+              {(Boolean(recordedBlobs[currentStep]) || (transcripts[currentStep] ?? "").trim().length >= 3) && !isRecording && (
                 <Button
                   type="button"
+                  variant="unstyled"
                   onClick={handleNextStep}
                   disabled={analyzing}
-                  className="rounded-xl bg-[var(--lx-accent)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--color-brand-navy)] shadow-sm hover:bg-[var(--lx-accent)] transition active:scale-95"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-accent)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--color-brand-navy)] shadow-sm transition hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
                 >
                   {analyzing
                     ? "Evaluating Spoken Audio…"
@@ -529,9 +680,9 @@ export default function CoachPlacementPage() {
               </div>
 
               {result.priorityTargets.length > 0 ? (
-                <div className="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 text-xs">
-                  <p className="font-bold text-amber-900 mb-1">🎯 Priority Practice Targets:</p>
-                  <ul className="list-disc list-inside space-y-1 text-amber-950 font-medium">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-700/50 dark:bg-amber-950/30">
+                  <p className="font-bold text-amber-900 dark:text-amber-200 mb-1">🎯 Priority Practice Targets:</p>
+                  <ul className="list-disc list-inside space-y-1 text-amber-950 dark:text-amber-100 font-medium">
                     {result.priorityTargets.map((target, i) => (
                       <li key={i}>{target}</li>
                     ))}
@@ -540,13 +691,13 @@ export default function CoachPlacementPage() {
               ) : null}
 
               {result.detectedTransferPatterns.length > 0 ? (
-                <div className="rounded-2xl bg-sky-50/70 border border-sky-200 p-4 text-xs">
-                  <p className="font-bold text-sky-900 mb-1">🔍 Identified Linguistic Transfer Highlights:</p>
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-xs dark:border-sky-700/50 dark:bg-sky-950/30">
+                  <p className="font-bold text-sky-900 dark:text-sky-200 mb-1">🔍 Identified Linguistic Transfer Highlights:</p>
                   <div className="flex flex-wrap gap-1.5 mt-1">
                     {result.detectedTransferPatterns.map((pattern, i) => (
                       <span
                         key={i}
-                        className="rounded-md bg-white border border-sky-300 px-2 py-0.5 text-[11px] font-bold text-sky-800"
+                        className="rounded-md border border-sky-300 bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] font-bold text-sky-800 dark:border-sky-700 dark:text-sky-200"
                       >
                         {pattern}
                       </span>
@@ -559,15 +710,17 @@ export default function CoachPlacementPage() {
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Button
                 type="button"
+                variant="primary"
                 onClick={() => router.push("/dashboard")}
-                className="rounded-2xl bg-[var(--lx-primary)] px-8 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:bg-[var(--lx-primary)] active:scale-95"
+                className="min-h-11 rounded-2xl px-8 py-3.5 text-xs font-black uppercase tracking-wider"
               >
                 Go to Coach Dashboard →
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 onClick={() => router.push("/practice")}
-                className="rounded-2xl border border-[var(--lx-border)] px-6 py-3.5 text-xs font-black uppercase tracking-wider text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] transition"
+                className="min-h-11 rounded-2xl px-6 py-3.5 text-xs font-black uppercase tracking-wider"
               >
                 Start Speaking Practice 🎙️
               </Button>
@@ -575,6 +728,12 @@ export default function CoachPlacementPage() {
           </div>
         )}
       </div>
+
+      <AudioPreflightModal
+        isOpen={showPreflight}
+        onClose={() => setShowPreflight(false)}
+        onComplete={() => setShowPreflight(false)}
+      />
     </main>
   );
 }

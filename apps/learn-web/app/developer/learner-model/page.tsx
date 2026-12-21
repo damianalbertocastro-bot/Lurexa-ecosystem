@@ -96,7 +96,7 @@ export default function LearnerModelInspectorPage() {
       </header>
 
       {/* Main Body */}
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
         {/* Banner Section */}
         <section className="mb-10 rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] p-8 text-white shadow-xl sm:p-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
@@ -175,7 +175,7 @@ export default function LearnerModelInspectorPage() {
                 </p>
                 <h3 className="text-xl font-black">L1 Transfer & Spaced Repetition Queue</h3>
               </div>
-              <span className="rounded-full bg-[var(--lx-warning)] px-3 py-1 text-xs font-black text-[var(--lx-warning)]">
+              <span className="rounded-full bg-[var(--lx-warning-surface)] px-3 py-1 text-xs font-black text-[var(--lx-warning-text)]">
                 Lurexa Coach
               </span>
             </div>
@@ -190,16 +190,16 @@ export default function LearnerModelInspectorPage() {
                     <span className="font-mono text-xs font-bold text-[var(--lx-muted)]">
                       {target.ruleId}
                     </span>
-                    <p className="text-sm font-black text-[var(--color-brand-navy)]">{target.phoneme}</p>
+                    <p className="text-sm font-black text-[var(--lx-ink)]">{target.phoneme}</p>
                     <p className="text-xs text-[var(--lx-muted)]">Accuracy: {target.accuracy}%</p>
                   </div>
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-black ${
                       target.status === "struggling"
-                        ? "bg-[var(--lx-warning)] text-[var(--lx-warning)]"
+                        ? "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)]"
                         : target.status === "emerging"
-                          ? "bg-[var(--lx-surface)] text-[var(--lx-secondary)]"
-                          : "bg-[var(--lx-surface)] text-[var(--lx-success)]"
+                          ? "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)]"
+                          : "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
                     }`}
                   >
                     {target.status.toUpperCase()}
@@ -223,7 +223,7 @@ export default function LearnerModelInspectorPage() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -618,19 +618,13 @@ export function RecordedSpeakingActivity({
         error?: string;
       };
 
-      if (!payload.evidence && !payload.success) {
-        throw new Error(payload.error ?? "Spoken evidence could not be preserved.");
+      if ((!payload.evidence && !payload.success) || !payload.evaluation) {
+        throw new Error(
+          payload.error ?? "Your recording could not be evaluated right now. Please try recording again.",
+        );
       }
 
-      const evalData = payload.evaluation ?? {
-        score: 85,
-        maxScore: 100,
-        passed: true,
-        intelligibilityScore: 85,
-        feedback: "Spoken attempt preserved into your Learner Model with high communicative clarity.",
-        detectedPatterns: [],
-      };
-
+      const evalData = payload.evaluation;
       setEvaluation(evalData);
       setStatus("saved");
       setMessage("Your spoken evidence was recorded and evaluated into your Learner Model!");

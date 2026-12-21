@@ -11,6 +11,7 @@ import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { Card } from "@lurexa/ui/Card";
 import { Input } from "@lurexa/ui/Input";
 import { Button } from "@lurexa/ui/button";
+import { PolicyConsentCheckbox } from "@lurexa/ui/PolicyConsentCheckbox";
 import { useTranslation } from "@lurexa/i18n";
 
 function readSafeContinueTo(target: string | null): string | null {
@@ -26,6 +27,7 @@ function StudioLoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +59,10 @@ function StudioLoginForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (loading) return;
+    if (mode === "register" && !acceptedPolicies) {
+      setError("Please confirm the age notice and accept the Terms of Service, Privacy Policy, and Refund Policy to continue.");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -108,9 +114,15 @@ function StudioLoginForm() {
           className="border-[var(--lx-border)] p-7 sm:p-8 shadow-[var(--lx-card-shadow)]"
         >
           {/* Mode Switcher */}
-          <div className="mb-5 flex rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1">
+          <div
+            role="tablist"
+            aria-label="Authentication mode"
+            className="mb-5 flex rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "login"}
               onClick={() => {
                 setMode("login");
                 setError(null);
@@ -125,6 +137,8 @@ function StudioLoginForm() {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "register"}
               onClick={() => {
                 setMode("register");
                 setError(null);
@@ -146,11 +160,12 @@ function StudioLoginForm() {
               isLoading={googleLoading}
               disabled={loading || googleLoading}
             />
-            <div className="relative flex items-center justify-center">
-              <div className="w-full border-t border-[var(--lx-border)]" />
-              <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+              <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
                 {t("actions.orContinueWithEmail", "or continue with email")}
               </span>
+              <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
             </div>
           </div>
 
@@ -213,6 +228,16 @@ function StudioLoginForm() {
                 required
               />
             </div>
+
+            {mode === "register" && (
+              <PolicyConsentCheckbox
+                id="studio-policy-consent"
+                checked={acceptedPolicies}
+                onChange={setAcceptedPolicies}
+                mode="signup"
+                required
+              />
+            )}
 
             {error && (
               <p

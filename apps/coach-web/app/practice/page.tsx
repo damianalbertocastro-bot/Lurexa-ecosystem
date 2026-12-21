@@ -246,7 +246,7 @@ function Bubble({
               type="button"
               onClick={onReplay}
               disabled={replaying}
-              className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-primary)] hover:opacity-80 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-bold text-[var(--lx-primary)] transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
             >
               {replaying ? "Playing…" : "🔊 Listen"}
             </button>
@@ -714,83 +714,94 @@ function SpeakingStudioInner() {
             void start();
           }}
         />
-        <section className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
-          <article className="rounded-[34px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] font-black tracking-[.18em] text-[var(--lx-primary)]">
+        <section className="mx-auto max-w-3xl">
+          <article className="rounded-[34px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-10 shadow-sm space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[11px] font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
                 {selectedPack
-                  ? selectedPack.trackSlug && selectedPack.industry
-                    ? `CAREER TRACK SPEAKING PACK · ${selectedPack.industry.toUpperCase()} · ${selectedPack.cefrLevel}`
-                    : `SPEAKING PACK · ${selectedPack.cefrLevel}`
+                  ? `Speaking Pack · ${selectedPack.cefrLevel}`
                   : requestedMode === "educator_professional"
-                    ? "EDUCATOR PROFESSIONAL SPEAKING STUDIO"
-                    : "CANONICAL SPEAKING STUDIO"}
+                    ? "Educator Speaking Studio"
+                    : "Speaking Studio"}
               </p>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowPreflight(true)}
-                className="flex items-center gap-1.5 rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-ink)] hover:opacity-80 transition"
               >
-                <span>🎙️</span>
-                <span>Test Audio &amp; Mic</span>
-              </button>
+                🎙️ Test Audio &amp; Mic
+              </Button>
             </div>
 
-            <h1 className="text-3xl font-black tracking-[-.04em] sm:text-5xl text-[var(--lx-ink)]">
-              {selectedPack ? selectedPack.title : "Continue from where you are."}
-            </h1>
-            <p className="max-w-2xl text-sm leading-7 text-[var(--lx-muted)]">
-              {selectedPack
-                ? `${selectedPack.description} Your mission: ${selectedPack.learnerGoal}`
-                : "Coach connects your authorized learner context, adapts to your Spanish L1 phonology and CEFR speaking rate, and delivers dual-mode voice conversation (Gemini Live PCM16 + Multimodal Audio)."}
-            </p>
+            <div className="space-y-2">
+              <h1 className="text-3xl font-black tracking-[-.04em] sm:text-5xl text-[var(--lx-ink)]">
+                {selectedPack ? selectedPack.title : "Practice English out loud."}
+              </h1>
+              <p className="max-w-2xl text-sm leading-7 text-[var(--lx-muted)]">
+                {selectedPack
+                  ? `${selectedPack.description} Your goal: ${selectedPack.learnerGoal}`
+                  : "Pick your language background and target accent below, then start speaking naturally with clear, supportive feedback focused on intelligibility — never accent erasure."}
+              </p>
+            </div>
 
-            {/* L1 Profile & Global Accent Calibration */}
-            <div className="grid gap-4 sm:grid-cols-2 pt-2">
-              <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2">
+            {/* L1 Profile & Partner Accent Selectors */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2.5">
                 <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
-                  L1 Linguistic Profile
+                  Your Spanish L1 Background
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {L1_CONTRASTIVE_PROFILES.map((prof) => (
-                    <button
+                    <Button
                       key={prof.l1Code}
                       type="button"
+                      variant="unstyled"
+                      aria-pressed={selectedL1 === prof.l1Code}
                       onClick={() => setSelectedL1(prof.l1Code as L1Code)}
-                      className={`rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition ${
                         selectedL1 === prof.l1Code
-                          ? "bg-[var(--lx-primary)] text-white"
-                          : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)]"
+                          ? "bg-[var(--lx-primary)] text-white shadow-sm"
+                          : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]/40"
                       }`}
                     >
-                      {prof.l1Code} · {prof.l1Name.split(" ")[0]}
-                    </button>
+                      {prof.l1Code} · {prof.l1Name.toLowerCase().startsWith("puerto rican") ? "Puerto Rican" : prof.l1Name.split(" ")[0]}
+                    </Button>
                   ))}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2">
+              <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2.5">
                 <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
                   Partner English Accent
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {GLOBAL_ACCENTS.map((accent) => (
-                    <button
+                    <Button
                       key={accent.locale}
                       type="button"
+                      variant="unstyled"
+                      aria-pressed={selectedAccent === accent.locale}
                       onClick={() => setSelectedAccent(accent.locale)}
-                      className={`rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition ${
                         selectedAccent === accent.locale
-                          ? "bg-[var(--lx-primary)] text-white"
-                          : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)]"
+                          ? "bg-[var(--lx-primary)] text-white shadow-sm"
+                          : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]/40"
                       }`}
                     >
                       {accent.label.split(" ")[0]} ({accent.locale})
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
             </div>
+
+            {selectedPack ? (
+              <div className="rounded-2xl border border-[var(--lx-primary)]/20 bg-[var(--lx-canvas)] p-4 text-xs space-y-1">
+                <p className="font-black text-[var(--lx-ink)]">Scenario Partner: {selectedPack.scenarioRole}</p>
+                <p className="text-[var(--lx-muted)]">Suggested turns: {selectedPack.suggestedTurns} · Goal: {selectedPack.learnerGoal}</p>
+              </div>
+            ) : null}
 
             <CoachErrorBanner
               error={error}
@@ -798,290 +809,294 @@ function SpeakingStudioInner() {
               onDismiss={() => setError("")}
             />
 
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={handleStartClick}
-              className="min-h-14 rounded-2xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-8 text-sm font-black text-white shadow-lg disabled:opacity-60"
-            >
-              {busy
-                ? "Connecting your context…"
-                : selectedPack
-                  ? `Launch "${selectedPack.title}" →`
-                  : "Start speaking session →"}
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                disabled={busy}
+                onClick={handleStartClick}
+                className="min-h-14 rounded-2xl px-8 text-sm font-black shadow-md"
+              >
+                {busy
+                  ? "Connecting your session…"
+                  : selectedPack
+                    ? `Launch "${selectedPack.title}" →`
+                    : "Start speaking session →"}
+              </Button>
+              <p className="text-xs font-medium text-[var(--lx-muted)]">
+                Focus: <strong className="text-[var(--lx-ink)]">Intelligibility first</strong> · {currentL1Profile?.region}
+              </p>
+            </div>
           </article>
-
-          <aside className="rounded-[34px] bg-[var(--color-brand-navy)] p-8 text-white space-y-4">
-            <p className="text-[10px] font-black tracking-[.18em] text-[var(--lx-accent)]">
-              COACH BOUNDARY &amp; L1 FOCUS
-            </p>
-            <h2 className="text-2xl font-black">Intelligibility first. Never accent erasure.</h2>
-            <p className="text-sm leading-7 text-indigo-200">
-              Active L1 profile: <strong>{currentL1Profile?.l1Name}</strong> ({currentL1Profile?.region}). Coach uses Core-governed learner memory and stores only minimized acoustic evidence — never raw long-term transcripts.
-            </p>
-            {selectedPack ? (
-              <div className="rounded-2xl bg-white/10 p-4 text-xs space-y-1">
-                <p className="font-black text-cyan-200">Scenario Partner: {selectedPack.scenarioRole}</p>
-                <p className="text-indigo-100">Suggested turns: {selectedPack.suggestedTurns}</p>
-                <p className="text-indigo-100">Goal: {selectedPack.learnerGoal}</p>
-              </div>
-            ) : null}
-          </aside>
         </section>
       </>
     );
   }
 
   return (
-    <section className="grid gap-6 xl:grid-cols-[.75fr_1.25fr] xl:items-start">
-      <aside className="space-y-4 xl:sticky xl:top-28">
-        <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 space-y-3">
-          <p className="text-[10px] font-black tracking-[.17em] text-[var(--lx-primary)]">
-            SESSION CONTEXT
-          </p>
-          {session.focus.packTitle ? (
-            <div>
-              <h3 className="text-sm font-black text-[var(--lx-ink)]">{session.focus.packTitle}</h3>
-              {session.focus.learnerGoal ? (
-                <p className="mt-1 text-xs text-[var(--lx-muted)]">Goal: {session.focus.learnerGoal}</p>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
+    <div className="space-y-5">
+      {/* Top Active Studio Header Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-4 shadow-sm sm:px-6">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              Active
+            </span>
             {contextItems.map((item) => (
               <span
                 key={item}
-                className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1 text-xs font-bold text-[var(--lx-primary)]"
+                className="whitespace-nowrap rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--lx-muted)]"
               >
                 {item}
               </span>
             ))}
           </div>
-          {goalAchieved ? (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-black text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200">
-              ✓ Mission Goal Achieved! You can keep practicing or finish to save your evidence.
-            </div>
-          ) : null}
-          {twistActive && session.focus.twistPrompt ? (
-            <div className="rounded-xl bg-violet-50 border border-violet-200 px-3 py-2 text-xs font-semibold text-violet-900 dark:bg-violet-950/40 dark:border-violet-800 dark:text-violet-200">
-              ⚡ Conversational Twist: {session.focus.twistPrompt}
-            </div>
-          ) : null}
-        </article>
-
-        {cue ? (
-          <article className="rounded-[28px] border border-amber-200 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/40">
-            <p className="text-[10px] font-black tracking-[.17em] text-amber-800 dark:text-amber-300">
-              COACHING TIP
-            </p>
-            <p className="mt-2 text-sm font-semibold leading-6 text-amber-950 dark:text-amber-100">{cue}</p>
-            {recast ? (
-              <p className="mt-2 rounded-xl bg-white/80 dark:bg-slate-900/70 px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100">
-                Natural recast: “{recast}”
-              </p>
-            ) : null}
-          </article>
-        ) : null}
-
-        {diagnosticReport ? (
-          <article className="rounded-[28px] border border-sky-200 bg-sky-50 p-5 dark:border-sky-800 dark:bg-sky-950/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[10px] font-black tracking-[.17em] text-sky-800 dark:text-sky-300">
-                ACOUSTIC &amp; L1 DIAGNOSTIC
-              </p>
-              {evaluationSource ? (
-                <span className="text-[10px] font-mono text-sky-700 dark:text-sky-300">
-                  {evaluationSource}
-                </span>
-              ) : null}
-            </div>
-            <p className="text-xs font-bold text-sky-900 dark:text-sky-100">
-              Intelligibility: {Math.round((diagnosticReport.score ?? 0.85) * 100)}%
-              {diagnosticReport.fluency !== undefined ? ` · Fluency: ${diagnosticReport.fluency}%` : ""}
-            </p>
-            {diagnosticReport.patterns?.length ? (
-              <div className="flex flex-wrap gap-1">
-                {diagnosticReport.patterns.map((p) => (
-                  <span
-                    key={p}
-                    className="rounded-md bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 px-2 py-0.5 text-[10px] font-bold text-sky-900 dark:text-sky-200"
-                  >
-                    {p}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-            {diagnosticReport.remedialAction ? (
-              <p className="text-[11px] text-sky-950 dark:text-sky-200 font-medium">
-                {diagnosticReport.remedialAction}
-              </p>
-            ) : null}
-          </article>
-        ) : null}
-
-        <article className="rounded-[28px] border border-[var(--lx-accent)] bg-[var(--lx-surface)] p-5">
-          <p className="text-[10px] font-black tracking-[.17em] text-[var(--lx-success)]">EVIDENCE BOUNDARY</p>
-          <p className="mt-2 text-xs leading-5 text-[var(--lx-muted)]">
-            Learner-mode sessions contribute minimized learning evidence. Educator-professional sessions stay in professional evidence and do not enter the ordinary learner evidence pipeline.
-          </p>
-        </article>
+          <h1 className="truncate text-xl font-black text-[var(--lx-ink)] sm:text-2xl">
+            {session.focus.packTitle
+              ? session.focus.packTitle
+              : session.mode === "educator_professional"
+                ? "Professional English Coach"
+                : "Speaking Practice Studio"}
+          </h1>
+        </div>
 
         <Button
           type="button"
+          variant="secondary"
           disabled={busy || ending}
           onClick={() => void finish()}
-          className="w-full min-h-12 rounded-xl bg-[var(--color-brand-navy)] px-5 text-sm font-black text-white disabled:opacity-50"
+          className="shrink-0 min-h-11 rounded-xl px-4 text-xs sm:text-sm font-extrabold"
         >
-          {ending ? "Saving & validating return…" : `${returnLabel} →`}
+          {ending ? "Saving & returning…" : `${returnLabel} →`}
         </Button>
-      </aside>
+      </header>
 
-      <article className="overflow-hidden rounded-[34px] border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm">
-        <header className="flex items-center justify-between border-b border-[var(--lx-border)] px-6 py-5">
-          <div>
-            <p className="text-[10px] font-black tracking-[.17em] text-[var(--lx-primary)]">
-              LIVE SPEAKING STUDIO
-            </p>
-            <h2 className="mt-1 text-xl font-black text-[var(--lx-ink)]">
-              {session.focus.packTitle
-                ? session.focus.packTitle
-                : session.mode === "educator_professional"
-                  ? "Professional English Coach"
-                  : "Adaptive Speaking Coach"}
-            </h2>
-          </div>
-          <span className="rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-3 py-1.5 text-xs font-black text-[var(--lx-success)]">
-            Active
-          </span>
-        </header>
-
-        <div className="p-4 border-b border-[var(--lx-border)] bg-[var(--lx-canvas)]/50">
-          <CoachRealtimeAudio
-            sessionId={session.id}
-            onTranscriptTurn={(sender, text) => {
-              setSession((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      transcript: [
-                        ...prev.transcript,
-                        { sender, text, timestamp: new Date().toISOString() },
-                      ],
-                    }
-                  : null
-              );
-            }}
-            onPhonemeDiagnostics={(diag) => {
-              setDiagnosticReport(diag);
-            }}
-            onError={(err) => {
-              setError(err);
-            }}
-          />
-        </div>
-
-        <div className="min-h-[380px] max-h-[520px] space-y-4 overflow-y-auto bg-[var(--lx-canvas)]/40 px-5 py-7 sm:px-8">
-          {session.transcript.map((message, index) => (
-            <Bubble
-              key={`${message.timestamp}-${index}`}
-              sender={message.sender}
-              text={message.text}
-              replaying={replayingIndex === index}
-              onReplay={
-                message.sender === "coach"
-                  ? () => void replayCoachLine(message.text, index)
-                  : undefined
-              }
-            />
-          ))}
-          {busy ? (
-            <div className="text-xs italic text-[var(--lx-muted)]">
-              Coach is analyzing your audio &amp; preparing neural voice feedback…
-            </div>
-          ) : null}
-          <div ref={bottomRef} />
-        </div>
-
-        <div className="border-t border-[var(--lx-border)] bg-[var(--lx-canvas)]/40 px-6 py-3">
-          <div className="flex flex-wrap gap-2">
-            {starters.map((starter) => (
-              <Button
-                key={starter}
-                type="button"
-                disabled={busy || ending || isRecording}
-                onClick={() => void sendTurn({ text: starter })}
-                className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-primary)] disabled:opacity-40"
-              >
-                + {starter}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <footer className="border-t border-[var(--lx-border)] p-5 space-y-3">
-          {isRecording ? (
-            <div className="rounded-2xl border-2 border-rose-400 bg-rose-50 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="h-3 w-3 rounded-full bg-rose-600 animate-ping" />
-                <div>
-                  <p className="text-xs font-black text-rose-800 dark:text-rose-200">
-                    Recording real voice audio for Mind acoustic evaluation…
-                  </p>
-                  <AudioWaveform active={true} variant="recording" barCount={18} />
-                </div>
-              </div>
-              <Button
-                type="button"
-                onClick={stopVoiceRecording}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white"
-              >
-                ⏹ Stop &amp; Send Voice
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="flex gap-2.5">
-            <Input
-              value={input}
-              disabled={ending || isRecording}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void sendTurn();
+      {/* Main Split Stage: Voice-First Transcript Left + Calm Coaching Panel Right */}
+      <section className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <article className="overflow-hidden rounded-[32px] border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm">
+          <div className="border-b border-[var(--lx-border)] bg-[var(--lx-canvas)]/50 p-4">
+            <CoachRealtimeAudio
+              sessionId={session.id}
+              onTranscriptTurn={(sender, text) => {
+                setSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        transcript: [
+                          ...prev.transcript,
+                          { sender, text, timestamp: new Date().toISOString() },
+                        ],
+                      }
+                    : null
+                );
               }}
-              placeholder="Speak with Push-to-Talk 🎙️ or type your response in English…"
-              className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-3.5 text-sm outline-none focus:border-[var(--lx-primary)]"
+              onPhonemeDiagnostics={(diag) => {
+                setDiagnosticReport(diag);
+              }}
+              onError={(err) => {
+                setError(err);
+              }}
             />
-            <Button
-              type="button"
-              disabled={!input.trim() || busy || ending || isRecording}
-              onClick={() => void sendTurn()}
-              className="rounded-2xl bg-[var(--lx-primary)] px-5 text-sm font-black text-white disabled:opacity-40"
-            >
-              Send
-            </Button>
-            <Button
-              type="button"
-              disabled={busy || ending}
-              onClick={() => (isRecording ? stopVoiceRecording() : void startVoiceRecording())}
-              className={`rounded-2xl px-4 text-sm font-black transition ${
-                isRecording
-                  ? "bg-rose-600 text-white animate-pulse"
-                  : "bg-[var(--lx-accent)] text-[var(--color-brand-navy)]"
-              }`}
-              title={isRecording ? "Stop and send voice recording" : "Push to talk"}
-            >
-              {isRecording ? "⏹" : "🎙️"}
-            </Button>
           </div>
-          <CoachErrorBanner
-            error={error}
-            learnUrl={urls.learn}
-            onDismiss={() => setError("")}
-          />
-        </footer>
-      </article>
-    </section>
+
+          <div className="min-h-[360px] max-h-[500px] space-y-4 overflow-y-auto bg-[var(--lx-canvas)]/30 px-5 py-6 sm:px-7">
+            {session.transcript.map((message, index) => (
+              <Bubble
+                key={`${message.timestamp}-${index}`}
+                sender={message.sender}
+                text={message.text}
+                replaying={replayingIndex === index}
+                onReplay={
+                  message.sender === "coach"
+                    ? () => void replayCoachLine(message.text, index)
+                    : undefined
+                }
+              />
+            ))}
+            {busy ? (
+              <div role="status" className="text-xs italic text-[var(--lx-muted)]">
+                Coach is listening &amp; preparing feedback…
+              </div>
+            ) : null}
+            <div ref={bottomRef} />
+          </div>
+
+          <div className="border-t border-[var(--lx-border)] bg-[var(--lx-canvas)]/40 px-5 py-3">
+            <div className="flex flex-wrap gap-2">
+              {starters.map((starter) => (
+                <Button
+                  key={starter}
+                  type="button"
+                  variant="unstyled"
+                  disabled={busy || ending || isRecording}
+                  onClick={() => void sendTurn({ text: starter })}
+                  className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-primary)] hover:border-[var(--lx-primary)]/40 disabled:opacity-40"
+                >
+                  + {starter}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <footer className="border-t border-[var(--lx-border)] p-5 space-y-3">
+            {isRecording ? (
+              <div className="rounded-2xl border-2 border-rose-400 bg-rose-50 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="h-3 w-3 rounded-full bg-rose-600 animate-ping motion-reduce:animate-none" />
+                  <div>
+                    <p className="text-xs font-black text-rose-800 dark:text-rose-200">
+                      Recording your voice…
+                    </p>
+                    <AudioWaveform active={true} variant="recording" barCount={18} />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={stopVoiceRecording}
+                >
+                  ⏹ Stop &amp; Send
+                </Button>
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-2.5">
+              <Button
+                type="button"
+                variant="unstyled"
+                disabled={busy || ending}
+                onClick={() => (isRecording ? stopVoiceRecording() : void startVoiceRecording())}
+                className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] ${
+                  isRecording
+                    ? "bg-rose-600 text-white animate-pulse motion-reduce:animate-none"
+                    : "bg-[var(--lx-primary)] text-white hover:opacity-95"
+                }`}
+                aria-label={isRecording ? "Stop and send voice recording" : "Push to talk"}
+              >
+                <span aria-hidden="true">{isRecording ? "⏹" : "🎙️"}</span>
+                <span className="hidden sm:inline">{isRecording ? "Stop" : "Speak"}</span>
+              </Button>
+              <Input
+                value={input}
+                disabled={ending || isRecording}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void sendTurn();
+                }}
+                placeholder="Or type your reply in English…"
+                className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-3 text-sm outline-none focus:border-[var(--lx-primary)]"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!input.trim() || busy || ending || isRecording}
+                onClick={() => void sendTurn()}
+                className="h-12 shrink-0 rounded-2xl px-4 text-sm font-black"
+              >
+                Send
+              </Button>
+            </div>
+            <CoachErrorBanner
+              error={error}
+              learnUrl={urls.learn}
+              onDismiss={() => setError("")}
+            />
+          </footer>
+        </article>
+
+        {/* Right Calm Coaching Panel */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          {session.focus.learnerGoal || goalAchieved || (twistActive && session.focus.twistPrompt) ? (
+            <article className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 space-y-2.5 shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-[.17em] text-[var(--lx-primary)]">
+                Session Goal
+              </p>
+              {session.focus.learnerGoal ? (
+                <p className="text-xs leading-5 text-[var(--lx-muted)]">{session.focus.learnerGoal}</p>
+              ) : null}
+              {goalAchieved ? (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200">
+                  ✓ Goal achieved — keep practicing or finish to save your progress.
+                </div>
+              ) : null}
+              {twistActive && session.focus.twistPrompt ? (
+                <div className="rounded-xl bg-violet-50 border border-violet-200 px-3 py-2 text-xs font-semibold text-violet-900 dark:bg-violet-950/40 dark:border-violet-800 dark:text-violet-200">
+                  ⚡ Twist: {session.focus.twistPrompt}
+                </div>
+              ) : null}
+            </article>
+          ) : null}
+
+          <article className="rounded-[24px] border border-amber-200 bg-amber-50 p-5 dark:border-amber-800/60 dark:bg-amber-950/35 space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-800 dark:text-amber-300">
+              Coaching Tip
+            </p>
+            {cue ? (
+              <>
+                <p className="text-sm font-semibold leading-6 text-amber-950 dark:text-amber-100">{cue}</p>
+                {recast ? (
+                  <p className="rounded-xl bg-[var(--lx-surface)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]">
+                    Natural recast: “{recast}”
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-xs leading-5 text-amber-900/80 dark:text-amber-200/80">
+                Take your first turn — your tip and natural phrasing recast will appear here.
+              </p>
+            )}
+          </article>
+
+          {diagnosticReport ? (
+            <article className="rounded-[24px] border border-sky-200 bg-sky-50 p-5 dark:border-sky-800/60 dark:bg-sky-950/35 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-[.17em] text-sky-800 dark:text-sky-300">
+                  Intelligibility Feedback
+                </p>
+                {evaluationSource ? (
+                  <span className="text-[10px] font-mono text-sky-700 dark:text-sky-300">
+                    {evaluationSource}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-xs font-bold text-sky-900 dark:text-sky-100">
+                Intelligibility: {Math.round((diagnosticReport.score ?? 0.85) * 100)}%
+                {diagnosticReport.fluency !== undefined ? ` · Fluency: ${diagnosticReport.fluency}%` : ""}
+              </p>
+              {diagnosticReport.patterns?.length ? (
+                <div className="flex flex-wrap gap-1">
+                  {diagnosticReport.patterns.map((p) => (
+                    <span
+                      key={p}
+                      className="rounded-md bg-[var(--lx-surface)] border border-sky-300 dark:border-sky-700 px-2 py-0.5 text-[10px] font-bold text-sky-900 dark:text-sky-200"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {diagnosticReport.remedialAction ? (
+                <p className="text-[11px] text-sky-950 dark:text-sky-200 font-medium">
+                  {diagnosticReport.remedialAction}
+                </p>
+              ) : null}
+            </article>
+          ) : null}
+
+          <details className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-3 text-xs text-[var(--lx-muted)]">
+            <summary className="cursor-pointer font-bold text-[var(--lx-ink)]">
+              Privacy &amp; evidence boundary
+            </summary>
+            <p className="mt-2 leading-5">
+              Learner sessions record minimized pronunciation evidence only — never raw long-term transcripts. Educator-professional sessions stay in professional evidence and remain separate from the ordinary learner evidence pipeline.
+            </p>
+          </details>
+        </aside>
+      </section>
+    </div>
   );
 }
 

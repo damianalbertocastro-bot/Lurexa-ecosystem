@@ -5,7 +5,6 @@ import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
-import { InsightRelatedExperiences } from "./components/InsightRelatedExperiences";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -65,7 +64,6 @@ export default async function InsightLayout({
           <WebVitalsReporter surface="insight-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
-            <InsightRelatedExperiences />
             <EcosystemSupportWidget />
           </ToastProvider>
         </I18nProvider>

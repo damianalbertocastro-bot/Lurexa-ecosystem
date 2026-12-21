@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthService } from "@lurexa/backend";
-import type { MindSuggestion, TeacherInterventionBrief } from "@lurexa/types";
+import type { LearnTeacherInstructionalRosterV1, MindSuggestion, TeacherInterventionBrief } from "@lurexa/types";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/Button";
 import { Card } from "@lurexa/ui/Card";
@@ -58,6 +58,7 @@ export function ThinkingBubblesPanel({
   const [resolvedOrgId, setResolvedOrgId] = useState<string | undefined>(organizationId);
   const [suggestions, setSuggestions] = useState<MindSuggestion[]>([]);
   const [activeOverrides, setActiveOverrides] = useState<TeacherInterventionBrief[]>([]);
+  const [learnerNames, setLearnerNames] = useState<Record<string, string>>({});
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -81,13 +82,29 @@ export function ThinkingBubblesPanel({
         if (courseId) params.set("courseId", courseId);
 
         const query = params.toString();
-        const response = await fetch(`/api/teacher/thinking-bubbles${query ? `?${query}` : ""}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: "no-store",
-        });
+        const [response, rosterResponse] = await Promise.all([
+          fetch(`/api/teacher/thinking-bubbles${query ? `?${query}` : ""}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+          }),
+          fetch("/api/teacher/roster", {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+          }).catch(() => null),
+        ]);
         const body = (await response.json()) as ThinkingBubblesResponse;
         if (!response.ok) {
           throw new Error(readErrorMessage(body, "Unable to load Mind Thinking Bubbles."));
+        }
+        if (rosterResponse && rosterResponse.ok) {
+          const roster = (await rosterResponse.json()) as LearnTeacherInstructionalRosterV1;
+          const map: Record<string, string> = {};
+          for (const course of roster.courses ?? []) {
+            for (const learner of course.learners ?? []) {
+              if (learner.displayName) map[learner.learnerId] = learner.displayName;
+            }
+          }
+          setLearnerNames(map);
         }
         setResolvedOrgId(body.organizationId || organizationId);
         setSuggestions(Array.isArray(body.suggestions) ? body.suggestions : []);
@@ -321,7 +338,9 @@ export function ThinkingBubblesPanel({
                             <div className="space-y-1">
                               <h5 className="text-base font-bold text-[var(--lx-ink)]">{bubble.title}</h5>
                               {!learnerId ? (
-                                <p className="text-xs text-[var(--lx-muted)]">Learner ID: {bubble.learnerId}</p>
+                                <p className="text-xs text-[var(--lx-muted)]">
+                                  Learner: {learnerNames[bubble.learnerId] ?? "Enrolled learner"}
+                                </p>
                               ) : null}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">

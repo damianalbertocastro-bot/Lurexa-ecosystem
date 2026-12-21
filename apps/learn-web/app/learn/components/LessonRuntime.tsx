@@ -609,14 +609,23 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   }, [activeScaffoldMode, adaptation?.cefrLevel]);
 
   const lessonVocabItems = useMemo<InteractiveVocabItem[]>(() => {
-    const items: InteractiveVocabItem[] = [];
+    const rawEntries: Array<{
+      id: string;
+      term: string;
+      meaning: string;
+      contextSentence: string;
+      ipaCue: string;
+      dominicanTransferTip?: string;
+      explicitDistractors: string[];
+    }> = [];
+
     for (const block of blocks) {
       const rawVocab = block.data.vocabulary;
       if (Array.isArray(rawVocab)) {
         for (let idx = 0; idx < rawVocab.length; idx += 1) {
           const entry = rawVocab[idx] as Record<string, unknown> | null;
           if (!entry || typeof entry.term !== "string" || typeof entry.meaning !== "string") continue;
-          items.push({
+          rawEntries.push({
             id: `${block.id}-v-${idx}`,
             term: entry.term,
             meaning: entry.meaning,
@@ -628,30 +637,33 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   : `Practice using "${entry.term}" in a clear English sentence.`,
             ipaCue: typeof entry.ipa === "string" ? entry.ipa : `/${entry.term.toLowerCase()}/`,
             dominicanTransferTip: typeof entry.transferTip === "string" ? entry.transferTip : undefined,
-            distractors: Array.isArray(entry.distractors)
-              ? entry.distractors.filter((d): d is string => typeof d === "string")
-              : ["To postpone a meeting", "A formal written report"],
+            explicitDistractors: Array.isArray(entry.distractors)
+              ? entry.distractors.filter((d): d is string => typeof d === "string" && d.trim().length > 0)
+              : [],
           });
         }
       }
     }
-    if (items.length > 0) return items.slice(0, 4);
 
-    const titleWords = (payload?.lesson?.title ?? "").trim();
-    if (!titleWords) return [];
-    return [
-      {
-        id: `${lessonId}-core-term-1`,
-        term: titleWords.split(/[:–—-]/)[0]?.trim() || titleWords,
-        meaning: payload?.lesson?.summary?.trim() || `Core communication phrase for ${titleWords}`,
-        contextSentence: `In this lesson, we practice "${titleWords}" clearly and confidently.`,
-        ipaCue: "Focus on clear stressed syllables and steady phrasing.",
-        dominicanTransferTip:
-          "Pronounce syllable-final consonants (like -s, -t, -d) clearly without dropping them; keep your natural accent while maximizing intelligibility.",
-        distractors: ["An unrelated technical specification", "A silent written footnote"],
-      },
-    ];
-  }, [blocks, lessonId, payload?.lesson?.summary, payload?.lesson?.title]);
+    if (rawEntries.length === 0) return [];
+
+    const allMeanings = rawEntries.map((entry) => entry.meaning);
+    return rawEntries.slice(0, 4).map((entry) => {
+      const siblingDistractors = allMeanings.filter((m) => m !== entry.meaning);
+      const distractors = entry.explicitDistractors.length > 0
+        ? entry.explicitDistractors
+        : siblingDistractors.slice(0, 2);
+      return {
+        id: entry.id,
+        term: entry.term,
+        meaning: entry.meaning,
+        contextSentence: entry.contextSentence,
+        ipaCue: entry.ipaCue,
+        dominicanTransferTip: entry.dominicanTransferTip,
+        distractors,
+      };
+    });
+  }, [blocks]);
 
   const isDominicanContext = adaptation?.isDominicanSpanish ?? true;
 
@@ -672,8 +684,8 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           <h1 className="mt-3 text-3xl font-bold text-[var(--lx-ink)]">This lesson is not available.</h1>
           <p className="mt-3 text-[var(--lx-muted)]">{error ?? "We could not find this lesson in your learning path."}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500" onClick={() => router.refresh()}>Try again</Button>
-            <Button className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 hover:bg-indigo-50" onClick={() => router.push("/dashboard")}>Back to dashboard</Button>
+            <Button variant="unstyled" className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500" onClick={() => router.refresh()}>Try again</Button>
+            <Button variant="secondary" className="rounded-xl px-5 py-3 font-semibold" onClick={() => router.push("/dashboard")}>Back to dashboard</Button>
           </div>
         </div>
       </div>
@@ -684,24 +696,53 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
   const inRetrievalMode = Boolean(retrievalScheduleId);
   const isLessonCompleted = Boolean(progress?.completed || retrievalCompleted);
 
+  const introBlocks: typeof blocks = [];
+  const remainingBlocks: typeof blocks = [];
+  let passedIntro = false;
+  for (const block of blocks) {
+    const text = readText(block.data);
+    const isGrammar =
+      block.type === "text" && (
+        block.data.category === "grammar" ||
+        (text?.includes("Grammar Focus") ?? false) ||
+        block.id.includes("grammar")
+      );
+    const isModelListening =
+      block.type === "interactive" && readCapability(block.data)?.kind === "model_listening";
+    const isIntroCandidate =
+      (block.type === "text" && Boolean(text) && !isGrammar)
+      || block.type === "video"
+      || block.type === "image"
+      || isModelListening;
+    if (!passedIntro && isIntroCandidate) {
+      introBlocks.push(block);
+    } else {
+      passedIntro = true;
+      remainingBlocks.push(block);
+    }
+  }
+
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16">
+    <div className="min-h-screen bg-[var(--learn-canvas)] pb-16">
       {/* Sticky Top Header & Progress */}
       <header className="sticky top-0 z-30 border-b border-[var(--lx-border)]/80 bg-[var(--lx-surface)]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-8">
           <div className="flex items-center justify-between gap-4">
             <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => router.push("/dashboard")}
-              className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] hover:text-indigo-600 transition"
+              className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] hover:text-[var(--lx-primary)] transition"
             >
               <span>←</span>
               <span>Dashboard</span>
             </Button>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200">
+              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-700">
                 {courseLevel}
               </span>
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${isLessonCompleted ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"}`}>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${isLessonCompleted ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:ring-emerald-700" : "bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-700"}`}>
                 {inRetrievalMode ? "Retrieval Review" : isLessonCompleted ? "✓ Completed" : "In Progress"}
               </span>
             </div>
@@ -726,7 +767,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       <div className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-8">
         {/* Title Hero */}
         <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-[var(--lx-border)] sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">English {lesson.cefrLevel ?? levelBadge} • {courseLevel}</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary)]">English {lesson.cefrLevel ?? levelBadge} • {courseLevel}</p>
           <h1 className="mt-2 text-2xl font-black tracking-tight text-[var(--lx-ink)] sm:text-3xl lg:text-4xl">
             {lesson.title}
           </h1>
@@ -833,7 +874,80 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           ) : null}
         </section>
 
-        {/* Interactive 7-Stage Vocabulary Builder */}
+        {inRetrievalMode ? (
+          <section className="rounded-3xl border border-amber-300 bg-amber-50 p-6 text-[var(--lx-ink)] dark:border-amber-800/60 dark:bg-amber-950/40 sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-amber-800 dark:text-amber-300">Spaced Retrieval Session</p>
+            <h2 className="mt-2 text-xl font-bold text-[var(--lx-ink)]">Recall before reviewing solutions.</h2>
+            <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">
+              Complete at least one activity from memory now. Lurexa records retention evidence without lowering your existing level.
+            </p>
+          </section>
+        ) : null}
+
+        {/* Comprehensible Input First (Dialogue / Narrative / Media / Model Listening) */}
+        {introBlocks.map((block) => {
+          const isHighlighted = highlightedBlockId === block.id;
+          const blockWrapperClass = `transition-all duration-500 ${
+            isHighlighted
+              ? "ring-4 ring-indigo-500 shadow-2xl scale-[1.01] rounded-3xl"
+              : ""
+          }`;
+          if (block.type === "text") {
+            const text = readText(block.data);
+            return (
+              <section
+                key={block.id}
+                id={`block-${block.id}`}
+                className={`rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8 ${blockWrapperClass}`}
+              >
+                <div className="flex items-center gap-2 mb-4">
+                  <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)]">
+                    📖 Lesson Dialogue &amp; Goal
+                  </span>
+                </div>
+                <div className="whitespace-pre-wrap leading-7 text-[var(--lx-ink)] font-medium">
+                  {text}
+                </div>
+              </section>
+            );
+          }
+          if (block.type === "video" || block.type === "image") {
+            const url = readMediaUrl(block.data);
+            return (
+              <section
+                key={block.id}
+                id={`block-${block.id}`}
+                className={`rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8 ${blockWrapperClass}`}
+              >
+                <p className="text-sm font-semibold text-[var(--lx-ink)]">Learning Media</p>
+                {url ? (
+                  <a className="mt-3 inline-flex items-center gap-1 font-semibold text-[var(--lx-primary)] underline" href={url} target="_blank" rel="noreferrer">
+                    <span>Open resource</span>
+                    <span>↗</span>
+                  </a>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--lx-muted)]">This media resource is unavailable.</p>
+                )}
+              </section>
+            );
+          }
+          const capability = readCapability(block.data);
+          if (capability?.kind === "model_listening") {
+            return (
+              <div key={block.id} id={`block-${block.id}`} className={blockWrapperClass}>
+                <ModelListeningActivity
+                  capability={capability}
+                  courseId={courseId}
+                  lessonId={lessonId}
+                  onCompleted={handleCapabilityCompleted}
+                />
+              </div>
+            );
+          }
+          return null;
+        })}
+
+        {/* Interactive Vocabulary Builder (after introductory input) */}
         {lessonVocabItems.length > 0 ? (
           <InteractiveVocabularyBuilder
             courseId={courseId}
@@ -848,18 +962,8 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           />
         ) : null}
 
-        {inRetrievalMode ? (
-          <section className="rounded-3xl border border-amber-200 bg-amber-50 p-6 sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-[.16em] text-amber-800">Spaced Retrieval Session</p>
-            <h2 className="mt-2 text-xl font-bold text-slate-950">Recall before reviewing solutions.</h2>
-            <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">
-              Complete at least one activity from memory now. Lurexa records retention evidence without lowering your existing level.
-            </p>
-          </section>
-        ) : null}
-
-        {/* Content Blocks */}
-        {blocks.map((block) => {
+        {/* Remaining Content & Practice Blocks */}
+        {remainingBlocks.map((block) => {
           const isHighlighted = highlightedBlockId === block.id;
           const blockWrapperClass = `transition-all duration-500 ${
             isHighlighted
@@ -881,7 +985,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   blockId={block.id}
                   rawText={text}
                   wrapperClass={blockWrapperClass}
-                  initialDialect="es-DO"
+                  initialDialect={adaptation?.isDominicanSpanish === false ? "es" : "es-DO"}
                 />
               );
             }
@@ -890,7 +994,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               <section
                 key={block.id}
                 id={`block-${block.id}`}
-                className={`rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8 ${blockWrapperClass}`}
+                className={`rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8 ${blockWrapperClass}`}
               >
                 <div className="flex items-center gap-2 mb-4">
                   <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)]">
@@ -961,6 +1065,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       <Button
                         key={option}
                         type="button"
+                        variant="unstyled"
                         aria-pressed={isSelected}
                         onClick={() => handleSingleChoice(block.id, option)}
                         className={`flex items-center justify-between rounded-2xl border px-6 py-4 text-left text-sm font-semibold transition shadow-xs ${optionStyle}`}
@@ -973,6 +1078,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 </div>
                 <div className="mt-6 flex items-center gap-3 pt-2">
                   <Button
+                    variant="unstyled"
                     disabled={submittingId === block.id || !selected.length}
                     onClick={() => void submitBlock(block.id, "quiz")}
                     className="rounded-xl bg-indigo-600 px-8 py-3.5 text-sm font-black text-white shadow-md hover:bg-indigo-500 disabled:opacity-40 transition"
@@ -1125,6 +1231,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       <span>Target: Clear CEFR {lesson.cefrLevel ?? levelBadge} sentences</span>
                     </div>
                     <Button
+                      variant="unstyled"
                       disabled={submittingId === block.id || !(responses[block.id] ?? "").trim()}
                       onClick={() => void submitShortResponse(block.id)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
@@ -1150,6 +1257,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                             <Button
                               key={`${token}-${index}`}
                               type="button"
+                              variant="unstyled"
                               onClick={() => removeSentenceToken(block.id, index)}
                               className="rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white shadow-sm hover:bg-rose-600 transition flex items-center gap-1.5"
                             >
@@ -1169,6 +1277,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                           <Button
                             key={`${token}-${index}`}
                             type="button"
+                            variant="unstyled"
                             onClick={() => addSentenceToken(block.id, token)}
                             className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--lx-ink)] shadow-sm hover:border-indigo-500 hover:bg-indigo-50 transition"
                           >
@@ -1178,6 +1287,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                         {selected.length > 0 ? (
                           <Button
                             type="button"
+                            variant="unstyled"
                             onClick={() => clearSentenceBuilder(block.id)}
                             className="rounded-xl border border-[var(--lx-border)] px-3 py-2 text-xs font-bold text-[var(--lx-muted)] hover:bg-[var(--lx-canvas)] transition"
                           >
@@ -1188,6 +1298,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     </div>
 
                     <Button
+                      variant="unstyled"
                       disabled={submittingId === block.id || selected.length === 0}
                       onClick={() => void submitBlock(block.id, "activity", activity)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
@@ -1217,6 +1328,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                           <Button
                             key={option}
                             type="button"
+                            variant="unstyled"
                             aria-pressed={isSelected}
                             onClick={() =>
                               activity.type === "multiple_selection"
@@ -1232,6 +1344,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       })}
                     </div>
                     <Button
+                      variant="unstyled"
                       disabled={submittingId === block.id || selected.length === 0}
                       onClick={() => void submitBlock(block.id, "activity", activity)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
@@ -1293,6 +1406,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             {inRetrievalMode ? (
               !retrievalCompleted ? (
                 <Button
+                  variant="unstyled"
                   disabled={completing}
                   onClick={() => void finish()}
                   className="rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
@@ -1302,6 +1416,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               ) : null
             ) : !isLessonCompleted ? (
               <Button
+                variant="unstyled"
                 disabled={completing}
                 onClick={() => void finish()}
                 className="rounded-xl bg-emerald-500 px-6 py-3 font-bold text-slate-950 shadow-md hover:bg-emerald-400 disabled:opacity-50 transition"
@@ -1312,6 +1427,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
             {isLessonCompleted ? (
               <Button
+                variant="unstyled"
                 onClick={() => {
                   if (nextLesson?.id) {
                     router.push(`/learn/${courseId}/${nextLesson.id}`);
@@ -1337,6 +1453,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
             {isLessonCompleted ? (
               <Button
+                variant="unstyled"
                 onClick={() => router.push("/dashboard")}
                 className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold text-slate-300 hover:text-white hover:border-slate-500 transition"
               >
@@ -1368,6 +1485,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 {!feedback.completion.passed && incompleteTargetBlockId ? (
                   <Button
                     type="button"
+                    variant="unstyled"
                     onClick={() => scrollToBlock(incompleteTargetBlockId)}
                     className="shrink-0 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-md hover:bg-amber-300 transition flex items-center gap-1.5"
                   >
@@ -1380,6 +1498,6 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           ) : null}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

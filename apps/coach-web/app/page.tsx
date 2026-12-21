@@ -11,7 +11,7 @@ import {
 } from "@lurexa/backend";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { Button } from "@lurexa/ui/button";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 
 /** Career Tracks whose Coach speaking packs are included in Coach Plus (Owner Decision A1). */
 const COACH_PLUS_CAREER_TRACK_IDS = new Set<string>([
@@ -19,38 +19,41 @@ const COACH_PLUS_CAREER_TRACK_IDS = new Set<string>([
   "track-tourism-hospitality",
 ]);
 
-const CAREER_TRACK_FILTERS = [
-  { id: "ALL", label: "All Career Tracks" },
-  { id: "track-bpo-call-center", label: "BPO & CX" },
-  { id: "track-tourism-hospitality", label: "Hospitality & Tourism" },
-  { id: "track-software-engineering", label: "Software & Tech" },
-  { id: "track-remote-ops-b2b-sales", label: "Remote Ops" },
-  { id: "track-healthcare-medical-tourism", label: "Healthcare" },
-  { id: "track-logistics-supply-chain", label: "Logistics" },
-] as const;
-
 export default function CoachHomePage() {
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [activeTab, setActiveTab] = useState<string>("A1");
   const [selectedCareerTrack, setSelectedCareerTrack] = useState<string>("ALL");
   const urls = resolveLurexaPublicUrls();
 
+  const careerTrackFilters = [
+    { id: "ALL", label: isEs ? "Todas las rutas" : isFr ? "Tous les parcours" : "All Career Tracks" },
+    { id: "track-bpo-call-center", label: isEs ? "BPO y CX" : isFr ? "BPO et CX" : "BPO & CX" },
+    { id: "track-tourism-hospitality", label: isEs ? "Hospitalidad y Turismo" : isFr ? "Hôtellerie et Tourisme" : "Hospitality & Tourism" },
+    { id: "track-software-engineering", label: isEs ? "Software y Tecnología" : isFr ? "Logiciel et Tech" : "Software & Tech" },
+    { id: "track-remote-ops-b2b-sales", label: isEs ? "Operaciones Remotas" : isFr ? "Opérations à distance" : "Remote Ops" },
+    { id: "track-healthcare-medical-tourism", label: isEs ? "Salud" : isFr ? "Santé" : "Healthcare" },
+    { id: "track-logistics-supply-chain", label: isEs ? "Logística" : isFr ? "Logistique" : "Logistics" },
+  ] as const;
+
   const corePillars = [
     {
       icon: "🎯",
-      tag: "Intelligibility First",
+      tag: isEs ? "Inteligibilidad primero" : isFr ? "Intelligibilité d'abord" : "Intelligibility First",
       title: t("coach.pillar1Title"),
       description: t("coach.pillar1Desc"),
     },
     {
       icon: "⚡",
-      tag: "Adaptive Memory",
+      tag: isEs ? "Memoria adaptativa" : isFr ? "Mémoire adaptative" : "Adaptive Memory",
       title: t("coach.pillar2Title"),
       description: t("coach.pillar2Desc"),
     },
     {
       icon: "🇩🇴",
-      tag: "L1 Transfer Intelligence",
+      tag: isEs ? "Inteligencia de transferencia L1" : isFr ? "Intelligence de transfert L1" : "L1 Transfer Intelligence",
       title: t("coach.pillar3Title"),
       description: t("coach.pillar3Desc"),
     },
@@ -60,7 +63,7 @@ export default function CoachHomePage() {
 
   const careerPreviewPacks: CoachPracticePack[] =
     selectedCareerTrack === "ALL"
-      ? CAREER_TRACK_FILTERS.filter((f) => f.id !== "ALL")
+      ? careerTrackFilters.filter((f) => f.id !== "ALL")
           .map((f) => CAREER_TRACK_COACH_PACKS.find((p: CoachPracticePack) => p.trackId === f.id))
           .filter((p): p is CoachPracticePack => Boolean(p))
       : CAREER_TRACK_COACH_PACKS.filter((p: CoachPracticePack) => p.trackId === selectedCareerTrack);
@@ -120,7 +123,11 @@ export default function CoachHomePage() {
               </div>
 
               <p className="mt-4 text-xs font-medium text-slate-400">
-                ✓ Free oral diagnostic &nbsp;·&nbsp; ✓ CEFR Levels A1 to C2 &nbsp;·&nbsp; ✓ 6 Career Tracks &nbsp;·&nbsp; ✓ One Lurexa Identity
+                {isEs
+                  ? "✓ Diagnóstico oral gratuito · ✓ Niveles MCER A1 a C2 · ✓ 6 Rutas de Carrera · ✓ Una Identidad Lurexa"
+                  : isFr
+                    ? "✓ Diagnostic oral gratuit · ✓ Niveaux CECRL A1 à C2 · ✓ 6 Parcours métiers · ✓ Une identité Lurexa"
+                    : "✓ Free oral diagnostic · ✓ CEFR Levels A1 to C2 · ✓ 6 Career Tracks · ✓ One Lurexa Identity"}
               </p>
             </div>
 
@@ -130,18 +137,20 @@ export default function CoachHomePage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-black uppercase tracking-[.18em] text-cyan-300">
-                      LIVE COACHING TURN
+                      {isEs ? "TURNO DE PRÁCTICA EN VIVO" : isFr ? "TOUR DE COACHING EN DIRECT" : "LIVE COACHING TURN"}
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-bold text-emerald-300">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Intelligibility 94%
+                    {isEs ? "Inteligibilidad 94%" : isFr ? "Intelligibilité 94 %" : "Intelligibility 94%"}
                   </span>
                 </div>
 
                 {/* Simulated Audio Waveform */}
                 <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
-                  <p className="text-[11px] font-mono text-slate-400 mb-2">Learner Spoken Input:</p>
+                  <p className="text-[11px] font-mono text-slate-400 mb-2">
+                    {isEs ? "Entrada oral del aprendiz:" : isFr ? "Entrée orale de l'apprenant :" : "Learner Spoken Input:"}
+                  </p>
                   <p className="text-sm font-semibold text-slate-100 leading-snug">
                     “I am going to the <span className="text-cyan-300 font-bold underline decoration-cyan-400">student</span> center to study for the test.”
                   </p>
@@ -161,14 +170,22 @@ export default function CoachHomePage() {
                 <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-950/80 to-violet-950/70 p-5 text-white">
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] font-black uppercase tracking-[.18em] text-cyan-200">
-                      PHONETIC OBSERVATION · es-DO
+                      {isEs
+                        ? "OBSERVACIÓN FONÉTICA · es-DO"
+                        : isFr
+                          ? "OBSERVATION PHONÉTIQUE · es-DO"
+                          : "PHONETIC OBSERVATION · es-DO"}
                     </p>
                     <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
-                      Mastered /st-/
+                      {isEs ? "Dominado /st-/" : isFr ? "Maîtrisé /st-/" : "Mastered /st-/"}
                     </span>
                   </div>
                   <p className="mt-2 text-sm font-bold text-white">
-                    Clean continuous [s] onset without vowel prefix [e]!
+                    {isEs
+                      ? "Inicio continuo limpio en [s] sin añadir vocal inicial [e]."
+                      : isFr
+                        ? "Attaque continue nette en [s] sans voyelle épenthétique [e]."
+                        : "Clean continuous [s] onset without vowel prefix [e]!"}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <PhoneticChip ipa="/st-/" example="student" category="cluster" />
@@ -184,14 +201,21 @@ export default function CoachHomePage() {
         <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
           <div className="text-center max-w-3xl mx-auto">
             <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
-              PEDAGOGICAL EXCELLENCE
+              {isEs ? "EXCELENCIA PEDAGÓGICA" : isFr ? "EXCELLENCE PÉDAGOGIQUE" : "PEDAGOGICAL EXCELLENCE"}
             </p>
             <h2 className="mt-3 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
-              Guided Pronunciation &amp; Speaking Simulations Grounded in Real Pedagogy
+              {isEs
+                ? "Simulaciones Guiadas de Pronunciación y Habla con Base Pedagógica Real"
+                : isFr
+                  ? "Simulations guidées de prononciation et d'expression fondées sur la pédagogie"
+                  : "Guided Pronunciation & Speaking Simulations Grounded in Real Pedagogy"}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)]">
-              Every pre-scripted speaking turn is structured around proven CEFR competencies,
-              contrastive phonetics, commercial Google Cloud TTS audio models, and communicative intelligibility.
+              {isEs
+                ? "Cada turno preestructurado se diseña sobre competencias MCER comprobadas, fonética contrastiva, modelos comerciales de Google Cloud TTS e inteligibilidad comunicativa."
+                : isFr
+                  ? "Chaque tour est structuré autour des compétences CECRL, de la phonétique contrastive, de Google Cloud TTS commercial et de l'intelligibilité communicative."
+                  : "Every pre-scripted speaking turn is structured around proven CEFR competencies, contrastive phonetics, commercial Google Cloud TTS audio models, and communicative intelligibility."}
             </p>
           </div>
 
@@ -219,10 +243,14 @@ export default function CoachHomePage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
-                  SCENARIO CATALOG
+                  {isEs ? "CATÁLOGO DE ESCENARIOS" : isFr ? "CATALOGUE DE SCÉNARIOS" : "SCENARIO CATALOG"}
                 </p>
                 <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)]">
-                  Explore 48 Speaking Practice Scenarios
+                  {isEs
+                    ? "Explora 48 Escenarios de Práctica Oral"
+                    : isFr
+                      ? "Explorez 48 scénarios de pratique orale"
+                      : "Explore 48 Speaking Practice Scenarios"}
                 </h2>
               </div>
 
@@ -255,10 +283,17 @@ export default function CoachHomePage() {
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-black text-[var(--lx-primary)] uppercase">
-                        {pack.cefrLevel} • {pack.mode.replace("_", " ")}
+                        {pack.cefrLevel} •{" "}
+                        {pack.mode === "guided_conversation"
+                          ? isEs ? "conversación guiada" : isFr ? "conversation guidée" : "guided conversation"
+                          : pack.mode === "guided_practice"
+                          ? isEs ? "práctica guiada" : isFr ? "pratique guidée" : "guided practice"
+                          : pack.mode === "fluency_conversation"
+                          ? isEs ? "conversación de fluidez" : isFr ? "conversation de fluidité" : "fluency conversation"
+                          : pack.mode.replace("_", " ")}
                       </span>
                       <span className="text-[10px] font-bold text-[var(--lx-muted)]">
-                        {pack.suggestedTurns} Turns
+                        {pack.suggestedTurns} {isEs ? "turnos" : isFr ? "tours" : "Turns"}
                       </span>
                     </div>
 
@@ -269,16 +304,25 @@ export default function CoachHomePage() {
                     </p>
 
                     <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-black dark:text-white flex items-center justify-between">
-                      <span>Scenario: <strong className="text-black dark:text-white">{pack.scenarioRole}</strong></span>
-                      <span className="font-semibold text-emerald-600">Guided Feedback</span>
+                      <span>
+                        {isEs ? "Escenario: " : isFr ? "Scénario : " : "Scenario: "}
+                        <strong className="text-black dark:text-white">{pack.scenarioRole}</strong>
+                      </span>
+                      <span className="font-semibold text-emerald-600">
+                        {isEs ? "Feedback guiado" : isFr ? "Retour guidé" : "Guided Feedback"}
+                      </span>
                     </div>
                   </div>
 
                   <Link
                     href={`/packs/${pack.id}`}
-                    className="mt-6 block text-center rounded-xl bg-white border border-[var(--lx-border)] py-2.5 text-xs font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-primary)] hover:text-white transition active:scale-95 shadow-sm"
+                    className="mt-6 block text-center rounded-xl bg-white border border-[var(--lx-border)] py-2.5 text-xs font-extrabold text-[var(--color-brand-navy)] hover:bg-[var(--lx-primary)] hover:text-white transition active:scale-95 shadow-sm"
                   >
-                    Launch Speaking Scenario 🎙️
+                    {isEs
+                      ? "Abrir escenario oral 🎙️"
+                      : isFr
+                        ? "Lancer le scénario oral 🎙️"
+                        : "Launch Speaking Scenario 🎙️"}
                   </Link>
                 </article>
               ))}
@@ -292,28 +336,56 @@ export default function CoachHomePage() {
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
-                  CAREER &amp; WORKPLACE SPEAKING SIMULATIONS
+                  {isEs
+                    ? "SIMULACIONES ORALES LABORALES Y DE CARRERA"
+                    : isFr
+                      ? "SIMULATIONS ORALES MÉTIERS ET CARRIÈRE"
+                      : "CAREER & WORKPLACE SPEAKING SIMULATIONS"}
                 </p>
                 <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)]">
-                  Train for High-Stakes Workplace Communication
+                  {isEs
+                    ? "Entrena para comunicación laboral de alto impacto"
+                    : isFr
+                      ? "Entraînez-vous aux échanges professionnels exigeants"
+                      : "Train for High-Stakes Workplace Communication"}
                 </h2>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[var(--lx-muted)]">
-                  {CAREER_TRACK_COACH_PACKS.length} pre-scripted speaking simulations across 6 live Career Tracks. BPO &amp; Hospitality packs are included in{" "}
-                  <strong className="text-[var(--lx-ink)]">Coach Plus &amp; Ultra</strong>; Software &amp; Tech, Remote Ops, Healthcare, and Logistics unlock with{" "}
-                  <strong className="text-[var(--lx-ink)]">Lurexa Ultra</strong>.
+                  {isEs ? (
+                    <>
+                      {CAREER_TRACK_COACH_PACKS.length} simulaciones preestructuradas en 6 Rutas de Carrera. BPO y Hospitalidad están incluidos en{" "}
+                      <strong className="text-[var(--lx-ink)]">Coach Plus y Ultra</strong>; Software y Tech, Operaciones Remotas, Salud y Logística se activan con{" "}
+                      <strong className="text-[var(--lx-ink)]">Lurexa Ultra</strong>.
+                    </>
+                  ) : isFr ? (
+                    <>
+                      {CAREER_TRACK_COACH_PACKS.length} simulations préstructurées sur 6 parcours métiers. BPO et Hôtellerie sont inclus dans{" "}
+                      <strong className="text-[var(--lx-ink)]">Coach Plus et Ultra</strong> ; Tech, Opérations à distance, Santé et Logistique s&apos;ouvrent avec{" "}
+                      <strong className="text-[var(--lx-ink)]">Lurexa Ultra</strong>.
+                    </>
+                  ) : (
+                    <>
+                      {CAREER_TRACK_COACH_PACKS.length} pre-scripted speaking simulations across 6 live Career Tracks. BPO &amp; Hospitality packs are included in{" "}
+                      <strong className="text-[var(--lx-ink)]">Coach Plus &amp; Ultra</strong>; Software &amp; Tech, Remote Ops, Healthcare, and Logistics unlock with{" "}
+                      <strong className="text-[var(--lx-ink)]">Lurexa Ultra</strong>.
+                    </>
+                  )}
                 </p>
               </div>
               <Link
                 href="/dashboard#career-packs"
                 className="inline-flex items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-extrabold text-[var(--lx-primary)] hover:border-[var(--lx-primary)] transition shrink-0"
               >
-                Explore All {CAREER_TRACK_COACH_PACKS.length} Career Packs →
+                {isEs
+                  ? `Ver los ${CAREER_TRACK_COACH_PACKS.length} packs laborales →`
+                  : isFr
+                    ? `Voir les ${CAREER_TRACK_COACH_PACKS.length} packs métiers →`
+                    : `Explore All ${CAREER_TRACK_COACH_PACKS.length} Career Packs →`}
               </Link>
             </div>
 
             {/* Track Filter Pill Bar */}
             <div className="mt-6 flex flex-wrap gap-2">
-              {CAREER_TRACK_FILTERS.map((filter) => (
+              {careerTrackFilters.map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
@@ -364,9 +436,12 @@ export default function CoachHomePage() {
 
                       <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-[var(--lx-muted)] flex items-center justify-between">
                         <span>
-                          Scenario: <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
+                          {isEs ? "Escenario: " : isFr ? "Scénario : " : "Scenario: "}
+                          <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
                         </span>
-                        <span className="font-bold">{pack.suggestedTurns} Turns</span>
+                        <span className="font-bold">
+                          {pack.suggestedTurns} {isEs ? "turnos" : isFr ? "tours" : "Turns"}
+                        </span>
                       </div>
                     </div>
 
@@ -374,7 +449,11 @@ export default function CoachHomePage() {
                       href={`/packs/${pack.id}`}
                       className="mt-6 block text-center rounded-xl bg-[var(--lx-primary)] py-2.5 text-xs font-extrabold text-white hover:opacity-95 transition active:scale-95 shadow-sm"
                     >
-                      Launch Career Simulation 🎙️
+                      {isEs
+                        ? "Abrir simulación laboral 🎙️"
+                        : isFr
+                          ? "Lancer la simulation métier 🎙️"
+                          : "Launch Career Simulation 🎙️"}
                     </Link>
                   </article>
                 );
@@ -389,14 +468,22 @@ export default function CoachHomePage() {
             <div className="grid gap-8 lg:grid-cols-[1.1fr_auto] lg:items-center">
               <div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/20 border border-cyan-400/30 px-3 py-1 text-xs font-black uppercase tracking-wider text-cyan-300">
-                  <span>✨</span> Unified Lurexa Platform
+                  <span>✨</span>{" "}
+                  {isEs ? "Plataforma Lurexa Unificada" : isFr ? "Plateforme Lurexa unifiée" : "Unified Lurexa Platform"}
                 </span>
-                <h3 className="mt-4 text-2xl font-black sm:text-4xl tracking-tight dark:text-black">
-                  Seamlessly connected with Learn &amp; Teach.
+                <h3 className="mt-4 text-2xl font-black sm:text-4xl tracking-tight text-white">
+                  {isEs
+                    ? "Conectado sin fricción con Learn y Teach."
+                    : isFr
+                      ? "Connecté en toute fluidité à Learn et Teach."
+                      : "Seamlessly connected with Learn & Teach."}
                 </h3>
                 <p className="mt-3 text-sm leading-relaxed text-indigo-100 max-w-2xl">
-                  Log in with your existing Lurexa account. Practice speaking turns in Coach and return to
-                  your lessons in Learn or educator training in Teach with persistent evidence and recognized progress.
+                  {isEs
+                    ? "Inicia sesión con tu cuenta Lurexa existente. Practica expresión oral en Coach y regresa a tus lecciones en Learn o formación en Teach con evidencia persistente."
+                    : isFr
+                      ? "Connectez-vous avec votre compte Lurexa existant. Pratiquez à l'oral dans Coach et reprenez vos cours Learn ou Teach avec un suivi persistant."
+                      : "Log in with your existing Lurexa account. Practice speaking turns in Coach and return to your lessons in Learn or educator training in Teach with persistent evidence and recognized progress."}
                 </p>
               </div>
 
@@ -405,13 +492,13 @@ export default function CoachHomePage() {
                   href="/placement"
                   className="inline-flex items-center justify-center rounded-2xl bg-cyan-400 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:bg-cyan-300 active:scale-95"
                 >
-                  Start Speaking Now →
+                  {isEs ? "Empezar a hablar →" : isFr ? "Commencer à parler →" : "Start Speaking Now →"}
                 </Link>
                 <a
                   href={urls.learn}
                   className="inline-flex items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-white/20"
                 >
-                  Visit Learn
+                  {isEs ? "Visitar Learn" : isFr ? "Visiter Learn" : "Visit Learn"}
                 </a>
               </div>
             </div>

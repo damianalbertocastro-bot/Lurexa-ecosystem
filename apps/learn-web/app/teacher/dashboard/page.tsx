@@ -8,7 +8,7 @@ import { Badge } from "@lurexa/ui/Badge";
 import { Input } from "@lurexa/ui/Input";
 import { Modal } from "@lurexa/ui/Modal";
 import { AuthService, CourseService, OrganizationService } from "@lurexa/backend";
-import { Course, Invitation, Lesson } from "@lurexa/types";
+import { Course, Invitation, Lesson, type LearnTeacherInstructionalRosterV1 } from "@lurexa/types";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 import { TeacherWorkspaceBanner } from "../components/TeacherWorkspaceBanner";
 
@@ -20,9 +20,12 @@ export default function TeacherDashboard() {
   const [studentEmail, setStudentEmail] = useState("");
   const [generatedInvite, setGeneratedInvite] = useState<Invitation | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [rosterLearners, setRosterLearners] = useState<Array<{ key: string; displayName: string; courseTitle: string; progressPercent: number }>>([]);
+  const [isLoadingRoster, setIsLoadingRoster] = useState(true);
   const [loading, setLoading] = useState(false);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
   const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(null);
   const [currentTimestamp, setCurrentTimestamp] = useState<number | null>(null);
@@ -73,6 +76,31 @@ export default function TeacherDashboard() {
       }
     };
 
+    const loadRoster = async () => {
+      setIsLoadingRoster(true);
+      try {
+        const response = await authenticatedFetch("/api/teacher/roster", { cache: "no-store" });
+        if (response.ok) {
+          const roster = (await response.json()) as LearnTeacherInstructionalRosterV1;
+          const items = roster.courses.flatMap((course) =>
+            course.learners.map((learner) => ({
+              key: `${course.courseId}:${learner.learnerId}`,
+              displayName: learner.displayName,
+              courseTitle: course.courseTitle,
+              progressPercent: learner.progressPercent,
+            })),
+          );
+          setRosterLearners(items);
+        } else {
+          setRosterLearners([]);
+        }
+      } catch {
+        setRosterLearners([]);
+      } finally {
+        setIsLoadingRoster(false);
+      }
+    };
+
     const unsubscribe = AuthService.onUserChanged(async (user) => {
       if (user) {
         const memberships = await OrganizationService.getMembershipsForUser(user.uid);
@@ -81,12 +109,17 @@ export default function TeacherDashboard() {
         );
         if (membership) {
           setCurrentOrgId(membership.orgId);
-          await Promise.all([loadInvitations(membership.orgId), loadCourses(membership.orgId)]);
+          await Promise.all([
+            loadInvitations(membership.orgId),
+            loadCourses(membership.orgId),
+            loadRoster(),
+          ]);
           return;
         }
       }
       setIsLoadingInvitations(false);
       setIsLoadingCourses(false);
+      setIsLoadingRoster(false);
     });
     return unsubscribe;
   }, []);
@@ -123,8 +156,7 @@ export default function TeacherDashboard() {
   };
 
   const handleRevokeInvitation = async (invite: Invitation) => {
-    if (!window.confirm(`Revoke the invitation for ${invite.email}?`)) return;
-
+    setConfirmRevokeId(null);
     setRevokingInvitationId(invite.id);
     try {
       await OrganizationService.revokeInvitation(invite.id);
@@ -231,7 +263,7 @@ export default function TeacherDashboard() {
               <Button variant="secondary" onClick={() => router.push("/teacher/courses/new")}>Create course</Button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 pt-2">
+            <div className="divide-y divide-[var(--lx-border)] pt-2">
               {courses.map(({ course, lessons }) => (
                 <div key={course.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between">
                   <div>
@@ -254,15 +286,32 @@ export default function TeacherDashboard() {
 
         {/* Student Roster Card */}
         <Card title="Class Roster" subtitle="Students with active access">
-          <div className="divide-y divide-slate-100 pt-2">
-            <div className="flex items-center justify-between py-3">
-              <div>
-                <p className="font-medium text-[var(--lx-ink)]">Student Account</p>
-                <p className="text-xs text-[var(--lx-muted)]">Joined via Class Code</p>
-              </div>
-              <Badge variant="success">Active</Badge>
+          {isLoadingRoster ? (
+            <p className="py-3 text-sm text-[var(--lx-muted)]">Loading enrolled learners…</p>
+          ) : rosterLearners.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <p className="text-sm text-[var(--lx-muted)]">
+                No active students in your courses yet. Create a student invitation to get started.
+              </p>
+              <Button variant="secondary" size="sm" onClick={() => router.push("/teacher/students")}>
+                Manage roster →
+              </Button>
             </div>
-          </div>
+          ) : (
+            <div className="divide-y divide-[var(--lx-border)] pt-2">
+              {rosterLearners.slice(0, 6).map((learner) => (
+                <div key={learner.key} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--lx-ink)]">{learner.displayName}</p>
+                    <p className="truncate text-xs text-[var(--lx-muted)]">
+                      {learner.courseTitle} · {learner.progressPercent}% progress
+                    </p>
+                  </div>
+                  <Badge variant="success">Active</Badge>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         <Card title="Student Invitations" subtitle="Share access codes manually until email delivery is configured">
@@ -271,7 +320,7 @@ export default function TeacherDashboard() {
           ) : invitations.length === 0 ? (
             <p className="py-3 text-sm text-[var(--lx-muted)]">No invitations have been created yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100 pt-2">
+            <div className="divide-y divide-[var(--lx-border)] pt-2">
               {invitations.map((invite) => {
                 const status = getInvitationStatus(invite);
                 const isActive = status.label === "Active";
@@ -291,14 +340,35 @@ export default function TeacherDashboard() {
                           Copy code
                         </Button>
                       )}
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        isLoading={revokingInvitationId === invite.id}
-                        onClick={() => handleRevokeInvitation(invite)}
-                      >
-                        Revoke
-                      </Button>
+                      {confirmRevokeId === invite.id ? (
+                        <div role="group" aria-label={`Confirm revoking invitation for ${invite.email}`} className="flex items-center gap-2">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            isLoading={revokingInvitationId === invite.id}
+                            onClick={() => void handleRevokeInvitation(invite)}
+                          >
+                            Confirm revoke
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={revokingInvitationId === invite.id}
+                            onClick={() => setConfirmRevokeId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          isLoading={revokingInvitationId === invite.id}
+                          onClick={() => setConfirmRevokeId(invite.id)}
+                        >
+                          Revoke
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { DocsRelatedExperiences } from "./components/DocsRelatedExperiences";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
@@ -58,7 +57,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="docs" endpoint="/api/telemetry/web-vitals" />
           {children}
-          <DocsRelatedExperiences />
           <EcosystemSupportWidget />
         </I18nProvider>
       </body>

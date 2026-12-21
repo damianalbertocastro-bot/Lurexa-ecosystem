@@ -78,7 +78,7 @@ export default async function LocalizedDocumentationSectionPage({
             <h1 className="mt-3 text-5xl font-black tracking-[-.065em] sm:text-6xl">{definition.title}</h1>
             <p className="mt-5 max-w-3xl text-base leading-8 text-[var(--lx-muted)]">{definition.description}</p>
           </div>
-          <aside className="rounded-[24px] border border-[var(--lx-surface)] bg-white p-6 shadow-[0_12px_30px_rgba(32,52,128,.055)]">
+          <aside className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[0_12px_30px_rgba(32,52,128,.055)]">
             <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-muted)]">WHEN TO USE THIS DOMAIN</p>
             <p className="mt-3 text-sm leading-7 text-[var(--lx-muted)]">{definition.responsibility}</p>
           </aside>
@@ -93,7 +93,7 @@ export default async function LocalizedDocumentationSectionPage({
             </p>
             <Link
               href={localizePathname(locale, "/search")}
-              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-black shadow-md transition hover:bg-slate-100 hover:text-black"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)] shadow-md transition hover:bg-slate-100"
             >
               Search all Docs →
             </Link>
@@ -102,9 +102,9 @@ export default async function LocalizedDocumentationSectionPage({
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">CANONICAL DOCUMENTS</p>
-                <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Repository source files</h2>
+                <h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-[var(--lx-ink)]">Repository source files</h2>
               </div>
-              <span className="rounded-full bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)]">
+              <span className="rounded-full bg-[var(--lx-surface)] border border-[var(--lx-border)] px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)]">
                 {docs.length} documents
               </span>
             </div>
@@ -113,10 +113,10 @@ export default async function LocalizedDocumentationSectionPage({
                 <Link
                   key={doc.relativePath}
                   href={localizePathname(locale, doc.href)}
-                  className="group block rounded-[22px] border border-[var(--lx-surface)] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[var(--lx-border)] hover:shadow-[0_14px_30px_rgba(32,52,128,.07)]"
+                  className="group block rounded-[22px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--lx-primary)]/50 hover:shadow-[0_14px_30px_rgba(32,52,128,.07)]"
                 >
                   <div className="flex gap-4">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--lx-surface)] text-xs font-black text-[var(--lx-primary)]">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--lx-canvas)] text-xs font-black text-[var(--lx-primary)]">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">

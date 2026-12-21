@@ -300,21 +300,30 @@ export default function TeachDiagnosticPage() {
     <TeachShell active="Assessment">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
-          <header className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-8">
+          <header className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4 mb-6">
             <Link
               href="/assessment"
               className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] hover:text-[var(--lx-primary)] transition"
             >
               ← Back to Assessments
             </Link>
-            <span className="rounded-full bg-[var(--lx-surface)] px-3 py-1 text-xs font-extrabold text-[var(--lx-primary)]">
-              Interactive Educator Diagnostic (B1–C2)
+            <span className="rounded-full bg-[var(--lx-surface)] px-3 py-1 text-xs font-extrabold text-[var(--lx-primary)] border border-[var(--lx-border)]">
+              CEFR B1–C2
             </span>
           </header>
 
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[var(--lx-ink)]">
+              Interactive Educator Diagnostic
+            </h1>
+            <p className="mt-1 text-xs text-[var(--lx-muted)]">
+              Spoken classroom scenarios calibrated to B1–C2 educator discourse. Record aloud or enter a written transcript if microphone access is unavailable.
+            </p>
+          </div>
+
           {error ? (
             <div
-              className="mb-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs font-bold text-rose-800"
+              className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/30 dark:text-rose-200"
               role="alert"
             >
               {error}
@@ -322,7 +331,7 @@ export default function TeachDiagnosticPage() {
           ) : null}
 
           {!result ? (
-            <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm">
+            <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 sm:p-8 shadow-sm">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--lx-muted)] mb-4">
                 <span>
                   Section {currentStep + 1} of {TEACH_TASKS.length}
@@ -330,18 +339,25 @@ export default function TeachDiagnosticPage() {
                 <span>CEFR Benchmark: {currentTask.level}</span>
               </div>
 
-              <div className="h-2 w-full bg-[var(--lx-canvas)] rounded-full overflow-hidden mb-6">
+              <div
+                role="progressbar"
+                aria-label="Educator diagnostic progress"
+                aria-valuenow={Math.round(((currentStep + 1) / TEACH_TASKS.length) * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-2 w-full bg-[var(--lx-canvas)] rounded-full overflow-hidden mb-6"
+              >
                 <div
                   className="h-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-accent)] transition-all duration-300"
                   style={{ width: `${((currentStep + 1) / TEACH_TASKS.length) * 100}%` }}
                 />
               </div>
 
-              <h2 className="text-xl font-extrabold text-[var(--color-brand-navy)]">
+              <h2 className="text-xl font-extrabold text-[var(--lx-ink)]">
                 {currentTask.title}
               </h2>
 
-              <div className="mt-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4 text-xs leading-relaxed text-indigo-950">
+              <div className="mt-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs leading-relaxed text-indigo-950 dark:border-indigo-800/60 dark:bg-indigo-950/30 dark:text-indigo-100">
                 <strong>Classroom Scenario:</strong> {currentTask.scenario}
               </div>
 
@@ -358,13 +374,13 @@ export default function TeachDiagnosticPage() {
                 {isRecording ? (
                   <div className="flex flex-col items-center gap-2">
                     <AudioWaveform active={true} variant="recording" barCount={20} />
-                    <span className="text-xs font-black text-rose-500 animate-pulse">
+                    <span className="text-xs font-black text-rose-500 animate-pulse motion-reduce:animate-none">
                       ● Recording teaching spoken sample…
                     </span>
                   </div>
                 ) : recordedBlobs[currentStep] ? (
                   <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-bold text-emerald-600">
+                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                       ✓ Instructional audio sample captured
                     </span>
                     {transcripts[currentStep] ? (
@@ -374,20 +390,46 @@ export default function TeachDiagnosticPage() {
                     ) : null}
                   </div>
                 ) : (
-                  <span className="text-xs text-[var(--lx-muted)]">
-                    Press Record and deliver your response aloud as if speaking in class
+                  <span className="text-xs text-[var(--lx-muted)] text-center">
+                    Press Start Speaking and deliver your response aloud, or enter your transcript below.
                   </span>
                 )}
               </div>
 
+              {/* Written transcript fallback (always reachable; prominently surfaced on mic error) */}
+              <div className="mb-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                <label
+                  htmlFor={`teach-diagnostic-transcript-${currentStep}`}
+                  className="mb-2 block text-xs font-bold text-[var(--lx-ink)]"
+                >
+                  Written response transcript {error ? "(recommended fallback)" : "(optional fallback if mic is unavailable)"}
+                </label>
+                <textarea
+                  id={`teach-diagnostic-transcript-${currentStep}`}
+                  rows={3}
+                  value={transcripts[currentStep] ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setTranscripts((prev) => {
+                      const next = [...prev];
+                      next[currentStep] = value;
+                      return next;
+                    });
+                  }}
+                  placeholder="Enter your spoken classroom instructions or response transcript…"
+                  className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                />
+              </div>
+
               {/* Actions */}
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 {!isRecording ? (
                   <Button
                     type="button"
+                    variant="primary"
                     onClick={startRecording}
                     disabled={analyzing}
-                    className="rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:opacity-90 transition active:scale-95 flex items-center gap-2"
+                    className="min-h-11 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider flex items-center gap-2"
                   >
                     <span>🎙️</span>
                     <span>{recordedBlobs[currentStep] ? "Record Again" : "Start Speaking"}</span>
@@ -395,20 +437,22 @@ export default function TeachDiagnosticPage() {
                 ) : (
                   <Button
                     type="button"
+                    variant="unstyled"
                     onClick={stopRecording}
-                    className="rounded-xl bg-rose-600 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:bg-rose-500 transition active:scale-95 flex items-center gap-2"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-rose-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                   >
                     <span>⏹</span>
                     <span>Stop Recording</span>
                   </Button>
                 )}
 
-                {recordedBlobs[currentStep] && !isRecording && (
+                {(Boolean(recordedBlobs[currentStep]) || (transcripts[currentStep] ?? "").trim().length >= 10) && !isRecording && (
                   <Button
                     type="button"
+                    variant="primary"
                     onClick={handleNextStep}
                     disabled={analyzing}
-                    className="rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:opacity-90 transition active:scale-95"
+                    className="min-h-11 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider"
                   >
                     {analyzing
                       ? "Evaluating Professional Discourse…"
@@ -422,7 +466,7 @@ export default function TeachDiagnosticPage() {
           ) : (
             <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm text-center animate-fade-slide-up">
               <span className="text-4xl">🎓</span>
-              <h2 className="mt-4 text-2xl font-extrabold text-[var(--color-brand-navy)]">
+              <h2 className="mt-4 text-2xl font-extrabold text-[var(--lx-ink)]">
                 Educator Diagnostic Verified!
               </h2>
               <p className="mt-1 text-xs text-[var(--lx-muted)]">
@@ -445,8 +489,8 @@ export default function TeachDiagnosticPage() {
                   <p>{result.feedback}</p>
                 </div>
 
-                <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 text-xs">
-                  <p className="font-bold text-[var(--color-brand-navy)] mb-1">🎯 Recommended Pathway Focus:</p>
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs dark:border-indigo-800/60 dark:bg-indigo-950/30">
+                  <p className="font-bold text-[var(--lx-ink)] mb-1">🎯 Recommended Pathway Focus:</p>
                   <p className="font-medium text-indigo-950">{result.recommendedGrowthFocus}</p>
                 </div>
 

@@ -5,7 +5,6 @@ import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
-import { StudioRelatedExperiences } from "./components/StudioRelatedExperiences";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -65,7 +64,6 @@ export default async function RootLayout({
           <WebVitalsReporter surface="studio-web" endpoint="/api/telemetry/web-vitals" />
           <ToastProvider>
             {children}
-            <StudioRelatedExperiences />
             <EcosystemSupportWidget />
           </ToastProvider>
         </I18nProvider>

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CoachShell } from "../components/CoachShell";
+import { VoiceRecorder } from "@lurexa/ui/VoiceRecorder";
 import {
   L1_CONTRASTIVE_PROFILES,
   getProfileByL1Code,
@@ -30,6 +31,11 @@ const principles = [
   ["Contextual practice", "Train sounds inside meaningful words, minimal pairs, rhythm, and real conversation."],
   ["Level-sensitive feedback", "Keep beginner correction confidence-safe while increasing precision at B2–C2."],
 ];
+
+function shortL1Label(l1Name: string): string {
+  if (l1Name.toLowerCase().startsWith("puerto rican")) return "Puerto Rican";
+  return l1Name.split(" ")[0] ?? l1Name;
+}
 
 export default function PronunciationPage() {
   const [selectedL1, setSelectedL1] = useState<string>("es-DO");
@@ -102,7 +108,7 @@ export default function PronunciationPage() {
             Train the sounds that unlock intelligibility, rhythm, and confidence.
           </h1>
           <p className="max-w-3xl text-sm leading-7 text-[var(--lx-muted)]">
-            Select your Spanish regional L1 profile and listen to calibrated neural audio models across global English accents via Lurexa SpeechGateway. Intelligibility first — never accent erasure.
+            Select your Spanish regional L1 profile and listen to calibrated neural audio models across global English accents. Intelligibility first — never accent erasure.
           </p>
         </header>
 
@@ -113,19 +119,19 @@ export default function PronunciationPage() {
               <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
                 1. Spanish L1 Profile
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {L1_CONTRASTIVE_PROFILES.map((item) => (
                   <button
                     key={item.l1Code}
                     type="button"
                     onClick={() => setSelectedL1(item.l1Code)}
-                    className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    className={`whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition ${
                       selectedL1 === item.l1Code
                         ? "bg-[var(--lx-primary)] text-white"
                         : "border border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-ink)]"
                     }`}
                   >
-                    {item.l1Code} · {item.l1Name.split(" ")[0]}
+                    {item.l1Code} · {shortL1Label(item.l1Name)}
                   </button>
                 ))}
               </div>
@@ -202,7 +208,7 @@ export default function PronunciationPage() {
                 Minimal-Pair Ear Training &amp; Shadowing ({profile.l1Name})
               </h2>
               <p className="text-xs text-[var(--lx-muted)]">
-                Tap any word to hear neural pronunciation, compare contrasts, and launch directly into Speaking Studio.
+                Listen to each contrast, then record your own voice right below to compare clarity.
               </p>
             </div>
             <Link
@@ -246,7 +252,7 @@ export default function PronunciationPage() {
                             type="button"
                             onClick={() => void playNeuralSample(pair.wordA, keyA)}
                             disabled={playingKey !== null}
-                            className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 text-xs font-black text-[var(--lx-primary)] hover:opacity-80 disabled:opacity-50"
+                            className="min-h-10 rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 text-xs font-black text-[var(--lx-primary)] hover:opacity-80 disabled:opacity-50"
                           >
                             {playingKey === keyA ? "…" : `🔊 ${pair.wordA}`}
                           </button>
@@ -255,7 +261,7 @@ export default function PronunciationPage() {
                             type="button"
                             onClick={() => void playNeuralSample(pair.wordB, keyB)}
                             disabled={playingKey !== null}
-                            className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 text-xs font-black text-[var(--lx-primary)] hover:opacity-80 disabled:opacity-50"
+                            className="min-h-10 rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 text-xs font-black text-[var(--lx-primary)] hover:opacity-80 disabled:opacity-50"
                           >
                             {playingKey === keyB ? "…" : `🔊 ${pair.wordB}`}
                           </button>
@@ -267,7 +273,7 @@ export default function PronunciationPage() {
                           type="button"
                           onClick={() => void playNeuralSample(`${pair.wordA}. ${pair.wordB}.`, keyBoth)}
                           disabled={playingKey !== null}
-                          className="w-full rounded-lg bg-[var(--lx-primary)]/10 py-1 text-[10px] font-black text-[var(--lx-primary)] hover:bg-[var(--lx-primary)]/20"
+                          className="min-h-9 w-full rounded-lg bg-[var(--lx-primary)]/10 py-1 text-[10px] font-black text-[var(--lx-primary)] hover:bg-[var(--lx-primary)]/20"
                         >
                           {playingKey === keyBoth ? "Playing A/B Contrast…" : "Play A/B Contrast"}
                         </button>
@@ -275,6 +281,15 @@ export default function PronunciationPage() {
                     );
                   })}
                 </div>
+
+                {strategy.minimalPairDrills[0] ? (
+                  <div className="pt-1">
+                    <VoiceRecorder
+                      promptText={`Record & compare: "${strategy.minimalPairDrills[0].wordA}" vs "${strategy.minimalPairDrills[0].wordB}"`}
+                      targetPhoneme={strategy.technique}
+                    />
+                  </div>
+                ) : null}
               </article>
             ))}
           </div>
@@ -292,6 +307,10 @@ export default function PronunciationPage() {
                   m.phoneme.toLowerCase().includes(transfer.targetPhoneme.toLowerCase()) ||
                   transfer.targetPhoneme.toLowerCase().includes(m.phoneme.toLowerCase())
               );
+              const masteryLabel =
+                matchedMastery?.masteryStatus === "struggling"
+                  ? "Active focus"
+                  : matchedMastery?.masteryStatus;
               return (
                 <article
                   key={transfer.id}
@@ -303,8 +322,12 @@ export default function PronunciationPage() {
                     </span>
                     <div className="flex items-center gap-2">
                       {matchedMastery ? (
-                        <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
-                          {matchedMastery.masteryStatus} · {matchedMastery.averageAccuracy}%
+                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                          matchedMastery.masteryStatus === "struggling"
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        }`}>
+                          {masteryLabel} · {matchedMastery.averageAccuracy}%
                         </span>
                       ) : null}
                       <span className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2.5 py-0.5 text-[10px] font-black uppercase text-[var(--lx-muted)]">

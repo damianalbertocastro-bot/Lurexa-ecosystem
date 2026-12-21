@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { MasterMark } from "@lurexa/ui/MasterMark";
+import { ProductMark } from "@lurexa/ui/ProductMark";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useI18n, useTranslation } from "@lurexa/i18n";
-import Image from "next/image";
 import Link from "next/link";
 import {
   lurexaProducts,
@@ -57,17 +58,12 @@ const products = productOrder.map((id) => ({
   ...productPresentation[id],
 }));
 
-const productMarkSrc: Record<LiveEcosystemProductId, string> = {
-  learn: "/brand/lurexa-learn.svg",
-  coach: "/brand/lurexa-coach.svg",
-  teach: "/brand/lurexa-teach.svg",
-  admin: "/brand/lurexa-admin.svg",
-  insight: "/brand/lurexa-insight.svg",
-  studio: "/brand/lurexa-studio.svg",
-};
-
 function ProductLogo({ product }: { product: LiveEcosystemProductId }) {
-  return <Image src={productMarkSrc[product]} width={80} height={80} style={{ display: "block", width: "48px", height: "48px", maxWidth: "100%", objectFit: "contain" }} alt={`Lurexa ${products.find((item) => item.id === product)?.shortName ?? product} logo`} />;
+  return (
+    <div className="inline-flex h-12 w-12 items-center justify-center" aria-hidden="true">
+      <ProductMark product={product} compact size="lg" />
+    </div>
+  );
 }
 
 const capabilities: Array<{ name: string; icon: CapabilityName }> = [
@@ -101,11 +97,23 @@ export function HomeClient() {
   const { t } = useTranslation();
   const { locale } = useI18n();
   const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [pricingTab, setPricingTab] = useState<"learners" | "educators" | "institutional">("learners");
   const [pricingMarket, setPricingMarket] = useState<PricingMarket>("dr");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string | null>("products");
   const [demoModalOpen, setDemoModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [sidebarOpen]);
 
   const scrollToTop = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -116,6 +124,12 @@ export function HomeClient() {
     setOpenAccordion((curr) => (curr === key ? null : key));
   };
 
+  const tabEducatorsLabel = isEs
+    ? "👩‍🏫 Para Docentes"
+    : isFr
+      ? "👩‍🏫 Pour Éducateurs"
+      : "👩‍🏫 For Educators";
+
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
       {/* Sticky Top Ecosystem Navbar */}
@@ -124,37 +138,35 @@ export function HomeClient() {
           <div className={styles.brandWrapper}>
             <a className={styles.brand} href="#top" onClick={scrollToTop} aria-label="Lurexa home - Scroll to top">
               <MasterMark compact size="sm" />
-              <span>Lurexa</span>
+              <span className="flex flex-col leading-none">
+                <span>LUREXA</span>
+                <span className="hidden xl:block text-[10px] font-semibold tracking-normal text-[var(--lx-muted)] mt-0.5">
+                  Learning Technologies
+                </span>
+              </span>
             </a>
           </div>
 
           <div className={styles.navLinks}>
-            <a href="#why-lurexa">{t("landing.nav.whyLurexa", "Why Lurexa")}</a>
-            <a href="#learners">{t("landing.nav.learners", "Learners")}</a>
-            <a href="#educators">{t("landing.nav.educators", "Educators")}</a>
-            <a href="#institutions">{t("landing.nav.institutions", "Institutions")}</a>
+            <a href="#products">{t("landing.nav.ecosystem", "Ecosystem")}</a>
+            <a href="#why-lurexa">
+              {isEs ? "Ciencia del Aprendizaje" : isFr ? "Science d'apprentissage" : "Learning Science"}
+            </a>
             <a href="#pricing">{t("landing.nav.pricing", "Pricing")}</a>
-            <a href="#shared-intelligence">{t("landing.nav.architecture", "Architecture")}</a>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            {/* Unified Utility Capsule (Language + Ecosystem) */}
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "4px", borderRadius: "14px", border: "1px solid rgba(71,87,188,0.18)", background: "rgba(255,255,255,0.95)", boxShadow: "0 2px 8px rgba(31,50,120,0.04)" }}>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Unified Utility Capsule (Language + Theme + Ecosystem) */}
+            <div className="hidden md:inline-flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1 shadow-2xs">
               <LanguageSelector variant="segmented" compact />
-              <div style={{ width: "1px", height: "18px", background: "rgba(71,87,188,0.18)" }} aria-hidden="true" />
+              <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
+              <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
               <EcosystemDropdown currentApp="root" compact className="border-0 bg-transparent shadow-none" />
             </div>
 
-            <button
-              type="button"
-              onClick={() => setDemoModalOpen(true)}
-              className={styles.ecosystemPillButton}
-              style={{ display: undefined }}
-            >
-              {t("landing.nav.bookDemo", "Book a demo")}
-            </button>
             <a
-              className={styles.navCta}
+              className={`${styles.navCta} hidden sm:inline-flex`}
               href={learnUrl}
             >
               {t("landing.nav.startLearning", "Start learning")}
@@ -164,6 +176,7 @@ export function HomeClient() {
               className={styles.menuToggle}
               onClick={() => setSidebarOpen(true)}
               aria-label="Open Navigation Sidebar"
+              aria-expanded={sidebarOpen}
             >
               ☰
             </button>
@@ -178,6 +191,7 @@ export function HomeClient() {
             className={styles.sidebarDrawer}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
+            aria-modal="true"
             aria-label="Ecosystem Menu"
           >
             <div className={styles.sidebarHeader}>
@@ -195,9 +209,24 @@ export function HomeClient() {
               </button>
             </div>
 
-            <div style={{ padding: "0.75rem 1.25rem", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 8px", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.08)" }}>
-                <LanguageSelector variant="segmented" compact inverse />
+            <div className="flex flex-col gap-2.5 border-b border-[var(--lx-border)] px-5 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--lx-muted)]">
+                  {isEs ? "Idioma" : isFr ? "Langue" : "Language"}
+                </span>
+                <LanguageSelector variant="segmented" compact />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--lx-muted)]">
+                  {isEs ? "Tema" : isFr ? "Thème" : "Theme"}
+                </span>
+                <ThemeToggle className="h-9 w-9 rounded-xl" />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--lx-muted)]">
+                  {isEs ? "Ecosistema" : isFr ? "Écosystème" : "Ecosystem"}
+                </span>
+                <EcosystemDropdown currentApp="root" compact className="border border-[var(--lx-border)]" />
               </div>
             </div>
 
@@ -276,23 +305,33 @@ export function HomeClient() {
                 {openAccordion === "pricing" && (
                   <div className={styles.accordionContent}>
                     <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("learners"); setSidebarOpen(false); }}>
-                      👤 For Learners
+                      👤 {t("landing.nav.learners", "For Learners")}
                     </a>
                     <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("educators"); setSidebarOpen(false); }}>
-                      👩‍🏫 For Educators
+                      {tabEducatorsLabel}
                     </a>
                     <a href="#pricing" className={styles.accordionLink} onClick={() => { setPricingTab("institutional"); setSidebarOpen(false); }}>
-                      🏢 For Schools &amp; BPOs
+                      {t("landing.pricing.tabInstitutional", "🏢 For Schools & BPOs")}
                     </a>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className={styles.sidebarFooter}>
+            <div className={`${styles.sidebarFooter} flex flex-col gap-2.5`}>
               <a className={styles.primaryCta} href={learnUrl} style={{ width: "100%", justifyContent: "center" }}>
                 {t("landing.sidebar.launchWorkspace", "Launch Learning Workspace ↗")}
               </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setDemoModalOpen(true);
+                }}
+                className={`${styles.ecosystemPillButton} w-full justify-center`}
+              >
+                {t("landing.nav.bookDemo", "Book a demo")}
+              </button>
             </div>
           </aside>
         </div>
@@ -316,91 +355,124 @@ export function HomeClient() {
             {t("landing.hero.subtitle", "Lurexa is an intelligent English learning ecosystem where each product understands the learner, preserves persistent pedagogical evidence, and accelerates conversational fluency.")}
           </p>
           <div className={styles.heroActions}>
-            <a className={styles.primaryCta} href="#why-lurexa" aria-label="Why Lurexa">
-              {t("landing.hero.whyLurexaCta", "Why Lurexa")} <span>↓</span>
+            <a className={styles.primaryCta} href={learnUrl}>
+              {isEs ? "Comenzar a aprender" : isFr ? "Commencer à apprendre" : "Start learning"} <span>→</span>
             </a>
             <a className={styles.textCta} href="#pricing">
-              {t("landing.hero.pricingCta", "View Plans & Pricing")} <span>→</span>
+              {isEs ? "Ver planes y precios" : isFr ? "Voir les formules et tarifs" : "View Plans & Pricing"}
             </a>
+            <button
+              type="button"
+              onClick={() => setDemoModalOpen(true)}
+              className={styles.textCta}
+            >
+              {isEs ? "Solicitar demo" : isFr ? "Réserver une démo" : "Book a demo"}
+            </button>
           </div>
           <p className={styles.microcopy}>{t("landing.hero.microcopy", "One learner. One evolving model. Every experience adapts around it.")}</p>
         </div>
-        <div className={styles.orbit} aria-label="Interactive Lurexa 6-product ecosystem map">
-          <div className={styles.orbitCore}>
-            <MasterMark compact size="lg" />
-            <span>
-              {t("landing.hero.orbitLearn", "Learn.")}<br/>
-              {t("landing.hero.orbitConnect", "Connect.")}<br/>
-              <b>{t("landing.hero.orbitGrow", "Grow.")}</b>
-            </span>
+        <div className={styles.orbitCard}>
+          <div className={styles.orbit} aria-label={isEs ? "Mapa interactivo del ecosistema de 6 productos Lurexa" : isFr ? "Carte interactive de l'écosystème Lurexa à 6 produits" : "Interactive Lurexa 6-product ecosystem map"}>
+            <div className={styles.orbitCore}>
+              <MasterMark compact size="lg" />
+              <span>
+                {t("landing.hero.orbitLearn", "Learn.")}<br/>
+                {t("landing.hero.orbitConnect", "Connect.")}<br/>
+                <b>{t("landing.hero.orbitGrow", "Grow.")}</b>
+              </span>
+            </div>
+            {products.map((product, index) => (
+              <a
+                key={product.id}
+                href={product.href}
+                className={`${styles.orbitNode} ${styles[`node${index}`]}`}
+                aria-label={`${product.name}: ${product.status}`}
+              >
+                <ProductLogo product={product.id} />
+                <span>{product.shortName}</span>
+              </a>
+            ))}
           </div>
-          {products.map((product, index) => (
-            <a
-              key={product.id}
-              href={product.href}
-              className={`${styles.orbitNode} ${styles[`node${index}`]}`}
-              aria-label={`${product.name}: ${product.status}`}
-            >
-              <ProductLogo product={product.id} />
-              <span>{product.shortName}</span>
-            </a>
-          ))}
         </div>
       </section>
 
       {/* Ecosystem Proof & Grounding Strip */}
       <section
-        aria-label={isEs ? "Resumen del ecosistema educativo de Lurexa" : "Lurexa educational ecosystem overview"}
+        aria-label={
+          isEs
+            ? "Resumen del ecosistema educativo de Lurexa"
+            : isFr
+              ? "Aperçu de l'écosystème éducatif Lurexa"
+              : "Lurexa educational ecosystem overview"
+        }
         className="mx-auto max-w-6xl px-6 pb-8"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               stat: "144",
-              title: isEs ? "Lecciones CEFR en Learn (A1–C2)" : "Authored CEFR Lessons in Learn",
+              title: isEs
+                ? "Lecciones CEFR en Learn (A1–C2)"
+                : isFr
+                  ? "Leçons CECR dans Learn (A1–C2)"
+                  : "Authored CEFR Lessons in Learn",
               detail: isEs
                 ? "Cursos, clases, tareas, evaluaciones y 6 Rutas de Carrera con guía de estudio IA sujeta al currículo."
-                : "Courses, classes, enrollments, assignments, assessments, and 6 Career Tracks with curriculum-bound AI study guidance.",
+                : isFr
+                  ? "Cours, classes, devoirs, évaluations et 6 parcours carrière avec un accompagnement IA lié au programme."
+                  : "Courses, classes, enrollments, assignments, assessments, and 6 Career Tracks with curriculum-bound AI study guidance.",
             },
             {
               stat: "48",
-              title: isEs ? "Paquetes de Habla en Coach" : "Workplace & CEFR Packs in Coach",
+              title: isEs
+                ? "Paquetes de Habla en Coach"
+                : isFr
+                  ? "Packs d'oral dans Coach"
+                  : "Workplace & CEFR Packs in Coach",
               detail: isEs
                 ? "Sesiones de pronunciación y transferencia fonológica español-inglés con Google Cloud TTS comercial."
-                : "Speaking sessions, pronunciation practice, and Spanish-to-English intelligibility feedback via commercial Google Cloud speech synthesis.",
+                : isFr
+                  ? "Sessions de prononciation et d'intelligibilité avec synthèse vocale commerciale Google Cloud TTS."
+                  : "Speaking sessions, pronunciation practice, and Spanish-to-English intelligibility feedback via commercial Google Cloud speech synthesis.",
             },
             {
               stat: "6",
-              title: isEs ? "Cursos Docentes en Teach" : "Proprietary PD Courses in Teach",
+              title: isEs
+                ? "Cursos Docentes en Teach"
+                : isFr
+                  ? "Cours enseignants dans Teach"
+                  : "Proprietary PD Courses in Teach",
               detail: isEs
                 ? "Rutas T1–T5 + Fonología Contrastiva, simulación de aula, reflexión y portafolios con certificados privados de Lurexa."
-                : "T1–T5 + Contrastive Phonology pathways, classroom simulation, reflection, and portfolios awarding private Lurexa PD certificates.",
+                : isFr
+                  ? "Parcours T1–T5 + phonologie contrastive, simulation de classe et portfolios avec certificats privés Lurexa."
+                  : "T1–T5 + Contrastive Phonology pathways, classroom simulation, reflection, and portfolios awarding private Lurexa PD certificates.",
             },
             {
               stat: "6",
-              title: isEs ? "Productos Conectados en Vivo" : "Connected Live Ecosystem Apps",
+              title: isEs
+                ? "Productos Conectados en Vivo"
+                : isFr
+                  ? "Produits connectés en direct"
+                  : "Connected Live Ecosystem Apps",
               detail: isEs
                 ? "Learn, Coach, Teach, Studio, Insight y Admin gobernados por Lurexa Core y Lurexa Mind con autoridad docente humana."
-                : "Learn, Coach, Teach, Studio, Insight, and Admin governed by Lurexa Core and Lurexa Mind with human instructional authority.",
+                : isFr
+                  ? "Learn, Coach, Teach, Studio, Insight et Admin gouvernés par Lurexa Core et Lurexa Mind avec autorité pédagogique humaine."
+                  : "Learn, Coach, Teach, Studio, Insight, and Admin governed by Lurexa Core and Lurexa Mind with human instructional authority.",
             },
           ].map((item) => (
             <article
               key={item.title}
-              style={{
-                borderRadius: "20px",
-                border: "1px solid rgba(71, 87, 188, 0.14)",
-                background: "rgba(255, 255, 255, 0.94)",
-                padding: "18px 20px",
-                boxShadow: "0 6px 20px rgba(31, 50, 120, 0.05)",
-              }}
+              className="rounded-[20px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm"
             >
-              <p style={{ margin: 0, fontSize: "1.75rem", fontWeight: 900, letterSpacing: "-0.04em", color: "var(--color-brand-primary)" }}>
+              <p className="m-0 text-[1.75rem] font-black tracking-tight text-[var(--lx-primary)]">
                 {item.stat}
               </p>
-              <h2 style={{ margin: "4px 0 6px", fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
+              <h2 className="mt-1 mb-1.5 text-[0.9375rem] font-extrabold text-[var(--lx-ink)]">
                 {item.title}
               </h2>
-              <p style={{ margin: 0, fontSize: "0.78rem", lineHeight: 1.5, color: "#475569" }}>
+              <p className="m-0 text-[0.78rem] leading-relaxed text-[var(--lx-muted)]">
                 {item.detail}
               </p>
             </article>
@@ -509,7 +581,7 @@ export function HomeClient() {
             className={`${styles.pricingTab} ${pricingTab === "educators" ? styles.pricingTabActive : ""}`}
             onClick={() => setPricingTab("educators")}
           >
-            👩‍🏫 For Educators
+            {tabEducatorsLabel}
           </button>
           <button
             type="button"
@@ -531,39 +603,23 @@ export function HomeClient() {
             onMarketChange={setPricingMarket}
           />
         ) : pricingTab === "educators" ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+          <div className="flex flex-col gap-6">
             {/* Regional PPP Switcher for Educators */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+            <div className="flex flex-col items-center gap-2">
               <div
                 role="group"
-                aria-label="Select regional educator pricing market"
-                style={{
-                  display: "inline-flex",
-                  flexWrap: "wrap",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "6px",
-                  borderRadius: "999px",
-                  border: "1px solid rgba(71, 87, 188, 0.18)",
-                  background: "#ffffff",
-                  boxShadow: "0 4px 16px rgba(31, 50, 120, 0.06)",
-                }}
+                aria-label={isEs ? "Seleccionar mercado regional docente" : isFr ? "Sélectionner le marché régional enseignant" : "Select regional educator pricing market"}
+                className="inline-flex flex-wrap justify-center gap-1.5 rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1.5 shadow-sm"
               >
                 <button
                   type="button"
                   aria-pressed={pricingMarket === "dr"}
                   onClick={() => setPricingMarket("dr")}
-                  style={{
-                    border: "none",
-                    borderRadius: "999px",
-                    padding: "8px 18px",
-                    fontSize: "0.8125rem",
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    transition: "all 0.2s ease",
-                    background: pricingMarket === "dr" ? "var(--color-brand-primary)" : "transparent",
-                    color: pricingMarket === "dr" ? "#ffffff" : "#475569",
-                  }}
+                  className={`rounded-full px-4 py-2 text-[0.8125rem] font-extrabold transition ${
+                    pricingMarket === "dr"
+                      ? "bg-[var(--lx-primary)] text-white"
+                      : "bg-transparent text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+                  }`}
                 >
                   🇩🇴 DR / LATAM (RD$ DOP)
                 </button>
@@ -571,23 +627,21 @@ export function HomeClient() {
                   type="button"
                   aria-pressed={pricingMarket === "us"}
                   onClick={() => setPricingMarket("us")}
-                  style={{
-                    border: "none",
-                    borderRadius: "999px",
-                    padding: "8px 18px",
-                    fontSize: "0.8125rem",
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    transition: "all 0.2s ease",
-                    background: pricingMarket === "us" ? "var(--color-brand-primary)" : "transparent",
-                    color: pricingMarket === "us" ? "#ffffff" : "#475569",
-                  }}
+                  className={`rounded-full px-4 py-2 text-[0.8125rem] font-extrabold transition ${
+                    pricingMarket === "us"
+                      ? "bg-[var(--lx-primary)] text-white"
+                      : "bg-transparent text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+                  }`}
                 >
                   🌎 US Diaspora / Global (USD)
                 </button>
               </div>
-              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textAlign: "center" }}>
-                Built for English teachers advancing CEFR proficiency, classroom pedagogy, and verified credentials.
+              <p className="m-0 text-center text-xs font-semibold text-[var(--lx-muted)]">
+                {isEs
+                  ? "Diseñado para docentes de inglés que avanzan su dominio MCER, pedagogía de aula y certificados verificables."
+                  : isFr
+                    ? "Conçu pour les enseignants d'anglais développant leur niveau CECR, leur pédagogie de classe et leurs certificats vérifiables."
+                    : "Built for English teachers advancing CEFR proficiency, classroom pedagogy, and verified credentials."}
               </p>
             </div>
 
@@ -595,132 +649,133 @@ export function HomeClient() {
               {/* Teach Starter */}
               <article className={styles.pricingCard}>
                 <div>
-                  <span className={styles.planBadge}>{isEs ? "Inicio Gratis" : "Free Entry"}</span>
+                  <span className={styles.planBadge}>{isEs ? "Inicio Gratis" : isFr ? "Entrée gratuite" : "Free Entry"}</span>
                   <h3>Teach Starter</h3>
                   <p className={styles.planPrice}>
-                    $0<span>{isEs ? "/mes" : "/mo"}</span>
+                    $0<span>{isEs ? "/mes" : isFr ? "/mois" : "/mo"}</span>
                   </p>
                   <p className={styles.planDescription}>
                     {isEs
                       ? "Diagnóstico docente, vista previa de T1 Módulo 1 y escenarios introductorios del Simulador de Aula."
-                      : "Diagnostic placement, T1 Module 1 preview, and introductory Classroom Simulation scenarios."}
+                      : isFr
+                        ? "Diagnostic enseignant, aperçu du module 1 de T1 et scénarios d'introduction du simulateur de classe."
+                        : "Diagnostic placement, T1 Module 1 preview, and introductory Classroom Simulation scenarios."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ {isEs ? "Diagnóstico docente de MCER y pedagogía" : "Educator CEFR & pedagogy diagnostic"}</li>
-                    <li>✓ {isEs ? "Vista previa interactiva de T1 Módulo 1" : "T1 Module 1 full interactive preview"}</li>
-                    <li>✓ {isEs ? "25 turnos de Simulación de Aula guiada/mes" : "25 structured Classroom Simulation turns/mo"}</li>
-                    <li>✓ {isEs ? "Comunidad y plan de crecimiento en Lurexa Teach" : "Lurexa Teach community & growth plan"}</li>
+                    <li>✓ {isEs ? "Diagnóstico docente de MCER y pedagogía" : isFr ? "Diagnostic enseignant CECR et pédagogie" : "Educator CEFR & pedagogy diagnostic"}</li>
+                    <li>✓ {isEs ? "Vista previa interactiva de T1 Módulo 1" : isFr ? "Aperçu interactif complet du module 1 de T1" : "T1 Module 1 full interactive preview"}</li>
+                    <li>✓ {isEs ? "25 turnos de Simulación de Aula guiada/mes" : isFr ? "25 tours de simulation de classe guidée/mois" : "25 structured Classroom Simulation turns/mo"}</li>
+                    <li>✓ {isEs ? "Comunidad y plan de crecimiento en Lurexa Teach" : isFr ? "Communauté et plan de progression Lurexa Teach" : "Lurexa Teach community & growth plan"}</li>
                   </ul>
                 </div>
                 <a className={styles.planButtonSecondary} href={teachUrl}>
-                  {isEs ? "Comenzar Teach Gratis →" : "Start Teach Free →"}
+                  {isEs ? "Comenzar Teach Gratis →" : isFr ? "Commencer Teach gratuitement →" : "Start Teach Free →"}
                 </a>
               </article>
 
               {/* Lurexa Teach Pro */}
               <article className={`${styles.pricingCard} ${styles.pricingCardFeatured}`}>
                 <div>
-                  <span className={styles.planBadgeHighlight}>{isEs ? "Formación Docente Completa" : "Full Educator PD"}</span>
+                  <span className={styles.planBadgeHighlight}>{isEs ? "Formación Docente Completa" : isFr ? "Formation continue complète" : "Full Educator PD"}</span>
                   <h3>Lurexa Teach Pro</h3>
                   <p className={styles.planPrice}>
                     {pricingMarket === "dr" ? "$8.99" : "$16.99"}
-                    <span>{isEs ? "/mes" : "/mo"}</span>
+                    <span>{isEs ? "/mes" : isFr ? "/mois" : "/mo"}</span>
                   </p>
-                  <p
-                    style={{
-                      margin: "-4px 0 14px",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      color: "var(--color-brand-primary)",
-                    }}
-                  >
+                  <p className="-mt-1 mb-3.5 text-xs font-bold text-[var(--lx-primary)]">
                     {pricingMarket === "dr"
                       ? isEs
                         ? "~RD$550/mes · PPP RD / LATAM"
-                        : "~RD$550/mo · DR / LATAM PPP"
+                        : isFr
+                          ? "~RD$550/mois · PPP RD / LATAM"
+                          : "~RD$550/mo · DR / LATAM PPP"
                       : isEs
                         ? "Facturación mensual en USD"
-                        : "Billed monthly in USD"}
+                        : isFr
+                          ? "Facturation mensuelle en USD"
+                          : "Billed monthly in USD"}
                   </p>
                   <p className={styles.planDescription}>
                     {isEs
                       ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulación de práctica en aula con voz comercial Google Cloud TTS, reflexión y portafolios que otorgan certificados privados de PD de Lurexa (sin acreditación gubernamental o de terceros)."
-                      : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), classroom practice simulations using commercial Google Cloud TTS, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation)."}
+                      : isFr
+                        ? "Les 6 cours propriétaires (T1–T5 + phonologie contrastive), simulations de classe avec voix commerciale Google Cloud TTS, réflexion et portfolios délivrant des certificats privés Lurexa (sans accréditation gouvernementale ni tierce)."
+                        : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), classroom practice simulations using commercial Google Cloud TTS, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation)."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ {isEs ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva)" : "All 6 proprietary courses (T1–T5 + Contrastive Phonology)"}</li>
-                    <li>✓ {isEs ? "1,000 turnos de Simulación de Aula guiada/mes" : "1,000 structured Classroom Simulation turns/mo"}</li>
-                    <li>✓ {isEs ? "60 min de voz comercial Google Cloud TTS/mes (Neural2)" : "60 commercial Google Cloud TTS voice mins/mo (Neural2)"}</li>
-                    <li>✓ {isEs ? "Certificados privados de desarrollo profesional de Lurexa y portafolio de evidencias" : "Verifiable private Lurexa PD certificates & evidence portfolio"}</li>
-                    <li>✓ {isEs ? "25% de descuento adicional para usuarios Ultra B1+/B2+" : "25% add-on discount for B1+/B2+ Ultra learners"}</li>
+                    <li>✓ {isEs ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva)" : isFr ? "Les 6 cours propriétaires (T1–T5 + phonologie contrastive)" : "All 6 proprietary courses (T1–T5 + Contrastive Phonology)"}</li>
+                    <li>✓ {isEs ? "1,000 turnos de Simulación de Aula guiada/mes" : isFr ? "1 000 tours de simulation de classe guidée/mois" : "1,000 structured Classroom Simulation turns/mo"}</li>
+                    <li>✓ {isEs ? "60 min de voz comercial Google Cloud TTS/mes (Neural2)" : isFr ? "60 min de voix commerciale Google Cloud TTS/mois (Neural2)" : "60 commercial Google Cloud TTS voice mins/mo (Neural2)"}</li>
+                    <li>✓ {isEs ? "Certificados privados de desarrollo profesional de Lurexa y portafolio de evidencias" : isFr ? "Certificats privés de formation Lurexa et portfolio de preuves" : "Verifiable private Lurexa PD certificates & evidence portfolio"}</li>
+                    <li>✓ {isEs ? "25% de descuento adicional para usuarios Ultra B1+/B2+" : isFr ? "25 % de réduction supplémentaire pour les membres Ultra B1+/B2+" : "25% add-on discount for B1+/B2+ Ultra learners"}</li>
                   </ul>
                 </div>
                 <a className={styles.planButtonPrimary} href={`${teachUrl}/billing?plan=teach_pro`}>
-                  {isEs ? "Mejorar a Teach Pro →" : "Upgrade to Teach Pro →"}
+                  {isEs ? "Mejorar a Teach Pro →" : isFr ? "Passer à Teach Pro →" : "Upgrade to Teach Pro →"}
                 </a>
               </article>
 
               {/* Teach for Schools */}
               <article className={styles.pricingCard}>
                 <div>
-                  <span className={styles.planBadge}>{isEs ? "Formación Institucional" : "Institutional PD"}</span>
+                  <span className={styles.planBadge}>{isEs ? "Formación Institucional" : isFr ? "Formation institutionnelle" : "Institutional PD"}</span>
                   <h3>Teach for Schools</h3>
-                  <p className={styles.planPrice}>{isEs ? "Cotización" : "Quote based"}</p>
+                  <p className={styles.planPrice}>{isEs ? "Cotización" : isFr ? "Sur devis" : "Quote based"}</p>
                   <p className={styles.planDescription}>
                     {isEs
                       ? "Licencias institucionales de desarrollo docente integradas con gobernanza en Admin y analítica de cohortes en Insight."
-                      : "Institutional educator development seats integrated with Admin governance and Insight cohort analytics."}
+                      : isFr
+                        ? "Licences institutionnelles de formation enseignante intégrées à la gouvernance Admin et aux analyses Insight."
+                        : "Institutional educator development seats integrated with Admin governance and Insight cohort analytics."}
                   </p>
                   <ul className={styles.planFeatures}>
-                    <li>✓ {isEs ? "Licencias institucionales de PD por departamento" : "Institutional PD seats across departments"}</li>
-                    <li>✓ {isEs ? "Gobernanza de roles y licencias en admin.lurexa.org" : "admin.lurexa.org role & license governance"}</li>
-                    <li>✓ {isEs ? "Mapas de Calor Fonémicos en insight.lurexa.org" : "insight.lurexa.org Cohort Phonemic Heatmaps"}</li>
-                    <li>✓ {isEs ? "Reportes de certificados privados de PD verificados" : "Verified faculty private PD certificate reporting"}</li>
-                    <li>✓ {isEs ? "Onboarding pedagógico dedicado y SLA" : "Dedicated pedagogical onboarding & SLA"}</li>
+                    <li>✓ {isEs ? "Licencias institucionales de PD por departamento" : isFr ? "Licences institutionnelles de formation par département" : "Institutional PD seats across departments"}</li>
+                    <li>✓ {isEs ? "Gobernanza de roles y licencias en admin.lurexa.org" : isFr ? "Gouvernance des rôles et licences sur admin.lurexa.org" : "admin.lurexa.org role & license governance"}</li>
+                    <li>✓ {isEs ? "Mapas de Calor Fonémicos en insight.lurexa.org" : isFr ? "Cartes de chaleur phonémiques sur insight.lurexa.org" : "insight.lurexa.org Cohort Phonemic Heatmaps"}</li>
+                    <li>✓ {isEs ? "Reportes de certificados privados de PD verificados" : isFr ? "Rapports de certificats privés vérifiés" : "Verified faculty private PD certificate reporting"}</li>
+                    <li>✓ {isEs ? "Onboarding pedagógico dedicado y SLA" : isFr ? "Accompagnement pédagogique dédié et SLA" : "Dedicated pedagogical onboarding & SLA"}</li>
                   </ul>
                 </div>
                 <a className={styles.planButtonSecondary} href="mailto:support@lurexa.org?subject=Teach%20for%20Schools">
-                  {isEs ? "Solicitar Cotización Escolar →" : "Request School PD Quote →"}
+                  {isEs ? "Solicitar Cotización Escolar →" : isFr ? "Demander un devis école →" : "Request School PD Quote →"}
                 </a>
               </article>
             </div>
 
-            <p
-              style={{
-                margin: "4px auto 0",
-                maxWidth: "780px",
-                textAlign: "center",
-                fontSize: "0.75rem",
-                lineHeight: 1.6,
-                color: "#64748b",
-              }}
-            >
+            <p className="mx-auto mt-1 max-w-[780px] text-center text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs ? (
                 <>
                   Los pedidos internacionales son procesados por <strong>Paddle.com</strong> como Merchant of Record. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong> (padres o instituciones administran licencias para edades 13–17). Los certificados de Lurexa Teach son certificados privados de desarrollo profesional de Lurexa y no constituyen licencias docentes estatales ni acreditación gubernamental o de terceros. Consulta{" "}
-                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
-                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Términos</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Privacidad</Link> y{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Reembolsos</Link>.
+                </>
+              ) : isFr ? (
+                <>
+                  Les commandes internationales sont traitées par <strong>Paddle.com</strong> en tant que Merchant of Record. Les titulaires de comptes payants indépendants doivent avoir <strong>18 ans ou plus</strong> (les parents ou établissements gèrent les accès 13–17 ans). Les certificats Lurexa Teach sont des certificats privés de développement professionnel — et non des licences d&apos;État ni une accréditation gouvernementale ou tierce. Voir{" "}
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Conditions</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Confidentialité</Link> et{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Remboursements</Link>.
                 </>
               ) : (
                 <>
                   International orders are processed by <strong>Paddle.com</strong> as Merchant of Record. Independent paid account holders must be <strong>18+</strong> (parents or partner institutions manage seats for ages 13–17). Lurexa Teach awards private Lurexa PD certificates only—not government teaching licenses or third-party accreditation. View{" "}
-                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
-                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Terms</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Privacy</Link>, and{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Refund Policy</Link>.
                 </>
               )}
             </p>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+          <div className="flex flex-col gap-6">
             <div className={styles.pricingGrid}>
               {/* Classroom Cohort */}
               <article className={styles.pricingCard}>
                 <div>
                   <span className={styles.planBadge}>{t("landing.pricing.instBadge")}</span>
                   <h3>{t("landing.pricing.instTitle")}</h3>
-                  <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>/mo</span></p>
+                  <p className={styles.planPrice}>{t("landing.pricing.instPrice")}<span>{isEs ? "/mes" : isFr ? "/mois" : "/mo"}</span></p>
                   <p className={styles.planDescription}>{t("landing.pricing.instDesc")}</p>
                   <ul className={styles.planFeatures}>
                     <li>✓ {t("landing.pricing.instF1")}</li>
@@ -776,29 +831,27 @@ export function HomeClient() {
               </article>
             </div>
 
-            <p
-              style={{
-                margin: "4px auto 0",
-                maxWidth: "780px",
-                textAlign: "center",
-                fontSize: "0.75rem",
-                lineHeight: 1.6,
-                color: "#64748b",
-              }}
-            >
+            <p className="mx-auto mt-1 max-w-[780px] text-center text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs ? (
                 <>
                   Los contratos institucionales combinan <strong>Learn, Coach, Teach, Studio, Insight y Admin</strong>. Las instituciones administran cuentas estudiantiles (incluidas edades 13–17) bajo contrato institucional firmado. Los titulares de cuentas pagas independientes deben tener <strong>18+</strong>; los pedidos internacionales son procesados por <strong>Paddle.com</strong>. Consulta{" "}
-                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Términos</Link>,{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacidad</Link> y{" "}
-                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Reembolsos</Link>.
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Términos</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Privacidad</Link> y{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Reembolsos</Link>.
+                </>
+              ) : isFr ? (
+                <>
+                  Les contrats institutionnels réunissent <strong>Learn, Coach, Teach, Studio, Insight et Admin</strong>. Les établissements gèrent les comptes élèves (y compris 13–17 ans) dans le cadre d&apos;un accord signé. Les titulaires de comptes payants indépendants doivent avoir <strong>18 ans ou plus</strong> ; les commandes internationales sont traitées par <strong>Paddle.com</strong>. Voir{" "}
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Conditions</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Confidentialité</Link> et{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Remboursements</Link>.
                 </>
               ) : (
                 <>
                   Institutional agreements combine <strong>Learn, Coach, Teach, Studio, Insight, and Admin</strong>. Schools and institutional administrators manage enrolled student seats (including ages 13–17) under a signed institutional agreement. Independent paid account holders must be <strong>18+</strong>; international card orders are processed by <strong>Paddle.com</strong>. View{" "}
-                  <Link href="/terms" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Terms</Link>,{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Privacy</Link>, and{" "}
-                  <Link href="/refund-policy" style={{ color: "var(--color-brand-primary)", fontWeight: 700, textDecoration: "underline" }}>Refund Policy</Link>.
+                  <Link href="/terms" className="font-bold text-[var(--lx-primary)] underline">Terms</Link>,{" "}
+                  <Link href="/privacy" className="font-bold text-[var(--lx-primary)] underline">Privacy</Link>, and{" "}
+                  <Link href="/refund-policy" className="font-bold text-[var(--lx-primary)] underline">Refund Policy</Link>.
                 </>
               )}
             </p>
@@ -853,15 +906,17 @@ export function HomeClient() {
       {/* Frequently Asked Questions */}
       <section id="faq" className={styles.aboutSection} aria-labelledby="faq-heading">
         <div className={styles.sectionHeading}>
-          <p className={styles.kicker}>{isEs ? "PREGUNTAS FRECUENTES" : "FREQUENTLY ASKED QUESTIONS"}</p>
+          <p className={styles.kicker}>{isEs ? "PREGUNTAS FRECUENTES" : isFr ? "QUESTIONS FRÉQUENTES" : "FREQUENTLY ASKED QUESTIONS"}</p>
           <h2 id="faq-heading">
-            {isEs ? "Cómo funciona el " : "How the Lurexa "}
-            <em>{isEs ? "ecosistema Lurexa." : "learning ecosystem works."}</em>
+            {isEs ? "Cómo funciona el " : isFr ? "Comment fonctionne " : "How the Lurexa "}
+            <em>{isEs ? "ecosistema Lurexa." : isFr ? "l'écosystème Lurexa." : "learning ecosystem works."}</em>
           </h2>
           <p>
             {isEs
               ? "Respuestas claras sobre nuestros seis productos conectados, supervisión docente humana, voz comercial, facturación y políticas."
-              : "Clear answers about our six connected products, human educator oversight, commercial speech synthesis, billing, and refund policies."}
+              : isFr
+                ? "Des réponses claires sur nos six produits connectés, la supervision pédagogique humaine, la synthèse vocale commerciale, la facturation et nos politiques."
+                : "Clear answers about our six connected products, human educator oversight, commercial speech synthesis, billing, and refund policies."}
           </p>
         </div>
         <div className="mx-auto mt-8 max-w-4xl space-y-3">
@@ -888,51 +943,60 @@ export function HomeClient() {
                   a: "No. Los 6 cursos de Lurexa Teach (T1–T5 + Fonología Contrastiva) y los certificados verificables LTX-... son 100% propiedad de Lurexa Learning Technologies y otorgan certificados privados de desarrollo profesional (PD) de Lurexa—no licencias docentes estatales ni acreditación gubernamental o de terceros.",
                 },
               ]
-            : [
-                {
-                  q: "What is included in the Lurexa English learning ecosystem?",
-                  a: "Lurexa is an intelligent, AI-assisted English learning and education ecosystem connecting six live products: Learn (144 authored CEFR A1–C2 lessons and 6 workplace Career Tracks), Coach (48 structured speaking and pronunciation packs), Teach (6 proprietary educator courses T1–T5 + Contrastive Phonology), Studio, Insight, and Admin—unified by Lurexa Core and Lurexa Mind with human educator oversight.",
-                },
-                {
-                  q: "How do Lurexa Coach speaking & pronunciation simulations work?",
-                  a: "Every Coach session follows a structured CEFR or workplace simulation pack targeting Spanish-to-English phonological intelligibility (such as Dominican Spanish /s/ aspiration and initial consonant clusters). Audio prompts use standard commercial Google Cloud speech synthesis (Neural2 / Chirp 3: HD) alongside curriculum-bound intelligibility feedback.",
-                },
-                {
-                  q: "What is included in Lurexa Guided and Prepaid Live Coaching Packs?",
-                  a: "Lurexa Guided pairs full Lurexa Ultra software ecosystem access with scheduled instructor-led workshops and rubric reviews. Standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options are fixed-quantity educational service packs valid for 60 days from purchase.",
-                },
-                {
-                  q: "Who can purchase a paid plan, and how do billing and refunds work?",
-                  a: "Independent paid account holders must be 18+ (parents, legal guardians, or partner schools manage seats for learners aged 13–17; under 13 self-registration is strictly prohibited). International card, Apple Pay, Google Pay, and PayPal orders are processed by Paddle.com as Merchant of Record with 14-day refund requests and statutory withdrawal rights.",
-                },
-                {
-                  q: "Are Lurexa Teach credentials government-issued teaching licenses?",
-                  a: "No. All 6 Lurexa Teach courses (T1–T5 + Contrastive Phonology) and verifiable LTX-... portfolios are 100% authored and owned by Lurexa Learning Technologies and award private Lurexa PD certificates only—they are not government teaching licenses or third-party accreditation.",
-                },
-              ]
+            : isFr
+              ? [
+                  {
+                    q: "Que comprend exactement l'écosystème éducatif Lurexa ?",
+                    a: "Lurexa est un écosystème d'apprentissage de l'anglais assisté par IA reliant six produits en production : Learn (144 leçons CECR A1–C2 et 6 parcours carrière), Coach (48 packs de pratique orale et de prononciation), Teach (6 cours propriétaires T1–T5 + phonologie contrastive), Studio, Insight et Admin — unifiés par Lurexa Core et Lurexa Mind sous supervision humaine.",
+                  },
+                  {
+                    q: "Comment fonctionnent les simulations vocales et de prononciation dans Lurexa Coach ?",
+                    a: "Chaque session suit un pack structuré aligné sur le CECR et la phonologie contrastive pour renforcer l'intelligibilité (sans effacer l'accent). La synthèse vocale s'appuie sur Google Cloud TTS commercial (Neural2 / Chirp 3: HD) avec un retour guidé par rubriques pédagogiques.",
+                  },
+                  {
+                    q: "Que comprennent Lurexa Guided et les packs de coaching prépayés ?",
+                    a: "Lurexa Guided associe l'accès complet à Lurexa Ultra avec des ateliers programmés animés par des enseignants et des retours sur rubrique. Les packs de coaching en direct et de révision asynchrone sont valables 60 jours à compter de l'achat.",
+                  },
+                  {
+                    q: "Qui peut s'abonner et comment fonctionnent la facturation et les remboursements ?",
+                    a: "Les titulaires de comptes payants indépendants doivent avoir 18 ans ou plus (les parents ou établissements gèrent les comptes 13–17 ans ; l'auto-inscription des moins de 13 ans est interdite). Les paiements internationaux sont traités par Paddle.com avec un droit de remboursement de 14 jours et les garanties légales applicables.",
+                  },
+                  {
+                    q: "Les certificats Lurexa Teach sont-ils des licences d'enseignement officielles ?",
+                    a: "Non. Les 6 cours Lurexa Teach et les certificats vérifiables LTX-... sont la propriété exclusive de Lurexa Learning Technologies et délivrent uniquement des certificats privés de développement professionnel — ni licences d'État ni accréditations gouvernementales ou tierces.",
+                  },
+                ]
+              : [
+                  {
+                    q: "What is included in the Lurexa English learning ecosystem?",
+                    a: "Lurexa is an intelligent, AI-assisted English learning and education ecosystem connecting six live products: Learn (144 authored CEFR A1–C2 lessons and 6 workplace Career Tracks), Coach (48 structured speaking and pronunciation packs), Teach (6 proprietary educator courses T1–T5 + Contrastive Phonology), Studio, Insight, and Admin—unified by Lurexa Core and Lurexa Mind with human educator oversight.",
+                  },
+                  {
+                    q: "How do Lurexa Coach speaking & pronunciation simulations work?",
+                    a: "Every Coach session follows a structured CEFR or workplace simulation pack targeting Spanish-to-English phonological intelligibility (such as Dominican Spanish /s/ aspiration and initial consonant clusters). Audio prompts use standard commercial Google Cloud speech synthesis (Neural2 / Chirp 3: HD) alongside curriculum-bound intelligibility feedback.",
+                  },
+                  {
+                    q: "What is included in Lurexa Guided and Prepaid Live Coaching Packs?",
+                    a: "Lurexa Guided pairs full Lurexa Ultra software ecosystem access with scheduled instructor-led workshops and rubric reviews. Standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options are fixed-quantity educational service packs valid for 60 days from purchase.",
+                  },
+                  {
+                    q: "Who can purchase a paid plan, and how do billing and refunds work?",
+                    a: "Independent paid account holders must be 18+ (parents, legal guardians, or partner schools manage seats for learners aged 13–17; under 13 self-registration is strictly prohibited). International card, Apple Pay, Google Pay, and PayPal orders are processed by Paddle.com as Merchant of Record with 14-day refund requests and statutory withdrawal rights.",
+                  },
+                  {
+                    q: "Are Lurexa Teach credentials government-issued teaching licenses?",
+                    a: "No. All 6 Lurexa Teach courses (T1–T5 + Contrastive Phonology) and verifiable LTX-... portfolios are 100% authored and owned by Lurexa Learning Technologies and award private Lurexa PD certificates only—they are not government teaching licenses or third-party accreditation.",
+                  },
+                ]
           ).map((item) => (
             <details
               key={item.q}
-              style={{
-                borderRadius: "20px",
-                border: "1px solid rgba(71, 87, 188, 0.14)",
-                background: "#ffffff",
-                padding: "18px 22px",
-                boxShadow: "0 4px 14px rgba(31, 50, 120, 0.04)",
-              }}
+              className="rounded-[20px] border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-4 shadow-sm"
             >
-              <summary
-                style={{
-                  cursor: "pointer",
-                  fontSize: "0.95rem",
-                  fontWeight: 800,
-                  color: "var(--color-brand-navy)",
-                  listStyle: "none",
-                }}
-              >
+              <summary className="cursor-pointer list-none text-[0.95rem] font-extrabold text-[var(--lx-ink)]">
                 {item.q}
               </summary>
-              <p style={{ margin: "10px 0 0", fontSize: "0.875rem", lineHeight: 1.65, color: "#475569" }}>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--lx-muted)]">
                 {item.a}
               </p>
             </details>

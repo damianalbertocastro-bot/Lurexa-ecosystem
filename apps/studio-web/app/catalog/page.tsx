@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
 import type { CefrLevel, StudioKnowledgeObjectV2 } from "@lurexa/types";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { Card } from "@lurexa/ui/Card";
 import { Badge } from "@lurexa/ui/Badge";
 import { Button } from "@lurexa/ui/button";
@@ -13,6 +15,8 @@ import { studioAuthenticatedFetch } from "../../lib/authenticated-fetch";
 const CEFR_FILTER_OPTIONS: (CefrLevel | "ALL")[] = ["ALL", "PRE_A1", "A1", "A2", "B1", "B2", "C1", "C2"];
 
 export default function StudioCatalogPage() {
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [objects, setObjects] = useState<StudioKnowledgeObjectV2[]>([]);
   const [canReview, setCanReview] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -48,32 +52,46 @@ export default function StudioCatalogPage() {
 
   useEffect(() => {
     let active = true;
-    void studioAuthenticatedFetch("/api/knowledge-objects", { method: "GET" })
-      .then(async (response) => {
-        const payload = (await response.json()) as {
-          objects?: StudioKnowledgeObjectV2[];
-          access?: { canReview?: boolean };
-          error?: string;
-        };
-        if (!active) return;
-        if (!response.ok) {
-          throw new Error(payload.error ?? "Sign in with an authorized Studio account to view the catalog.");
-        }
-        setObjects(payload.objects ?? []);
-        setCanReview(Boolean(payload.access?.canReview));
-      })
-      .catch((err) => {
-        if (!active) return;
-        setStatusMessage({
-          type: "error",
-          text: err instanceof Error ? err.message : "Unable to load Knowledge Objects from Core.",
+    const unsubscribe = AuthService.onUserChanged((user) => {
+      if (!active) return;
+      setCurrentUser(user);
+      setAuthLoading(false);
+      if (!user) {
+        setObjects([]);
+        setCanReview(false);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setStatusMessage(null);
+      void studioAuthenticatedFetch("/api/knowledge-objects", { method: "GET" })
+        .then(async (response) => {
+          const payload = (await response.json()) as {
+            objects?: StudioKnowledgeObjectV2[];
+            access?: { canReview?: boolean };
+            error?: string;
+          };
+          if (!active) return;
+          if (!response.ok) {
+            throw new Error(payload.error ?? "Sign in with an authorized Studio account to view the catalog.");
+          }
+          setObjects(payload.objects ?? []);
+          setCanReview(Boolean(payload.access?.canReview));
+        })
+        .catch((err) => {
+          if (!active) return;
+          setStatusMessage({
+            type: "error",
+            text: err instanceof Error ? err.message : "Unable to load Knowledge Objects from Core.",
+          });
+        })
+        .finally(() => {
+          if (active) setLoading(false);
         });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -107,6 +125,37 @@ export default function StudioCatalogPage() {
       setBusyId(null);
     }
   };
+
+  if (authLoading) {
+    return (
+      <StudioShell active="Governed Catalog">
+        <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8">
+          <AppLoadingState product="studio" />
+        </div>
+      </StudioShell>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <StudioShell active="Governed Catalog">
+        <div className="mx-auto max-w-xl px-5 py-16 text-center space-y-4">
+          <Card className="p-8 border-[var(--lx-border)] bg-[var(--lx-surface)] space-y-4">
+            <h1 className="text-2xl font-black text-[var(--lx-ink)]">Sign in to Lurexa Studio</h1>
+            <p className="text-sm text-[var(--lx-muted)]">
+              Access to the governed Knowledge Object catalog requires an authenticated Lurexa author, reviewer, or admin account.
+            </p>
+            <Link
+              href="/login?continue=/catalog"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-black text-white transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+            >
+              Sign In to Studio →
+            </Link>
+          </Card>
+        </div>
+      </StudioShell>
+    );
+  }
 
   const filtered = objects.filter((ko) => {
     if (selectedCefr !== "ALL" && ko.cefrLevel !== selectedCefr) return false;
@@ -167,24 +216,27 @@ export default function StudioCatalogPage() {
         <Card className="p-4 sm:p-5 border-[var(--lx-border)] bg-[var(--lx-surface)]">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Input
+              aria-label="Search knowledge objects"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, objective, or prompt…"
               className="text-xs"
             />
             <select
+              aria-label="Filter by CEFR level"
               value={selectedCefr}
               onChange={(e) => setSelectedCefr(e.target.value as CefrLevel | "ALL")}
-              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
             >
               {CEFR_FILTER_OPTIONS.map((lvl) => (
                 <option key={lvl} value={lvl}>CEFR: {lvl}</option>
               ))}
             </select>
             <select
+              aria-label="Filter by domain"
               value={selectedDomain}
               onChange={(e) => setSelectedDomain(e.target.value)}
-              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
             >
               <option value="ALL">All Domains</option>
               <option value="phonology">Phonology</option>
@@ -194,9 +246,10 @@ export default function StudioCatalogPage() {
               <option value="discourse">Discourse</option>
             </select>
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold"
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold text-[var(--lx-ink)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="draft">Draft</option>
@@ -208,7 +261,7 @@ export default function StudioCatalogPage() {
         </Card>
 
         {loading ? (
-          <p className="text-xs text-[var(--lx-muted)] animate-pulse">Loading governed Core catalog…</p>
+          <AppLoadingState product="studio" />
         ) : filtered.length === 0 ? (
           <Card className="p-8 text-center border-[var(--lx-border)] bg-[var(--lx-surface)] text-xs text-[var(--lx-muted)]">
             No governed Knowledge Objects match your current filter. Create one in the Author Workbench.

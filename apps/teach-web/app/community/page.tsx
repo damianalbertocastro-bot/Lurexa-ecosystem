@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { TeachService } from "@lurexa/backend";
-import type { TeachCommunityPost, TeachCommunityReply } from "@lurexa/types";
+import type { TeachCommunityPost } from "@lurexa/types";
 import { TeachShell } from "../components/TeachShell";
 import { TeachPrivate } from "../components/TeachPrivate";
 import { useTeachAuth } from "../components/TeachAuthProvider";
@@ -27,12 +27,12 @@ export default function CommunityPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Threaded Glow / Grow / Next Move peer-review replies (local + optimistic)
+  // Threaded Glow / Grow / Next Move peer-review replies (persisted via TeachService)
   const [replyOpenFor, setReplyOpenFor] = useState<string | null>(null);
+  const [replyBusy, setReplyBusy] = useState(false);
   const [glow, setGlow] = useState("");
   const [grow, setGrow] = useState("");
   const [nextMove, setNextMove] = useState("");
-  const [repliesByPost, setRepliesByPost] = useState<Record<string, TeachCommunityReply[]>>({});
 
   const load = async () => {
     try {
@@ -73,25 +73,35 @@ export default function CommunityPage() {
     }
   };
 
-  const submitPeerReviewReply = (postId: string) => {
-    if (!user || (!glow.trim() && !grow.trim() && !nextMove.trim())) return;
-    const reply: TeachCommunityReply = {
-      id: `reply_${crypto.randomUUID()}`,
-      userId: user.uid,
-      authorName: profile?.displayName || "Peer Educator",
-      glow: glow.trim(),
-      grow: grow.trim(),
-      nextMove: nextMove.trim(),
-      createdAt: new Date().toISOString(),
-    };
-    setRepliesByPost((prev) => ({
-      ...prev,
-      [postId]: [...(prev[postId] ?? []), reply],
-    }));
-    setGlow("");
-    setGrow("");
-    setNextMove("");
-    setReplyOpenFor(null);
+  const submitPeerReviewReply = async (postId: string) => {
+    if (!user || replyBusy || (!glow.trim() && !grow.trim() && !nextMove.trim())) return;
+    setReplyBusy(true);
+    setError("");
+    try {
+      const savedReply = await TeachService.addCommunityReply(postId, {
+        userId: user.uid,
+        authorName: profile?.displayName || "Peer Educator",
+        glow: glow.trim(),
+        grow: grow.trim(),
+        nextMove: nextMove.trim(),
+      });
+      setPosts((current) =>
+        current.map((post) => {
+          if (post.id !== postId) return post;
+          const existing = post.replies ?? [];
+          if (existing.some((r) => r.id === savedReply.id)) return post;
+          return { ...post, replies: [...existing, savedReply] };
+        }),
+      );
+      setGlow("");
+      setGrow("");
+      setNextMove("");
+      setReplyOpenFor(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Peer review reply could not be saved.");
+    } finally {
+      setReplyBusy(false);
+    }
   };
 
   return (
@@ -112,8 +122,9 @@ export default function CommunityPage() {
                 </p>
               </div>
               <Button
+                variant="unstyled"
                 onClick={() => setShowComposer((value) => !value)}
-                className="min-h-12 shrink-0 self-start lg:self-center rounded-2xl bg-amber-400 px-7 text-sm font-black text-slate-950 shadow-md hover:bg-amber-300 transition"
+                className="inline-flex min-h-12 shrink-0 self-start lg:self-center items-center rounded-2xl bg-amber-400 px-7 text-sm font-black text-slate-950 shadow-md hover:bg-amber-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {showComposer ? "Close composer" : "Create a post"}
               </Button>
@@ -166,7 +177,7 @@ export default function CommunityPage() {
                 <p className="text-xs font-bold text-[var(--lx-muted)]">
                   Posts may be promoted to an evidence draft, but community activity is never automatically verified evidence.
                 </p>
-                <Button disabled={busy} className="min-h-11 rounded-xl bg-[var(--lx-primary)] px-5 text-sm font-extrabold text-white disabled:opacity-60">
+                <Button variant="primary" disabled={busy} className="min-h-11 rounded-xl px-5 text-sm font-extrabold">
                   {busy ? "Publishing…" : "Publish contribution"}
                 </Button>
               </div>
@@ -218,6 +229,7 @@ export default function CommunityPage() {
                     <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">{copy}</p>
                     <Button
                       type="button"
+                      variant={isActive ? "primary" : "secondary"}
                       onClick={async () => {
                         setCircleId(isActive ? "" : id);
                         try {
@@ -226,11 +238,7 @@ export default function CommunityPage() {
                           setError(err instanceof Error ? err.message : "Circle could not be loaded.");
                         }
                       }}
-                      className={`mt-5 min-h-11 rounded-xl text-sm font-extrabold transition ${
-                        isActive
-                          ? "bg-[var(--lx-primary)] text-white"
-                          : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-secondary)] hover:bg-[var(--lx-canvas)]"
-                      }`}
+                      className="mt-5 min-h-11 rounded-xl text-sm font-extrabold"
                     >
                       {isActive ? "Viewing circle ✓" : "Open circle →"}
                     </Button>
@@ -251,6 +259,7 @@ export default function CommunityPage() {
                 </div>
                 {circleId && (
                   <Button
+                    variant="ghost"
                     onClick={() => {
                       setCircleId("");
                       void load();
@@ -264,7 +273,7 @@ export default function CommunityPage() {
 
               {posts.length ? (
                 posts.map((post) => {
-                  const postReplies = [...(post.replies ?? []), ...(repliesByPost[post.id] ?? [])];
+                  const postReplies = post.replies ?? [];
                   return (
                     <article key={post.id} className="mt-6 border-t border-[var(--lx-border)] pt-6 space-y-4">
                       <div className="flex gap-4">
@@ -312,18 +321,21 @@ export default function CommunityPage() {
                             <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 space-y-2.5 text-xs">
                               <p className="font-black text-[var(--lx-primary)]">Structured Peer Feedback</p>
                               <Input
+                                aria-label="Glow feedback"
                                 value={glow}
                                 onChange={(e) => setGlow(e.target.value)}
                                 placeholder="Glow — What instructional move worked especially well?"
                                 className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs"
                               />
                               <Input
+                                aria-label="Grow feedback"
                                 value={grow}
                                 onChange={(e) => setGrow(e.target.value)}
                                 placeholder="Grow — Where could learner talk time or scaffolding be sharpened?"
                                 className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-2 text-xs"
                               />
                               <Input
+                                aria-label="Next Move suggestion"
                                 value={nextMove}
                                 onChange={(e) => setNextMove(e.target.value)}
                                 placeholder="Next Move — One concrete experiment for next class"
@@ -331,11 +343,13 @@ export default function CommunityPage() {
                               />
                               <Button
                                 type="button"
+                                variant="primary"
                                 size="sm"
-                                onClick={() => submitPeerReviewReply(post.id)}
-                                className="rounded-xl bg-[var(--lx-primary)] text-white font-bold"
+                                disabled={replyBusy}
+                                onClick={() => void submitPeerReviewReply(post.id)}
+                                className="rounded-xl font-bold"
                               >
-                                Post Peer Review
+                                {replyBusy ? "Saving Review…" : "Post Peer Review"}
                               </Button>
                             </div>
                           ) : null}
@@ -360,8 +374,9 @@ export default function CommunityPage() {
                   Share one classroom move that increased student talk time.
                 </h2>
                 <Button
+                  variant="unstyled"
                   onClick={() => setShowComposer(true)}
-                  className="mt-6 min-h-11 rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)]"
+                  className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)] shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   Contribute →
                 </Button>
