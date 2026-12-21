@@ -12,6 +12,8 @@ type TeachAuthContextValue = {
   isPendingApproval: boolean;
   isRejected: boolean;
   isApprover: boolean;
+  canReviewEvidence: boolean;
+  canAssessEducators: boolean;
   loading: boolean;
   refreshProfile: () => Promise<void>;
   requestAccess: () => Promise<void>;
@@ -25,6 +27,8 @@ export function TeachAuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<EducatorProfile | null>(null);
   const [canAccessTeach, setCanAccessTeach] = useState(false);
   const [isApprover, setIsApprover] = useState(false);
+  const [canReviewEvidence, setCanReviewEvidence] = useState(false);
+  const [canAssessEducators, setCanAssessEducators] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (activeUser: AuthenticatedUser) => {
@@ -38,16 +42,27 @@ export function TeachAuthProvider({ children }: { children: React.ReactNode }) {
         const data = (await response.json()) as {
           profile: EducatorProfile;
           canAccessTeach: boolean;
-          isApprover: boolean;
+          isApprover?: boolean;
+          canReviewEvidence?: boolean;
+          canAssessEducators?: boolean;
         };
+        const approver = Boolean(data.isApprover);
         setProfile(data.profile);
         setCanAccessTeach(data.canAccessTeach);
-        setIsApprover(data.isApprover);
+        setIsApprover(approver);
+        setCanReviewEvidence(Boolean(data.canReviewEvidence ?? approver));
+        setCanAssessEducators(Boolean(data.canAssessEducators ?? approver));
       } else {
         setCanAccessTeach(false);
+        setIsApprover(false);
+        setCanReviewEvidence(false);
+        setCanAssessEducators(false);
       }
     } catch {
       setCanAccessTeach(false);
+      setIsApprover(false);
+      setCanReviewEvidence(false);
+      setCanAssessEducators(false);
     }
   }, []);
 
@@ -72,6 +87,8 @@ export function TeachAuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setCanAccessTeach(false);
     setIsApprover(false);
+    setCanReviewEvidence(false);
+    setCanAssessEducators(false);
     try {
       if (nextUser) await loadProfile(nextUser);
     } finally {
@@ -86,11 +103,13 @@ export function TeachAuthProvider({ children }: { children: React.ReactNode }) {
     isPendingApproval: profile?.status === "pending_approval",
     isRejected: profile?.status === "rejected",
     isApprover,
+    canReviewEvidence,
+    canAssessEducators,
     loading,
     refreshProfile: async () => { if (user) await loadProfile(user); },
     requestAccess,
     logout: async () => { await AuthService.logout(); },
-  }), [user, profile, canAccessTeach, isApprover, loading, loadProfile, requestAccess]);
+  }), [user, profile, canAccessTeach, isApprover, canReviewEvidence, canAssessEducators, loading, loadProfile, requestAccess]);
 
   return <TeachAuthContext.Provider value={value}>{children}</TeachAuthContext.Provider>;
 }
@@ -100,4 +119,3 @@ export function useTeachAuth() {
   if (!context) throw new Error("useTeachAuth must be used within TeachAuthProvider");
   return context;
 }
-

@@ -573,6 +573,30 @@ export const PlatformAdminService = {
           database,
           database.collection("retrieval-schedules").where("learnerId", "==", entityId),
         ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachEnrollments").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachEvidence").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachAssessments").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachAssessmentResults").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachCredentialAwards").where("userId", "==", entityId),
+        ),
+        deleteQueryDocuments(
+          database,
+          database.collection("teachRecommendations").where("userId", "==", entityId),
+        ),
       ]);
       return { success: true, type: "user", id: entityId };
     }

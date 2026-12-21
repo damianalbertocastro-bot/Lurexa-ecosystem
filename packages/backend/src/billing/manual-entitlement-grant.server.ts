@@ -312,6 +312,18 @@ export async function grantManualEntitlement(
     );
   });
 
+  if (!input.databaseOverride && targetProducts.includes("TEACH")) {
+    try {
+      const { TeachReviewServerService } = await import("../teach-review.server");
+      await TeachReviewServerService.reconcileEducatorState(
+        userId,
+        "system:teach-entitlement-activated",
+      );
+    } catch {
+      // Non-blocking: billing activation already committed
+    }
+  }
+
   return {
     grantId,
     entitlementIds: entitlements.map((e) => e.id!),

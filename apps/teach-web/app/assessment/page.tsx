@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TeachService } from "@lurexa/backend";
-import type { TeachAssessmentDomain, TeachAssessmentRequest } from "@lurexa/types";
+import type { TeachAssessmentDomain, TeachAssessmentRequest, TeachAssessmentResult } from "@lurexa/types";
 import { TeachPrivate } from "../components/TeachPrivate";
 import { TeachShell } from "../components/TeachShell";
 import { useTeachAuth } from "../components/TeachAuthProvider";
@@ -13,6 +13,7 @@ import { Input } from "@lurexa/ui/Input";
 export default function AssessmentPage() {
   const { user, profile } = useTeachAuth();
   const [assessments, setAssessments] = useState<TeachAssessmentRequest[]>([]);
+  const [resultsById, setResultsById] = useState<Map<string, TeachAssessmentResult>>(new Map());
   const [domains, setDomains] = useState<TeachAssessmentDomain[]>(["cefr"]);
   const [competencies, setCompetencies] = useState("speaking-instruction");
   const [note, setNote] = useState("");
@@ -22,7 +23,12 @@ export default function AssessmentPage() {
   const load = async () => {
     if (!user) return;
     try {
-      setAssessments(await TeachService.listAssessments(user.uid));
+      const [nextAssessments, nextResults] = await Promise.all([
+        TeachService.listAssessments(user.uid),
+        TeachService.listAssessmentResults(user.uid).catch(() => [] as TeachAssessmentResult[]),
+      ]);
+      setAssessments(nextAssessments);
+      setResultsById(new Map(nextResults.map((result) => [result.assessmentId, result])));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Assessments could not be loaded.");
     }
@@ -167,29 +173,70 @@ export default function AssessmentPage() {
                   No trusted assessments requested yet. Take the interactive diagnostic above or request a manual assessor review.
                 </p>
               ) : (
-                assessments.map((assessment) => (
-                  <div key={assessment.id} className="mt-5 border-t border-[var(--lx-border)] pt-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <b className="capitalize">
-                          {assessment.domains.join(" + ").replaceAll("-", " ")}
-                        </b>
-                        <p className="mt-1 text-xs text-[var(--lx-muted)]">
-                          Requested {new Date(assessment.requestedAt).toLocaleDateString()}
-                        </p>
+                assessments.map((assessment) => {
+                  const outcome = resultsById.get(assessment.id);
+                  return (
+                    <div key={assessment.id} className="mt-5 border-t border-[var(--lx-border)] pt-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <b className="capitalize">
+                            {assessment.domains.join(" + ").replaceAll("-", " ")}
+                          </b>
+                          <p className="mt-1 text-xs text-[var(--lx-muted)]">
+                            Requested {new Date(assessment.requestedAt).toLocaleDateString()}
+                            {assessment.paidTransactionId ? " · Paid Capstone Review" : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-3 py-1.5 text-xs font-extrabold capitalize ${
+                            assessment.status === "completed"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : assessment.status === "rejected"
+                                ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
+                                : "bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
+                          }`}
+                        >
+                          {assessment.status.replaceAll("_", " ")}
+                        </span>
                       </div>
-                      <span
-                        className={`rounded-full px-3 py-1.5 text-xs font-extrabold capitalize ${
-                          assessment.status === "completed"
-                            ? "bg-[var(--lx-surface)] text-[var(--lx-success)]"
-                            : "bg-[var(--lx-surface)] text-[var(--lx-primary)]"
-                        }`}
-                      >
-                        {assessment.status.replaceAll("_", " ")}
-                      </span>
+
+                      {assessment.status === "completed" && outcome && (
+                        <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
+                          <div className="flex flex-wrap items-center gap-2 font-bold">
+                            {outcome.verifiedCefrLevel && (
+                              <span className="rounded-md bg-white px-2 py-0.5 border border-emerald-300">
+                                Verified CEFR {outcome.verifiedCefrLevel}
+                              </span>
+                            )}
+                            {outcome.verifiedCompetencies.map((comp) => (
+                              <span
+                                key={comp.id}
+                                className="rounded-md bg-white px-2 py-0.5 border border-emerald-300"
+                              >
+                                {comp.name} (L{comp.level})
+                              </span>
+                            ))}
+                          </div>
+                          {outcome.summary && (
+                            <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+                              {outcome.summary}
+                            </p>
+                          )}
+                          <p className="mt-2 text-[11px] text-emerald-800">
+                            Completed {new Date(outcome.completedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      )}
+
+                      {assessment.status === "rejected" && assessment.rejectionReason && (
+                        <div className="mt-3 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-xs text-[var(--lx-destructive)]">
+                          <p className="font-extrabold">Assessor feedback:</p>
+                          <p className="mt-1 whitespace-pre-wrap">{assessment.rejectionReason}</p>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </article>
           </section>
