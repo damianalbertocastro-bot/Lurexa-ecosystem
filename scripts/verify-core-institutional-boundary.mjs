@@ -27,6 +27,8 @@ check(core.includes("resolveCoreActorAccessContext"), "institutional authorizati
 check(core.includes("Organization ownership records are inconsistent"), "organization owner role is checked against canonical ownerId");
 check(core.includes("Organization owner membership can only be changed"), "ordinary role changes cannot mutate the canonical organization owner");
 check(core.includes("existingIndex.exists") && core.includes("organizationSnapshot"), "invitation redemption rejects existing membership and inactive organizations");
+check(core.includes("suspended teacher entitlement") && integrationTest.includes("suspended teacher entitlement"), "invitation redemption cannot reactivate a suspended teacher entitlement");
+check(platformAdmin.includes("Cannot grant organization access while the institution is inactive") && platformAdmin.includes("Inactive user accounts require a dedicated reactivation workflow"), "platform-admin membership grants reject inactive accounts and organizations");
 check(bootstrap.includes("CoreInstitutionalManagementService.redeemInvitation"), "student signup delegates to the authoritative verified-email redemption workflow");
 check(!bootstrap.includes("works even before email verification"), "student signup no longer documents or supports unverified invitation redemption");
 check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
