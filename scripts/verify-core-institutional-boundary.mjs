@@ -23,6 +23,7 @@ check(core.includes("getServerFirebaseAuth().getUser(actor.uid)"), "invitation r
 check(core.includes("emailVerified"), "invitation redemption requires a verified email");
 check(core.includes("resolveCoreActorAccessContext"), "institutional authorization delegates to the centralized Core access resolver");
 check(core.includes("Organization ownership records are inconsistent"), "organization owner role is checked against canonical ownerId");
+check(core.includes("Organization owner membership can only be changed"), "ordinary role changes cannot mutate the canonical organization owner");
 check(core.includes("existingIndex.exists") && core.includes("organizationSnapshot"), "invitation redemption rejects existing membership and inactive organizations");
 check(bootstrap.includes("CoreInstitutionalManagementService.redeemInvitation"), "student signup delegates to the authoritative verified-email redemption workflow");
 check(!bootstrap.includes("works even before email verification"), "student signup no longer documents or supports unverified invitation redemption");
