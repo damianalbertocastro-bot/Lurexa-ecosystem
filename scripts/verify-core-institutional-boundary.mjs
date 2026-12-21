@@ -35,7 +35,7 @@ check(!bootstrap.includes("works even before email verification"), "student sign
 check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
 check(accessContext.includes("organizationSnap") && accessContext.includes("canonicalOwnerId") && accessContext.includes("isRecordActive(organizationSnap.data())"), "central access context rejects inactive organizations and ownerId mismatches");
 check(!accessContext.includes("(userOrgId && !NON_INSTITUTIONAL_ORGS.has(userOrgId) ? userOrgId : null)"), "primary organization context must come from an authoritative membership");
-check(rules.includes("get(organizationPath(orgId)).data().ownerId == request.auth.uid") && rules.includes("get(organizationPath(orgId)).data().ownerId != request.auth.uid"), "Firestore tenant access enforces canonical owner membership");
+check(rules.includes("get(organizationPath(orgId)).data.ownerId == request.auth.uid") && rules.includes("get(organizationPath(orgId)).data.ownerId != request.auth.uid"), "Firestore tenant access enforces canonical owner membership");
 check(accessContextTest.includes("rejects owner-role and organization access when canonical ownership or organization status is invalid"), "unit tests cover centralized owner and organization validation");
 check(accessContextTest.includes("does not grant platform or organization access before a Core user profile exists"), "uninitialized Firebase identities cannot receive Core privileges");
 check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
