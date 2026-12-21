@@ -155,6 +155,18 @@ export default function AdminDashboardPage() {
                 Users &amp; Profiles
               </Link>
               <Link
+                href="/educators"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+              >
+                Educators
+              </Link>
+              <Link
+                href="/educators/review"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+              >
+                Educator Review
+              </Link>
+              <Link
                 href="/tools"
                 className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
               >

@@ -9,9 +9,9 @@ import styles from "../page.module.css";
 const WEB_ORIGIN = (process.env.NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL ?? "https://lurexa.org").replace(/\/+$/, "");
 
 export const metadata: Metadata = {
-  title: "Plans & Pricing — Structured CEFR English LMS",
+  title: "Plans & Pricing — Lurexa English Learning Ecosystem",
   description:
-    "Transparent pricing for Lurexa Learn (144 CEFR A1–C2 lessons), Lurexa Coach (48 guided speaking scenarios), Lurexa Teach (6 educator courses), and institutional school & BPO deployments.",
+    "Transparent plans for Lurexa Learn (144 authored CEFR A1–C2 lessons), Lurexa Coach (48 speaking packs), Lurexa Teach (6 educator PD courses), and institutional deployments combining Learn, Coach, Teach, Studio, Insight, and Admin.",
   alternates: {
     canonical: `${WEB_ORIGIN}/pricing`,
   },
@@ -22,9 +22,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Lurexa Learning Technologies",
-    title: "Plans & Pricing | Lurexa Structured CEFR English LMS",
+    title: "Plans & Pricing | Lurexa Learning Technologies",
     description:
-      "Compare learner, educator, and institutional plans for Lurexa's 144-lesson CEFR A1–C2 English LMS and 6 workplace Career Tracks.",
+      "Compare learner, educator, and institutional plans across the Lurexa English learning ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",
     url: `${WEB_ORIGIN}/pricing`,
   },
 };
@@ -57,12 +57,12 @@ export default function PublicPricingPage() {
 
       <section className={styles.pricingSection} style={{ paddingTop: "56px" }} aria-labelledby="public-pricing-heading">
         <div className={styles.sectionHeading}>
-          <p className={styles.kicker}>STRUCTURED CEFR ENGLISH LMS &amp; WORKPLACE CURRICULUM</p>
+          <p className={styles.kicker}>LUREXA LEARNING TECHNOLOGIES · PLANS &amp; PRICING</p>
           <h1 id="public-pricing-heading" style={{ fontSize: "clamp(32px, 4.5vw, 54px)", fontWeight: 900, letterSpacing: "-0.04em", margin: "14px 0 0", color: "var(--color-brand-navy)", lineHeight: 1.08 }}>
             Transparent plans for learners, educators &amp; institutions.
           </h1>
           <p style={{ maxWidth: "680px", margin: "16px auto 0", color: "var(--color-text-secondary)", fontSize: "1.02rem", lineHeight: 1.6 }}>
-            Access 144 human-authored CEFR lessons (A1–C2), 6 workplace Career Tracks, 48 pre-scripted speaking &amp; pronunciation scenarios, and 6 proprietary educator courses (T1–T5 + Contrastive Phonology).
+            Access 144 authored CEFR lessons (A1–C2), 6 workplace Career Tracks, 48 speaking &amp; pronunciation packs, and 6 proprietary educator PD courses (T1–T5 + Contrastive Phonology) across one evolving Learner Model.
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export default function PublicPricingPage() {
               <span className={styles.planBadgeHighlight}>For Educators · Lurexa Teach</span>
               <h3>Lurexa Teach Pro — $8.99/mo DR · $16.99/mo US</h3>
               <p className={styles.planDescription}>
-                All 6 proprietary educator courses (T1–T5 + Contrastive Phonology), structured classroom simulations, and verifiable Lurexa micro-credentials (private PD credentials; not government teaching licenses).
+                All 6 proprietary educator courses (T1–T5 + Contrastive Phonology), classroom practice simulation, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation).
               </p>
             </div>
             <a className={styles.planButtonSecondary} href={`${teachUrl}/billing`}>
@@ -86,9 +86,9 @@ export default function PublicPricingPage() {
           <article className={styles.pricingCard}>
             <div>
               <span className={styles.planBadge}>For Schools &amp; BPOs · Institutional</span>
-              <h3>Classroom Cohort, Campus Pilot &amp; Lurexa Business</h3>
+              <h3>Classroom Cohort, Institutional Pilot &amp; Lurexa Business</h3>
               <p className={styles.planDescription}>
-                Multi-tenant Admin governance, Insight Cohort Phonemic Heatmaps, Studio V2 custom curricula, and pooled institutional usage quotas starting from $8/seat.
+                Institutional contracts combining Learn, Coach, Teach, Studio, Insight, and Admin—with organization governance, cohort phonemic heatmaps, custom curricula, and pooled quotas starting from $8/seat.
               </p>
             </div>
             <a className={styles.planButtonSecondary} href="mailto:support@lurexa.org?subject=Institutional%20Pricing%20Inquiry">

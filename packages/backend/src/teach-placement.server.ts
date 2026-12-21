@@ -385,20 +385,35 @@ export const TeachPlacementService = {
           confidence: confidence === "medium" ? 0.7 : 0.5,
         },
       }),
-      ...assignedCourseIds.map((courseId) =>
-        db.collection("teachEnrollments").doc(`${input.actor.uid}_${courseId}`).set(
-          {
-            userId: input.actor.uid,
-            courseId,
-            progressPercent: 0,
-            status: "enrolled",
-            enrolledAt: evaluatedAt,
-            assignedViaPlacement: true,
-            updatedAt: evaluatedAt,
-          },
-          { merge: true },
-        ),
-      ),
+      ...assignedCourseIds.map(async (courseId) => {
+        const enrollmentId = `${input.actor.uid}_${courseId}`;
+        const enrollmentRef = db.collection("teachEnrollments").doc(enrollmentId);
+        const existingSnap = await enrollmentRef.get();
+        if (existingSnap.exists) {
+          const existingData = existingSnap.data() ?? {};
+          return enrollmentRef.set(
+            {
+              id: enrollmentId,
+              assignedViaPlacement: true,
+              ...(!Array.isArray(existingData.completedModuleIds) ? { completedModuleIds: [] } : {}),
+              ...(existingData.status === "enrolled" ? { status: "active" } : {}),
+              updatedAt: evaluatedAt,
+            },
+            { merge: true },
+          );
+        }
+        return enrollmentRef.set({
+          id: enrollmentId,
+          userId: input.actor.uid,
+          courseId,
+          status: "active",
+          completedModuleIds: [],
+          progressPercent: 0,
+          enrolledAt: evaluatedAt,
+          assignedViaPlacement: true,
+          updatedAt: evaluatedAt,
+        });
+      }),
     ]);
 
     try {

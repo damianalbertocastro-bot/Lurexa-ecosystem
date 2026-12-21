@@ -227,8 +227,42 @@ export async function grantManualEntitlement(
   const userRef = database.collection("users").doc(userId);
   const auditRef = database.collection("billing_manual_grants_audit").doc(auditId);
 
+  const tierRank: Record<string, number> = {
+    basic: 0,
+    free: 0,
+    plus: 1,
+    ultra: 2,
+    business: 3,
+    enterprise: 3,
+  };
+
   await database.runTransaction(async (tx) => {
-    await tx.get(userRef);
+    const userSnap = await tx.get(userRef);
+    const existingUser = userSnap.exists ? (userSnap.data() ?? {}) : {};
+    const existingTier =
+      typeof existingUser.subscriptionTier === "string"
+        ? existingUser.subscriptionTier.trim().toLowerCase()
+        : "";
+    const existingRank = tierRank[existingTier] ?? -1;
+    const incomingRank = tierRank[tierProjection] ?? 0;
+
+    const existingPlanKey =
+      typeof existingUser.planKey === "string" ? existingUser.planKey.trim() : "";
+    const existingSubscribedProduct =
+      typeof existingUser.subscribedProduct === "string"
+        ? existingUser.subscribedProduct.trim().toUpperCase()
+        : null;
+
+    const keepHigherTier = existingRank > incomingRank;
+    const nextTierProjection = keepHigherTier
+      ? (existingTier as CanonicalSubscriptionTier)
+      : tierProjection;
+    const nextPlanKey = keepHigherTier && existingPlanKey ? existingPlanKey : input.planKey;
+    const isMultiProduct =
+      targetProducts.length > 1
+      || (existingSubscribedProduct !== null && !targetProducts.includes(existingSubscribedProduct as ProductEntryPoint))
+      || (keepHigherTier && existingSubscribedProduct === null)
+      || (existingRank >= 2 && targetProducts.length === 1 && primaryProduct === "TEACH");
 
     for (const snapshot of entitlements) {
       const entRef = database.collection("billing_entitlements").doc(snapshot.id!);
@@ -238,10 +272,10 @@ export async function grantManualEntitlement(
     tx.set(
       userRef,
       {
-        subscriptionTier: tierProjection,
-        planKey: input.planKey,
-        subscribedProduct: targetProducts.length === 1 ? primaryProduct : null,
-        subscriptionProduct: targetProducts.length === 1 ? primaryProduct : null,
+        subscriptionTier: nextTierProjection,
+        planKey: nextPlanKey,
+        subscribedProduct: isMultiProduct ? null : primaryProduct,
+        subscriptionProduct: isMultiProduct ? null : primaryProduct,
         subscriptionSource: input.source,
         updatedAt: effectiveAt,
       },
@@ -277,6 +311,18 @@ export async function grantManualEntitlement(
       { merge: false },
     );
   });
+
+  if (!input.databaseOverride && targetProducts.includes("TEACH")) {
+    try {
+      const { TeachReviewServerService } = await import("../teach-review.server");
+      await TeachReviewServerService.reconcileEducatorState(
+        userId,
+        "system:teach-entitlement-activated",
+      );
+    } catch {
+      // Non-blocking: billing activation already committed
+    }
+  }
 
   return {
     grantId,

@@ -91,7 +91,8 @@ export default function DashboardPage() {
   const activeEnrollment = useMemo(() => enrollments.find((item) => item.status === "active") ?? enrollments[0], [enrollments]);
   const verifiedEvidence = evidence.filter((item) => item.status === "verified").length;
   const submittedEvidence = evidence.filter((item) => item.status === "submitted").length;
-  const englishLabel = profile?.cefrLevel ?? "Set level";
+  const englishLabel = profile?.verifiedCefrLevel ?? profile?.cefrLevel ?? "Set level";
+  const englishBadge = profile?.verifiedCefrLevel ? "Verified" : profile?.cefrLevel ? "Provisional" : null;
   const target = profile?.targetCefrLevel ? `Target ${profile.targetCefrLevel}` : "Choose a target level";
   const mind = useMemo(() => recommendations[0] ?? (profile ? TeachMindService.recommendNextStep(profile, enrollments, evidence) : null), [recommendations, profile, enrollments, evidence]);
 
@@ -139,7 +140,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Diagnostic Placement Card for Unassessed Educators */}
-          {!profile?.cefrLevel && !loading && (
+          {!profile?.cefrLevel && !profile?.verifiedCefrLevel && !loading && (
             <section className="rounded-[30px] bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-7 text-white shadow-xl sm:p-9 border border-indigo-500/30">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -165,18 +166,31 @@ export default function DashboardPage() {
 
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              ["English level", englishLabel, target],
-              ["Active learning", activeEnrollment ? `${activeEnrollment.progressPercent}%` : "Not enrolled", activeEnrollment ? "Current course progress" : "Choose a professional course"],
-              ["Evidence", String(evidence.length), `${verifiedEvidence} verified · ${submittedEvidence} awaiting review`],
-              ["Community", String(profile?.communityContributionScore ?? 0), "Contribution score"],
-            ].map(([label, value, detail]) => (
+              { label: "English level", value: englishLabel, detail: target, badge: englishBadge },
+              { label: "Active learning", value: activeEnrollment ? `${activeEnrollment.progressPercent}%` : "Not enrolled", detail: activeEnrollment ? "Current course progress" : "Choose a professional course", badge: null },
+              { label: "Evidence", value: String(evidence.length), detail: `${verifiedEvidence} verified · ${submittedEvidence} awaiting review`, badge: null },
+              { label: "Community", value: String(profile?.communityContributionScore ?? 0), detail: "Contribution score", badge: null },
+            ].map((card) => (
               <article
-                key={label}
+                key={card.label}
                 className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-[var(--lx-card-shadow)]"
               >
-                <p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[var(--lx-muted)]">{label}</p>
-                <b className="mt-3 block text-3xl tracking-[-.05em]">{loading ? "—" : value}</b>
-                <p className="mt-2 text-sm font-bold text-[var(--lx-muted)]">{detail}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[var(--lx-muted)]">{card.label}</p>
+                  {card.badge && !loading && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        card.badge === "Verified"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {card.badge}
+                    </span>
+                  )}
+                </div>
+                <b className="mt-3 block text-3xl tracking-[-.05em]">{loading ? "—" : card.value}</b>
+                <p className="mt-2 text-sm font-bold text-[var(--lx-muted)]">{card.detail}</p>
               </article>
             ))}
           </section>

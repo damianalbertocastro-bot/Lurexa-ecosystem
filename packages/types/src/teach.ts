@@ -3,7 +3,7 @@ export type TeachEvidenceStatus = "draft" | "submitted" | "verified" | "rejected
 export type TeachEvidenceReviewDecision = "verified" | "rejected";
 export type TeachEnrollmentStatus = "active" | "completed" | "paused";
 export type TeachRecommendationStatus = "active" | "dismissed" | "completed";
-export type TeachAssessmentStatus = "requested" | "in_review" | "completed" | "cancelled";
+export type TeachAssessmentStatus = "requested" | "in_review" | "completed" | "rejected" | "cancelled";
 export type TeachAssessmentDomain = "cefr" | "teaching-competency";
 
 export interface EducatorCompetency {
@@ -222,6 +222,8 @@ export interface TeachEvidenceSubmission {
   updatedAt: string;
   reviewedAt?: string;
   verifiedAt?: string;
+  educatorDisplayName?: string;
+  educatorEmail?: string;
 }
 
 export interface TeachAssessmentRequest {
@@ -231,6 +233,10 @@ export interface TeachAssessmentRequest {
   requestedCompetencyIds: string[];
   status: TeachAssessmentStatus;
   educatorNote?: string;
+  rejectionReason?: string;
+  paidTransactionId?: string;
+  educatorDisplayName?: string;
+  educatorEmail?: string;
   requestedAt: string;
   updatedAt: string;
   assessorId?: string;
@@ -306,6 +312,9 @@ export interface TeachEvidenceReviewResult {
   evidence: TeachEvidenceSubmission;
   newlyAwardedCredentials: TeachCredentialAward[];
   recommendation: TeachRecommendation | null;
+  blockedByCommercialTier?: boolean;
+  blockedCredentialIds?: string[];
+  commercialGateNote?: string;
 }
 
 export interface TeachAssessmentReviewResult {
@@ -313,6 +322,9 @@ export interface TeachAssessmentReviewResult {
   result: TeachAssessmentResult;
   newlyAwardedCredentials: TeachCredentialAward[];
   recommendation: TeachRecommendation | null;
+  blockedByCommercialTier?: boolean;
+  blockedCredentialIds?: string[];
+  commercialGateNote?: string;
 }
 
 export type TeachCompetencyLevel = "T1" | "T2" | "T3" | "T4" | "T5";

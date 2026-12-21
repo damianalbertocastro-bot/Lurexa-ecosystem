@@ -545,6 +545,7 @@
   background: #fff;
   box-shadow: 0 14px 30px rgba(36, 47, 139, 0.11);
   color: var(--color-brand-primary);
+  transform: translate(-50%, -50%);
   transition: transform 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
 }
 
@@ -552,7 +553,7 @@
   z-index: 5;
   box-shadow: 0 20px 38px rgba(36, 47, 139, 0.2);
   color: var(--color-brand-accent-cyan);
-  transform: translateY(-6px) scale(1.08);
+  transform: translate(-50%, calc(-50% - 6px)) scale(1.08);
 }
 
 .orbitNode span {
@@ -568,13 +569,13 @@
   height: 48px;
 }
 
-.node0 { top: 2%; left: 41%; }
-.node1 { top: 15%; right: 4%; }
-.node2 { top: 50%; right: -2%; }
-.node3 { bottom: 5%; right: 14%; }
-.node4 { bottom: 5%; left: 14%; }
-.node5 { top: 50%; left: -2%; }
-.node6 { top: 15%; left: 4%; }
+/* Symmetrical 6-node hexagonal ring (Learn, Coach, Teach, Admin, Insight, Studio) */
+.node0 { top: 7%; left: 50%; }
+.node1 { top: 28.5%; left: 87.2%; }
+.node2 { top: 71.5%; left: 87.2%; }
+.node3 { top: 93%; left: 50%; }
+.node4 { top: 71.5%; left: 12.8%; }
+.node5 { top: 28.5%; left: 12.8%; }
 
 /* Trust Bar */
 .trustBar {

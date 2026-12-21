@@ -226,6 +226,16 @@ export default function TeacherInsightsPage() {
 
     {loading ? <div role="status" className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 text-sm font-bold text-[var(--lx-muted)]">Loading exact-course intelligence…</div> : null}
     {error ? <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-7 text-sm font-bold text-rose-800">{error}</div> : null}
+    {!loading && !error && roster && roster.courses.length === 0 ? (
+      <Card
+        title="No authorized courses yet"
+        subtitle="Delegated course intelligence requires an active Core teaching authorization."
+      >
+        <p className="text-sm leading-6 text-[var(--lx-muted)]">
+          If you own or teach a class, verify that your organization teaching authorization is active in Lurexa Core. Until then, learner progress and phonemic heatmaps remain intentionally hidden.
+        </p>
+      </Card>
+    ) : null}
 
     {intelligence ? <>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

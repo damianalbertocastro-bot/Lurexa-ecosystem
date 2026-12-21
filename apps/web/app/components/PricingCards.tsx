@@ -357,15 +357,15 @@ export function PricingCards({
                 marginBottom: "4px",
               }}
             >
-              {isEs ? "Currículo LMS + Talleres con Instructores" : "Software Curriculum + Instructor Workshops"}
+              {isEs ? "Ecosistema de Software + Talleres con Instructores" : "Software Ecosystem + Instructor Workshops"}
             </span>
             <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 800, color: "var(--color-brand-navy)" }}>
               Lurexa Guided — {isEs ? "desde" : "from"} {market === "dr" ? "$34.99/mo DR" : "$69/mo US"}
             </p>
             <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.45 }}>
               {isEs
-                ? `Acceso completo al currículo de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también Paquetes de Coaching en Vivo y Paquetes de Revisión Docente; ${market === "dr" ? "$69/mes EE. UU." : "desde $34.99/mes RD"}).`
-                : `Full Lurexa Ultra software curriculum access + scheduled instructor-led workshops & rubric reviews (standalone Prepaid Live Coaching Packs and Async Teacher Review Packs also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
+                ? `Acceso completo al ecosistema de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también disponibles como Paquete de Coaching en Vivo y Paquete de Revisión Docente; ${market === "dr" ? "$69/mes EE. UU." : "desde $34.99/mes RD"}).`
+                : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
             </p>
           </div>
           <a

@@ -78,9 +78,17 @@ export async function GET(request: Request) {
     }
 
     if (!authorizedOrgId) {
-      if (actor.role === "super_admin" && requestedOrgId) {
-        authorizedOrgId = requestedOrgId;
-      } else {
+      if (actor.role === "super_admin") {
+        if (requestedOrgId) {
+          authorizedOrgId = requestedOrgId;
+        } else {
+          const firstOrgSnap = await database.collection("organizations").limit(1).get();
+          if (!firstOrgSnap.empty) {
+            authorizedOrgId = firstOrgSnap.docs[0]!.id;
+          }
+        }
+      }
+      if (!authorizedOrgId) {
         return Response.json(
           {
             error: "Institutional analytics requires an authorized organization manager, teacher, or admin membership.",
