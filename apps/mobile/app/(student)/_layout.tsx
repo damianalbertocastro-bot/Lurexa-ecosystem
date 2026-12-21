@@ -1,6 +1,11 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { nativeColors } from "@lurexa/tokens/native";
+import { useMobileLocale } from "../../src/i18n/mobile-locale";
+
+const colors = nativeColors.dark;
 
 // Cast to bypass React 18/19 mismatch between expo-router and root @types/react
 const TabsNavigator = Tabs as unknown as React.ComponentType<Record<string, unknown>> & {
@@ -8,19 +13,23 @@ const TabsNavigator = Tabs as unknown as React.ComponentType<Record<string, unkn
 };
 
 export default function StudentLayout() {
+  const insets = useSafeAreaInsets();
+  const { locale } = useMobileLocale();
+  const isEs = locale === "es";
+
   return (
     <TabsNavigator
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: "#0d1326",
-          borderTopColor: "#1e293b",
-          height: 60,
-          paddingBottom: 8,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 60 + insets.bottom,
+          paddingBottom: Math.max(8, insets.bottom),
           paddingTop: 8,
         },
-        tabBarActiveTintColor: "#38bdf8",
-        tabBarInactiveTintColor: "#64748b",
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "700",
@@ -30,7 +39,7 @@ export default function StudentLayout() {
       <TabsNavigator.Screen
         name="learn"
         options={{
-          title: "Learn",
+          title: isEs ? "Aprender" : "Learn",
           tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 18 }}>📚</Text>,
         }}
       />
@@ -51,7 +60,7 @@ export default function StudentLayout() {
       <TabsNavigator.Screen
         name="placement"
         options={{
-          title: "Placement",
+          title: isEs ? "Nivel" : "Placement",
           tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 18 }}>🎯</Text>,
         }}
       />

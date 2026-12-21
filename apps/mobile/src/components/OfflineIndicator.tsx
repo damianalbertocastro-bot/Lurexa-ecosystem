@@ -1,5 +1,9 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { nativeColors } from "@lurexa/tokens/native";
+import { useMobileLocale } from "../i18n/mobile-locale";
+
+const colors = nativeColors.dark;
 
 export interface OfflineIndicatorProps {
   isOnline?: boolean;
@@ -12,22 +16,38 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
   queuedSyncCount = 0,
   cachedModulesCount = 1,
 }) => {
+  const { locale } = useMobileLocale();
+  const isEs = locale === "es";
+
   if (isOnline && queuedSyncCount === 0) {
     return null;
   }
 
   return (
     <View style={[styles.container, isOnline ? styles.syncingContainer : styles.offlineContainer]}>
-      <View style={styles.dot} />
+      <View
+        style={[
+          styles.dot,
+          { backgroundColor: isOnline ? colors.info : colors.warning },
+        ]}
+      />
       <View style={styles.textContainer}>
         <Text style={styles.primaryText}>
           {isOnline
-            ? `Syncing ${queuedSyncCount} pending offline learning actions...`
+            ? isEs
+              ? `Sincronizando ${queuedSyncCount} acciones pendientes...`
+              : `Syncing ${queuedSyncCount} pending offline learning actions...`
+            : isEs
+            ? `Modo sin conexión activo • ${cachedModulesCount} módulo en caché`
             : `Offline Mode Active • ${cachedModulesCount} Module Cached`}
         </Text>
         <Text style={styles.secondaryText}>
           {isOnline
-            ? "Lurexa Core persistence in progress"
+            ? isEs
+              ? "Persistencia de Lurexa Core en progreso"
+              : "Lurexa Core persistence in progress"
+            : isEs
+            ? "La evidencia se sincronizará al recuperar conexión"
             : "Evidence will automatically sync when connection restores"}
         </Text>
       </View>
@@ -39,40 +59,39 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 12,
-    marginHorizontal: 16,
-    marginVertical: 6,
+    marginBottom: 12,
     gap: 10,
   },
   offlineContainer: {
-    backgroundColor: "rgba(245, 158, 11, 0.15)",
+    backgroundColor: colors.warningSurface,
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.3)",
+    borderColor: "rgba(251, 191, 36, 0.35)",
   },
   syncingContainer: {
-    backgroundColor: "rgba(56, 189, 248, 0.15)",
+    backgroundColor: colors.infoSurface,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.3)",
+    borderColor: "rgba(56, 189, 248, 0.35)",
   },
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "var(--lx-warning)",
+    backgroundColor: colors.warning,
   },
   textContainer: {
     flex: 1,
   },
   primaryText: {
-    color: "#f8fafc",
+    color: colors.ink,
     fontSize: 12,
     fontWeight: "700",
   },
   secondaryText: {
-    color: "#94a3b8",
-    fontSize: 10,
+    color: colors.textSecondary,
+    fontSize: 11,
     fontWeight: "400",
   },
 });
