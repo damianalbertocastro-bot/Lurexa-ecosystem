@@ -304,8 +304,9 @@ export class CoreInstitutionalManagementService {
       }
       if (role === "admin" && actorRole !== "owner") throw new Error("Only the organization owner can grant administrator access.");
       if (!memberSnapshot.exists) throw new Error("Organization member not found.");
-      const current = memberSnapshot.data() as OrganizationMember;
-      const targetStatus = String(current.status ?? "active").trim().toLowerCase();
+      const currentData = memberSnapshot.data() ?? {};
+      const current = currentData as OrganizationMember;
+      const targetStatus = String(currentData.status ?? "active").trim().toLowerCase();
       const targetAccountStatus = String(targetUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
       if (INACTIVE_STATUSES.has(targetStatus) || (targetUserSnapshot.exists && INACTIVE_STATUSES.has(targetAccountStatus))) {
         throw new Error("Inactive membership or account requires a dedicated reactivation workflow.");
