@@ -250,25 +250,54 @@ export class CoreInstitutionalManagementService {
     const userId = requiredString(input.userId, "member identifier", 128);
     const role = input.role;
     if (!["admin", "teacher", "student"].includes(String(role))) throw new Error("Invalid member role.");
-    const actorMembership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
-    if (role === "admin" && actorMembership.data.role !== "owner") throw new Error("Only the organization owner can grant administrator access.");
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const database = getServerFirestore();
     const organizationRef = database.collection("organizations").doc(organizationId);
+    const actorMemberRef = organizationRef.collection("members").doc(actor.uid);
+    const actorUserRef = database.collection("users").doc(actor.uid);
     const memberRef = organizationRef.collection("members").doc(userId);
     const indexRef = database.collection("user-memberships").doc(userId).collection("organizations").doc(organizationId);
+    const actorIndexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationId);
+    const targetUserRef = database.collection("users").doc(userId);
     await database.runTransaction(async (transaction) => {
-      const [organizationSnapshot, memberSnapshot] = await Promise.all([
+      const [organizationSnapshot, actorMemberSnapshot, actorUserSnapshot, actorIndexSnapshot, memberSnapshot, indexSnapshot, targetUserSnapshot] = await Promise.all([
         transaction.get(organizationRef),
+        transaction.get(actorMemberRef),
+        transaction.get(actorUserRef),
+        transaction.get(actorIndexRef),
         transaction.get(memberRef),
+        transaction.get(indexRef),
+        transaction.get(targetUserRef),
       ]);
       if (!organizationSnapshot.exists) throw new Error("Organization not found.");
+      const organizationData = organizationSnapshot.data() ?? {};
+      if (INACTIVE_STATUSES.has(String(organizationData.status ?? "active").trim().toLowerCase())) {
+        throw new Error("This institution is not active.");
+      }
+      const actorRole = String(actorMemberSnapshot.data()?.role ?? "");
+      const actorStatus = String(actorMemberSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      const actorAccountStatus = String(actorUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (!actorMemberSnapshot.exists || INACTIVE_STATUSES.has(actorStatus) || (actorUserSnapshot.exists && INACTIVE_STATUSES.has(actorAccountStatus))) {
+        throw new Error("You are not an active member of this institution.");
+      }
+      if (!["owner", "admin"].includes(actorRole)) throw new Error("You are not authorized to manage this institution.");
+      const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
+      if ((actorRole === "owner" && canonicalOwnerId !== actor.uid) || (canonicalOwnerId === actor.uid && actorRole !== "owner")) {
+        throw new Error("Organization ownership records are inconsistent.");
+      }
+      if (role === "admin" && actorRole !== "owner") throw new Error("Only the organization owner can grant administrator access.");
       if (!memberSnapshot.exists) throw new Error("Organization member not found.");
       const current = memberSnapshot.data() as OrganizationMember;
-      const canonicalOwnerId = typeof organizationSnapshot.data()?.ownerId === "string"
-        ? String(organizationSnapshot.data()?.ownerId)
-        : "";
-      if (current.role === "owner" || canonicalOwnerId === userId) {
+      const targetStatus = String(current.status ?? "active").trim().toLowerCase();
+      const targetAccountStatus = String(targetUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (INACTIVE_STATUSES.has(targetStatus) || (targetUserSnapshot.exists && INACTIVE_STATUSES.has(targetAccountStatus))) {
+        throw new Error("Inactive membership or account requires a dedicated reactivation workflow.");
+      }
+      if (current.role === "owner" || canonicalOwnerId === userId || indexSnapshot.data()?.role === "owner") {
         throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
+      if (indexSnapshot.exists && !memberSnapshot.exists) {
+        throw new Error("Organization membership index is inconsistent; reconcile it before changing roles.");
       }
       transaction.update(memberRef, { role, updatedAt: new Date().toISOString() });
       transaction.set(indexRef, { ...current, role, updatedAt: new Date().toISOString() });
