@@ -56,6 +56,12 @@ async function requireSuperAdmin(authorization: string | null): Promise<void> {
   if (token.role !== "super_admin") {
     throw new Error("Superadmin access is required.");
   }
+
+  const userSnapshot = await getServerFirestore().collection("users").doc(token.uid).get();
+  const accountStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+  if (!userSnapshot.exists || ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(accountStatus)) {
+    throw new Error("Superadmin access is disabled for inactive or uninitialized accounts.");
+  }
 }
 
 async function organizationOverview(
