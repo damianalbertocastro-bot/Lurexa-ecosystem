@@ -494,7 +494,23 @@ export const PlatformAdminService = {
       updatedAt: nowIso,
     }, { merge: true });
 
+    if (input.orgRole === "owner") {
+      throw new Error("Organization owner transfer must use a dedicated audited Core workflow.");
+    }
+
     if (nextOrgId && input.orgRole) {
+      const organizationRef = database.collection("organizations").doc(nextOrgId);
+      const [organizationSnapshot, existingMemberSnapshot] = await Promise.all([
+        organizationRef.get(),
+        organizationRef.collection("members").doc(uid).get(),
+      ]);
+      if (!organizationSnapshot.exists) throw new Error("Organization not found.");
+      if (organizationSnapshot.data()?.ownerId === uid || existingMemberSnapshot.data()?.role === "owner") {
+        throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
+      if (existingMemberSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled"].includes(String(existingMemberSnapshot.data()?.status ?? "active").toLowerCase())) {
+        throw new Error("Inactive organization membership requires a dedicated reactivation workflow.");
+      }
       const batch = database.batch();
       batch.set(
         database.collection("organizations").doc(nextOrgId).collection("members").doc(uid),
