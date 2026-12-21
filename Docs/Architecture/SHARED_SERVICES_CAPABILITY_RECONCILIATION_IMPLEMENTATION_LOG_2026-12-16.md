@@ -204,3 +204,19 @@ Main advanced again through the ecosystem UI/UX remediation and related merges a
 - GitHub reports the PR mergeable, with required validation still blocking merge. No CI pass is claimed for this merge commit yet.
 
 The six preserved pages can receive the newer visual treatment later, but only by adapting the new presentation to the existing safe data/API contracts. Do not restore mock analytics, direct prototype services, or the in-memory assignment path to recover visual parity.
+
+
+### Additional authorization hardening after the second Main sync
+
+A second pass found that centralizing authorization was not enough unless the resolver and every privileged boundary enforced the same account/tenant state.
+
+- `resolveCoreActorAccessContext` now treats a missing Core user profile as uninitialized/inactive, filters suspended/inactive organizations, and rejects both forms of owner mismatch: an `owner` member whose UID is not `organizations/{orgId}.ownerId`, and a canonical owner whose member role is not `owner`.
+- Inactive or uninitialized accounts no longer retain platform/admin/reviewer/assessor/Studio claim-derived capabilities or a primary organization context, even if an old custom claim remains in the ID token.
+- Platform super-admin API boundaries now require both the verified custom claim and an existing active Core user profile.
+- Core organization creation requires an initialized active user profile. Invitation redemption remains the controlled exception for a new signup: it verifies Firebase email and then lets bootstrap create the Core profile.
+- Member-role changes revalidate the actor account, actor membership, organization status, canonical owner, target account/member and membership-index consistency inside the Firestore transaction. They cannot demote the owner, grant admin from an admin actor, or reactivate an inactive member/account.
+- Platform-admin role grants now validate the target organization, user, membership and index before changing Firebase claims/profile records; they reject suspended organizations/accounts, owner mutations and inconsistent membership indexes.
+- Invitation redemption no longer reactivates a previously suspended Learn teacher entitlement.
+- Unit/emulator coverage now includes uninitialized identities, suspended platform super-admin claims, inactive organizations, canonical owner mismatches, suspended teacher entitlements and suspended-account organization creation.
+
+These checks are part of Phase B's security exit gate. A successful static inspection is not a substitute for the pending Auth/Firestore emulator and full CI results.
