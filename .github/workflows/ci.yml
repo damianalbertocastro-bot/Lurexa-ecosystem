@@ -37,8 +37,16 @@ jobs:
         run: pnpm verify:brand-system
       - name: Verify Product Registry Consumers
         run: pnpm verify:product-registry
-      - name: Verify Prototype Containment
+      - name: Verify Prototype Containment and Learn Re-entry Safety
         run: pnpm verify:prototype-containment
+      - name: Verify Core Institutional Mutation Boundary
+        run: pnpm verify:core-institutional-boundary
+      - name: Verify Learn Durable Assignment Boundary
+        run: pnpm verify:learn-assignment-boundary
+      - name: Verify Insight Metric Contract and Distinct-Learner Privacy
+        run: pnpm verify:insight-metric-contract
+      - name: Verify Shared Offline Evidence Acceptance Protocol
+        run: pnpm verify:offline-evidence-protocol
       - name: Verify Documentation Truth
         run: pnpm verify:documentation-truth
       - name: Verify Platform Package Boundaries
@@ -186,6 +194,26 @@ jobs:
       - name: Build ${{ matrix.app }}
         run: pnpm --filter "${{ matrix.app }}" build:next
 
+  mobile-typecheck:
+    name: Native Mobile Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.3.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck native mobile application
+        run: pnpm --filter mobile check-types
+
   security-integration:
     name: Security & Integration
     runs-on: ubuntu-latest
@@ -216,6 +244,8 @@ jobs:
         run: pnpm test:learn-rules
       - name: Verify Institutional Tenant Isolation
         run: FIREBASE_PROJECT_ID=lurexa-app pnpm exec firebase emulators:exec --only auth,firestore --project lurexa-app "pnpm --filter @lurexa/backend test:institution-isolation"
+      - name: Verify Core Institutional Management Lifecycle
+        run: FIREBASE_PROJECT_ID=lurexa-app pnpm exec firebase emulators:exec --only auth,firestore --project lurexa-app "pnpm --filter @lurexa/backend test:core-institutional-management"
       - name: Verify Commercial Capability Authenticated-Subject Binding
         run: pnpm --filter @lurexa/backend test:commercial-capability-authorization
       - name: Verify Usage Ledger Idempotency and Reconciliation
@@ -268,7 +298,7 @@ jobs:
   verify:
     name: Verify Foundation & Build
     if: always()
-    needs: [foundation, architecture, curriculum, web-apps-matrix, security-integration, browser, phase0]
+    needs: [foundation, architecture, curriculum, web-apps-matrix, security-integration, browser, phase0, mobile-typecheck]
     runs-on: ubuntu-latest
     steps:
       - name: Require every reliability gate
@@ -281,4 +311,5 @@ jobs:
           test "${{ needs.security-integration.result }}" = "success"
           test "${{ needs.browser.result }}" = "success"
           test "${{ needs.phase0.result }}" = "success"
-          echo "All Lurexa foundation, architecture, curriculum, 8-app web parity, security, browser, and build gates passed."
+          test "${{ needs.mobile-typecheck.result }}" = "success"
+          echo "All Lurexa foundation, architecture, curriculum, 8-app web parity, native mobile typecheck, security, browser, and build gates passed."

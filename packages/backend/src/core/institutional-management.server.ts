@@ -1,0 +1,412 @@
+import { randomBytes } from "node:crypto";
+import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
+import type { AuthenticatedActor } from "../course-platform.server";
+import type { Invitation, MemberRole, Organization, OrganizationMember } from "@lurexa/types";
+import { resolveCoreActorAccessContext } from "./access-context.server";
+
+type InstitutionalCohort = {
+  id: string;
+  organizationId: string;
+  name: string;
+  description?: string;
+  status: "active" | "archived";
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function requiredString(value: unknown, field: string, max = 160): string {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max || value.includes("/")) {
+    throw new Error(`Invalid ${field}.`);
+  }
+  return value.trim();
+}
+
+function assertRole(role: unknown, allowed: readonly string[]): void {
+  if (typeof role !== "string" || !allowed.includes(role)) {
+    throw new Error("You are not authorized to manage this institution.");
+  }
+}
+
+const INACTIVE_STATUSES = new Set(["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+
+async function getMembership(actor: AuthenticatedActor, organizationId: string) {
+  const accessContext = await resolveCoreActorAccessContext(actor);
+  const database = getServerFirestore();
+  const organizationRef = database.collection("organizations").doc(organizationId);
+  const memberRef = organizationRef.collection("members").doc(actor.uid);
+  const userRef = database.collection("users").doc(actor.uid);
+  const [organizationSnapshot, memberSnapshot, userSnapshot] = await Promise.all([
+    organizationRef.get(),
+    memberRef.get(),
+    userRef.get(),
+  ]);
+  const organizationData = organizationSnapshot.exists ? organizationSnapshot.data() ?? {} : {};
+  const memberData = memberSnapshot.exists ? memberSnapshot.data() ?? {} : {};
+  const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+
+  if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(String(organizationData.status ?? "active").toLowerCase())) {
+    throw new Error("This institution is not active.");
+  }
+  if ((userSnapshot.exists && INACTIVE_STATUSES.has(userStatus))
+    || !memberSnapshot.exists
+    || INACTIVE_STATUSES.has(String(memberData.status ?? "active").toLowerCase())) {
+    throw new Error("You are not an active member of this institution.");
+  }
+
+  const role = String(memberData.role ?? "");
+  const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
+  if ((role === "owner" && canonicalOwnerId !== actor.uid) || (canonicalOwnerId === actor.uid && role !== "owner")) {
+    throw new Error("Organization ownership records are inconsistent.");
+  }
+
+  const resolvedMembership = accessContext.teacherOrganizations.find((item) => item.organizationId === organizationId);
+  if (!resolvedMembership || resolvedMembership.role !== role) {
+    throw new Error("You are not an active member of this institution.");
+  }
+
+  return { ref: memberRef, data: memberData as OrganizationMember };
+}
+
+async function assertOrganizationManager(actor: AuthenticatedActor, organizationId: string, allowed: readonly string[] = ["owner", "admin", "teacher"]) {
+  const membership = await getMembership(actor, organizationId);
+  assertRole(membership.data.role, allowed);
+  return membership;
+}
+
+export class CoreInstitutionalManagementService {
+  static async createOrganization(actor: AuthenticatedActor, input: { name: unknown; slug: unknown }): Promise<Organization> {
+    const name = requiredString(input.name, "organization name", 120);
+    const slug = requiredString(input.slug, "organization slug", 120).toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Invalid organization slug.");
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc();
+    const slugRef = database.collection("organization-slugs").doc(slug);
+    const legacySlugMatches = await database.collection("organizations").where("slug", "==", slug).limit(1).get();
+    if (!legacySlugMatches.empty) throw new Error("That organization URL is already in use.");
+    const now = new Date().toISOString();
+    const organization: Organization = {
+      id: organizationRef.id,
+      ownerId: actor.uid,
+      name,
+      slug,
+      plan: "free",
+      settings: { allowSelfRegistration: true, aiQueryLimitPerStudent: 10, offlineSyncEnabled: false },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const member: OrganizationMember = { id: actor.uid, orgId: organizationRef.id, userId: actor.uid, role: "owner", joinedAt: now };
+    await database.runTransaction(async (transaction) => {
+      const slugSnapshot = await transaction.get(slugRef);
+      if (slugSnapshot.exists) throw new Error("That organization URL is already in use.");
+      transaction.create(organizationRef, organization);
+      transaction.create(slugRef, { organizationId: organizationRef.id, createdAt: now });
+      transaction.create(organizationRef.collection("members").doc(actor.uid), member);
+      transaction.create(database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationRef.id), member);
+      transaction.create(organizationRef.collection("audit-events").doc(), {
+        eventType: "organization.created", actorId: actor.uid, organizationId: organizationRef.id,
+        targetId: organizationRef.id, occurredAt: now, source: "core_api",
+      });
+    });
+    return organization;
+  }
+
+  static async createInvitation(actor: AuthenticatedActor, organizationId: string, input: { email: unknown; role?: unknown }): Promise<Invitation> {
+    const email = requiredString(input.email, "invitation email", 254).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid invitation email.");
+    const role = input.role === undefined ? "student" : input.role;
+    if (role !== "student" && role !== "teacher") throw new Error("Only student and teacher invitations are supported.");
+    const membership = await assertOrganizationManager(actor, organizationId);
+    if (membership.data.role === "teacher" && role !== "student") throw new Error("Teachers may invite students only.");
+    const database = getServerFirestore();
+    const invitationRef = database.collection("invitations").doc(randomBytes(5).toString("hex").toUpperCase());
+    const expiresAtMillis = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    const invitation: Invitation = {
+      id: invitationRef.id,
+      orgId: organizationId,
+      email,
+      role: role as MemberRole,
+      code: invitationRef.id,
+      expiresAt: new Date(expiresAtMillis).toISOString(),
+      expiresAtMillis,
+      usedAt: null,
+    };
+    await invitationRef.create(invitation);
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.invitation_created", actorId: actor.uid, organizationId,
+      targetId: invitationRef.id, occurredAt: new Date().toISOString(), source: "core_api",
+      metadata: { role },
+    });
+    return invitation;
+  }
+
+  static async redeemInvitation(actor: AuthenticatedActor, codeValue: unknown): Promise<OrganizationMember> {
+    const code = requiredString(codeValue, "invitation code", 32).toUpperCase();
+    const actorEmail = (actor.email ?? "").trim().toLowerCase();
+    if (!actorEmail) throw new Error("A verified account email is required to redeem this invitation.");
+
+    const authUser = await getServerFirebaseAuth().getUser(actor.uid);
+    if (!authUser.emailVerified || (authUser.email ?? "").trim().toLowerCase() !== actorEmail) {
+      throw new Error("A verified account email matching the invitation is required.");
+    }
+
+    const database = getServerFirestore();
+    const userSnapshot = await database.collection("users").doc(actor.uid).get();
+    const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+    if (userSnapshot.exists && INACTIVE_STATUSES.has(userStatus)) {
+      throw new Error("Forbidden: account is suspended or inactive.");
+    }
+
+    const matchingInvitations = await database.collection("invitations").where("code", "==", code).limit(1).get();
+    const invitationRef = matchingInvitations.empty
+      ? database.collection("invitations").doc(code)
+      : matchingInvitations.docs[0]!.ref;
+    const now = new Date().toISOString();
+
+    return database.runTransaction(async (transaction) => {
+      const invitationSnapshot = await transaction.get(invitationRef);
+      if (!invitationSnapshot.exists) throw new Error("Invalid invitation code.");
+      const invitation = invitationSnapshot.data() as Invitation;
+      const invitationEmail = typeof invitation.email === "string" ? invitation.email.trim().toLowerCase() : "";
+      if (!invitationEmail || invitationEmail !== actorEmail) throw new Error("Invalid invitation code.");
+      if (invitation.usedAt) throw new Error("Invitation is expired or already used.");
+      if (!Number.isFinite(invitation.expiresAtMillis) || invitation.expiresAtMillis <= Date.now()) {
+        throw new Error("Invitation is expired or already used.");
+      }
+      if (!invitation.orgId || invitation.orgId.includes("/") || invitation.orgId.includes("..")) {
+        throw new Error("Invitation is missing a valid organization.");
+      }
+      if (invitation.role !== "student" && invitation.role !== "teacher") {
+        throw new Error("Invitation contains an unsupported organization role.");
+      }
+
+      const organizationRef = database.collection("organizations").doc(invitation.orgId);
+      const memberRef = organizationRef.collection("members").doc(actor.uid);
+      const indexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(invitation.orgId);
+      const [organizationSnapshot, existingMember, existingIndex] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(memberRef),
+        transaction.get(indexRef),
+      ]);
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(organizationStatus)) {
+        throw new Error("This institution is not active.");
+      }
+      if (existingMember.exists || existingIndex.exists) {
+        throw new Error("You are already a member of this institution.");
+      }
+
+      const member: OrganizationMember = {
+        id: actor.uid,
+        orgId: invitation.orgId,
+        userId: actor.uid,
+        role: invitation.role,
+        invitationId: invitation.id,
+        joinedAt: now,
+      };
+      transaction.create(memberRef, member);
+      transaction.create(indexRef, member);
+
+      if (invitation.role === "teacher") {
+        transaction.set(database.collection("user-entitlements").doc(actor.uid).collection("products").doc("learn_teacher"), {
+          contractVersion: "1",
+          userId: actor.uid,
+          product: "learn_teacher",
+          status: "active",
+          source: "institution",
+          grantedAt: now,
+        }, { merge: true });
+      }
+
+      transaction.update(invitationRef, { usedAt: now, redeemedBy: actor.uid });
+      transaction.create(organizationRef.collection("audit-events").doc(), {
+        eventType: "organization.invitation_redeemed", actorId: actor.uid, organizationId: invitation.orgId,
+        targetId: actor.uid, occurredAt: now, source: "core_api",
+      });
+      return member;
+    });
+  }
+
+  static async revokeInvitation(actor: AuthenticatedActor, invitationIdValue: unknown): Promise<void> {
+    const invitationId = requiredString(invitationIdValue, "invitation identifier", 128);
+    const database = getServerFirestore();
+    const invitationRef = database.collection("invitations").doc(invitationId);
+    const snapshot = await invitationRef.get();
+    if (!snapshot.exists) return;
+    const invitation = snapshot.data() as Invitation;
+    const membership = await assertOrganizationManager(actor, invitation.orgId);
+    if (invitation.usedAt) throw new Error("A redeemed invitation cannot be revoked.");
+    if (membership.data.role === "teacher" && invitation.role !== "student") {
+      throw new Error("Teachers may revoke student invitations only.");
+    }
+    await invitationRef.delete();
+    await database.collection("organizations").doc(invitation.orgId).collection("audit-events").add({
+      eventType: "organization.invitation_revoked", actorId: actor.uid, organizationId: invitation.orgId,
+      targetId: invitationId, occurredAt: new Date().toISOString(), source: "core_api",
+    });
+  }
+
+  static async changeMemberRole(actor: AuthenticatedActor, organizationId: string, input: { userId: unknown; role: unknown }): Promise<void> {
+    const userId = requiredString(input.userId, "member identifier", 128);
+    const role = input.role;
+    if (!["admin", "teacher", "student"].includes(String(role))) throw new Error("Invalid member role.");
+    const actorMembership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    if (role === "admin" && actorMembership.data.role !== "owner") throw new Error("Only the organization owner can grant administrator access.");
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const memberRef = organizationRef.collection("members").doc(userId);
+    const indexRef = database.collection("user-memberships").doc(userId).collection("organizations").doc(organizationId);
+    await database.runTransaction(async (transaction) => {
+      const [organizationSnapshot, memberSnapshot] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(memberRef),
+      ]);
+      if (!organizationSnapshot.exists) throw new Error("Organization not found.");
+      if (!memberSnapshot.exists) throw new Error("Organization member not found.");
+      const current = memberSnapshot.data() as OrganizationMember;
+      const canonicalOwnerId = typeof organizationSnapshot.data()?.ownerId === "string"
+        ? String(organizationSnapshot.data()?.ownerId)
+        : "";
+      if (current.role === "owner" || canonicalOwnerId === userId) {
+        throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
+      transaction.update(memberRef, { role, updatedAt: new Date().toISOString() });
+      transaction.set(indexRef, { ...current, role, updatedAt: new Date().toISOString() });
+      transaction.create(database.collection("organizations").doc(organizationId).collection("audit-events").doc(), {
+        eventType: "organization.member_role_changed", actorId: actor.uid, organizationId,
+        targetId: userId, occurredAt: new Date().toISOString(), source: "core_api",
+        metadata: { previousRole: current.role, nextRole: role },
+      });
+    });
+  }
+
+  static async createOrganizationCohort(actor: AuthenticatedActor, organizationId: string, input: { name: unknown; description?: unknown }): Promise<InstitutionalCohort> {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const name = requiredString(input.name, "cohort name", 120);
+    const description = typeof input.description === "string" ? input.description.trim().slice(0, 1000) : undefined;
+    const database = getServerFirestore();
+    const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc();
+    const now = new Date().toISOString();
+    const cohort: InstitutionalCohort = {
+      id: cohortRef.id, organizationId, name, ...(description ? { description } : {}),
+      status: "active", createdBy: actor.uid, createdAt: now, updatedAt: now,
+    };
+    await cohortRef.create({ ...cohort, domain: "core_admin_organization_cohort" });
+    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_created", actorId: actor.uid, organizationId,
+      targetId: cohortRef.id, occurredAt: now, source: "core_api",
+    });
+    return cohort;
+  }
+
+  static async updateOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, input: { name?: unknown; description?: unknown; status?: unknown }): Promise<void> {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
+    const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (input.name !== undefined) updates.name = requiredString(input.name, "cohort name", 120);
+    if (input.description !== undefined) updates.description = typeof input.description === "string" ? input.description.trim().slice(0, 1000) : "";
+    if (input.status !== undefined) {
+      if (input.status !== "active" && input.status !== "archived") throw new Error("Invalid cohort status.");
+      updates.status = input.status;
+    }
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).update(updates);
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_updated", actorId: actor.uid, organizationId,
+      targetId: cohortId, occurredAt: new Date().toISOString(), source: "core_api",
+    });
+  }
+
+  static async addLearnerToOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, learnerIdValue: unknown): Promise<void> {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin", "teacher"]);
+    const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
+    const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
+    const database = getServerFirestore();
+    const memberRef = database.collection("organizations").doc(organizationId).collection("members").doc(learnerId);
+    const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId);
+    const [member, cohort] = await Promise.all([memberRef.get(), cohortRef.get()]);
+    if (!member.exists || member.data()?.role !== "student" || ["suspended", "removed", "inactive"].includes(String(member.data()?.status ?? "active"))) {
+      throw new Error("Only active student members can be added to an organization cohort.");
+    }
+    if (!cohort.exists || cohort.data()?.status === "archived") throw new Error("Active organization cohort not found.");
+    const now = new Date().toISOString();
+    await cohortRef.collection("members").doc(learnerId).set({
+      userId: learnerId, organizationId, cohortId, domain: "core_admin_organization_cohort",
+      addedBy: actor.uid, joinedAt: now,
+    });
+    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_member_added", actorId: actor.uid, organizationId,
+      targetId: learnerId, occurredAt: now, source: "core_api", metadata: { cohortId },
+    });
+  }
+
+  static async removeLearnerFromOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, learnerIdValue: unknown): Promise<void> {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin", "teacher"]);
+    const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
+    const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).collection("members").doc(learnerId).delete();
+    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
+      eventType: "organization.cohort_member_removed", actorId: actor.uid, organizationId,
+      targetId: learnerId, occurredAt: new Date().toISOString(), source: "core_api", metadata: { cohortId },
+    });
+  }
+  static async getOrganizationManagementSnapshot(actor: AuthenticatedActor, organizationId: string) {
+    const membership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const [organizationSnapshot, membersSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
+      organizationRef.get(),
+      organizationRef.collection("members").get(),
+      database.collection("invitations").where("orgId", "==", organizationId).get(),
+      organizationRef.collection("cohorts").get(),
+    ]);
+    if (!organizationSnapshot.exists) throw new Error("Institution not found.");
+    const organizationData = organizationSnapshot.data() ?? {};
+    const cohorts = await Promise.all(cohortsSnapshot.docs.map(async (cohortDocument) => {
+      const cohortMembers = await cohortDocument.ref.collection("members").get();
+      const data = cohortDocument.data();
+      return {
+        id: cohortDocument.id,
+        name: String(data.name ?? "Unnamed cohort"),
+        description: typeof data.description === "string" ? data.description : "",
+        status: data.status === "archived" ? "archived" as const : "active" as const,
+        createdAt: String(data.createdAt ?? ""),
+        members: cohortMembers.docs.map((memberDocument) => ({
+          userId: memberDocument.id,
+          joinedAt: String(memberDocument.data().joinedAt ?? ""),
+        })),
+      };
+    }));
+    return {
+      organization: {
+        id: organizationId,
+        name: String(organizationData.name ?? organizationId),
+        slug: String(organizationData.slug ?? ""),
+        status: String(organizationData.status ?? "active"),
+      },
+      actorRole: membership.data.role,
+      members: membersSnapshot.docs.map((memberDocument) => {
+        const data = memberDocument.data();
+        return {
+          userId: memberDocument.id,
+          role: String(data.role ?? "student"),
+          status: String(data.status ?? "active"),
+          joinedAt: String(data.joinedAt ?? ""),
+        };
+      }),
+      invitations: invitationsSnapshot.docs.map((invitationDocument) => {
+        const data = invitationDocument.data() as Invitation;
+        return {
+          id: invitationDocument.id,
+          email: data.email,
+          role: data.role,
+          expiresAt: data.expiresAt,
+          expiresAtMillis: data.expiresAtMillis,
+          usedAt: data.usedAt,
+        };
+      }).sort((a, b) => a.expiresAtMillis - b.expiresAtMillis),
+      cohorts,
+    };
+  }
+
+
+}
