@@ -482,16 +482,34 @@ export const PlatformAdminService = {
     }
     if (nextOrgId && input.orgRole) {
       const organizationRef = database.collection("organizations").doc(nextOrgId);
-      const [organizationSnapshot, existingMemberSnapshot] = await Promise.all([
+      const memberRef = organizationRef.collection("members").doc(uid);
+      const indexRef = database.collection("user-memberships").doc(uid).collection("organizations").doc(nextOrgId);
+      const userRef = database.collection("users").doc(uid);
+      const [organizationSnapshot, existingMemberSnapshot, existingIndexSnapshot, userSnapshot] = await Promise.all([
         organizationRef.get(),
-        organizationRef.collection("members").doc(uid).get(),
+        memberRef.get(),
+        indexRef.get(),
+        userRef.get(),
       ]);
       if (!organizationSnapshot.exists) throw new Error("Organization not found.");
-      if (organizationSnapshot.data()?.ownerId === uid || existingMemberSnapshot.data()?.role === "owner") {
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(organizationStatus)) {
+        throw new Error("Cannot grant organization access while the institution is inactive.");
+      }
+      const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (userSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(userStatus)) {
+        throw new Error("Inactive user accounts require a dedicated reactivation workflow.");
+      }
+      if (organizationSnapshot.data()?.ownerId === uid
+        || existingMemberSnapshot.data()?.role === "owner"
+        || existingIndexSnapshot.data()?.role === "owner") {
         throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
       }
       if (existingMemberSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(String(existingMemberSnapshot.data()?.status ?? "active").toLowerCase())) {
         throw new Error("Inactive organization membership requires a dedicated reactivation workflow.");
+      }
+      if (existingIndexSnapshot.exists && !existingMemberSnapshot.exists) {
+        throw new Error("Organization membership index is inconsistent; reconcile it before granting access.");
       }
     }
 
