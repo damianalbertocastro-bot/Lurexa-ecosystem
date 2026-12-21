@@ -424,3 +424,14 @@ The automated containment verifier now checks that the mobile Learn recorder rem
 
 Static verifier scripts are present and included in the repository's `verify:local` command. A successful run against the final review-branch head has not yet been independently established in this report. GitHub Actions or a local clean checkout must validate the final branch state before the PR is considered ready for review.
 
+---
+
+## 20. Phase B implementation reconciliation — 2026-12-21
+
+The original audit finding about browser-owned institutional mutations describes the pre-remediation baseline. On the current review branch, organization creation, invitation redemption/revocation, role changes and organization-cohort mutations now delegate to `CoreInstitutionalManagementService` through authenticated API adapters. Firestore client writes for organizations, memberships, membership indexes, invitations and organization cohorts are denied.
+
+The branch now also includes an owner/admin-scoped Core management snapshot and a first functional Admin institution workspace for member roles, invitations and organization cohorts. The UI is a consumer of Core APIs; it does not become an authority for membership or authorization. The workspace explicitly distinguishes Core/Admin organization cohorts from Learn instructional classes.
+
+An Auth + Firestore emulator lifecycle test has been added to exercise verified invitation redemption, single-use invitations, role restrictions, cohort membership, cross-tenant denial and suspended-organization denial. CI has been configured to run it. The current branch head still requires a completed passing CI run before these changes can be considered validated.
+
+**Remaining Phase B gaps:** existing records have not been migrated/backfilled; the UI does not yet provide search/filter/pagination, bulk roster import, a full audit timeline or richer identity display. No production deployment has been performed.
