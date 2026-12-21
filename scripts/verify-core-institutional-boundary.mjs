@@ -34,6 +34,8 @@ check(accessContext.includes("organizationSnap") && accessContext.includes("cano
 check(rules.includes("get(organizationPath(orgId)).data().ownerId == request.auth.uid") && rules.includes("get(organizationPath(orgId)).data().ownerId != request.auth.uid"), "Firestore tenant access enforces canonical owner membership");
 check(accessContextTest.includes("rejects owner-role and organization access when canonical ownership or organization status is invalid"), "unit tests cover centralized owner and organization validation");
 check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
+check(platformAdmin.includes("Superadmin access is disabled for inactive or uninitialized accounts"), "platform super-admin routes require an active user profile");
+check(accessContext.includes("!userInactive && claimRole === \"super_admin\"") && accessContext.includes("!userInactive && ("), "inactive accounts cannot retain privileged custom-claim capabilities");
 check(!adminUsersRoute.includes('z.enum(["owner", "admin", "teacher", "student"])'), "Admin API does not expose ordinary owner grants");
 check(platformAdmin.indexOf('if (input.orgRole === "owner")') < platformAdmin.indexOf("await auth.setCustomUserClaims(uid, nextClaims)"), "owner role requests are rejected before account claims or profile writes");
 check(core.includes('collection("organization-slugs")'), "organization slugs have a server-enforced uniqueness index");
