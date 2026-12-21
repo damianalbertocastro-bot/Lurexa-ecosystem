@@ -181,6 +181,18 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
     assert.deepEqual(suspendedOrgContext.teacherOrganizations, []);
   });
 
+  it("does not trust a profile organizationId without an authoritative active membership", async () => {
+    const context = await resolveCoreActorAccessContext(
+      { uid: "u-stale-org", email: "stale@lurexa.org", role: "student" },
+      createFakeAccessDb({
+        "users/u-stale-org": { role: "student", status: "active", organizationId: "org_stale" },
+        "organizations/org_stale": { ownerId: "u-someone-else", status: "active" },
+      }),
+    );
+    assert.deepEqual(context.studentOrganizations, []);
+    assert.equal(context.primaryOrganizationId, null);
+  });
+
   it("does not grant platform or organization access before a Core user profile exists", async () => {
     const context = await resolveCoreActorAccessContext(
       { uid: "u-uninitialized", email: "new@lurexa.org", role: "super_admin", teachReviewer: true },
