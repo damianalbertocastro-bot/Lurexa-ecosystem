@@ -9,23 +9,8 @@ export class TeachApprovalService {
    * takeover or global educatorProfiles PII enumeration via self-created free organizations).
    */
   public static async isAuthorizedApprover(actor: AuthenticatedActor): Promise<boolean> {
-    if (actor.role === "super_admin" || actor.role === "admin" || actor.role === "superuser") {
-      return true;
-    }
-
-    try {
-      const database = getServerFirestore();
-      const userDoc = await database.collection("users").doc(actor.uid).get();
-      if (userDoc.exists) {
-        const role = userDoc.data()?.role;
-        if (role === "super_admin" || role === "admin" || role === "superuser") {
-          return true;
-        }
-      }
-      return false;
-    } catch {
-      return false;
-    }
+    const role = typeof actor.role === "string" ? actor.role.trim().toLowerCase() : "";
+    return role === "super_admin" || role === "admin" || role === "superuser";
   }
 
   /**
@@ -64,7 +49,7 @@ export class TeachApprovalService {
       const userRole = userDoc.exists ? userDoc.data()?.role : null;
       const isStudentRole = userRole === "student" || userRole === "learner";
 
-      // Check if user has teacher memberships in Learn
+      // Check if user has verified institutional teacher memberships in Learn
       let isLearnTeacher = userRole === "teacher" || userRole === "educator" || userRole === "admin" || userRole === "super_admin" || userRole === "superuser";
       if (!isLearnTeacher && isStudentRole) {
         try {
@@ -73,10 +58,25 @@ export class TeachApprovalService {
             .doc(userId)
             .collection("organizations")
             .get();
-          isLearnTeacher = memberships.docs.some((doc) => {
-            const r = doc.data()?.role;
-            return r === "teacher" || r === "admin" || r === "owner";
-          });
+          const verifiedChecks = await Promise.all(
+            memberships.docs.map(async (membershipDoc) => {
+              const orgId = membershipDoc.id?.trim();
+              if (!orgId || orgId.includes("/") || orgId.includes("..")) return false;
+              const memberSnap = await database
+                .collection("organizations")
+                .doc(orgId)
+                .collection("members")
+                .doc(userId)
+                .get();
+              if (!memberSnap.exists) return false;
+              const memberData = memberSnap.data();
+              const status = typeof memberData?.status === "string" ? memberData.status.trim().toLowerCase() : "active";
+              if (["suspended", "revoked", "inactive", "removed", "disabled"].includes(status)) return false;
+              const authRole = typeof memberData?.role === "string" ? memberData.role.trim().toLowerCase() : "";
+              return authRole === "teacher" || authRole === "educator" || authRole === "admin" || authRole === "owner";
+            }),
+          );
+          isLearnTeacher = verifiedChecks.some(Boolean);
         } catch {
           // membership check fallback
         }

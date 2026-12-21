@@ -58,10 +58,16 @@ function GrowthContent() {
     }
   }, [user]);
 
-  const competencyMap = useMemo(
-    () => new Map(profile?.competencies.map((item) => [item.id, item]) ?? []),
-    [profile]
-  );
+  const competencyMap = useMemo(() => {
+    const merged = new Map<string, { id: string; level: number; verified?: boolean }>();
+    for (const item of profile?.competencies ?? []) {
+      merged.set(item.id, { id: item.id, level: item.level, verified: false });
+    }
+    for (const item of profile?.verifiedCompetencies ?? []) {
+      merged.set(item.id, { id: item.id, level: item.level, verified: true });
+    }
+    return merged;
+  }, [profile]);
 
   const pathwayTracks: PathwayTrack[] = useMemo(
     () => [
@@ -69,7 +75,7 @@ function GrowthContent() {
         id: "professional-english",
         name: "Professional English Proficiency",
         category: "Language Mastery",
-        currentLevel: profile?.cefrLevel === "C1" || profile?.cefrLevel === "C2" ? 3 : 2,
+        currentLevel: (profile?.verifiedCefrLevel ?? profile?.cefrLevel) === "C1" || (profile?.verifiedCefrLevel ?? profile?.cefrLevel) === "C2" ? 3 : 2,
         targetLevel: profile?.targetCefrLevel === "C2" ? 5 : profile?.targetCefrLevel === "C1" ? 4 : 3,
         description: "Instructional clarity, nuanced feedback delivery, academic discourse, and professional meetings.",
         nextMilestone: "Complete C1 performance checkpoint and submit simulated parent-teacher feedback.",
@@ -139,7 +145,11 @@ function GrowthContent() {
     [
       "English Proficiency",
       profile?.verifiedCefrLevel ?? profile?.cefrLevel ?? "Unassessed",
-      profile?.targetCefrLevel ? `Target CEFR ${profile.targetCefrLevel}` : "Set a target CEFR goal",
+      profile?.verifiedCefrLevel
+        ? `Verified${profile.targetCefrLevel ? ` · Target CEFR ${profile.targetCefrLevel}` : ""}`
+        : profile?.cefrLevel
+          ? `Provisional${profile.targetCefrLevel ? ` · Target CEFR ${profile.targetCefrLevel}` : ""}`
+          : "Set a target CEFR goal",
     ],
     [
       "Teaching Competencies",
@@ -158,9 +168,35 @@ function GrowthContent() {
     ],
   ];
 
+  const startResubmission = (item: TeachEvidenceSubmission) => {
+    const cleanedDescription = item.description.replace(/\n\n\[Pathway Target:[\s\S]*?\]$/, "").trim();
+    const pathwayMatch = item.description.match(/\[Pathway Target:\s*(T[1-5])/);
+    setTitle(item.title);
+    setDescription(cleanedDescription);
+    if (item.competencyIds[0]) {
+      setSelectedCompetency(item.competencyIds[0]);
+    }
+    if (pathwayMatch?.[1]) {
+      setTargetTLevel(pathwayMatch[1]);
+    }
+    setType(item.type);
+    setResourceUrl(item.resourceUrl ?? "");
+    setError("");
+    setSuccessMessage("");
+    setShowForm(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 320, behavior: "smooth" });
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!user) return;
+    const trimmedResourceUrl = resourceUrl.trim();
+    if (trimmedResourceUrl && !/^https:\/\//i.test(trimmedResourceUrl)) {
+      setError("Resource URL must start with https:// for security.");
+      return;
+    }
     setBusy(true);
     setError("");
     setSuccessMessage("");
@@ -173,7 +209,7 @@ function GrowthContent() {
         competencyIds: [selectedCompetency],
         courseId: search.get("courseId") || undefined,
         moduleId: search.get("moduleId") || undefined,
-        resourceUrl: resourceUrl.trim() || undefined,
+        resourceUrl: trimmedResourceUrl || undefined,
         status: "submitted",
       });
       setEvidence((current) => [item, ...current]);
@@ -488,7 +524,7 @@ function GrowthContent() {
                       className="mt-4 first:mt-0 border-t first:border-t-0 border-[var(--lx-border)] pt-4 first:pt-0"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                        <div className="flex-1 min-w-0">
                           <b className="text-sm font-bold text-[var(--color-brand-navy)]">{item.title}</b>
                           <p className="mt-1 text-xs leading-5 text-[var(--lx-muted)] whitespace-pre-wrap">
                             {item.description}
@@ -500,15 +536,43 @@ function GrowthContent() {
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-extrabold capitalize ${
                             item.status === "verified"
-                              ? "bg-[var(--lx-surface)] text-[var(--lx-success)]"
+                              ? "bg-emerald-100 text-emerald-800"
                               : item.status === "rejected"
                               ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
-                              : "bg-[var(--lx-surface)] text-[var(--lx-primary)]"
+                              : "bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
                           }`}
                         >
-                          {item.status}
+                          {item.status === "rejected" ? "Revision requested" : item.status}
                         </span>
                       </div>
+
+                      {(item.status === "verified" || item.status === "rejected") && item.reviewerNote && (
+                        <div
+                          className={`mt-3 rounded-2xl border p-3.5 text-xs ${
+                            item.status === "verified"
+                              ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                              : "border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
+                          }`}
+                        >
+                          <p className="text-[10px] font-extrabold uppercase tracking-[.12em]">
+                            Reviewer note
+                            {item.reviewedAt ? ` · ${new Date(item.reviewedAt).toLocaleDateString()}` : ""}
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">{item.reviewerNote}</p>
+                        </div>
+                      )}
+
+                      {item.status === "rejected" && (
+                        <div className="mt-3">
+                          <Button
+                            type="button"
+                            onClick={() => startResubmission(item)}
+                            className="min-h-9 rounded-xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-4 text-xs font-extrabold text-[var(--lx-primary)] hover:bg-[var(--lx-canvas)]"
+                          >
+                            Revise &amp; Resubmit
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (

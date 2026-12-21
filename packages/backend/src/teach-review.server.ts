@@ -10,19 +10,19 @@ import type {
   TeachPublicCredentialRecord,
   TeachRecommendation,
 } from "@lurexa/types";
-import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
+import {
+  assertTeachActorScope,
+  resolveTrustedTeachActor,
+  type TrustedTeachActor,
+} from "./core/teach-authz.server";
+import { getServerFirestore } from "./firebase-admin.server";
 import { TEACH_MVP_CREDENTIALS } from "./teach-catalog";
 import { evaluateTeachCredential } from "./teach-credential";
 import { resolveTeachCommercialAccess } from "./teach-entitlements.server";
 import { TeachMindService } from "./teach-mind.service";
 
-type TrustedTeachReviewerRole = "admin" | "super_admin";
-
-export interface TrustedTeachReviewer {
-  uid: string;
-  email: string | null;
-  role: TrustedTeachReviewerRole;
-}
+export type TrustedTeachReviewer = TrustedTeachActor;
+export type TeachEvidenceQueueFilter = "submitted" | "verified" | "rejected" | "all";
 
 function asEvidence(id: string, data: FirebaseFirestore.DocumentData): TeachEvidenceSubmission {
   return { id, ...data } as TeachEvidenceSubmission;
@@ -36,8 +36,47 @@ function asAward(id: string, data: FirebaseFirestore.DocumentData): TeachCredent
 function asDefinition(id: string, data: FirebaseFirestore.DocumentData): TeachCredentialDefinition {
   return { id, ...data } as TeachCredentialDefinition;
 }
-function requireReviewerRole(role: unknown): asserts role is TrustedTeachReviewerRole {
-  if (role !== "admin" && role !== "super_admin") throw new Error("Trusted Teach reviewer access is required.");
+
+async function enrichEducatorMetadata<T extends { userId: string }>(
+  items: T[],
+): Promise<Array<T & { educatorDisplayName?: string; educatorEmail?: string }>> {
+  if (items.length === 0) return items;
+  const database = getServerFirestore();
+  const uniqueIds = Array.from(new Set(items.map((item) => item.userId)));
+  const infoMap = new Map<string, { displayName?: string; email?: string }>();
+
+  await Promise.all(
+    uniqueIds.map(async (uid) => {
+      try {
+        const [edSnap, userSnap] = await Promise.all([
+          database.collection("educatorProfiles").doc(uid).get(),
+          database.collection("users").doc(uid).get(),
+        ]);
+        const edData = edSnap.exists ? edSnap.data() : undefined;
+        const userData = userSnap.exists ? userSnap.data() : undefined;
+        const displayName =
+          (typeof edData?.displayName === "string" && edData.displayName.trim())
+          || (typeof userData?.displayName === "string" && userData.displayName.trim())
+          || undefined;
+        const email =
+          (typeof edData?.email === "string" && edData.email.trim())
+          || (typeof userData?.email === "string" && userData.email.trim())
+          || undefined;
+        infoMap.set(uid, { displayName, email });
+      } catch {
+        // Non-blocking metadata enrichment
+      }
+    }),
+  );
+
+  return items.map((item) => {
+    const info = infoMap.get(item.userId);
+    return {
+      ...item,
+      ...(info?.displayName ? { educatorDisplayName: info.displayName } : {}),
+      ...(info?.email ? { educatorEmail: info.email } : {}),
+    };
+  });
 }
 
 async function loadCredentialDefinitions(): Promise<TeachCredentialDefinition[]> {
@@ -47,8 +86,13 @@ async function loadCredentialDefinitions(): Promise<TeachCredentialDefinition[]>
 }
 
 function matchingEvidenceIds(definition: TeachCredentialDefinition, evidence: TeachEvidenceSubmission[]): string[] {
-  const competencyIds = definition.requirements.filter((requirement) => requirement.type === "verified-evidence" && requirement.competencyId).map((requirement) => requirement.competencyId!);
-  return evidence.filter((item) => item.status === "verified").filter((item) => competencyIds.length === 0 || item.competencyIds.some((id) => competencyIds.includes(id))).map((item) => item.id);
+  const competencyIds = definition.requirements
+    .filter((requirement) => requirement.type === "verified-evidence" && requirement.competencyId)
+    .map((requirement) => requirement.competencyId!);
+  return evidence
+    .filter((item) => item.status === "verified")
+    .filter((item) => competencyIds.length === 0 || item.competencyIds.some((id) => competencyIds.includes(id)))
+    .map((item) => item.id);
 }
 
 function verificationCode(userId: string, credentialId: string): string {
@@ -58,9 +102,21 @@ function verificationCode(userId: string, credentialId: string): string {
 
 function credentialRecommendation(userId: string, awards: TeachCredentialAward[], sourceEvidenceIds: string[]): TeachRecommendation {
   const award = awards[0]!;
-  return { id:`teach-mvp-${userId}`, userId, title:awards.length===1?"You earned a new professional credential.":`You earned ${awards.length} new professional credentials.`, rationale:`Verified professional evidence now satisfies the requirements for ${award.credentialId}${awards.length>1?" and additional credentials":""}. Your next step should build on that demonstrated capability.`, actionLabel:"View credentials", actionHref:"/certifications", priority:"high", status:"active", sourceEvidenceIds, createdAt:new Date().toISOString() };
+  return {
+    id: `teach-mvp-${userId}`,
+    userId,
+    title: awards.length === 1 ? "You earned a new professional credential." : `You earned ${awards.length} new professional credentials.`,
+    rationale: `Verified professional evidence now satisfies the requirements for ${award.credentialId}${awards.length > 1 ? " and additional credentials" : ""}. Your next step should build on that demonstrated capability.`,
+    actionLabel: "View credentials",
+    actionHref: "/certifications",
+    priority: "high",
+    status: "active",
+    sourceEvidenceIds,
+    createdAt: new Date().toISOString(),
+  };
 }
-function commercialGateCredentialRecommendation(
+
+export function commercialGateCredentialRecommendation(
   userId: string,
   blockedCredentialIds: string[],
   sourceEvidenceIds: string[],
@@ -74,29 +130,50 @@ function commercialGateCredentialRecommendation(
         : `Upgrade to Teach Pro to issue ${blockedCredentialIds.length} verified credentials.`,
     rationale: `Verified professional evidence now satisfies ${blockedCredentialIds.join(", ")}. Activate Lurexa Teach Pro, Teach for Schools, or a verified educator grant to mint your public LTX verification code.`,
     actionLabel: "View Teach Pro plans",
-    actionHref: "/pricing",
+    actionHref: "/billing",
     priority: "high",
     status: "active",
     sourceEvidenceIds,
     createdAt: new Date().toISOString(),
   };
 }
+
 function rejectedEvidenceRecommendation(userId: string, evidence: TeachEvidenceSubmission): TeachRecommendation {
-  return { id:`teach-mvp-${userId}`, userId, title:"Revise your professional evidence before resubmitting.", rationale:evidence.reviewerNote||"The submitted evidence needs another iteration before it can be verified as professional evidence.", actionLabel:"Review evidence portfolio", actionHref:"/growth", priority:"high", status:"active", sourceEvidenceIds:[evidence.id], createdAt:new Date().toISOString() };
+  return {
+    id: `teach-mvp-${userId}`,
+    userId,
+    title: "Revise your professional evidence before resubmitting.",
+    rationale: evidence.reviewerNote || "The submitted evidence needs another iteration before it can be verified as professional evidence.",
+    actionLabel: "Review evidence portfolio",
+    actionHref: "/growth",
+    priority: "high",
+    status: "active",
+    sourceEvidenceIds: [evidence.id],
+    createdAt: new Date().toISOString(),
+  };
 }
 
 export const TeachReviewServerService = {
   async authenticate(authorization: string | null): Promise<TrustedTeachReviewer> {
-    if (!authorization?.startsWith("Bearer ")) throw new Error("Authentication is required.");
-    const token = await getServerFirebaseAuth().verifyIdToken(authorization.slice(7));
-    requireReviewerRole(token.role);
-    return { uid: token.uid, email: token.email ?? null, role: token.role };
+    return resolveTrustedTeachActor(authorization, "evidence");
   },
 
-  async listSubmittedEvidence(actor: TrustedTeachReviewer): Promise<TeachEvidenceSubmission[]> {
-    requireReviewerRole(actor.role);
-    const snapshot = await getServerFirestore().collection("teachEvidence").where("status", "==", "submitted").orderBy("createdAt", "asc").get();
-    return snapshot.docs.map((item) => asEvidence(item.id, item.data()));
+  async listSubmittedEvidence(
+    actor: TrustedTeachReviewer,
+    status: TeachEvidenceQueueFilter = "submitted",
+  ): Promise<TeachEvidenceSubmission[]> {
+    assertTeachActorScope(actor, "evidence");
+    const collectionRef = getServerFirestore().collection("teachEvidence");
+    const snapshot =
+      status === "all"
+        ? await collectionRef.limit(150).get()
+        : await collectionRef.where("status", "==", status).orderBy("createdAt", "asc").get();
+
+    const rows = snapshot.docs.map((item) => asEvidence(item.id, item.data()));
+    if (status === "all") {
+      rows.sort((a, b) => (b.reviewedAt ?? b.createdAt).localeCompare(a.reviewedAt ?? a.createdAt));
+    }
+    return enrichEducatorMetadata(rows);
   },
 
   async reconcileEducatorState(userId: string, actorId = "system:teach-credential-engine") {
@@ -137,8 +214,25 @@ export const TeachReviewServerService = {
       for (const definition of eligibleDefinitions) {
         const id = `${userId}_${definition.id}`;
         const code = verificationCode(userId, definition.id);
-        newlyAwardedCredentials.push({ id, credentialId:definition.id, userId, awardedAt:timestamp, awardedBy:actorId, evidenceIds:matchingEvidenceIds(definition,evidence), verificationCode:code });
-        publicRecords.push({ verificationCode:code, credentialId:definition.id, credentialName:definition.name, credentialDescription:definition.description, educatorDisplayName:profile?.displayName ?? "Lurexa educator", issuer:"Lurexa Learning Technologies", awardedAt:timestamp, status:"valid" });
+        newlyAwardedCredentials.push({
+          id,
+          credentialId: definition.id,
+          userId,
+          awardedAt: timestamp,
+          awardedBy: actorId,
+          evidenceIds: matchingEvidenceIds(definition, evidence),
+          verificationCode: code,
+        });
+        publicRecords.push({
+          verificationCode: code,
+          credentialId: definition.id,
+          credentialName: definition.name,
+          credentialDescription: definition.description,
+          educatorDisplayName: profile?.displayName ?? "Lurexa educator",
+          issuer: "Lurexa Learning Technologies",
+          awardedAt: timestamp,
+          status: "valid",
+        });
       }
     }
 
@@ -161,9 +255,9 @@ export const TeachReviewServerService = {
     }
 
     const batch = database.batch();
-    for (const award of newlyAwardedCredentials) batch.set(database.collection("teachCredentialAwards").doc(award.id), award, { merge:false });
-    for (const record of publicRecords) batch.set(database.collection("teachPublicCredentials").doc(record.verificationCode), record, { merge:false });
-    if (recommendation) batch.set(database.collection("teachRecommendations").doc(recommendation.id), recommendation, { merge:false });
+    for (const award of newlyAwardedCredentials) batch.set(database.collection("teachCredentialAwards").doc(award.id), award, { merge: false });
+    for (const record of publicRecords) batch.set(database.collection("teachPublicCredentials").doc(record.verificationCode), record, { merge: false });
+    if (recommendation) batch.set(database.collection("teachRecommendations").doc(recommendation.id), recommendation, { merge: false });
     if (newlyAwardedCredentials.length > 0 || recommendation) await batch.commit();
     return {
       newlyAwardedCredentials,
@@ -179,8 +273,13 @@ export const TeachReviewServerService = {
     return snapshot.exists ? (snapshot.data() as TeachPublicCredentialRecord) : null;
   },
 
-  async reviewEvidence(actor: TrustedTeachReviewer, evidenceId: string, decision: TeachEvidenceReviewDecision, reviewerNote: string): Promise<TeachEvidenceReviewResult> {
-    requireReviewerRole(actor.role);
+  async reviewEvidence(
+    actor: TrustedTeachReviewer,
+    evidenceId: string,
+    decision: TeachEvidenceReviewDecision,
+    reviewerNote: string,
+  ): Promise<TeachEvidenceReviewResult> {
+    assertTeachActorScope(actor, "evidence");
     if (!reviewerNote.trim()) throw new Error("A reviewer note is required.");
     const database = getServerFirestore();
     const evidenceRef = database.collection("teachEvidence").doc(evidenceId);
@@ -191,16 +290,24 @@ export const TeachReviewServerService = {
       const evidence = asEvidence(snapshot.id, snapshot.data()!);
       if (evidence.status !== "submitted") throw new Error("Only submitted evidence can be reviewed.");
       if (evidence.userId === actor.uid) throw new Error("Reviewers cannot verify their own professional evidence.");
-      const next: TeachEvidenceSubmission = { ...evidence, status:decision, reviewerId:actor.uid, reviewerNote:reviewerNote.trim(), reviewedAt:timestamp, updatedAt:timestamp, ...(decision==="verified"?{verifiedAt:timestamp}:{}) };
-      transaction.set(evidenceRef,next,{merge:false});
+      const next: TeachEvidenceSubmission = {
+        ...evidence,
+        status: decision,
+        reviewerId: actor.uid,
+        reviewerNote: reviewerNote.trim(),
+        reviewedAt: timestamp,
+        updatedAt: timestamp,
+        ...(decision === "verified" ? { verifiedAt: timestamp } : {}),
+      };
+      transaction.set(evidenceRef, next, { merge: false });
       return next;
     });
     if (decision === "rejected") {
       const recommendation = rejectedEvidenceRecommendation(reviewedEvidence.userId, reviewedEvidence);
-      await database.collection("teachRecommendations").doc(recommendation.id).set(recommendation,{merge:false});
-      return { evidence:reviewedEvidence, newlyAwardedCredentials:[], recommendation };
+      await database.collection("teachRecommendations").doc(recommendation.id).set(recommendation, { merge: false });
+      return { evidence: reviewedEvidence, newlyAwardedCredentials: [], recommendation };
     }
-    const reconciled = await this.reconcileEducatorState(reviewedEvidence.userId,"system:teach-credential-engine");
-    return { evidence:reviewedEvidence, ...reconciled };
+    const reconciled = await this.reconcileEducatorState(reviewedEvidence.userId, "system:teach-credential-engine");
+    return { evidence: reviewedEvidence, ...reconciled };
   },
 };

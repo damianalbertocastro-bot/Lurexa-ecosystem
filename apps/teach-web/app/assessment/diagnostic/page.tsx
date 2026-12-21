@@ -423,15 +423,15 @@ export default function TeachDiagnosticPage() {
             <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm text-center animate-fade-slide-up">
               <span className="text-4xl">🎓</span>
               <h2 className="mt-4 text-2xl font-extrabold text-[var(--color-brand-navy)]">
-                Educator Diagnostic Verified!
+                Provisional Diagnostic Estimate (Unverified)
               </h2>
               <p className="mt-1 text-xs text-[var(--lx-muted)]">
-                Your verified professional English proficiency and instructional discourse control have been calibrated into your persistent educator profile.
+                Your AI-assisted provisional English proficiency estimate and instructional discourse profile have been saved to guide course recommendations. Request formal assessor verification to record an official CEFR benchmark.
               </p>
 
               <div className="my-6 inline-flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-primary)] p-6 text-white shadow-lg">
                 <span className="text-xs font-black uppercase tracking-widest text-[var(--lx-accent)]">
-                  VERIFIED CEFR BENCHMARK
+                  PROVISIONAL CEFR ESTIMATE (UNVERIFIED)
                 </span>
                 <span className="mt-2 text-5xl font-black">{result.estimatedLevel}</span>
                 <span className="mt-1 text-xs text-indigo-200">
@@ -488,7 +488,7 @@ export default function TeachDiagnosticPage() {
 
                 {result.pedagogicalStrengths.length > 0 ? (
                   <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 text-xs">
-                    <p className="font-bold text-emerald-900 mb-1">✓ Verified Teaching Capabilities:</p>
+                    <p className="font-bold text-emerald-900 mb-1">Observed Teaching Strengths (Provisional)</p>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {result.pedagogicalStrengths.map((strength, i) => (
                         <span
@@ -504,6 +504,13 @@ export default function TeachDiagnosticPage() {
               </div>
 
               <div className="mt-8 flex flex-wrap justify-center gap-4">
+                <Button
+                  type="button"
+                  onClick={() => router.push("/assessment")}
+                  className="rounded-2xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-6 py-3.5 text-xs font-black uppercase tracking-wider text-[var(--lx-primary)] hover:bg-[var(--lx-canvas)] transition"
+                >
+                  Request Formal Assessor Verification →
+                </Button>
                 {result.assignedCourses && result.assignedCourses.length > 0 ? (
                   <Button
                     type="button"

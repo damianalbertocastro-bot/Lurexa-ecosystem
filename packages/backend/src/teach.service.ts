@@ -16,6 +16,7 @@ import type {
   EducatorProfile,
   TeachAssessmentDomain,
   TeachAssessmentRequest,
+  TeachAssessmentResult,
   TeachCommunityPost,
   TeachCourse,
   TeachCredentialAward,
@@ -66,12 +67,29 @@ export const TeachService = {
     }
   },
   async enroll(userId: string, courseId: string): Promise<TeachEnrollment> {
-    const existing = await getDocs(query(collection(db, "teachEnrollments"), where("userId", "==", userId), where("courseId", "==", courseId)));
+    const deterministicId = `${userId}_${courseId}`;
+    const deterministicRef = doc(db, "teachEnrollments", deterministicId);
+    const existingSnap = await getDoc(deterministicRef);
+    if (existingSnap.exists()) {
+      return { id: existingSnap.id, ...existingSnap.data() } as TeachEnrollment;
+    }
+    const existing = await getDocs(
+      query(collection(db, "teachEnrollments"), where("userId", "==", userId), where("courseId", "==", courseId)),
+    );
     if (!existing.empty) return { id: existing.docs[0]!.id, ...existing.docs[0]!.data() } as TeachEnrollment;
     const timestamp = now();
-    const payload = { userId, courseId, status: "active" as const, completedModuleIds: [], progressPercent: 0, enrolledAt: timestamp, updatedAt: timestamp };
-    const ref = await addDoc(collection(db, "teachEnrollments"), payload);
-    return { id: ref.id, ...payload };
+    const payload = {
+      id: deterministicId,
+      userId,
+      courseId,
+      status: "active" as const,
+      completedModuleIds: [],
+      progressPercent: 0,
+      enrolledAt: timestamp,
+      updatedAt: timestamp,
+    };
+    await setDoc(deterministicRef, payload, { merge: true });
+    return payload;
   },
   async updateEnrollmentProgress(enrollmentId: string, completedModuleIds: string[], totalModules: number): Promise<void> {
     const progressPercent = totalModules <= 0 ? 0 : Math.min(100, Math.round((completedModuleIds.length / totalModules) * 100));
@@ -113,6 +131,16 @@ export const TeachService = {
     try {
       const snap = await getDocs(query(collection(db, "teachAssessments"), where("userId", "==", userId), orderBy("requestedAt", "desc")));
       return snap.docs.map((item) => ({ id: item.id, ...item.data() } as TeachAssessmentRequest));
+    } catch {
+      return [];
+    }
+  },
+  async listAssessmentResults(userId: string): Promise<TeachAssessmentResult[]> {
+    try {
+      const snap = await getDocs(query(collection(db, "teachAssessmentResults"), where("userId", "==", userId)));
+      return snap.docs
+        .map((item) => ({ id: item.id, ...item.data() } as TeachAssessmentResult))
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
     } catch {
       return [];
     }
