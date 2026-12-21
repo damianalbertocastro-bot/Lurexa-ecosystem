@@ -86,6 +86,15 @@ async function main() {
     description: "Institution-level grouping for the A1 pilot.",
   });
   await CoreInstitutionalManagementService.addLearnerToOrganizationCohort(owner, organization.id, cohort.id, learner.uid);
+  const suspendedLearnerId = `suspended_${suffix}`;
+  await database.collection("organizations").doc(organization.id).collection("members").doc(suspendedLearnerId).set({
+    userId: suspendedLearnerId, orgId: organization.id, role: "student", status: "suspended",
+  });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.addLearnerToOrganizationCohort(owner, organization.id, cohort.id, suspendedLearnerId),
+    "Only active student members",
+    "suspended student cannot be added to an organization cohort",
+  );
   const snapshot = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(owner, organization.id);
   check(snapshot.members.length === 3, "authorized management snapshot returns only the organization's members");
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
