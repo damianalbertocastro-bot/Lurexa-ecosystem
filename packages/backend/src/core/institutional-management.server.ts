@@ -55,14 +55,14 @@ async function getMembership(actor: AuthenticatedActor, organizationId: string) 
   }
 
   const role = String(memberData.role ?? "");
-  const resolvedMembership = accessContext.teacherOrganizations.find((item) => item.organizationId === organizationId);
-  if (!resolvedMembership || resolvedMembership.role !== role) {
-    throw new Error("You are not an active member of this institution.");
-  }
-
   const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
   if ((role === "owner" && canonicalOwnerId !== actor.uid) || (canonicalOwnerId === actor.uid && role !== "owner")) {
     throw new Error("Organization ownership records are inconsistent.");
+  }
+
+  const resolvedMembership = accessContext.teacherOrganizations.find((item) => item.organizationId === organizationId);
+  if (!resolvedMembership || resolvedMembership.role !== role) {
+    throw new Error("You are not an active member of this institution.");
   }
 
   return { ref: memberRef, data: memberData as OrganizationMember };
