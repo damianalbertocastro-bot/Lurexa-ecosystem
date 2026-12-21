@@ -5,13 +5,34 @@ service cloud.firestore {
     function isAuthenticated() { return request.auth != null; }
     function isUser(userId) { return isAuthenticated() && request.auth.uid == userId; }
     function memberPath(orgId, userId) { return /databases/$(database)/documents/organizations/$(orgId)/members/$(userId); }
+    function userPath(userId) { return /databases/$(database)/documents/users/$(userId); }
+    function organizationPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId); }
     function coursePath(courseId) { return /databases/$(database)/documents/courses/$(courseId); }
     function courseOrgId(courseId) { return get(coursePath(courseId)).data.orgId; }
-    function isOrganizationOwner(orgId) { return isAuthenticated() && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid && get(memberPath(orgId, request.auth.uid)).data.role == "owner"; }
-    function isOrganizationMember(orgId) { return isAuthenticated() && exists(memberPath(orgId, request.auth.uid)); }
+    function isActiveUser() {
+      return isAuthenticated()
+        && exists(userPath(request.auth.uid))
+        && !(get(userPath(request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled"]);
+    }
+    function isActiveOrganization(orgId) {
+      return exists(organizationPath(orgId))
+        && !(get(organizationPath(orgId)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+    }
+    function isActiveOrganizationMember(orgId) {
+      return isActiveUser()
+        && isActiveOrganization(orgId)
+        && exists(memberPath(orgId, request.auth.uid))
+        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled"]);
+    }
+    function isOrganizationOwner(orgId) {
+      return isActiveOrganizationMember(orgId)
+        && get(organizationPath(orgId)).data.ownerId == request.auth.uid
+        && get(memberPath(orgId, request.auth.uid)).data.role == "owner";
+    }
+    function isOrganizationMember(orgId) { return isActiveOrganizationMember(orgId); }
     function isOrganizationAdmin(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin"]; }
     function isOrganizationManager(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin", "teacher"]; }
-    function isInvitationOwner(invitation) { return isAuthenticated() && request.auth.token.email_verified == true && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
+    function isInvitationOwner(invitation) { return isActiveUser() && request.auth.token.email_verified == true && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
     function isInvitationRecipient(invitation) { return isInvitationOwner(invitation) && invitation.usedAt == null && invitation.expiresAtMillis > request.time.toMillis(); }
     function ownsTeachRecord(data) { return isAuthenticated() && data.userId == request.auth.uid; }
     function privilegedUserFields() {
@@ -74,10 +95,10 @@ service cloud.firestore {
     match /organizations/{orgId} {
       // Institutional records are mutated only by authenticated Core Admin SDK APIs.
       allow create: if false;
-      allow get: if isOrganizationMember(orgId) || resource.data.ownerId == request.auth.uid;
+      allow get: if isOrganizationMember(orgId);
       allow update, delete: if false;
       match /members/{userId} {
-        allow get: if isUser(userId) || isOrganizationOwner(orgId);
+        allow get: if (isUser(userId) && isActiveUser()) || isOrganizationOwner(orgId);
         allow create, update, delete: if false;
       }
     }
@@ -95,7 +116,7 @@ service cloud.firestore {
       allow read: if isOrganizationManager(orgId);
       allow write: if false;
       match /members/{userId} {
-        allow get: if isUser(userId) || isOrganizationManager(orgId);
+        allow get: if (isUser(userId) && isActiveUser()) || isOrganizationManager(orgId);
         allow list: if isOrganizationManager(orgId);
         allow write: if false;
       }
@@ -116,7 +137,7 @@ service cloud.firestore {
       allow read, write: if false;
       match /submissions/{learnerId} { allow read, write: if false; }
     }
-    match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
+    match /progress/{progressId} { allow read: if isActiveUser() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
     match /learner-insights/{insightId} { allow read, write: if false; }
     match /learner-profiles/{learnerId} { allow read, write: if false; }
