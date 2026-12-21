@@ -3,7 +3,8 @@
 import React, { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthService, UserService } from "@lurexa/backend";
+import { AuthService } from "@lurexa/backend";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { GoogleSignInButton } from "@lurexa/ui/GoogleSignInButton";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
@@ -22,28 +23,21 @@ function StudioLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const continueTo = readSafeContinueTo(searchParams.get("continue"));
+  const educatorSignupUrl = `${getEcosystemUrl("learn")}/signup?role=educator`;
 
   async function handleGoogleLogin(): Promise<void> {
     setGoogleLoading(true);
     setError(null);
 
     try {
-      const { user, isNewUser } = await AuthService.loginWithGoogle();
-      if (isNewUser) {
-        await UserService.updateUserProfile(user.uid, {
-          headline: "Curriculum Architect · Lurexa Studio",
-          primaryGoal: "curriculum_design",
-        });
-      }
+      await AuthService.loginWithGoogle();
       router.replace(continueTo || "/");
     } catch (cause: unknown) {
       if (!AuthService.isPopupDismissedError(cause)) {
@@ -61,16 +55,7 @@ function StudioLoginForm() {
     setError(null);
 
     try {
-      if (mode === "login") {
-        await AuthService.login(email.trim(), password);
-      } else {
-        const user = await AuthService.register(email.trim(), password);
-        await UserService.updateUserProfile(user.uid, {
-          displayName: fullName.trim() || undefined,
-          headline: "Curriculum Architect · Lurexa Studio",
-          primaryGoal: "curriculum_design",
-        });
-      }
+      await AuthService.login(email.trim(), password);
       router.replace(continueTo || "/");
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : "Authentication failed.");
@@ -103,42 +88,10 @@ function StudioLoginForm() {
         </div>
 
         <Card
-          title={mode === "login" ? "Sign in to Studio" : "Create Author Account"}
-          subtitle="Governed knowledge object authoring for educators and curriculum architects."
+          title="Sign in to Studio"
+          subtitle="Governed knowledge object authoring for authorized educators and curriculum architects."
           className="border-[var(--lx-border)] p-7 sm:p-8 shadow-[var(--lx-card-shadow)]"
         >
-          {/* Mode Switcher */}
-          <div className="mb-5 flex rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                mode === "login"
-                  ? "bg-[var(--lx-surface)] text-[var(--lx-ink)] shadow-xs"
-                  : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                mode === "register"
-                  ? "bg-[var(--lx-surface)] text-[var(--lx-ink)] shadow-xs"
-                  : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
-              }`}
-            >
-              New Author
-            </button>
-          </div>
-
           {/* Google Sign-In Button */}
           <div className="mb-4 space-y-3">
             <GoogleSignInButton
@@ -156,26 +109,6 @@ function StudioLoginForm() {
 
           {/* Email / Password Form */}
           <form className="space-y-4 pt-1" onSubmit={handleSubmit}>
-            {mode === "register" && (
-              <div>
-                <label
-                  htmlFor="fullName"
-                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[var(--lx-ink)]"
-                >
-                  Full Name
-                </label>
-                <Input
-                  id="fullName"
-                  name="fullName"
-                  type="text"
-                  placeholder="e.g. Professor Elena Rodriguez"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
             <div>
               <label
                 htmlFor="email"
@@ -206,7 +139,7 @@ function StudioLoginForm() {
                 id="password"
                 name="password"
                 type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -224,17 +157,24 @@ function StudioLoginForm() {
             )}
 
             <Button className="w-full font-bold" type="submit" disabled={loading}>
-              {loading
-                ? mode === "login"
-                  ? "Signing in…"
-                  : "Creating Author Account…"
-                : mode === "login"
-                ? "Sign in to Studio →"
-                : "Create Author Profile →"}
+              {loading ? "Signing in…" : "Sign in to Studio →"}
             </Button>
           </form>
 
-          <p className="mt-5 text-[11px] leading-4 text-[var(--lx-muted)] text-center">
+          <div className="mt-5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 text-center">
+            <p className="text-[11px] leading-5 text-[var(--lx-muted)]">
+              New educator or institution? Create your verified workspace first through{" "}
+              <a
+                href={educatorSignupUrl}
+                className="font-bold text-[var(--lx-primary)] hover:underline"
+              >
+                Lurexa Educator Signup ↗
+              </a>
+              .
+            </p>
+          </div>
+
+          <p className="mt-4 text-[11px] leading-4 text-[var(--lx-muted)] text-center">
             Studio authored assets are stored in Lurexa Core and published across Learn, Coach, and Teach.
           </p>
         </Card>

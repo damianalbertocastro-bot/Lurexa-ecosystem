@@ -13,11 +13,18 @@ import { getEcosystemUrl } from "@lurexa/config/domains";
 
 const ecosystemUrl = getEcosystemUrl("root");
 
+type EditableRole = "student" | "teacher" | "educator" | "author" | "reviewer" | "assessor" | "admin";
+type EditableOrgRole = "" | "owner" | "admin" | "teacher" | "student";
+
 interface EcosystemUser {
   uid: string;
   email: string | null;
   displayName: string | null;
   role: string;
+  organizationId?: string | null;
+  teachReviewer?: boolean;
+  teachAssessor?: boolean;
+  educatorQualificationReviewer?: boolean;
   cefrLevel?: string;
   profileType: string;
   createdAt?: string;
@@ -33,6 +40,13 @@ export default function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<EcosystemUser | null>(null);
+  const [editingUser, setEditingUser] = useState<EcosystemUser | null>(null);
+  const [editRole, setEditRole] = useState<EditableRole>("student");
+  const [editOrgId, setEditOrgId] = useState("");
+  const [editOrgRole, setEditOrgRole] = useState<EditableOrgRole>("");
+  const [editTeachReviewer, setEditTeachReviewer] = useState(false);
+  const [editTeachAssessor, setEditTeachAssessor] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -69,6 +83,67 @@ export default function AdminUsersPage() {
     return unsub;
   }, [loadUsers, router]);
 
+  function openEditModal(targetUser: EcosystemUser) {
+    const allowed: EditableRole[] = ["student", "teacher", "educator", "author", "reviewer", "assessor", "admin"];
+    const nextRole = allowed.includes(targetUser.role as EditableRole)
+      ? (targetUser.role as EditableRole)
+      : "student";
+    setEditingUser(targetUser);
+    setEditRole(nextRole);
+    setEditOrgId(targetUser.organizationId ?? "");
+    setEditOrgRole("");
+    setEditTeachReviewer(Boolean(targetUser.teachReviewer));
+    setEditTeachAssessor(Boolean(targetUser.teachAssessor));
+    setError(null);
+  }
+
+  async function handleSaveUserAccess() {
+    if (!editingUser) return;
+    setSavingEdit(true);
+    setStatusMessage(null);
+    setError(null);
+    try {
+      const user = AuthService.getCurrentUser();
+      if (!user) return;
+      const token = await user.getIdToken();
+      const payload: Record<string, unknown> = {
+        uid: editingUser.uid,
+        organizationId: editOrgId.trim() || null,
+        teachReviewer: editTeachReviewer,
+        teachAssessor: editTeachAssessor,
+      };
+      if (editingUser.role !== "super_admin") {
+        payload.role = editRole;
+      }
+      if (editOrgId.trim() && editOrgRole) {
+        payload.orgRole = editOrgRole;
+      }
+
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update user access.");
+      }
+
+      setStatusMessage(
+        `Updated access claims for ${editingUser.email || editingUser.uid}. The user should sign out/in or refresh their session token to pick up claim updates.`,
+      );
+      setEditingUser(null);
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error updating user access.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   const handleDeleteUser = async (targetUser: EcosystemUser) => {
     setDeletingId(targetUser.uid);
     setStatusMessage(null);
@@ -85,15 +160,15 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ type: "user", id: targetUser.uid }),
       });
       if (res.ok) {
-        setStatusMessage(`✓ User ${targetUser.email || targetUser.uid} deleted successfully.`);
+        setStatusMessage(`User ${targetUser.email || targetUser.uid} deleted successfully.`);
         setConfirmDeleteUser(null);
         await loadUsers();
       } else {
         const data = (await res.json()) as { error?: string };
-        alert(data.error || "Failed to delete user.");
+        setError(data.error || "Failed to delete user.");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error deleting user.");
+      setError(err instanceof Error ? err.message : "Error deleting user.");
     } finally {
       setDeletingId(null);
     }
@@ -115,14 +190,14 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ type: "placement", id: targetUser.uid }),
       });
       if (res.ok) {
-        setStatusMessage(`✓ Diagnostic placement reset for ${targetUser.email || targetUser.uid}. User can now retake test.`);
+        setStatusMessage(`Diagnostic placement reset for ${targetUser.email || targetUser.uid}. User can now retake test.`);
         await loadUsers();
       } else {
         const data = (await res.json()) as { error?: string };
-        alert(data.error || "Failed to reset placement.");
+        setError(data.error || "Failed to reset placement.");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error resetting placement.");
+      setError(err instanceof Error ? err.message : "Error resetting placement.");
     } finally {
       setDeletingId(null);
     }
@@ -133,8 +208,14 @@ export default function AdminUsersPage() {
       !search.trim() ||
       (u.email && u.email.toLowerCase().includes(search.toLowerCase())) ||
       (u.displayName && u.displayName.toLowerCase().includes(search.toLowerCase())) ||
+      (u.organizationId && u.organizationId.toLowerCase().includes(search.toLowerCase())) ||
       u.uid.toLowerCase().includes(search.toLowerCase());
-    const matchesRole = roleFilter === "all" || u.role === roleFilter || u.profileType === roleFilter;
+    const matchesRole =
+      roleFilter === "all"
+      || u.role === roleFilter
+      || u.profileType === roleFilter
+      || (roleFilter === "teach_reviewer" && u.teachReviewer === true)
+      || (roleFilter === "teach_assessor" && u.teachAssessor === true);
     return matchesSearch && matchesRole;
   });
 
@@ -155,11 +236,14 @@ export default function AdminUsersPage() {
               <Link href="/users" className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-black text-white">
                 Users &amp; Profiles
               </Link>
+              <Link href="/educators" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+                Educators
+              </Link>
               <Link href="/tools" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
                 Ecosystem Tools
               </Link>
               <Link href="/data-management" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-rose-200 hover:bg-rose-500/20 hover:text-white">
-                Master Deletion 🗑️
+                Master Deletion
               </Link>
               <Link href="/profile" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
                 Profile
@@ -187,7 +271,7 @@ export default function AdminUsersPage() {
               Ecosystem User Profiles
             </h1>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-indigo-100">
-              Inspect and manage all accounts across Lurexa Learn, Coach, Teach, Insight, and Studio. Reset placement test baselines or delete test accounts.
+              Inspect roles, organization memberships, and delegated Teach reviewer or assessor claims across Learn, Coach, Teach, Insight, and Studio.
             </p>
           </div>
         </div>
@@ -196,36 +280,43 @@ export default function AdminUsersPage() {
       {/* Main Content */}
       <section className="mx-auto max-w-7xl px-5 py-8 sm:px-8 space-y-6">
         {statusMessage && (
-          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm animate-fade-slide-up">
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs font-bold text-emerald-900 shadow-sm">
             {statusMessage}
           </div>
         )}
 
         {error && (
-          <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900 shadow-sm">
+          <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900 shadow-sm">
             {error}
           </div>
         )}
 
         {/* Search & Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 shadow-xs">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <input
               type="text"
-              placeholder="Search by name, email, or UID…"
+              placeholder="Search by name, email, org, or UID…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="min-h-10 w-72 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-xs font-medium text-[var(--lx-ink)] outline-none focus:border-[var(--lx-primary)]"
             />
             <select
+              aria-label="Filter users by role"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="min-h-10 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-xs font-bold text-[var(--lx-ink)] outline-none"
             >
               <option value="all">All Roles</option>
               <option value="super_admin">Superadmin</option>
-              <option value="admin">Admin / Campus Owner</option>
-              <option value="educator">Educator / Teacher</option>
+              <option value="admin">Admin</option>
+              <option value="teacher">Teacher</option>
+              <option value="educator">Educator</option>
+              <option value="author">Author</option>
+              <option value="reviewer">Reviewer</option>
+              <option value="assessor">Assessor</option>
+              <option value="teach_reviewer">Teach Reviewer Claim</option>
+              <option value="teach_assessor">Teach Assessor Claim</option>
               <option value="student">Student / Learner</option>
             </select>
           </div>
@@ -241,7 +332,7 @@ export default function AdminUsersPage() {
               onClick={() => void loadUsers()}
               className="text-xs font-bold text-[var(--lx-primary)]"
             >
-              🔄 Refresh
+              Refresh
             </Button>
           </div>
         </div>
@@ -261,10 +352,10 @@ export default function AdminUsersPage() {
               {filtered.map((u) => (
                 <article
                   key={u.uid}
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 hover:bg-[var(--lx-canvas)] transition"
+                  className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 p-4 hover:bg-[var(--lx-canvas)] transition"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <b className="text-sm font-bold text-[var(--lx-ink)]">
                         {u.displayName || u.email?.split("@")[0] || "Unnamed User"}
                       </b>
@@ -272,13 +363,28 @@ export default function AdminUsersPage() {
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                           u.role === "super_admin"
                             ? "bg-violet-100 text-violet-900 border border-violet-300"
-                            : u.profileType === "educator"
+                            : u.role === "teacher" || u.role === "educator" || u.profileType === "educator"
                             ? "bg-teal-100 text-teal-900 border border-teal-300"
                             : "bg-slate-100 text-slate-800 border border-slate-300"
                         }`}
                       >
-                        {u.role === "super_admin" ? "Superadmin 👑" : u.profileType}
+                        {u.role}
                       </span>
+                      {u.organizationId && (
+                        <span className="rounded-full bg-slate-100 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          Org: {u.organizationId}
+                        </span>
+                      )}
+                      {u.teachReviewer && (
+                        <span className="rounded-full bg-emerald-50 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          Teach Reviewer
+                        </span>
+                      )}
+                      {u.teachAssessor && (
+                        <span className="rounded-full bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          Teach Assessor
+                        </span>
+                      )}
                       {u.cefrLevel && (
                         <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                           CEFR: {u.cefrLevel}
@@ -292,7 +398,17 @@ export default function AdminUsersPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openEditModal(u)}
+                      className="rounded-xl text-xs font-bold"
+                    >
+                      Edit Access
+                    </Button>
+
                     <Button
                       type="button"
                       variant="secondary"
@@ -301,7 +417,7 @@ export default function AdminUsersPage() {
                       disabled={deletingId === u.uid}
                       className="rounded-xl text-xs font-bold text-indigo-700 hover:bg-indigo-50"
                     >
-                      Reset Placement 🔄
+                      Reset Placement
                     </Button>
 
                     {u.role !== "super_admin" && (
@@ -312,7 +428,7 @@ export default function AdminUsersPage() {
                         disabled={deletingId === u.uid}
                         className="rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 hover:bg-rose-100"
                       >
-                        Delete User 🗑️
+                        Delete User
                       </Button>
                     )}
                   </div>
@@ -321,6 +437,128 @@ export default function AdminUsersPage() {
             </div>
           )}
         </div>
+
+        {/* Access Editor Modal */}
+        {editingUser && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-lg rounded-3xl bg-[var(--lx-surface)] p-6 shadow-2xl border border-[var(--lx-border)] space-y-4">
+              <div>
+                <h3 className="text-lg font-black text-[var(--lx-ink)]">
+                  Edit Access: {editingUser.displayName || editingUser.email}
+                </h3>
+                <p className="mt-1 text-xs text-[var(--lx-muted)]">
+                  Platform <code>super_admin</code> elevation remains CLI-only. Delegated Teach reviewer and assessor claims allow trusted teachers to inspect Teach queues without full admin rights.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="editRole" className="mb-1 block text-xs font-bold text-[var(--lx-ink)]">
+                    Platform Role
+                  </label>
+                  <select
+                    id="editRole"
+                    value={editRole}
+                    disabled={editingUser.role === "super_admin"}
+                    onChange={(e) => setEditRole(e.target.value as EditableRole)}
+                    className="min-h-10 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-xs font-bold text-[var(--lx-ink)] disabled:opacity-60"
+                  >
+                    {editingUser.role === "super_admin" ? (
+                      <option value="super_admin">super_admin (locked)</option>
+                    ) : (
+                      <>
+                        <option value="student">student</option>
+                        <option value="teacher">teacher</option>
+                        <option value="educator">educator</option>
+                        <option value="author">author</option>
+                        <option value="reviewer">reviewer</option>
+                        <option value="assessor">assessor</option>
+                        <option value="admin">admin</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="editOrgId" className="mb-1 block text-xs font-bold text-[var(--lx-ink)]">
+                      Organization ID
+                    </label>
+                    <input
+                      id="editOrgId"
+                      type="text"
+                      value={editOrgId}
+                      onChange={(e) => setEditOrgId(e.target.value)}
+                      placeholder="org_lurexa_alpha"
+                      className="min-h-10 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-xs text-[var(--lx-ink)]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="editOrgRole" className="mb-1 block text-xs font-bold text-[var(--lx-ink)]">
+                      Org Membership Role (optional)
+                    </label>
+                    <select
+                      id="editOrgRole"
+                      value={editOrgRole}
+                      onChange={(e) => setEditOrgRole(e.target.value as EditableOrgRole)}
+                      className="min-h-10 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 text-xs font-bold text-[var(--lx-ink)]"
+                    >
+                      <option value="">Leave unchanged</option>
+                      <option value="owner">owner</option>
+                      <option value="admin">admin</option>
+                      <option value="teacher">teacher</option>
+                      <option value="student">student</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3.5 space-y-2.5">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-[var(--lx-muted)]">
+                    Delegated Teach Review Claims
+                  </p>
+                  <label className="flex items-center gap-2.5 text-xs font-bold text-[var(--lx-ink)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editTeachReviewer}
+                      onChange={(e) => setEditTeachReviewer(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[var(--lx-primary)]"
+                    />
+                    <span>Teach Evidence Reviewer (<code>teachReviewer</code>) — access <code>/review</code></span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs font-bold text-[var(--lx-ink)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editTeachAssessor}
+                      onChange={(e) => setEditTeachAssessor(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[var(--lx-primary)]"
+                    />
+                    <span>Teach CEFR Assessor (<code>teachAssessor</code>) — access <code>/assessment/review</code></span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditingUser(null)}
+                  disabled={savingEdit}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  isLoading={savingEdit}
+                  onClick={() => void handleSaveUserAccess()}
+                >
+                  Save Access Claims
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Delete Confirmation Modal */}
         {confirmDeleteUser && (

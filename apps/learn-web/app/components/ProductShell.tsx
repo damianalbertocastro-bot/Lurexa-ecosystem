@@ -28,7 +28,34 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
   const { t } = useTranslation();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [canAccessTeacherWorkspace, setCanAccessTeacherWorkspace] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = AuthService.onUserChanged((user) => {
+      if (!user) {
+        if (active) setCanAccessTeacherWorkspace(false);
+        return;
+      }
+      void user.getIdToken().then((token) =>
+        fetch("/api/auth/session-context", {
+          headers: { authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }),
+      ).then(async (res) => {
+        if (!active || !res.ok) return;
+        const ctx = (await res.json()) as { canAccessLearnTeacherWorkspace?: boolean };
+        if (active) setCanAccessTeacherWorkspace(Boolean(ctx.canAccessLearnTeacherWorkspace));
+      }).catch(() => {
+        // Ignore transient lookup failures in header utility bar
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -68,6 +95,8 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
   }
 
   const isLearnerSpace = area === "Learner space" || area === "Practice space";
+  const workspaceSwitchHref = isLearnerSpace ? "/teacher/dashboard" : "/dashboard";
+  const workspaceSwitchLabel = isLearnerSpace ? "Teacher workspace" : "Learner view";
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--learn-canvas)] text-[var(--learn-ink)]">
@@ -109,8 +138,16 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
               <EcosystemDropdown currentApp="learn" compact className="border-0 bg-transparent shadow-none" />
             </div>
 
-            {/* Desktop Profile & Sign Out buttons */}
+            {/* Desktop Workspace Switcher, Profile & Sign Out buttons */}
             <div className="hidden items-center gap-1.5 sm:flex">
+              {canAccessTeacherWorkspace && product === "learn" && (
+                <Link
+                  href={workspaceSwitchHref}
+                  className="rounded-xl border border-[var(--lx-primary)]/30 bg-[var(--lx-info-surface)] px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-extrabold text-[var(--lx-primary)] shadow-sm transition hover:-translate-y-0.5"
+                >
+                  {workspaceSwitchLabel}
+                </Link>
+              )}
               <Link
                 href="/profile"
                 className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs font-extrabold text-[var(--lx-ink)] shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--lx-border)] hover:bg-[var(--lx-canvas)] sm:text-sm"

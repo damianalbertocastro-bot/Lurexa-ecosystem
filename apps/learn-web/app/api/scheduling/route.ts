@@ -3,8 +3,9 @@ import {
   formatPayoutMonth,
   listTeacherPayouts,
 } from "@lurexa/backend/billing/teacher-payout-ledger.server";
+import { resolveCoreActorAccessContext } from "@lurexa/backend/core/access-context.server";
 import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
-import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
+import { CoursePlatformService, type AuthenticatedActor } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import type {
   AvailabilitySlot,
@@ -93,28 +94,9 @@ interface TeacherAccessResult {
   displayName: string;
 }
 
-const VERIFIED_CORE_TEACHER_ROLES = new Set([
-  "teacher",
-  "educator",
-  "admin",
-  "super_admin",
-  "superadmin",
-]);
-
-function isVerifiedCoreTeacherRole(role: unknown): boolean {
-  return typeof role === "string" && VERIFIED_CORE_TEACHER_ROLES.has(role.trim().toLowerCase());
-}
-
-async function resolveTeacherAccess(actor: {
-  uid: string;
-  email: string | null;
-  role?: string | null;
-}): Promise<TeacherAccessResult> {
+async function resolveTeacherAccess(actor: AuthenticatedActor): Promise<TeacherAccessResult> {
   const fallbackName = actor.email?.split("@")[0]?.trim() || "Lurexa Educator";
-
-  if (typeof actor.role === "string" && actor.role.trim().toLowerCase() === "student") {
-    return { allowed: false, displayName: fallbackName };
-  }
+  const context = await resolveCoreActorAccessContext(actor);
 
   let userData: Record<string, unknown> | undefined;
   try {
@@ -123,7 +105,7 @@ async function resolveTeacherAccess(actor: {
       userData = userSnap.data() as Record<string, unknown> | undefined;
     }
   } catch {
-    // Continue with token role check if user doc is transiently unreadable
+    // Continue with fallback display name if user doc is transiently unreadable
   }
 
   const displayName =
@@ -131,20 +113,10 @@ async function resolveTeacherAccess(actor: {
     || (typeof userData?.name === "string" && userData.name.trim())
     || fallbackName;
 
-  if (typeof userData?.role === "string" && userData.role.trim().toLowerCase() === "student") {
-    return { allowed: false, displayName };
-  }
-
-  if (
-    isVerifiedCoreTeacherRole(actor.role)
-    || isVerifiedCoreTeacherRole(userData?.role)
-    || userData?.isTeacher === true
-    || userData?.isEducator === true
-  ) {
-    return { allowed: true, displayName };
-  }
-
-  return { allowed: false, displayName };
+  return {
+    allowed: context.canAccessLearnTeacherWorkspace,
+    displayName,
+  };
 }
 
 function summarizePayouts(payouts: TeacherPayoutEntry[]): {

@@ -224,8 +224,10 @@ export default function TeacherStudentsPage() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-[var(--lx-muted)]">
-                {searchQuery ? "No learners found matching your search." : "No authorized course participation is available yet."}
+              <p className="rounded-2xl border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm text-[var(--lx-muted)]">
+                {searchQuery
+                  ? "No learners found matching your search."
+                  : "No authorized course roster is available yet. Delegated learner access requires an active Core teaching authorization for your course."}
               </p>
             )}
           </div>

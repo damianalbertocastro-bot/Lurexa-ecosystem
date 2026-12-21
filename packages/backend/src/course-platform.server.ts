@@ -38,6 +38,9 @@ export interface AuthenticatedActor {
   uid: string;
   email: string | null;
   role?: string | null;
+  teachReviewer?: boolean;
+  teachAssessor?: boolean;
+  educatorQualificationReviewer?: boolean;
 }
 
 export interface SandboxedGuestTokenPayload {
@@ -208,6 +211,9 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
     user_id?: unknown;
     email?: unknown;
     role?: unknown;
+    teachReviewer?: unknown;
+    teachAssessor?: unknown;
+    educatorQualificationReviewer?: unknown;
   };
   try {
     header = decodeBase64UrlJson<{ alg?: unknown; kid?: unknown }>(headerSegment);
@@ -286,6 +292,9 @@ async function verifyFirebaseIdTokenWithWebCrypto(rawToken: string): Promise<Aut
     uid: payload.sub,
     email: typeof payload.email === "string" ? payload.email : null,
     role: typeof payload.role === "string" ? payload.role : null,
+    teachReviewer: payload.teachReviewer === true,
+    teachAssessor: payload.teachAssessor === true,
+    educatorQualificationReviewer: payload.educatorQualificationReviewer === true,
   };
 }
 
@@ -850,6 +859,9 @@ export const CoursePlatformService = {
         uid: token.uid,
         email: token.email ?? null,
         role: typeof token.role === "string" ? token.role : null,
+        teachReviewer: token.teachReviewer === true,
+        teachAssessor: token.teachAssessor === true,
+        educatorQualificationReviewer: token.educatorQualificationReviewer === true,
       };
     } catch (error) {
       if (isEdgeAdminCompatibilityError(error)) {
