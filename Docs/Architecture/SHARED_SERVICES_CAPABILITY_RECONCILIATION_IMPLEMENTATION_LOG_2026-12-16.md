@@ -32,9 +32,19 @@
 - Tightened Firestore rules so browser clients cannot create/update/delete organizations, memberships, membership indexes, or invitations. Organization cohort records are server-write-only.
 - Added `verify:core-institutional-boundary`.
 
+**Additional Phase B work completed**
+- Added an authorized Core management snapshot read. It returns the organization profile, member roles/status, invitation lifecycle state, organization cohorts and cohort membership through one server-owned read contract.
+- The snapshot rejects non-owner/admin actors, inactive/suspended organization records, and inactive memberships. The shared membership resolver now checks organization and member status before authorizing institutional operations.
+- Added an Admin institution-workspace directory scoped to the signed-in user's owner/admin memberships.
+- Added an organization-scoped Admin workspace for member-role changes, invitation creation/revocation, organization cohort creation/archive/reactivation, and learner cohort membership. Mutations use the authenticated Admin API adapter and delegate to Core.
+- Added Auth + Firestore emulator integration coverage for organization creation, verified invitation redemption, single-use invitations, owner/admin role restrictions, cohort membership, cross-tenant denial, and suspended-organization denial.
+- Added the emulator test to CI and extended the Core institutional boundary verifier to cover the new read API, UI entry points, domain distinction, and lifecycle test.
+
 **Limitations**
-- The APIs are implemented, but this commit does not complete a new Admin cohort-management UI or member-role management UI. Those screens must consume the new API rather than reintroduce direct writes.
+- The Admin UI is a first functional vertical slice, not a complete institution-management product: directory search/filter/pagination, bulk import, richer member identity display, and audit-event timeline remain future work.
+- The current workspace exposes organization cohorts, not Learn instructional classes. Learn class roster and assignment operations remain owned by Learn.
 - Existing Firestore data has not been migrated or backfilled. Core Admin SDK operations bypass Firestore client rules as intended.
+- Emulator tests are now wired into CI, but their first result on the current branch head is still pending.
 
 ## Phase C — Durable Learn assignments
 
