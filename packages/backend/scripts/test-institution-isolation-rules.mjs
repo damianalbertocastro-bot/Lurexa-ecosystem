@@ -71,6 +71,7 @@ try {
   const learnerA = await createUser("learner-a");
   const outsider = await createUser("outsider");
   const suspendedUser = await createUser("suspended-user");
+  const spoofOwner = await createUser("spoof-owner");
 
   await auth.setCustomUserClaims(teacherB.localId, { role: "teacher" });
   const teacherBWithClaim = await signIn(teacherB.email);
@@ -85,7 +86,7 @@ try {
   await Promise.all([
     database.collection("organizations").doc(orgA).set({ id: orgA, name: "Tenant A", ownerId: ownerA.localId, plan: "standard", status: "active", createdAt: now, updatedAt: now }),
     database.collection("organizations").doc(orgB).set({ id: orgB, name: "Tenant B", ownerId: teacherB.localId, plan: "standard", status: "active", createdAt: now, updatedAt: now }),
-    ...[ownerA, teacherA, teacherB, learnerA, outsider].map((user) =>
+    ...[ownerA, teacherA, teacherB, learnerA, outsider, spoofOwner].map((user) =>
       database.collection("users").doc(user.localId).set({ uid: user.localId, status: "active" }),
     ),
     database.collection("users").doc(suspendedUser.localId).set({ uid: suspendedUser.localId, status: "suspended" }),
@@ -94,6 +95,7 @@ try {
     database.collection("organizations").doc(orgA).collection("members").doc(learnerA.localId).set({ userId: learnerA.localId, orgId: orgA, role: "student" }),
     database.collection("organizations").doc(orgB).collection("members").doc(teacherB.localId).set({ userId: teacherB.localId, orgId: orgB, role: "teacher" }),
     database.collection("organizations").doc(orgA).collection("members").doc(suspendedUser.localId).set({ userId: suspendedUser.localId, orgId: orgA, role: "teacher", status: "active" }),
+    database.collection("organizations").doc(orgA).collection("members").doc(spoofOwner.localId).set({ userId: spoofOwner.localId, orgId: orgA, role: "owner", status: "active" }),
     database.collection("courses").doc(courseA).set({ id: courseA, orgId: orgA, authorId: teacherA.localId, title: "Tenant A English", subject: "english", level: "A1", status: "published", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now }),
     database.collection("courses").doc(courseB).set({ id: courseB, orgId: orgB, authorId: teacherB.localId, title: "Tenant B English", subject: "english", level: "A1", status: "published", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now }),
   ]);
@@ -104,6 +106,7 @@ try {
   assertStatus(await firestoreRequest(teacherBWithClaim.idToken, "GET", "courses", courseA), 403, "teacher role claim in Tenant B cannot read Tenant A course data");
   assertStatus(await firestoreRequest(outsider.idToken, "GET", "courses", courseA), 403, "authenticated outsider cannot read tenant course data");
   assertStatus(await firestoreRequest(suspendedUser.idToken, "GET", "courses", courseA), 403, "suspended user cannot read tenant course data despite an active membership record");
+  assertStatus(await firestoreRequest(spoofOwner.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Spoofed owner write" } } }, ["title"]), 403, "owner role without matching organizations.ownerId cannot manage tenant courses");
   assertStatus(await firestoreRequest(teacherA.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Tenant A English Updated" } } }, ["title"]), 200, "teacher membership can update a course inside its own tenant");
   assertStatus(await firestoreRequest(teacherBWithClaim.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Cross-tenant overwrite" } } }, ["title"]), 403, "global teacher role claim cannot update another tenant's course");
   assertStatus(await firestoreRequest(teacherA.idToken, "PATCH", "courses", courseB, { fields: { title: { stringValue: "Cross-tenant overwrite" } } }, ["title"]), 403, "Tenant A teacher cannot update Tenant B course");
