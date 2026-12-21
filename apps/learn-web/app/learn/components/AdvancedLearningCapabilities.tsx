@@ -17,6 +17,7 @@ import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
 import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
+import { selectSupportedAudioRecordingMimeType } from "@lurexa/ui/audio-codec";
 
 type CapabilityContext = {
   courseId: string;
@@ -522,7 +523,10 @@ export function RecordedSpeakingActivity({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       chunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = selectSupportedAudioRecordingMimeType();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       recorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -530,7 +534,11 @@ export function RecordedSpeakingActivity({
       };
 
       recorder.onstop = () => {
-        const mimeType = recorder.mimeType || "audio/webm";
+        const mimeType =
+          recorder.mimeType ||
+          chunksRef.current[0]?.type ||
+          preferredMime ||
+          "audio/webm";
         const blob = new Blob(chunksRef.current, { type: mimeType });
         const finalDurationMs = Math.max(
           1_000,
@@ -908,6 +916,7 @@ export function AIRoleplayActivity({
   const [voiceElapsedSeconds, setVoiceElapsedSeconds] = useState(0);
   const [voiceTranscriptPreview, setVoiceTranscriptPreview] = useState("");
   const voiceMediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voicePreferredMimeRef = useRef<string | undefined>(undefined);
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
   const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1129,7 +1138,11 @@ export function AIRoleplayActivity({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       voiceStreamRef.current = stream;
       voiceChunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = selectSupportedAudioRecordingMimeType();
+      voicePreferredMimeRef.current = preferredMime;
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       voiceMediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -1185,7 +1198,11 @@ export function AIRoleplayActivity({
     const stream = voiceStreamRef.current;
 
     recorder.onstop = async () => {
-      const mimeType = recorder.mimeType || "audio/webm";
+      const mimeType =
+        recorder.mimeType ||
+        voiceChunksRef.current[0]?.type ||
+        voicePreferredMimeRef.current ||
+        "audio/webm";
       const audioBlob = new Blob(voiceChunksRef.current, { type: mimeType });
       if (stream) {
         stream.getTracks().forEach((track) => track.stop());

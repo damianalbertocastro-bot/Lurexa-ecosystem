@@ -6,6 +6,8 @@ import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
+import { PwaOfflineSyncProvider } from "@lurexa/ui/PwaOfflineSyncProvider";
+import { PwaExperienceBanner } from "@lurexa/ui/PwaExperienceBanner";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -19,7 +21,10 @@ const inter = Inter({
 const TEACH_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_TEACH_URL ?? "https://teach.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#0a1c55",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -30,6 +35,13 @@ export const metadata: Metadata = {
   title: { default: "Lurexa Teach | Educator Professional Development & Credentials", template: "%s | Lurexa Teach" },
   description: "Educator-development pathways across 6 proprietary courses (T1–T5 + Contrastive Phonology), classroom practice simulation, reflection, and portfolios awarding private Lurexa PD certificates.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -54,12 +66,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <I18nProvider initialLocale={locale}>
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="teach-web" endpoint="/api/telemetry/web-vitals" />
-          <ToastProvider>
-            <TeachAuthProvider>
-              {children}
-              <EcosystemSupportWidget />
-            </TeachAuthProvider>
-          </ToastProvider>
+          <PwaOfflineSyncProvider>
+            <ToastProvider>
+              <TeachAuthProvider>
+                {children}
+                <PwaExperienceBanner appName="Lurexa Teach" />
+                <EcosystemSupportWidget />
+              </TeachAuthProvider>
+            </ToastProvider>
+          </PwaOfflineSyncProvider>
         </I18nProvider>
       </body>
     </html>

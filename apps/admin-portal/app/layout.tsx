@@ -19,7 +19,10 @@ const inter = localFont({
 const ADMIN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ADMIN_URL ?? "https://admin.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#070c1d",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#070c1d" },
+    { media: "(prefers-color-scheme: dark)", color: "#070c1d" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -31,6 +34,13 @@ export const metadata: Metadata = {
   description: "Institutional administration, access, governance, programs, billing, policy, and operational oversight across Lurexa.",
   applicationName: "Lurexa Admin",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,

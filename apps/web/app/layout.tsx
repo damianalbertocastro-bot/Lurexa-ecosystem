@@ -13,7 +13,10 @@ const geistMono = localFont({ src: "./fonts/GeistMonoVF.woff", variable: "--font
 const WEB_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL ?? "https://lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#0a1c55",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -38,6 +41,13 @@ export const metadata: Metadata = {
   ],
   applicationName: "Lurexa",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   alternates: {
     canonical: `${WEB_ORIGIN}/${DEFAULT_LOCALE}`,
     languages: buildLocaleAlternates(WEB_ORIGIN, "/"),

@@ -1,4 +1,6 @@
 {
+  "id": "/",
+  "scope": "/",
   "name": "Lurexa Admin - Central Governance & Operations",
   "short_name": "Lurexa Admin",
   "description": "Institutional governance, security, authorization, and platform operations",

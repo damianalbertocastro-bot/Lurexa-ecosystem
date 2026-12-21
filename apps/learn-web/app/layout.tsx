@@ -8,6 +8,7 @@ import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
 import { WebVitalsReporter } from "@lurexa/ui/WebVitalsReporter";
+import { PwaExperienceBanner } from "@lurexa/ui/PwaExperienceBanner";
 import { I18nProvider } from "@lurexa/i18n";
 import { resolveServerLocale } from "@lurexa/i18n/server";
 import "./globals.css";
@@ -19,7 +20,10 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -33,6 +37,13 @@ export const metadata: Metadata = {
   description: "Courses, instructional classes, enrollments, assignments, assessments, and progress across 144 authored CEFR English lessons (A1–C2) and 6 workplace Career Tracks with curriculum-bound AI study guidance.",
   applicationName: "Lurexa Learn",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -61,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ToastProvider>
               {children}
               <TeacherGuidanceBanner />
+              <PwaExperienceBanner appName="Lurexa Learn" requiresMicrophone />
               <EcosystemSupportWidget />
             </ToastProvider>
           </LearnPwaSyncProvider>

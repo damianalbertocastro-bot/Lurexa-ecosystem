@@ -182,92 +182,9 @@ export function InsightShell({
           </div>
         </div>
 
-        {/* Mobile slide-out drawer */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
-              className="flex h-full w-72 max-w-[85vw] flex-col bg-white p-6 shadow-2xl dark:bg-slate-900"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
-                    <ProductMark product="insight" inverse compact size="sm" />
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white">Insight</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close navigation menu"
-                  onClick={() => setSidebarOpen(false)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <span aria-hidden="true">✕</span>
-                </button>
-              </div>
-              <nav className="mt-4 flex flex-col gap-1.5">
-                {nav.map(([label, href]) => (
-                  <Link
-                    key={label}
-                    href={href}
-                    aria-current={active === label ? "page" : undefined}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                      active === label
-                        ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {getNavLabel(label)}
-                  </Link>
-                ))}
-              </nav>
-              <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSidebarOpen(false);
-                    setCommandPaletteOpen(true);
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <span>{t("nav.search")}</span>
-                  <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300">
-                    {t("nav.searchShortcut")}
-                  </kbd>
-                </button>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
-                  </span>
-                  <LanguageSelector variant="segmented" compact />
-                </div>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
-                  </span>
-                  <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-slate-100 shadow-none dark:bg-slate-800" />
-                </div>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
-                  </span>
-                  <EcosystemDropdown currentApp="insight" compact className="border-0 bg-transparent shadow-none" />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Mobile secondary tab bar */}
         <nav
-          className="flex items-center gap-1 overflow-x-auto border-t border-slate-200/80 px-4 py-2 lg:hidden dark:border-slate-800"
+          className="flex items-center gap-1 overflow-x-auto scrollbar-none border-t border-slate-200/80 px-4 py-2 lg:hidden dark:border-slate-800"
           aria-label="Mobile navigation"
         >
           {nav.map(([label, href]) => (
@@ -286,6 +203,89 @@ export function InsightShell({
           ))}
         </nav>
       </header>
+
+      {/* Mobile slide-out drawer */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
+            className="flex h-[100dvh] w-72 max-w-[85vw] flex-col overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
+                  <ProductMark product="insight" inverse compact size="sm" />
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Insight</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setSidebarOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span aria-hidden="true">✕</span>
+              </button>
+            </div>
+            <nav className="mt-4 flex flex-col gap-1.5">
+              {nav.map(([label, href]) => (
+                <Link
+                  key={label}
+                  href={href}
+                  aria-current={active === label ? "page" : undefined}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                    active === label
+                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                      : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {getNavLabel(label)}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setCommandPaletteOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <span>{t("nav.search")}</span>
+                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300">
+                  {t("nav.searchShortcut")}
+                </kbd>
+              </button>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
+                </span>
+                <LanguageSelector variant="segmented" compact />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
+                </span>
+                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-slate-100 shadow-none dark:bg-slate-800" />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
+                </span>
+                <EcosystemDropdown currentApp="insight" compact className="border-0 bg-transparent shadow-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main id="main-content" tabIndex={-1} className="flex-1">
         {children}

@@ -18,7 +18,10 @@ const inter = Inter({
 const STUDIO_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? "https://studio.lurexa.org";
 
 export const viewport: Viewport = {
-  themeColor: "#110b29",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#110b29" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -33,6 +36,13 @@ export const metadata: Metadata = {
   description:
     "Author, lint, and publish immutable CEFR-aligned learning objects and articulatory remediation activities across the Lurexa ecosystem.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,

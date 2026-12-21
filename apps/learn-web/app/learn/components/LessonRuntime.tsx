@@ -1402,14 +1402,14 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           </p>
 
           {/* Action CTAs */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {inRetrievalMode ? (
               !retrievalCompleted ? (
                 <Button
                   variant="unstyled"
                   disabled={completing}
                   onClick={() => void finish()}
-                  className="rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
+                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
                 >
                   {completing ? "Saving Evidence…" : "Complete Retrieval Check"}
                 </Button>
@@ -1419,7 +1419,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 variant="unstyled"
                 disabled={completing}
                 onClick={() => void finish()}
-                className="rounded-xl bg-emerald-500 px-6 py-3 font-bold text-slate-950 shadow-md hover:bg-emerald-400 disabled:opacity-50 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-emerald-500 px-6 py-3 font-bold text-slate-950 shadow-md hover:bg-emerald-400 disabled:opacity-50 transition"
               >
                 {completing ? "Saving Progress…" : "Complete Lesson & Save Progress"}
               </Button>
@@ -1435,7 +1435,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     router.push("/dashboard");
                   }
                 }}
-                className="rounded-xl bg-indigo-500 px-7 py-3.5 font-black text-white shadow-lg shadow-indigo-500/25 hover:bg-indigo-400 transition flex items-center gap-2"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-indigo-500 px-7 py-3.5 font-black text-white shadow-lg shadow-indigo-500/25 hover:bg-indigo-400 transition"
               >
                 <span>{nextLesson ? "Continue to Next Lesson" : "Continue Learning Journey"}</span>
                 <span>→</span>
@@ -1445,7 +1445,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             {isLessonCompleted ? (
               <Link
                 href="/coach"
-                className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20 transition"
               >
                 Practice Spoken English in Coach 🗣️
               </Link>
@@ -1455,7 +1455,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               <Button
                 variant="unstyled"
                 onClick={() => router.push("/dashboard")}
-                className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold text-slate-300 hover:text-white hover:border-slate-500 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold text-slate-300 hover:text-white hover:border-slate-500 transition"
               >
                 Return to Dashboard
               </Button>

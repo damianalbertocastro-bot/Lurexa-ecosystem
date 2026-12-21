@@ -1,15 +1,40 @@
-// Lurexa Learn Service Worker - Field Pilot Offline Resiliency
-const CACHE_NAME = "lurexa-learn-v3";
-const AUDIO_CACHE = "lurexa-audio-cache-v3";
+// Lurexa Learn Service Worker - Field Pilot & Mobile PWA Offline Resiliency
+const CACHE_NAME = "lurexa-learn-v4";
+const AUDIO_CACHE = "lurexa-audio-cache-v4";
 const BACKGROUND_SYNC_TAG = "lurexa-offline-sync";
 
 const STATIC_PRECACHE = [
   "/",
+  "/offline",
   "/manifest.json",
-  "/globe.svg",
-  "/window.svg",
-  "/file.svg",
+  "/icon-192.png",
+  "/icon.svg",
 ];
+
+function buildOfflineHtmlResponse(title, message) {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>${title}</title>
+  <style>
+    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#0a1128;color:#f0f4ff;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}
+    main{max-width:360px;background:#0d1836;border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:28px}
+    h1{margin:0 0 10px;font-size:20px}
+    p{margin:0 0 18px;font-size:14px;line-height:1.5;color:#9cb1db}
+    button{border:0;border-radius:12px;background:#592bd6;color:#fff;font-weight:700;padding:12px 20px;font-size:14px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <main><h1>${title}</h1><p>${message}</p><button onclick="location.reload()">Retry / Reintentar</button></main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 503,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -67,7 +92,6 @@ function isCacheableNavigationResponse(response) {
 }
 
 self.addEventListener("fetch", (event) => {
-  // Never intercept non-GET requests (POST/PUT/DELETE mutations) or cross-origin traffic (Firebase, R2, AI providers)
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -78,7 +102,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.includes("/audio/") ||
     url.pathname.endsWith(".mp3") ||
     url.pathname.endsWith(".wav") ||
-    url.pathname.endsWith(".ogg")
+    url.pathname.endsWith(".ogg") ||
+    url.pathname.endsWith(".m4a")
   ) {
     event.respondWith(
       caches.open(AUDIO_CACHE).then(async (cache) => {
@@ -117,7 +142,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Navigation / HTML pages -> Network-First with Cache Fallback (never cache private/no-store HTML)
+  // 3. Navigation / HTML pages -> Network-First with branded /offline fallback
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request).then(async (networkResponse) => {
@@ -129,10 +154,15 @@ self.addEventListener("fetch", (event) => {
       }).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         const cached = await cache.match(event.request);
-        return cached || (await cache.match("/")) || new Response("Offline - Please reconnect.", {
-          status: 503,
-          headers: { "Content-Type": "text/plain" },
-        });
+        return (
+          cached ||
+          (await cache.match("/offline")) ||
+          (await cache.match("/")) ||
+          buildOfflineHtmlResponse(
+            "Lurexa Learn — Offline",
+            "Reconnect to load new lessons. Cached lessons and local progress stay safe on this device."
+          )
+        );
       })
     );
     return;

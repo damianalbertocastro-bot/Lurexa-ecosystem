@@ -901,7 +901,7 @@ function SpeakingStudioInner() {
             />
           </div>
 
-          <div className="min-h-[360px] max-h-[500px] space-y-4 overflow-y-auto bg-[var(--lx-canvas)]/30 px-5 py-6 sm:px-7">
+          <div className="min-h-[260px] max-h-[45dvh] sm:min-h-[360px] sm:max-h-[500px] space-y-4 overflow-y-auto bg-[var(--lx-canvas)]/30 px-4 py-5 sm:px-7 sm:py-6">
             {session.transcript.map((message, index) => (
               <Bubble
                 key={`${message.timestamp}-${index}`}
@@ -923,8 +923,8 @@ function SpeakingStudioInner() {
             <div ref={bottomRef} />
           </div>
 
-          <div className="border-t border-[var(--lx-border)] bg-[var(--lx-canvas)]/40 px-5 py-3">
-            <div className="flex flex-wrap gap-2">
+          <div className="border-t border-[var(--lx-border)] bg-[var(--lx-canvas)]/40 px-4 py-3 sm:px-5">
+            <div className="flex gap-2 overflow-x-auto touch-scroll-x scrollbar-none sm:flex-wrap">
               {starters.map((starter) => (
                 <Button
                   key={starter}
@@ -932,7 +932,7 @@ function SpeakingStudioInner() {
                   variant="unstyled"
                   disabled={busy || ending || isRecording}
                   onClick={() => void sendTurn({ text: starter })}
-                  className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-primary)] hover:border-[var(--lx-primary)]/40 disabled:opacity-40"
+                  className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-primary)] hover:border-[var(--lx-primary)]/40 disabled:opacity-40"
                 >
                   + {starter}
                 </Button>
@@ -940,7 +940,7 @@ function SpeakingStudioInner() {
             </div>
           </div>
 
-          <footer className="border-t border-[var(--lx-border)] p-5 space-y-3">
+          <footer className="sticky bottom-0 z-10 border-t border-[var(--lx-border)] bg-[var(--lx-surface)]/95 backdrop-blur-md p-3.5 sm:p-5 space-y-3">
             {isRecording ? (
               <div className="rounded-2xl border-2 border-rose-400 bg-rose-50 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -987,7 +987,7 @@ function SpeakingStudioInner() {
                   if (event.key === "Enter") void sendTurn();
                 }}
                 placeholder="Or type your reply in English…"
-                className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-3 text-sm outline-none focus:border-[var(--lx-primary)]"
+                className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-3 text-base sm:text-sm outline-none focus:border-[var(--lx-primary)]"
               />
               <Button
                 type="button"

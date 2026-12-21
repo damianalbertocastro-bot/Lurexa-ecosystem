@@ -160,9 +160,9 @@ function CoachLoginForm() {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="relative min-h-screen bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-surface)] to-[var(--lx-surface)] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <main id="main-content" tabIndex={-1} className="relative min-h-screen bg-gradient-to-br from-[var(--lx-surface)] via-[var(--lx-surface)] to-[var(--lx-surface)] flex flex-col justify-center pt-5 pb-12 sm:py-12 px-4 sm:px-6 lg:px-8">
       {/* Top Utility Controls */}
-      <div className="fixed right-6 top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
+      <div className="mb-6 self-end sm:mb-0 sm:fixed sm:right-6 sm:top-6 z-20 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
         <LanguageSelector variant="segmented" compact />
         <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
         <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
@@ -175,7 +175,7 @@ function CoachLoginForm() {
         <p className="mt-4 text-[11px] font-black uppercase tracking-[0.2em] text-[var(--lx-primary)]">
           {isEs ? "Una Identidad Lurexa" : isFr ? "Une identité Lurexa" : "One Lurexa Identity"}
         </p>
-        <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-[-0.04em] text-slate-900">
+        <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-[-0.04em] text-[var(--lx-ink)]">
           {mode === "login"
             ? isEs
               ? "Continúa tu camino oral"
@@ -188,7 +188,7 @@ function CoachLoginForm() {
                 ? "Créez votre compte Lurexa"
                 : "Create your Lurexa account"}
         </h1>
-        <p className="mt-2 text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
+        <p className="mt-2 text-xs sm:text-sm text-[var(--lx-muted)] max-w-sm mx-auto">
           {mode === "login"
             ? isEs
               ? "Inicia sesión con la misma cuenta Lurexa que usas en Learn y Teach. No necesitas otra cuenta."
@@ -276,7 +276,7 @@ function CoachLoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={isEs ? "tu@ejemplo.com" : isFr ? "vous@exemple.com" : "you@example.com"}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
               />
             </div>
 
@@ -292,7 +292,7 @@ function CoachLoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
               />
             </div>
 

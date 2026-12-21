@@ -339,7 +339,7 @@ export default function HomePage() {
               </Link>
             </nav>
           </div>
-          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end">
+          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end sm:pr-16">
             <LegalFooter variant="inline" />
           </div>
         </div>

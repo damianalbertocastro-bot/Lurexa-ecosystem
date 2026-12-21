@@ -184,90 +184,9 @@ export function StudioShell({
           </div>
         </div>
 
-        {/* Mobile slide-out drawer */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-50 flex lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" aria-hidden="true" />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
-              className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4">
-                <ProductMark product="studio" size="sm" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  aria-label="Close navigation drawer"
-                  onClick={() => setSidebarOpen(false)}
-                  className="h-9 w-9 rounded-lg p-0 text-xs text-[var(--lx-ink)]"
-                >
-                  <span aria-hidden="true">✕</span>
-                </Button>
-              </div>
-              <nav className="mt-4 flex flex-col gap-1.5" aria-label="Studio drawer navigation">
-                {nav.map(([label, href]) => (
-                  <Link
-                    key={label}
-                    href={href}
-                    aria-current={active === label ? "page" : undefined}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-                      active === label
-                        ? "bg-[var(--lx-primary)] text-white"
-                        : "text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
-                    }`}
-                  >
-                    {getNavLabel(label)}
-                  </Link>
-                ))}
-              </nav>
-              <div className="mt-auto flex flex-col gap-3 border-t border-[var(--lx-border)] pt-4">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setSidebarOpen(false);
-                    setCommandPaletteOpen(true);
-                  }}
-                  className="w-full justify-between rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-semibold text-[var(--lx-ink)]"
-                >
-                  <span>{t("nav.search")}</span>
-                  <kbd className="rounded bg-[var(--lx-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
-                    {t("nav.searchShortcut")}
-                  </kbd>
-                </Button>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-[var(--lx-muted)]">
-                    {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
-                  </span>
-                  <LanguageSelector variant="segmented" compact />
-                </div>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-[var(--lx-muted)]">
-                    {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
-                  </span>
-                  <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-[var(--lx-canvas)] shadow-none" />
-                </div>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-[var(--lx-muted)]">
-                    {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
-                  </span>
-                  <EcosystemDropdown currentApp="studio" compact className="border-0 bg-transparent shadow-none" />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Mobile Navigation */}
         <nav
-          className="flex items-center gap-1 overflow-x-auto border-t border-[var(--lx-border)] px-4 py-2 lg:hidden"
+          className="flex items-center gap-1 overflow-x-auto scrollbar-none border-t border-[var(--lx-border)] px-4 py-2 lg:hidden"
           aria-label="Mobile navigation"
         >
           {nav.map(([label, href]) => (
@@ -286,6 +205,87 @@ export function StudioShell({
           ))}
         </nav>
       </header>
+
+      {/* Mobile slide-out drawer */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" aria-hidden="true" />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
+            className="relative flex h-[100dvh] w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4">
+              <ProductMark product="studio" size="sm" />
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label="Close navigation drawer"
+                onClick={() => setSidebarOpen(false)}
+                className="h-9 w-9 rounded-lg p-0 text-xs text-[var(--lx-ink)]"
+              >
+                <span aria-hidden="true">✕</span>
+              </Button>
+            </div>
+            <nav className="mt-4 flex flex-col gap-1.5" aria-label="Studio drawer navigation">
+              {nav.map(([label, href]) => (
+                <Link
+                  key={label}
+                  href={href}
+                  aria-current={active === label ? "page" : undefined}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                    active === label
+                      ? "bg-[var(--lx-primary)] text-white"
+                      : "text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
+                  }`}
+                >
+                  {getNavLabel(label)}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-3 border-t border-[var(--lx-border)] pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setCommandPaletteOpen(true);
+                }}
+                className="w-full justify-between rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-semibold text-[var(--lx-ink)]"
+              >
+                <span>{t("nav.search")}</span>
+                <kbd className="rounded bg-[var(--lx-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
+                  {t("nav.searchShortcut")}
+                </kbd>
+              </Button>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                  {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
+                </span>
+                <LanguageSelector variant="segmented" compact />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                  {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
+                </span>
+                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-[var(--lx-canvas)] shadow-none" />
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
+                  {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
+                </span>
+                <EcosystemDropdown currentApp="studio" compact className="border-0 bg-transparent shadow-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main id="main-content" tabIndex={-1} className="flex-1">
         {children}

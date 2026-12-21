@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthService } from "@lurexa/backend";
@@ -25,6 +25,7 @@ interface ProductShellProps {
 
 export function ProductShell({ children, area, homeHref, product = "learn" }: ProductShellProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { toast } = useToast();
   const { locale } = useLocale();
   const { t } = useTranslation();
@@ -200,8 +201,13 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
-      <LegalFooter variant="bar" className={isLearnerSpace ? "pb-20 md:pb-0" : ""} />
-      {isLearnerSpace && <LearnerMobileBottomBar />}
+      <LegalFooter variant="bar" className={isLearnerSpace ? "pb-24 md:pb-0" : ""} />
+      {isLearnerSpace && (
+        <LearnerMobileBottomBar
+          activeHref={pathname}
+          onNavigate={(href) => router.push(href)}
+        />
+      )}
       <CommandPalette
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}

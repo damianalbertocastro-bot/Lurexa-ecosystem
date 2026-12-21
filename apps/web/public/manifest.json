@@ -1,4 +1,6 @@
 {
+  "id": "/",
+  "scope": "/",
   "name": "Lurexa Learning Technologies — Intelligent English Learning Ecosystem",
   "short_name": "Lurexa",
   "description": "An intelligent, AI-assisted English learning and education ecosystem connecting Learn, Coach, Teach, Studio, Insight, and Admin.",

@@ -2,13 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { CommandPalette } from "@lurexa/ui/CommandPalette";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
+import {
+  LearnerMobileBottomBar,
+  type LearnerBottomBarTab,
+} from "@lurexa/ui/navigation";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
 import { useLocale, useTranslation } from "@lurexa/i18n";
@@ -33,6 +37,7 @@ export function CoachShell({
   inverse?: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const urls = resolveLurexaPublicUrls();
   const { locale } = useLocale();
   const { t } = useTranslation();
@@ -106,6 +111,50 @@ export function CoachShell({
     if (currentUser && item.href === "/") return false;
     return true;
   });
+
+  const showMobileBottomBar = active !== "Home" || Boolean(currentUser);
+  const coachTabs: LearnerBottomBarTab[] = [
+    {
+      id: "dashboard",
+      label: t("nav.dashboard", "Dashboard"),
+      href: "/dashboard",
+      icon: ({ active: isOn, className = "w-6 h-6" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isOn ? 2.4 : 1.75} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+      ),
+    },
+    {
+      id: "practice",
+      label: locale === "es" ? "Práctica" : locale === "fr" ? "Pratique" : "Practice",
+      href: "/practice",
+      icon: ({ active: isOn, className = "w-6 h-6" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isOn ? 2.4 : 1.75} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+        </svg>
+      ),
+    },
+    {
+      id: "pronunciation",
+      label: locale === "es" ? "Fonética" : locale === "fr" ? "Phonétique" : "Pronunciation",
+      href: "/pronunciation",
+      icon: ({ active: isOn, className = "w-6 h-6" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isOn ? 2.4 : 1.75} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 12h2l2-5 3 10 3-8 2 3h4" />
+        </svg>
+      ),
+    },
+    {
+      id: "profile",
+      label: t("nav.profile", "Profile"),
+      href: "/profile",
+      icon: ({ active: isOn, className = "w-6 h-6" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isOn ? 2.4 : 1.75} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+      ),
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] flex flex-col justify-between transition-colors duration-200">
@@ -254,7 +303,7 @@ export function CoachShell({
               {mobileMenuOpen && (
                 <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 shadow-2xl z-50 animate-scale-in text-xs font-extrabold text-[var(--lx-ink)]">
                   <div className="px-2 py-1.5 border-b border-[var(--lx-border)] mb-2 text-[11px] text-[var(--lx-muted)] truncate">
-                    {currentUser?.displayName || currentUser?.email || "Account"}
+                    {currentUser?.displayName || currentUser?.email || (locale === "es" ? "Cuenta" : locale === "fr" ? "Compte" : "Account")}
                   </div>
                   <div className="flex flex-col gap-2 pb-2.5 mb-1.5 border-b border-[var(--lx-border)] font-bold">
                     <div className="flex items-center justify-between gap-2 px-1 py-0.5">
@@ -276,6 +325,22 @@ export function CoachShell({
                       <EcosystemDropdown currentApp="coach" compact className="border-0 bg-transparent shadow-none" />
                     </div>
                   </div>
+                  <Link
+                    href="/history"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--lx-canvas)] transition"
+                  >
+                    <span>🕒</span>
+                    <span>{t("nav.history")}</span>
+                  </Link>
+                  <Link
+                    href="/educator"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--lx-canvas)] transition"
+                  >
+                    <span>🎓</span>
+                    <span>{t("nav.educators")}</span>
+                  </Link>
                   <Link
                     href="/profile"
                     onClick={() => setMobileMenuOpen(false)}
@@ -312,39 +377,45 @@ export function CoachShell({
           </div>
         </div>
 
-        {/* Mobile Horizontal Sub-Navigation */}
-        <nav
-          aria-label="Coach mobile navigation"
-          className="mx-auto flex w-full max-w-[1720px] gap-1 overflow-x-auto scrollbar-none px-4 pb-2.5 pt-0.5 md:hidden"
-        >
-          {visibleNavItems.map((item) => {
-            const isActive = active === item.label;
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                  isActive
-                    ? inverse
-                      ? "bg-white/20 text-[var(--lx-accent)]"
-                      : "bg-[var(--lx-primary)]/10 text-[var(--lx-primary)]"
-                    : inverse
-                    ? "text-slate-300"
-                    : "text-[var(--lx-muted)]"
-                }`}
-              >
-                {getNavLabel(item.label)}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Mobile Horizontal Sub-Navigation (public Home only; app screens use bottom bar) */}
+        {!showMobileBottomBar && (
+          <nav
+            aria-label="Coach mobile navigation"
+            className="mx-auto flex w-full max-w-[1720px] gap-1 overflow-x-auto scrollbar-none px-4 pb-2.5 pt-0.5 md:hidden"
+          >
+            {visibleNavItems.map((item) => {
+              const isActive = active === item.label;
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    isActive
+                      ? inverse
+                        ? "bg-white/20 text-[var(--lx-accent)]"
+                        : "bg-[var(--lx-primary)]/10 text-[var(--lx-primary)]"
+                      : inverse
+                      ? "text-slate-300"
+                      : "text-[var(--lx-muted)]"
+                  }`}
+                >
+                  {getNavLabel(item.label)}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       <div className="flex-1">{children}</div>
 
       {/* Global Footer */}
-      <footer className="border-t border-[var(--lx-border)] bg-[var(--lx-surface)] py-10 text-xs text-[var(--lx-muted)]">
+      <footer
+        className={`border-t border-[var(--lx-border)] bg-[var(--lx-surface)] pt-10 text-xs text-[var(--lx-muted)] ${
+          showMobileBottomBar ? "pb-24 md:pb-10" : "pb-10"
+        }`}
+      >
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 sm:px-8">
           <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
             <div className="flex items-center gap-3">
@@ -372,11 +443,18 @@ export function CoachShell({
               </Link>
             </div>
           </div>
-          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end">
+          <div className="flex justify-center border-t border-[var(--lx-border)]/70 pt-4 sm:justify-end sm:pr-16">
             <LegalFooter variant="inline" />
           </div>
         </div>
       </footer>
+      {showMobileBottomBar && (
+        <LearnerMobileBottomBar
+          tabs={coachTabs}
+          activeHref={pathname}
+          onNavigate={(href) => router.push(href)}
+        />
+      )}
       <CommandPalette
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
