@@ -19,7 +19,7 @@ export default function InstitutionWorkspacesPage() {
     }
     setLoading(true);
     void OrganizationService.getMembershipsForUser(user.uid)
-      .then(setMemberships)
+      .then((items) => setMemberships(items.filter((item) => item.role === "owner" || item.role === "admin")))
       .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to load your institution memberships."))
       .finally(() => setLoading(false));
   }), [router]);
