@@ -12,7 +12,7 @@ service cloud.firestore {
     function isActiveUser() {
       return isAuthenticated()
         && exists(userPath(request.auth.uid))
-        && !(get(userPath(request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled"]);
+        && !(get(userPath(request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
     }
     function isActiveOrganization(orgId) {
       return exists(organizationPath(orgId))
@@ -22,7 +22,7 @@ service cloud.firestore {
       return isActiveUser()
         && isActiveOrganization(orgId)
         && exists(memberPath(orgId, request.auth.uid))
-        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled"]);
+        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
     }
     function isOrganizationOwner(orgId) {
       return isActiveOrganizationMember(orgId)
