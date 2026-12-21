@@ -11,6 +11,7 @@ const integrationTest = read("packages/backend/scripts/test-core-institutional-m
 const bootstrap = read("packages/backend/src/core/account-bootstrap.server.ts");
 const accessContext = read("packages/backend/src/core/access-context.server.ts");
 const platformAdmin = read("packages/backend/src/core/platform-admin.server.ts");
+const adminUsersRoute = read("apps/admin-portal/app/api/admin/users/route.ts");
 const rules = read("firestore.rules");
 
 function check(condition, message) {
@@ -29,6 +30,8 @@ check(bootstrap.includes("CoreInstitutionalManagementService.redeemInvitation"),
 check(!bootstrap.includes("works even before email verification"), "student signup no longer documents or supports unverified invitation redemption");
 check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
 check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
+check(!adminUsersRoute.includes('z.enum(["owner", "admin", "teacher", "student"])'), "Admin API does not expose ordinary owner grants");
+check(platformAdmin.indexOf('if (input.orgRole === "owner")') < platformAdmin.indexOf("await auth.setCustomUserClaims(uid, nextClaims)"), "owner role requests are rejected before account claims or profile writes");
 check(core.includes('collection("organization-slugs")'), "organization slugs have a server-enforced uniqueness index");
 check(core.includes('collection("audit-events")'), "institutional mutations produce audit events");
 check(core.includes("core_admin_organization_cohort"), "organization cohorts carry an explicit Core/Admin domain marker");
