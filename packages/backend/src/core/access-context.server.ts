@@ -130,7 +130,8 @@ export async function resolveCoreActorAccessContext(
   ]);
 
   const userData = userSnap.exists ? userSnap.data() : undefined;
-  const userInactive = userSnap.exists && INACTIVE_STATUSES.has(normalizeStatus(userData));
+  // An authenticated Firebase identity without a Core user profile is not yet an active platform account.
+  const userInactive = !userSnap.exists || INACTIVE_STATUSES.has(normalizeStatus(userData));
   const userDocRole = normalizeRole(userData?.role);
   // A Firestore profile is never an authority for the platform super-admin role.
   const trustedClaimRole = userInactive ? "" : claimRole;
