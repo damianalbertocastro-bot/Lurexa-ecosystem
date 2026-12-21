@@ -9,3 +9,7 @@ export {
 } from "./PolicyConsentCheckbox";
 export { AppLoadingState, type AppLoadingStateProps } from "./AppLoadingState";
 export { AppErrorState, type AppErrorStateProps } from "./AppErrorState";
+export {
+  PwaExperienceBanner,
+  type PwaExperienceBannerProps,
+} from "./PwaExperienceBanner";

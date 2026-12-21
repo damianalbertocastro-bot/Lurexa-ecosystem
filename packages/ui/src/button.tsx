@@ -9,6 +9,9 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const CUSTOM_SOLID_BG_PATTERN =
   /\bbg-(?!gradient-to-|clip-|opacity-|origin-|position-|repeat|size-|auto|cover|contain|none)\S+/;
 
+const CUSTOM_DISPLAY_PATTERN =
+  /(?:^|\s)(?:hidden|block|inline-block|inline|flex|inline-flex|grid|inline-grid|table|contents|flow-root)(?:\s|$)/;
+
 export const Button: React.FC<ButtonProps> = ({
   children,
   variant,
@@ -20,10 +23,10 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const hasCustomSolidBg = CUSTOM_SOLID_BG_PATTERN.test(className);
+  const hasCustomDisplay = CUSTOM_DISPLAY_PATTERN.test(className);
   const resolvedVariant = variant ?? (hasCustomSolidBg ? "unstyled" : "primary");
 
-  const baseStyles =
-    "inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl font-bold tracking-[-.01em] transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none motion-reduce:transition-none";
+  const baseStyles = `${hasCustomDisplay ? "" : "inline-flex "}min-h-11 touch-manipulation items-center justify-center rounded-xl font-bold tracking-[-.01em] transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none motion-reduce:transition-none`;
   const variants = {
     primary:
       "bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] text-white shadow-[0_12px_24px_rgba(50,63,184,.22)] hover:-translate-y-0.5 hover:shadow-[0_18px_30px_rgba(50,63,184,.3)] active:translate-y-0 active:scale-[0.98]",

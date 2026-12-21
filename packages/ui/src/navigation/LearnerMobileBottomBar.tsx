@@ -102,12 +102,20 @@ export function LearnerMobileBottomBar({
   const [currentPathname, setCurrentPathname] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setCurrentPathname(window.location.pathname);
-    }
+    if (typeof window === "undefined") return;
+    const syncPathname = () => setCurrentPathname(window.location.pathname);
+    syncPathname();
+    window.addEventListener("popstate", syncPathname);
+    return () => window.removeEventListener("popstate", syncPathname);
   }, []);
 
   const practiceLabel = locale === "es" ? "Rutas" : locale === "fr" ? "Parcours" : "Practice";
+  const navAriaLabel =
+    locale === "es"
+      ? "Navegación móvil"
+      : locale === "fr"
+        ? "Navigation mobile"
+        : "Mobile navigation";
 
   const resolvedTabs: LearnerBottomBarTab[] = tabs ?? [
     {
@@ -140,10 +148,11 @@ export function LearnerMobileBottomBar({
 
   return (
     <nav
-      aria-label="Mobile Navigation Bar"
-      className={`fixed bottom-0 inset-x-0 z-40 block md:hidden border-t border-[var(--lx-border)] bg-[var(--lx-surface)]/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl pb-safe transition-all ${className}`}
+      aria-label={navAriaLabel}
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      className={`fixed bottom-0 inset-x-0 z-40 block md:hidden border-t border-[var(--lx-border)] bg-[var(--lx-surface)]/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-all ${className}`}
     >
-      <div className="flex h-16 items-center justify-around px-2 max-w-lg mx-auto">
+      <div className="flex h-16 items-center justify-around px-1.5 max-w-lg mx-auto">
         {resolvedTabs.map((tab) => {
           const isActive =
             tab.href === "/"
@@ -162,7 +171,7 @@ export function LearnerMobileBottomBar({
                 }
               }}
               aria-label={tab.label}
-              className={`group relative flex min-h-11 flex-1 flex-col items-center justify-center py-1 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
+              className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                 isActive
                   ? "text-[var(--lx-primary)] font-bold"
                   : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)] font-medium"
@@ -179,7 +188,7 @@ export function LearnerMobileBottomBar({
               </div>
 
               {/* Label */}
-              <span className="mt-1 text-[11px] leading-tight tracking-tight">
+              <span className="mt-1 max-w-full truncate whitespace-nowrap text-[11px] leading-tight tracking-tight">
                 {tab.label}
               </span>
 

@@ -5,6 +5,7 @@ import { useLocale } from "@lurexa/i18n";
 import { Button } from "./button";
 import { AudioWaveform } from "./AudioWaveform";
 import { useSoundEffects } from "./useSoundEffects";
+import { selectSupportedAudioRecordingMimeType } from "./audio-codec";
 
 export interface VoiceRecorderProps {
   promptText?: string;
@@ -128,7 +129,10 @@ export function VoiceRecorder({
     try {
       playClick();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      const preferredMime = selectSupportedAudioRecordingMimeType();
+      const mediaRecorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -140,7 +144,12 @@ export function VoiceRecorder({
 
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
-        const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || "audio/webm" });
+        const resolvedMime =
+          mediaRecorder.mimeType ||
+          audioChunksRef.current[0]?.type ||
+          preferredMime ||
+          "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type: resolvedMime });
         const recordedDuration = Math.max(0, Date.now() - startTimeRef.current);
         if (audioBlob.size === 0) {
           setMicError(copy.emptyCapture);

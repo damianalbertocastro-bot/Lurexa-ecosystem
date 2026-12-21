@@ -374,3 +374,26 @@
   overscroll-behavior-x: contain;
 }
 
+button,
+a,
+[role="button"],
+[role="tab"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.pb-safe-bottom-bar {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-above-nav {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (display-mode: standalone) {
+  .pt-standalone-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
