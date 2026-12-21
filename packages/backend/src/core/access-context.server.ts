@@ -161,22 +161,32 @@ export async function resolveCoreActorAccessContext(
   if (!userInactive && candidateOrgIds.size > 0) {
     const memberResults = await Promise.all(
       Array.from(candidateOrgIds).map(async (orgId) => {
-        const memberSnap = await database
-          .collection("organizations")
-          .doc(orgId)
-          .collection("members")
-          .doc(actor.uid)
-          .get();
-        return { orgId, memberSnap };
+        const [organizationSnap, memberSnap] = await Promise.all([
+          database.collection("organizations").doc(orgId).get(),
+          database
+            .collection("organizations")
+            .doc(orgId)
+            .collection("members")
+            .doc(actor.uid)
+            .get(),
+        ]);
+        return { orgId, organizationSnap, memberSnap };
       }),
     );
 
-    for (const { orgId, memberSnap } of memberResults) {
-      if (!memberSnap.exists) continue;
+    for (const { orgId, organizationSnap, memberSnap } of memberResults) {
+      if (!organizationSnap.exists || !isRecordActive(organizationSnap.data()) || !memberSnap.exists) continue;
+      const organizationData = organizationSnap.data();
       const memberData = memberSnap.data();
       if (!isRecordActive(memberData)) continue;
       const memberRole = normalizeRole(memberData?.role);
       if (!memberRole) continue;
+
+      const canonicalOwnerId = typeof organizationData?.ownerId === "string" ? organizationData.ownerId : "";
+      if ((memberRole === "owner" && canonicalOwnerId !== actor.uid)
+        || (canonicalOwnerId === actor.uid && memberRole !== "owner")) {
+        continue;
+      }
 
       if (TEACHER_ORG_ROLES.has(memberRole)) {
         teacherOrganizations.push({
