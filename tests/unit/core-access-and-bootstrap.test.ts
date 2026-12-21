@@ -226,6 +226,17 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
     assert.equal(ctx.canAuthorStudio, false);
     assert.equal(ctx.canViewInsight, false);
     assert.equal(ctx.primaryLearnRoute, "/dashboard");
+
+    const suspendedSuperAdmin = await resolveCoreActorAccessContext(
+      { uid: "u-susp-admin", email: "suspended-admin@lurexa.org", role: "super_admin", teachReviewer: true, teachAssessor: true },
+      createFakeAccessDb({ "users/u-susp-admin": { role: "admin", status: "suspended" } }),
+    );
+    assert.equal(suspendedSuperAdmin.isPlatformSuperAdmin, false);
+    assert.equal(suspendedSuperAdmin.isPlatformAdmin, false);
+    assert.equal(suspendedSuperAdmin.isTeachReviewer, false);
+    assert.equal(suspendedSuperAdmin.isTeachAssessor, false);
+    assert.equal(suspendedSuperAdmin.isPlatformStudioAuthor, false);
+    assert.equal(suspendedSuperAdmin.canViewInsight, false);
   });
 
   it("never downgrades an ultra account or clobbers subscribedProduct when granting Teach Pro or Learn Plus", async () => {
