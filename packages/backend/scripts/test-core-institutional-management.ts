@@ -89,6 +89,14 @@ async function main() {
     "invitation redemption is single-use",
   );
 
+  await expectFailure(
+    () => CoreInstitutionalManagementService.changeMemberRole(owner, organization.id, {
+      userId: owner.uid,
+      role: "student",
+    }),
+    "owner membership can only be changed",
+    "canonical organization owner cannot be changed through ordinary role management",
+  );
   await CoreInstitutionalManagementService.changeMemberRole(owner, organization.id, {
     userId: teacher.uid,
     role: "admin",
