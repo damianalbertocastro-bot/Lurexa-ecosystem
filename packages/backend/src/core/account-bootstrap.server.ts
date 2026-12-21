@@ -21,7 +21,7 @@ export interface BootstrapAccountResult {
 }
 
 const ELEVATED_NON_ADMIN_ROLES = new Set(["teacher", "educator", "author", "curriculum_author"]);
-const INACTIVE_STATUSES = new Set(["suspended", "revoked", "inactive", "removed", "disabled"]);
+const INACTIVE_STATUSES = new Set(["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
 
 function slugifyOrgName(raw: string): string {
   const slug = raw
