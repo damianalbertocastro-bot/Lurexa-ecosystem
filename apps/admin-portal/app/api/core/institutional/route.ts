@@ -10,6 +10,29 @@ type ActionBody = {
   invitationId?: unknown; description?: unknown; status?: unknown;
 };
 
+export async function GET(request: Request): Promise<Response> {
+  try {
+    const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    const organizationId = new URL(request.url).searchParams.get("organizationId")?.trim() ?? "";
+    if (!organizationId || organizationId.includes("/") || organizationId.includes("..")) {
+      return Response.json({ error: "A valid organization identifier is required." }, { status: 400 });
+    }
+    const data = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(actor, organizationId);
+    return Response.json({ data }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to load institutional management data.";
+    const status = message === "Authentication is required." ? 401
+      : message.includes("authorized") || message.includes("active member") || message.includes("not active") ? 403
+      : 400;
+    return Response.json({ error: message }, {
+      status,
+      headers: { "Cache-Control": "private, no-store, max-age=0" },
+    });
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
