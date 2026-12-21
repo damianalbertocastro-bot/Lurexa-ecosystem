@@ -131,7 +131,9 @@ export async function resolveCoreActorAccessContext(
   const userData = userSnap.exists ? userSnap.data() : undefined;
   const userInactive = userSnap.exists && INACTIVE_STATUSES.has(normalizeStatus(userData));
   const userDocRole = normalizeRole(userData?.role);
-  const platformRole = pickPlatformRole(claimRole, userInactive ? "" : userDocRole);
+  // A Firestore profile is never an authority for the platform super-admin role.
+  const trustedUserDocRole = userDocRole === "super_admin" ? "" : userDocRole;
+  const platformRole = pickPlatformRole(claimRole, userInactive ? "" : trustedUserDocRole);
 
   // Strictly require verified Firebase custom claim for platform super_admin.
   const isPlatformSuperAdmin = claimRole === "super_admin";
@@ -213,7 +215,7 @@ export async function resolveCoreActorAccessContext(
   const isPlatformStudioAuthor =
     isPlatformSuperAdmin
     || PLATFORM_AUTHOR_ROLES.has(claimRole)
-    || (!userInactive && PLATFORM_AUTHOR_ROLES.has(userDocRole));
+    || (!userInactive && userDocRole !== "super_admin" && PLATFORM_AUTHOR_ROLES.has(userDocRole));
 
   const canAuthorStudio =
     !userInactive && (
