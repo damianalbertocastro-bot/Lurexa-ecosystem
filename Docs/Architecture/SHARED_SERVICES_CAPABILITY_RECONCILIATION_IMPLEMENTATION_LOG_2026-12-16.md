@@ -187,3 +187,20 @@ These corrections are committed. The latest CI and deployment-validation runs mu
 - **Production:** no Firestore migration/backfill or production deployment has been performed. This sequence does not authorize either action.
 
 **Execution rule:** Work may proceed within the current phase when its prerequisites are met. Do not start the next phase merely because the current code has been committed; require its stated exit gate.
+
+
+## Main UI/UX remediation reconciliation — 2026-12-21
+
+Main advanced again through the ecosystem UI/UX remediation and related merges after the first synchronization. The review branch was re-audited and synchronized a second time against Main at `010bd105a317614c470543319de2787840e4faa3`.
+
+- Merge commit: `6e8edca4698ac821acfc757b1677b123fceaa1a3`.
+- Merge tree was based on the current Main tree and then reapplied the 52 files changed by this Phase A–F branch.
+- The six overlapping UI files were intentionally resolved in favor of this branch's safety-preserving implementations:
+  - Admin field-pilot and phonetics pages remain unavailable-state screens. Main's new versions reintroduced the demonstration telemetry/analytics services.
+  - Insight home and reports retain the branch's evidence-observation semantics and disabled export boundary. Main's report page reintroduced the legacy analytics service.
+  - Learn learner/teacher assignment pages retain the authenticated Learn classroom API and durable assignment service. Main's versions reintroduced the legacy in-memory AssignmentService.
+- Main's UI/UX, localization, PWA, responsive-shell and mobile improvements were retained for the other non-overlapping files.
+- The merged branch compares as 147 commits ahead and 0 behind Main at the time of this entry. Re-fetch Main before merge because it may advance again.
+- GitHub reports the PR mergeable, with required validation still blocking merge. No CI pass is claimed for this merge commit yet.
+
+The six preserved pages can receive the newer visual treatment later, but only by adapting the new presentation to the existing safe data/API contracts. Do not restore mock analytics, direct prototype services, or the in-memory assignment path to recover visual parity.
