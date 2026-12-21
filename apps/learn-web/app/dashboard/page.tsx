@@ -114,7 +114,7 @@ function nextActionSource(action: NextLearningAction): string {
 }
 
 async function fetchGovernedJson<T>(url: string, fallbackError: string): Promise<T> {
-  const response = await authenticatedFetch(url);
+  const response = await authenticatedFetch(url, { cache: "no-store" });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? fallbackError);
@@ -138,6 +138,20 @@ export default function StudentDashboardPage() {
   const [intelligenceError, setIntelligenceError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [isTourOpen, setIsTourOpen] = useState(false);
+
+  useEffect(() => {
+    let lastRefreshAt = Date.now();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRefreshAt > 2000) {
+        lastRefreshAt = Date.now();
+        setReloadKey((current) => current + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -281,7 +295,9 @@ export default function StudentDashboardPage() {
     (accum, item) => accum + item.completedLessons,
     0,
   );
-  const hasCompletedCourse = courses.some((c) => c.progressPercent === 100);
+  const hasCompletedCourse = courses.some(
+    (c) => c.totalLessons > 0 && c.completedLessons >= c.totalLessons,
+  );
 
   const placementCompleted = Boolean(
     placement?.completed
@@ -517,7 +533,11 @@ export default function StudentDashboardPage() {
                               router.push(`/learn/${course.id}/${nextLesson.id}`)
                             }
                           >
-                            {nextLesson ? "Resume Learning →" : "Course Complete ✓"}
+                            {nextLesson
+                              ? "Resume Learning →"
+                              : totalLessons > 0 && completedLessons >= totalLessons
+                                ? "Course Complete ✓"
+                                : "Lessons Coming Soon"}
                           </Button>
                         </div>
                       </Card>
@@ -632,8 +652,8 @@ export default function StudentDashboardPage() {
 
             <Card
               className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-[var(--lx-card-shadow)]"
-              title="Points & Rewards"
-              subtitle="Earn 10 points per completed lesson"
+              title="XP & Rewards"
+              subtitle="Earn 25 XP per completed lesson"
             >
               <div className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
@@ -641,10 +661,10 @@ export default function StudentDashboardPage() {
                     <span className="text-3xl" aria-hidden="true">⭐</span>
                     <div>
                       <p className="text-2xl font-black text-[var(--lx-primary)]">
-                        {gamification?.totalPoints ?? 0}
+                        {gamification?.totalPoints ?? 0} XP
                       </p>
                       <p className="text-xs font-semibold text-[var(--lx-muted)]">
-                        Cumulative points balance
+                        Cumulative XP balance
                       </p>
                     </div>
                   </div>

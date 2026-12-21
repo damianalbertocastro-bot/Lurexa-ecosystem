@@ -64,7 +64,8 @@ export const SpecializedTracksCard: React.FC<SpecializedTracksCardProps> = ({
               badgeLabel: string;
             };
             progress: {
-              percent: number;
+              progressPercent?: number;
+              percent?: number;
               completedModules: number;
             };
           }>;
@@ -72,14 +73,20 @@ export const SpecializedTracksCard: React.FC<SpecializedTracksCardProps> = ({
         if (cancelled || !Array.isArray(data.tracks)) return;
         setLiveState({
           cefrLevel: data.learner?.cefrLevel ?? userCefrLevel,
-          snapshots: data.tracks.map((item) => ({
-            track: item.track,
-            isUnlocked: item.access.isUnlocked,
-            status: item.access.status,
-            badgeLabel: item.access.badgeLabel,
-            progressPercent: item.progress.percent,
-            completedModules: item.progress.completedModules,
-          })),
+          snapshots: data.tracks.map((item) => {
+            const rawPercent = item.progress.progressPercent ?? item.progress.percent ?? 0;
+            const progressPercent = Number.isFinite(rawPercent)
+              ? Math.min(100, Math.max(0, Math.round(rawPercent)))
+              : 0;
+            return {
+              track: item.track,
+              isUnlocked: item.access.isUnlocked,
+              status: item.access.status,
+              badgeLabel: item.access.badgeLabel,
+              progressPercent,
+              completedModules: item.progress.completedModules,
+            };
+          }),
         });
       })
       .catch(() => {

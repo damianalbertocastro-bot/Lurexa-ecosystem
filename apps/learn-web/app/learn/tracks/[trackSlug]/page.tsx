@@ -31,7 +31,8 @@ interface TrackAccessState {
 interface TrackProgressState {
   completedModules: number;
   totalModules: number;
-  percent: number;
+  progressPercent?: number;
+  percent?: number;
   completedLessonIds: string[];
   nextLessonId: string | null;
 }
@@ -364,7 +365,7 @@ export default function TrackDetailPage() {
                 {access ? <Badge variant={access.badgeVariant}>{access.badgeLabel}</Badge> : null}
                 {progress ? (
                   <Badge variant="info">
-                    Progress: {progress.completedModules}/{progress.totalModules} ({progress.percent}%)
+                    Progress: {progress.completedModules}/{progress.totalModules} ({Math.min(100, Math.max(0, Math.round(progress.progressPercent ?? progress.percent ?? 0)))}%)
                   </Badge>
                 ) : null}
               </div>
