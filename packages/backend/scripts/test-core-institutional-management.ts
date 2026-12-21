@@ -77,6 +77,22 @@ async function main() {
   const unverifiedInviteSnapshot = await database.collection("invitations").doc(unverifiedInvite.id).get();
   check(!unverifiedInviteSnapshot.data()?.usedAt, "failed unverified redemption leaves the invitation unused");
 
+  const suspendedTeacher = await createActor("suspended-teacher-entitlement");
+  await database.collection("user-entitlements").doc(suspendedTeacher.uid).collection("products").doc("learn_teacher").set({
+    userId: suspendedTeacher.uid,
+    product: "learn_teacher",
+    status: "suspended",
+  });
+  const suspendedTeacherInvite = await CoreInstitutionalManagementService.createInvitation(owner, organization.id, {
+    email: suspendedTeacher.email,
+    role: "teacher",
+  });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.redeemInvitation(suspendedTeacher, suspendedTeacherInvite.code),
+    "suspended teacher entitlement",
+    "invitation redemption cannot reactivate a suspended teacher entitlement",
+  );
+
   const learnerInvite = await CoreInstitutionalManagementService.createInvitation(owner, organization.id, {
     email: learner.email,
     role: "student",
