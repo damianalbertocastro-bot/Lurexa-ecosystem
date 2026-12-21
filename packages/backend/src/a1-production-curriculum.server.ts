@@ -1,6 +1,7 @@
 import type { ContentBlock, Course, Lesson, Module } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { resolveCefrSpeakingRate, shuffleOptionsDeterministically } from "./curriculum/curriculum-utils";
+import { a1StarterCourse } from "./self-paced-onboarding.server";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const A1_PRODUCTION_COURSE_ID = "english-a1-foundations";
@@ -517,11 +518,33 @@ export function buildA1ProductionCurriculum(now = new Date().toISOString()): A1P
 
 export async function provisionA1ProductionCurriculum(): Promise<A1ProductionCurriculumBundle> {
   const database = getServerFirestore();
-  const bundle = buildA1ProductionCurriculum();
-  await Promise.all([
+  const now = new Date().toISOString();
+  const bundle = buildA1ProductionCurriculum(now);
+  const starter = a1StarterCourse(now);
+  const module1 = starter.modules.find((mod) => mod.id === MODULE_1_ID);
+  const module1Lessons = module1
+    ? starter.lessons.filter((lesson) => lesson.moduleId === MODULE_1_ID)
+    : [];
+
+  const writes: Array<Promise<unknown>> = [
     database.collection("courses").doc(bundle.course.id).set(bundle.course, { merge: true }),
     ...bundle.modules.map((module) => database.collection("modules").doc(module.id).set(module, { merge: true })),
     ...bundle.lessons.map((lesson) => database.collection("lessons").doc(lesson.id).set(lesson, { merge: true })),
-  ]);
+  ];
+
+  if (module1) {
+    const mod1Ref = database.collection("modules").doc(module1.id);
+    writes.push(
+      mod1Ref.get().then((snap) => (snap.exists ? undefined : mod1Ref.set(module1, { merge: true }))),
+    );
+    for (const lesson of module1Lessons) {
+      const lessonRef = database.collection("lessons").doc(lesson.id);
+      writes.push(
+        lessonRef.get().then((snap) => (snap.exists ? undefined : lessonRef.set(lesson, { merge: true }))),
+      );
+    }
+  }
+
+  await Promise.all(writes);
   return bundle;
 }

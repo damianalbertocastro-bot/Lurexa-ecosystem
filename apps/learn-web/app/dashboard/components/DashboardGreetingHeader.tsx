@@ -99,9 +99,18 @@ export const DashboardGreetingHeader: React.FC<DashboardGreetingHeaderProps> = (
                 Level {level}: {levelTitle}
               </span>
               <div className="flex items-center gap-2">
-                <div className="h-2 w-24 overflow-hidden rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)]">
+                <div
+                  role="progressbar"
+                  aria-valuenow={currentLevelProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Level XP progress"
+                  className="h-2 w-24 overflow-hidden rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)]"
+                >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] transition-all duration-500"
+                    className={`h-full rounded-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] transition-all duration-500 ${
+                      currentLevelProgress > 0 ? "min-w-[6px]" : ""
+                    }`}
                     style={{ width: `${currentLevelProgress}%` }}
                   />
                 </div>
@@ -139,12 +148,12 @@ export const DashboardGreetingHeader: React.FC<DashboardGreetingHeaderProps> = (
               playClick();
               router.push("/dashboard/points");
             }}
-            aria-label={`View points & rewards: ${totalPoints} points`}
+            aria-label={`View XP & rewards: ${totalPoints} XP`}
           >
             <span className="text-xl group-hover:scale-125 transition-transform duration-200">⭐</span>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Points</p>
-              <p className="text-sm font-black text-indigo-950 dark:text-indigo-100">{totalPoints} Pts</p>
+              <p className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Total XP</p>
+              <p className="text-sm font-black text-indigo-950 dark:text-indigo-100">{totalPoints} XP</p>
             </div>
           </Button>
         </div>

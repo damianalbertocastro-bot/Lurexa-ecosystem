@@ -560,8 +560,8 @@ function PlacementContent() {
           <div className="space-y-6">
             {/* Header & Progress */}
             <div className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full px-3 py-1 font-bold border ${
                       skillConfig[currentItem.skill].badgeColor
@@ -572,14 +572,26 @@ function PlacementContent() {
                   <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 font-bold text-[var(--lx-muted)]">
                     Target: {currentItem.cefr}
                   </span>
+                  <span className="rounded-full bg-[var(--lx-info-surface)] px-2.5 py-1 font-bold text-[var(--lx-primary)]">
+                    {items.length > 10 ? "Stage 2 of 2: Extended Calibration" : "Stage 1: Core Placement"}
+                  </span>
                 </div>
                 <span className="font-bold text-[var(--lx-muted)]">
-                  Question {currentIndex + 1} of {items.length}
+                  Question {currentIndex + 1} of {items.length} ({progressPercent}%)
                 </span>
               </div>
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--lx-canvas)]">
+              <div
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Placement diagnostic progress"
+                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--lx-border)]"
+              >
                 <div
-                  className="h-full bg-gradient-to-r from-indigo-500 to-teal-500 transition-all duration-300 ease-out"
+                  className={`h-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-accent)] transition-all duration-300 ease-out ${
+                    progressPercent > 0 ? "min-w-[6px]" : ""
+                  }`}
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>

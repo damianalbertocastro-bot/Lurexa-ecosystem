@@ -4,6 +4,7 @@ import { getServerFirestore } from "./firebase-admin.server";
 import { getScopedLearnerContext } from "./learner-context.server";
 import {
   CoursePlatformService,
+  resolveLessonAlias,
   type AuthenticatedActor,
   type LearnerDashboardSummary,
 } from "./course-platform.server";
@@ -19,8 +20,9 @@ async function attachAttemptAnswer(
   activityId: string,
   answer: string | string[]
 ): Promise<void> {
+  const canonicalLessonId = resolveLessonAlias(lessonId);
   const firestore = getServerFirestore();
-  const reference = firestore.collection("progress").doc(`${actor.uid}_${lessonId}`);
+  const reference = firestore.collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
 
   await firestore.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
@@ -34,7 +36,7 @@ async function attachAttemptAnswer(
           ...attempts[index],
           activityId,
           courseId,
-          lessonId,
+          lessonId: canonicalLessonId,
           answer,
         };
         break;
@@ -105,12 +107,13 @@ export const LearnProgressService = {
     const { lesson, progress } = await CoursePlatformService.getLesson(actor, courseId, lessonId);
     if (progress?.completed) return { ...progress, status: "completed" };
 
+    const canonicalLessonId = lesson.id || resolveLessonAlias(lessonId);
     const now = new Date().toISOString();
-    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${lessonId}`);
+    const reference = getServerFirestore().collection("progress").doc(`${actor.uid}_${canonicalLessonId}`);
     const record: StudentProgress = {
       id: reference.id,
       studentId: actor.uid,
-      lessonId,
+      lessonId: canonicalLessonId,
       moduleId: lesson.moduleId,
       courseId,
       completed: false,
