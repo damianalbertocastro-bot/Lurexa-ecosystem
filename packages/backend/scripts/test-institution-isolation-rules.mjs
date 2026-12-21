@@ -93,7 +93,7 @@ try {
     database.collection("organizations").doc(orgA).collection("members").doc(ownerA.localId).set({ userId: ownerA.localId, orgId: orgA, role: "owner" }),
     database.collection("organizations").doc(orgA).collection("members").doc(teacherA.localId).set({ userId: teacherA.localId, orgId: orgA, role: "teacher" }),
     database.collection("organizations").doc(orgA).collection("members").doc(learnerA.localId).set({ userId: learnerA.localId, orgId: orgA, role: "student" }),
-    database.collection("organizations").doc(orgB).collection("members").doc(teacherB.localId).set({ userId: teacherB.localId, orgId: orgB, role: "teacher" }),
+    database.collection("organizations").doc(orgB).collection("members").doc(teacherB.localId).set({ userId: teacherB.localId, orgId: orgB, role: "owner" }),
     database.collection("organizations").doc(orgA).collection("members").doc(suspendedUser.localId).set({ userId: suspendedUser.localId, orgId: orgA, role: "teacher", status: "active" }),
     database.collection("organizations").doc(orgA).collection("members").doc(spoofOwner.localId).set({ userId: spoofOwner.localId, orgId: orgA, role: "owner", status: "active" }),
     database.collection("courses").doc(courseA).set({ id: courseA, orgId: orgA, authorId: teacherA.localId, title: "Tenant A English", subject: "english", level: "A1", status: "published", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now }),
