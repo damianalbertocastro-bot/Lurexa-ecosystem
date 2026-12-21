@@ -8,6 +8,9 @@ const adminRoute = read("apps/admin-portal/app/api/core/institutional/route.ts")
 const adminWorkspace = read("apps/admin-portal/app/institutions/[organizationId]/page.tsx");
 const adminDirectory = read("apps/admin-portal/app/institutions/page.tsx");
 const integrationTest = read("packages/backend/scripts/test-core-institutional-management.ts");
+const bootstrap = read("packages/backend/src/core/account-bootstrap.server.ts");
+const accessContext = read("packages/backend/src/core/access-context.server.ts");
+const platformAdmin = read("packages/backend/src/core/platform-admin.server.ts");
 const rules = read("firestore.rules");
 
 function check(condition, message) {
@@ -18,6 +21,13 @@ check(service.includes('fetch("/api/core/institutional"'), "client institutional
 check(!/\b(setDoc|writeBatch|deleteDoc)\s*\(/.test(service), "client organization service contains no direct Firestore mutation calls");
 check(core.includes("getServerFirebaseAuth().getUser(actor.uid)"), "invitation redemption verifies the authenticated email");
 check(core.includes("emailVerified"), "invitation redemption requires a verified email");
+check(core.includes("resolveCoreActorAccessContext"), "institutional authorization delegates to the centralized Core access resolver");
+check(core.includes("Organization ownership records are inconsistent"), "organization owner role is checked against canonical ownerId");
+check(core.includes("existingIndex.exists") && core.includes("organizationSnapshot"), "invitation redemption rejects existing membership and inactive organizations");
+check(bootstrap.includes("CoreInstitutionalManagementService.redeemInvitation"), "student signup delegates to the authoritative verified-email redemption workflow");
+check(!bootstrap.includes("works even before email verification"), "student signup no longer documents or supports unverified invitation redemption");
+check(accessContext.includes("trustedUserDocRole") && accessContext.includes('userDocRole !== "super_admin"'), "Firestore user profile cannot grant super-admin-derived capabilities");
+check(platformAdmin.includes("Organization owner transfer must use a dedicated audited Core workflow"), "platform admin cannot directly grant owner membership");
 check(core.includes('collection("organization-slugs")'), "organization slugs have a server-enforced uniqueness index");
 check(core.includes('collection("audit-events")'), "institutional mutations produce audit events");
 check(core.includes("core_admin_organization_cohort"), "organization cohorts carry an explicit Core/Admin domain marker");
@@ -28,10 +38,14 @@ check(learnRoute.includes("CoreInstitutionalManagementService") && adminRoute.in
 check((rules.match(/allow create, update, delete: if false;/g) ?? []).length >= 3, "client writes are denied for institutional organizations, members, membership indexes, and invitations");
 check(rules.includes("match /organizations/{orgId}/cohorts/{cohortId}"), "organization cohort reads/writes have an explicit security boundary");
 check(core.includes("getOrganizationManagementSnapshot") && core.includes("This institution is not active."), "Core management reads verify active organization and membership state");
+check(rules.includes("function isActiveUser()") && rules.includes("function isActiveOrganizationMember(orgId)"), "Firestore rules require active user, organization and membership records");
+check(adminRoute.includes("parseJsonBodyWithSchema") && learnRoute.includes("parseJsonBodyWithSchema"), "both institutional API surfaces use bounded Zod request validation");
 check(adminRoute.includes("export async function GET") && adminRoute.includes("getOrganizationManagementSnapshot"), "Admin management reads delegate to the authorized Core snapshot");
 check(adminWorkspace.includes("change_member_role") && adminWorkspace.includes("create_invitation") && adminWorkspace.includes("create_organization_cohort"), "Admin workspace exposes member roles, invitations, and organization cohorts through Core actions");
 check(adminWorkspace.includes("not Learn instructional classes"), "Admin UI distinguishes organization cohorts from Learn classes");
 check(adminDirectory.includes("getMembershipsForUser") && adminDirectory.includes('item.role === "owner" || item.role === "admin"'), "institution directory is scoped to the signed-in user's owner/admin memberships");
 check(integrationTest.includes("redeemInvitation") && integrationTest.includes("cross-tenant administrator") && integrationTest.includes("suspended institution"), "emulator integration covers invitation lifecycle, tenant isolation, and suspended organizations");
+check(integrationTest.includes("bootstrapCoreAccount") && integrationTest.includes("unverified account cannot redeem"), "emulator integration proves signup cannot bypass verified-email redemption");
+check(integrationTest.includes("ownership records are inconsistent") && integrationTest.includes("suspended user account"), "emulator integration covers owner mismatch and suspended account denial");
 
 console.log("Core institutional boundary verification passed (19 checks).");
