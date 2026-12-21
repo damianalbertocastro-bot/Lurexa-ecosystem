@@ -35,14 +35,22 @@ async function getMembership(actor: AuthenticatedActor, organizationId: string) 
   const database = getServerFirestore();
   const organizationRef = database.collection("organizations").doc(organizationId);
   const memberRef = organizationRef.collection("members").doc(actor.uid);
-  const [organizationSnapshot, memberSnapshot] = await Promise.all([organizationRef.get(), memberRef.get()]);
+  const userRef = database.collection("users").doc(actor.uid);
+  const [organizationSnapshot, memberSnapshot, userSnapshot] = await Promise.all([
+    organizationRef.get(),
+    memberRef.get(),
+    userRef.get(),
+  ]);
   const organizationData = organizationSnapshot.exists ? organizationSnapshot.data() ?? {} : {};
   const memberData = memberSnapshot.exists ? memberSnapshot.data() ?? {} : {};
+  const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
 
   if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(String(organizationData.status ?? "active").toLowerCase())) {
     throw new Error("This institution is not active.");
   }
-  if (!memberSnapshot.exists || INACTIVE_STATUSES.has(String(memberData.status ?? "active").toLowerCase())) {
+  if ((userSnapshot.exists && INACTIVE_STATUSES.has(userStatus))
+    || !memberSnapshot.exists
+    || INACTIVE_STATUSES.has(String(memberData.status ?? "active").toLowerCase())) {
     throw new Error("You are not an active member of this institution.");
   }
 
