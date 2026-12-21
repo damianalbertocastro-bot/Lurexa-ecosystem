@@ -25,6 +25,11 @@ async function createActor(label: string, emailVerified = true): Promise<Authent
     emailVerified,
     password: "LurexaInstitutionTest123!",
   });
+  await getServerFirestore().collection("users").doc(user.uid).set({
+    uid: user.uid,
+    email: user.email ?? email,
+    status: "active",
+  });
   return { uid: user.uid, email: user.email ?? email };
 }
 
