@@ -1,4 +1,4 @@
-/* eslint-disable no-undef, turbo/no-undeclared-env-vars */
+/* eslint-disable no-undef */
 
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
