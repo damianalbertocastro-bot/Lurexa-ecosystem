@@ -6,6 +6,7 @@ import type {
 } from "./types";
 
 const rootMarketingUrl = getEcosystemUrl("root");
+const learnUrl = getEcosystemUrl("learn");
 const teachUrl = getEcosystemUrl("teach");
 const coachUrl = getEcosystemUrl("coach");
 const studioUrl = getEcosystemUrl("studio");
@@ -68,6 +69,23 @@ export const ECOSYSTEM_NAVIGATION_REGISTRY: EcosystemNavigationRegistry = {
 
   // 2. DOMAIN: WORKSPACES (Authenticated Applications)
   workspaces: {
+    learn: {
+      id: "learn",
+      name: "Lurexa Learn",
+      shortName: "Learn",
+      tagline: "Courses, Practice & Progress",
+      domain: "workspaces",
+      accentColor: "#592bd6",
+      shortcutNumber: 6,
+      defaultHref: `${learnUrl}/dashboard`,
+      routes: [
+        { id: "dashboard", label: "Dashboard", href: `${learnUrl}/dashboard`, icon: "🏠" },
+        { id: "tracks", label: "Tracks", href: `${learnUrl}/learn/tracks`, icon: "🧭" },
+        { id: "assignments", label: "Assignments", href: `${learnUrl}/learn/assignments`, icon: "📝" },
+        { id: "portfolio", label: "Portfolio", href: `${learnUrl}/learn/portfolio`, icon: "📂" },
+        { id: "profile", label: "Profile", href: `${learnUrl}/profile`, icon: "👤" },
+      ],
+    },
     coach: {
       id: "coach",
       name: "Lurexa Coach",
@@ -80,10 +98,10 @@ export const ECOSYSTEM_NAVIGATION_REGISTRY: EcosystemNavigationRegistry = {
       routes: [
         { id: "home", label: "Home", href: `${coachUrl}/`, icon: "🏠" },
         { id: "dashboard", label: "Dashboard", href: `${coachUrl}/dashboard`, icon: "📊" },
-        { id: "studio", label: "Speaking Studio", href: `${coachUrl}/studio`, icon: "🎙️", badge: "Live" },
+        { id: "studio", label: "Speaking Studio", href: `${coachUrl}/practice`, icon: "🎙️", badge: "Live" },
         { id: "pronunciation", label: "Pronunciation", href: `${coachUrl}/pronunciation`, icon: "🗣️" },
         { id: "history", label: "History", href: `${coachUrl}/history`, icon: "📜" },
-        { id: "educators", label: "Educators", href: `${coachUrl}/educators`, icon: "🧑‍🏫" },
+        { id: "educators", label: "Educators", href: `${coachUrl}/educator`, icon: "🧑‍🏫" },
       ],
     },
     teach: {

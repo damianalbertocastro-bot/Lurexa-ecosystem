@@ -65,11 +65,11 @@ export function EcosystemNavigationLayout({
     }
   };
 
-  const isLearnerProduct = activeWorkspaceKey === "coach";
+  const isLearnerProduct = activeWorkspaceKey === "coach" || activeWorkspaceKey === "learn";
   const activeWorkspace = activeWorkspaceKey ? ECOSYSTEM_NAVIGATION_REGISTRY.workspaces[activeWorkspaceKey] : null;
 
   return (
-    <div className={`flex flex-col md:flex-row h-screen w-screen overflow-hidden bg-[var(--lx-canvas)] text-[var(--lx-ink)] ${className}`}>
+    <div className={`flex flex-col md:flex-row h-dvh w-full max-w-full overflow-hidden bg-[var(--lx-canvas)] text-[var(--lx-ink)] ${className}`}>
       {/* Mobile Educator/Admin Drawer (screens < md) */}
       {!isLearnerProduct && activeWorkspace && (
         <EducatorMobileDrawer

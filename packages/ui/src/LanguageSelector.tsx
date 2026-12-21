@@ -141,14 +141,14 @@ export function LanguageSelector({
               tabIndex={isSelected ? 0 : -1}
               onClick={() => handleSelect(item.code)}
               className={`relative z-10 flex items-center justify-center rounded-xl transition-all duration-200 ${
-                compact ? "h-7 min-w-[34px] px-2.5 text-[11px]" : "h-8 min-w-[38px] px-3 text-xs"
+                compact ? "min-h-8 min-w-[34px] px-2.5 text-[11px]" : "min-h-9 min-w-[38px] px-3 text-xs"
               } ${
                 isSelected
                   ? inverse
                     ? "bg-white text-[var(--color-brand-navy)] font-black shadow-[0_2px_6px_rgba(0,0,0,0.14),0_1px_2px_rgba(0,0,0,0.08)] scale-100"
                     : "bg-[var(--lx-surface)] text-[var(--lx-ink)] font-black shadow-[0_2px_6px_rgba(15,23,42,0.08),0_1px_2px_rgba(15,23,42,0.04)] scale-100"
                   : inverse
-                    ? "bg-transparent text-white/70 hover:text-white font-bold"
+                    ? "bg-transparent text-white/75 hover:text-white font-bold"
                     : "bg-transparent text-[var(--lx-muted)] hover:text-[var(--lx-ink)] font-bold"
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-1`}
             >
@@ -168,12 +168,12 @@ export function LanguageSelector({
   if (variant === "pill") {
     buttonClasses = inverse
       ? `inline-flex ${pillDim} shrink-0 items-center justify-between rounded-full border border-white/20 bg-white/10 px-3 text-xs font-bold text-white shadow-xs backdrop-blur-md transition-all hover:bg-white/20 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400`
-      : `inline-flex ${pillDim} shrink-0 items-center justify-between rounded-full border border-slate-200/90 bg-white/95 px-3 text-xs font-bold text-slate-800 shadow-xs backdrop-blur-md transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`;
+      : `inline-flex ${pillDim} shrink-0 items-center justify-between rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 text-xs font-bold text-[var(--lx-ink)] shadow-xs backdrop-blur-md transition-all hover:bg-[var(--lx-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]`;
   } else {
     // Default standalone: matches EcosystemDropdown and navbar controls with locked width
     buttonClasses = inverse
       ? `group inline-flex ${standDim} shrink-0 items-center justify-between rounded-xl border border-white/15 bg-white/10 px-2.5 text-xs font-bold text-white shadow-xs backdrop-blur-md transition-all hover:bg-white/20 hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400`
-      : `group inline-flex ${standDim} shrink-0 items-center justify-between rounded-xl border border-slate-200/90 bg-white/95 px-2.5 text-xs font-bold text-slate-800 shadow-xs backdrop-blur-md transition-all hover:bg-slate-50 hover:border-slate-300 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`;
+      : `group inline-flex ${standDim} shrink-0 items-center justify-between rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 text-xs font-bold text-[var(--lx-ink)] shadow-xs backdrop-blur-md transition-all hover:bg-[var(--lx-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]`;
   }
 
   const dropdownAlignClasses = align === "left" ? "left-0 origin-top-left" : "right-0 origin-top-right";
@@ -196,7 +196,7 @@ export function LanguageSelector({
         {/* Globe Icon */}
         <svg
           className={`h-3.5 w-3.5 shrink-0 transition-colors ${
-            inverse ? "text-slate-300 group-hover:text-white" : "text-slate-500 group-hover:text-indigo-600"
+            inverse ? "text-slate-300 group-hover:text-white" : "text-[var(--lx-muted)] group-hover:text-[var(--lx-primary)]"
           }`}
           fill="none"
           stroke="currentColor"
@@ -218,7 +218,7 @@ export function LanguageSelector({
         {/* Dropdown Chevron */}
         <svg
           className={`h-3 w-3 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""} ${
-            inverse ? "text-slate-300" : "text-slate-400 group-hover:text-slate-600"
+            inverse ? "text-slate-300" : "text-[var(--lx-muted)] group-hover:text-[var(--lx-ink)]"
           }`}
           fill="none"
           stroke="currentColor"
@@ -233,10 +233,10 @@ export function LanguageSelector({
       {/* Floating Language Menu Popover */}
       {isOpen && (
         <div
-          className={`absolute ${dropdownAlignClasses} top-full mt-2 w-72 rounded-2xl p-2 z-[9999] transition-all duration-200 ${
+          className={`absolute ${dropdownAlignClasses} top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl p-2 z-[9999] transition-all duration-200 ${
             inverse
               ? "border border-slate-800 bg-slate-900/98 backdrop-blur-2xl shadow-2xl ring-1 ring-white/10 text-slate-100"
-              : "border border-slate-200/90 bg-white/98 backdrop-blur-2xl shadow-2xl shadow-indigo-950/10 ring-1 ring-slate-900/5 text-slate-800"
+              : "border border-[var(--lx-border)] bg-[var(--lx-surface)]/98 backdrop-blur-2xl shadow-2xl ring-1 ring-black/5 text-[var(--lx-ink)]"
           }`}
         >
           {/* Header */}
@@ -244,17 +244,17 @@ export function LanguageSelector({
             className={`flex items-center justify-between px-3 py-2 rounded-xl mb-1.5 border ${
               inverse
                 ? "border-slate-800/80 bg-slate-800/50"
-                : "border-slate-100 bg-slate-50/80"
+                : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
             }`}
           >
             <span
               className={`text-[10px] font-black uppercase tracking-[0.14em] ${
-                inverse ? "text-sky-400" : "text-indigo-600"
+                inverse ? "text-sky-400" : "text-[var(--lx-primary)]"
               }`}
             >
               {t("languages.interfaceLanguage")}
             </span>
-            <span className="text-[9px] font-bold tracking-wide text-slate-400 uppercase">
+            <span className="text-[9px] font-bold tracking-wide text-[var(--lx-muted)] uppercase">
               {t("languages.multiL1Engine")}
             </span>
           </div>
@@ -274,24 +274,24 @@ export function LanguageSelector({
                   ? "bg-sky-950/70 text-white font-bold border border-sky-800/70"
                   : "text-slate-200 hover:bg-slate-800/80 border border-transparent"
                 : isSelected
-                ? "bg-indigo-50/90 text-indigo-950 font-bold border border-indigo-100/90 shadow-xs"
-                : "text-slate-800 hover:bg-slate-50 border border-transparent";
+                ? "bg-[var(--lx-primary)]/10 text-[var(--lx-ink)] font-bold border border-[var(--lx-primary)]/30 shadow-xs"
+                : "text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] border border-transparent";
 
               const badgeClass = inverse
                 ? isSelected
                   ? "bg-sky-500 text-slate-950 font-black"
                   : "bg-slate-800 text-slate-300 border border-slate-700 font-bold"
                 : isSelected
-                ? "bg-indigo-600 text-white font-black"
-                : "bg-slate-100 text-slate-600 border border-slate-200/80 font-bold";
+                ? "bg-[var(--lx-primary)] text-white font-black"
+                : "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border border-[var(--lx-border)] font-bold";
 
               const subTextClass = inverse
                 ? isSelected
                   ? "text-sky-200/80"
                   : "text-slate-400"
                 : isSelected
-                ? "text-indigo-900/75"
-                : "text-slate-500";
+                ? "text-[var(--lx-primary)]"
+                : "text-[var(--lx-muted)]";
 
               return (
                 <li key={item.code} role="none">

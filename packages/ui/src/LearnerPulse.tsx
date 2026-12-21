@@ -26,6 +26,8 @@ export interface LearnerPulseProps {
   pulse: LearnerPulseView;
   className?: string;
   compact?: boolean;
+  onExplain?: () => void;
+  onNextAction?: () => void;
 }
 
 const stateStyles: Record<LearnerPulseDimensionView["state"], string> = {
@@ -86,7 +88,7 @@ function Dimension({ item }: { item: LearnerPulseDimensionView }) {
   );
 }
 
-export function LearnerPulse({ pulse, className = "", compact = false }: LearnerPulseProps) {
+export function LearnerPulse({ pulse, className = "", compact = false, onExplain, onNextAction }: LearnerPulseProps) {
   const titleId = `learner-pulse-${pulse.learnerId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const known = pulse.dimensions.filter((dimension) => dimension.state !== "unknown").length;
   const velocity = pulse.longitudinalVelocity;
@@ -130,8 +132,30 @@ export function LearnerPulse({ pulse, className = "", compact = false }: Learner
           </span>
           {velocity && (
             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-black text-emerald-700 dark:text-emerald-300">
-              ⚡ {velocity.headline} (+{velocity.percentChange}% over {velocity.daysWindow}d)
+              ⚡ {velocity.headline} ({velocity.percentChange >= 0 ? `+${velocity.percentChange}` : velocity.percentChange}% over {velocity.daysWindow}d)
             </span>
+          )}
+          {(onExplain || onNextAction) && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {onExplain && (
+                <button
+                  type="button"
+                  onClick={onExplain}
+                  className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1 font-bold text-[var(--lx-ink)] hover:border-[var(--lx-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                >
+                  Why?
+                </button>
+              )}
+              {onNextAction && (
+                <button
+                  type="button"
+                  onClick={onNextAction}
+                  className="rounded-full bg-[var(--lx-primary)] px-3 py-1 font-bold text-white hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                >
+                  Continue next step →
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

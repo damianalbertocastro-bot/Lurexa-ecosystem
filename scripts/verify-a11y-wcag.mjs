@@ -114,6 +114,85 @@ for (const { app, path: lPath } of layouts) {
   }
 }
 
+// 8. Phase 4 resilience, dialog, mobile-token, theme & button hardening
+const allWebApps = [
+  'web',
+  'learn-web',
+  'coach-web',
+  'teach-web',
+  'admin-portal',
+  'docs',
+  'studio-web',
+  'insight-web',
+];
+
+function collectFiles(dirPath, extensions, results = []) {
+  if (!fs.existsSync(dirPath)) return results;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.next' || entry.name === '.turbo' || entry.name === 'dist') {
+      continue;
+    }
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      collectFiles(full, extensions, results);
+    } else if (extensions.some((ext) => entry.name.endsWith(ext))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+for (const app of allWebApps) {
+  const hasLoading = fs.existsSync(path.resolve(`apps/${app}/app/loading.tsx`));
+  const hasError = fs.existsSync(path.resolve(`apps/${app}/app/error.tsx`));
+  check(`${app} defines root app/loading.tsx and app/error.tsx`, hasLoading && hasError, `loading=${hasLoading}, error=${hasError}`);
+}
+
+const webAppSourceFiles = allWebApps.flatMap((app) => collectFiles(path.resolve(`apps/${app}/app`), ['.ts', '.tsx']));
+const dialogHits = [];
+for (const file of webAppSourceFiles) {
+  const src = fs.readFileSync(file, 'utf8');
+  if (/\b(?:window\.)?(?:alert|confirm)\(/.test(src)) {
+    dialogHits.push(path.relative(process.cwd(), file));
+  }
+}
+check('Zero native alert()/confirm() calls across all 8 web apps', dialogHits.length === 0, dialogHits.join(', '));
+
+const mobileFiles = collectFiles(path.resolve('apps/mobile'), ['.ts', '.tsx']);
+const mobileVarHits = mobileFiles
+  .filter((file) => fs.readFileSync(file, 'utf8').includes('var(--'))
+  .map((file) => path.relative(process.cwd(), file));
+check('Zero CSS var(-- references in apps/mobile', mobileVarHits.length === 0, mobileVarHits.join(', '));
+
+const allCodeFiles = [
+  ...collectFiles(path.resolve('apps'), ['.ts', '.tsx', '.css', '.mjs']),
+  ...collectFiles(path.resolve('packages'), ['.ts', '.tsx', '.css', '.mjs']),
+];
+const slate850Hits = allCodeFiles
+  .filter((file) => fs.readFileSync(file, 'utf8').includes('slate-850'))
+  .map((file) => path.relative(process.cwd(), file));
+check('Zero invalid slate-850 classes across apps/ and packages/', slate850Hits.length === 0, slate850Hits.join(', '));
+
+const linkFiles = [
+  ...webAppSourceFiles,
+  ...collectFiles(path.resolve('packages/ui/src'), ['.ts', '.tsx']),
+];
+const localhostHits = linkFiles
+  .filter((file) => fs.readFileSync(file, 'utf8').includes('localhost:300'))
+  .map((file) => path.relative(process.cwd(), file));
+check('Zero hardcoded localhost:300 links across apps/*/app/ and packages/ui/src/', localhostHits.length === 0, localhostHits.join(', '));
+
+const darkBlockMatch = themeCss.match(/\[data-theme="dark"\][\s\S]*?\n\}/);
+const darkBlock = darkBlockMatch ? darkBlockMatch[0] : '';
+check('theme.css does not invert --color-brand-navy in dark block', darkBlock.length > 0 && !/--color-brand-navy\s*:/.test(darkBlock));
+check('theme.css defines semantic --lx-ink, --lx-surface, --lx-canvas, --lx-muted tokens',
+  ['--lx-ink:', '--lx-surface:', '--lx-canvas:', '--lx-muted:'].every((token) => darkBlock.includes(token)));
+
+const buttonPath = path.resolve('packages/ui/src/button.tsx');
+const buttonSrc = fs.readFileSync(buttonPath, 'utf8');
+check('Button supports unstyled variant and custom solid-background protection',
+  buttonSrc.includes('"unstyled"') && buttonSrc.includes('CUSTOM_SOLID_BG_PATTERN'));
+
 console.log('\n────────────────────────────────────────');
 console.log(`A11y Verification Summary: ${passed} passed, ${failed} failed`);
 console.log('────────────────────────────────────────\n');

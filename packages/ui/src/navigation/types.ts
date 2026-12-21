@@ -1,6 +1,6 @@
 export type NavigationDomain = "marketing" | "workspaces" | "docs";
 
-export type WorkspaceKey = "teach" | "coach" | "studio" | "insight";
+export type WorkspaceKey = "learn" | "teach" | "coach" | "studio" | "insight";
 
 export interface NavigationRoute {
   id: string;

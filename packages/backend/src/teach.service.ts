@@ -1,5 +1,6 @@
 import {
   addDoc,
+  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -17,6 +18,7 @@ import type {
   TeachAssessmentDomain,
   TeachAssessmentRequest,
   TeachCommunityPost,
+  TeachCommunityReply,
   TeachCourse,
   TeachCredentialAward,
   TeachCredentialDefinition,
@@ -88,6 +90,30 @@ export const TeachService = {
     const payload = { ...input, createdAt: timestamp, updatedAt: timestamp };
     const ref = await addDoc(collection(db, "teachCommunityPosts"), payload);
     return { id: ref.id, ...payload };
+  },
+  async addCommunityReply(
+    postId: string,
+    input: Omit<TeachCommunityReply, "id" | "createdAt">,
+  ): Promise<TeachCommunityReply> {
+    const timestamp = now();
+    const replyId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `reply_${crypto.randomUUID()}`
+        : `reply_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const reply: TeachCommunityReply = {
+      id: replyId,
+      userId: input.userId,
+      authorName: input.authorName,
+      glow: input.glow,
+      grow: input.grow,
+      nextMove: input.nextMove,
+      createdAt: timestamp,
+    };
+    await updateDoc(doc(db, "teachCommunityPosts", postId), {
+      replies: arrayUnion(reply),
+      updatedAt: timestamp,
+    });
+    return reply;
   },
   async listEvidence(userId: string): Promise<TeachEvidenceSubmission[]> {
     try {

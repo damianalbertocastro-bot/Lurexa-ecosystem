@@ -37,17 +37,38 @@ export function LegalFooter({
 }: LegalFooterProps) {
   const { locale } = useI18n();
   const isEs = locale === "es";
+  const isFr = locale === "fr";
 
   const termsHref = isRootDomain ? "/terms" : CANONICAL_LEGAL_URLS.terms;
   const privacyHref = isRootDomain ? "/privacy" : CANONICAL_LEGAL_URLS.privacy;
   const refundHref = isRootDomain ? "/refund-policy" : CANONICAL_LEGAL_URLS.refundPolicy;
 
   const labels = {
-    navAria: isEs ? "Políticas legales y soporte de Lurexa" : "Lurexa legal policies and support",
-    terms: isEs ? "Términos de Servicio" : "Terms of Service",
-    privacy: isEs ? "Política de Privacidad" : "Privacy Policy",
-    refund: isEs ? "Política de Reembolsos" : "Refund Policy",
-    rights: isEs ? "Todos los derechos reservados." : "All rights reserved.",
+    navAria: isEs
+      ? "Políticas legales y soporte de Lurexa"
+      : isFr
+        ? "Politiques légales et support Lurexa"
+        : "Lurexa legal policies and support",
+    terms: isEs
+      ? "Términos de Servicio"
+      : isFr
+        ? "Conditions d'utilisation"
+        : "Terms of Service",
+    privacy: isEs
+      ? "Política de Privacidad"
+      : isFr
+        ? "Politique de confidentialité"
+        : "Privacy Policy",
+    refund: isEs
+      ? "Política de Reembolsos"
+      : isFr
+        ? "Politique de remboursement"
+        : "Refund Policy",
+    rights: isEs
+      ? "Todos los derechos reservados."
+      : isFr
+        ? "Tous droits réservés."
+        : "All rights reserved.",
   };
 
   const linkClass = inverse

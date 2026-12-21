@@ -6,7 +6,7 @@ import { Input } from "./Input";
 import { Card } from "./card";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { PolicyConsentCheckbox } from "./PolicyConsentCheckbox";
-import { useTranslation } from "@lurexa/i18n";
+import { useLocale, useTranslation } from "@lurexa/i18n";
 
 export interface StandardSignupPayload {
   mode: "student" | "teacher";
@@ -33,8 +33,8 @@ export interface StandardSignupCardProps {
 }
 
 export function StandardSignupCard({
-  title = "Start your Lurexa path.",
-  subtitle = "Join a class or create your educator space.",
+  title,
+  subtitle,
   defaultMode = "student",
   showModeToggle = true,
   onRegister,
@@ -55,8 +55,26 @@ export function StandardSignupCard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const { locale } = useLocale();
   const { t } = useTranslation();
+  const isEs = locale === "es";
+  const isFr = locale === "fr";
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  const resolvedTitle =
+    title ??
+    (isEs
+      ? "Inicia tu ruta en Lurexa."
+      : isFr
+        ? "Commencez votre parcours Lurexa."
+        : "Start your Lurexa path.");
+  const resolvedSubtitle =
+    subtitle ??
+    (isEs
+      ? "Únete a una clase o crea tu espacio docente."
+      : isFr
+        ? "Rejoignez une classe ou créez votre espace enseignant."
+        : "Join a class or create your educator space.");
 
   const handleGoogleClick = async () => {
     if (!onGoogleSignIn) return;
@@ -65,7 +83,15 @@ export function StandardSignupCard({
     try {
       await onGoogleSignIn();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "Error al iniciar sesión con Google."
+            : isFr
+              ? "Échec de la connexion avec Google."
+              : "Google sign-in failed.",
+      );
     } finally {
       setGoogleLoading(false);
     }
@@ -79,17 +105,27 @@ export function StandardSignupCard({
     try {
       if (!policyAccepted) {
         throw new Error(
-          "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
+          isEs
+            ? "Confirma tu elegibilidad de edad (18+, o 13–17 con autorización de padre/tutor o escuela) y acepta nuestros Términos, Privacidad y Política de Reembolsos."
+            : isFr
+              ? "Veuillez confirmer votre éligibilité d'âge (18+, ou 13–17 avec accord parental ou scolaire) et accepter nos Conditions, Confidentialité et Politique de remboursement."
+              : "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
         );
       }
 
       if (mode === "student" && studentPath === "class" && !inviteCode.trim()) {
-        throw new Error("Invitation code is required to join a class.");
+        throw new Error(
+          isEs
+            ? "Se requiere el código de invitación para unirse a una clase."
+            : isFr
+              ? "Un code d'invitation est requis pour rejoindre une classe."
+              : "Invitation code is required to join a class.",
+        );
       }
 
       const resolvedOrgName =
         mode === "teacher"
-          ? orgName.trim() || `${firstName.trim() || "Educator"}'s Workspace`
+          ? orgName.trim() || `${firstName.trim() || (isEs ? "Educador" : isFr ? "Éducateur" : "Educator")}'s Workspace`
           : undefined;
 
       await onRegister({
@@ -105,7 +141,15 @@ export function StandardSignupCard({
         policyAccepted: true,
       });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred during sign up.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "Ocurrió un error durante el registro."
+            : isFr
+              ? "Une erreur est survenue lors de l'inscription."
+              : "An error occurred during sign up.",
+      );
     } finally {
       setLoading(false);
     }
@@ -113,8 +157,8 @@ export function StandardSignupCard({
 
   return (
     <Card
-      title={title}
-      subtitle={subtitle}
+      title={resolvedTitle}
+      subtitle={resolvedSubtitle}
       className={`w-full max-w-md border-[var(--lx-border)] p-7 sm:p-8 shadow-xl ${className}`}
     >
       {showModeToggle && (
@@ -133,7 +177,7 @@ export function StandardSignupCard({
               setError("");
             }}
           >
-            I am a Student
+            {isEs ? "Soy estudiante" : isFr ? "Je suis apprenant" : "I am a Student"}
           </button>
           <button
             type="button"
@@ -149,7 +193,7 @@ export function StandardSignupCard({
               setError("");
             }}
           >
-            I am an Educator
+            {isEs ? "Soy educador" : isFr ? "Je suis éducateur" : "I am an Educator"}
           </button>
         </div>
       )}
@@ -162,11 +206,12 @@ export function StandardSignupCard({
             disabled={loading || googleLoading}
           />
           <PolicyConsentCheckbox mode="oauth_notice" className="text-center" />
-          <div className="relative flex items-center justify-center pt-1">
-            <div className="w-full border-t border-[var(--lx-border)]" />
-            <span className="relative bg-[var(--lx-surface)] px-3 text-[11px] font-bold text-[var(--lx-muted)]">
+          <div className="flex items-center gap-3 pt-1">
+            <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
+            <span className="shrink-0 text-center text-[11px] font-bold text-[var(--lx-muted)]">
               {t("actions.orContinueWithEmail", "or continue with email")}
             </span>
+            <div className="h-px flex-1 bg-[var(--lx-border)]" aria-hidden="true" />
           </div>
         </div>
       )}
@@ -175,9 +220,9 @@ export function StandardSignupCard({
         <div className="grid grid-cols-2 gap-3">
           <Input
             id="first-name"
-            label="First Name"
+            label={isEs ? "Nombre" : isFr ? "Prénom" : "First Name"}
             type="text"
-            placeholder="e.g. Maria"
+            placeholder={isEs ? "ej. María" : isFr ? "ex. Marie" : "e.g. Maria"}
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             required
@@ -185,9 +230,9 @@ export function StandardSignupCard({
           />
           <Input
             id="last-name"
-            label="Last Name"
+            label={isEs ? "Apellido" : isFr ? "Nom" : "Last Name"}
             type="text"
-            placeholder="e.g. Santos"
+            placeholder={isEs ? "ej. Santos" : isFr ? "ex. Martin" : "e.g. Santos"}
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             required
@@ -197,9 +242,9 @@ export function StandardSignupCard({
 
         <Input
           id="phone"
-          label="Phone Number"
+          label={isEs ? "Número de teléfono" : isFr ? "Numéro de téléphone" : "Phone Number"}
           type="tel"
-          placeholder="e.g. +1 (809) 555-0123"
+          placeholder={isEs ? "ej. +1 (809) 555-0123" : isFr ? "ex. +1 (809) 555-0123" : "e.g. +1 (809) 555-0123"}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           className="text-black dark:text-white"
@@ -207,10 +252,10 @@ export function StandardSignupCard({
 
         <Input
           id="email"
-          label="Email Address"
+          label={isEs ? "Correo electrónico" : isFr ? "Adresse e-mail" : "Email Address"}
           type="email"
           autoComplete="email"
-          placeholder="you@domain.com"
+          placeholder={isEs ? "tu@dominio.com" : isFr ? "vous@domaine.com" : "you@domain.com"}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -219,10 +264,10 @@ export function StandardSignupCard({
 
         <Input
           id="password"
-          label="Password"
+          label={isEs ? "Contraseña" : isFr ? "Mot de passe" : "Password"}
           type="password"
           autoComplete="new-password"
-          placeholder="At least 6 characters"
+          placeholder={isEs ? "Mínimo 6 caracteres" : isFr ? "Au moins 6 caractères" : "At least 6 characters"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -232,8 +277,20 @@ export function StandardSignupCard({
         {mode === "teacher" ? (
           <Input
             id="organization-name"
-            label="School or Institution Name (Optional)"
-            placeholder="e.g. Lincoln High School or leave blank for independent tutor"
+            label={
+              isEs
+                ? "Escuela o institución (opcional)"
+                : isFr
+                  ? "École ou établissement (facultatif)"
+                  : "School or Institution Name (Optional)"
+            }
+            placeholder={
+              isEs
+                ? "ej. Colegio Lincoln o deja vacío si eres tutor independiente"
+                : isFr
+                  ? "ex. Lycée Lincoln ou laisser vide si indépendant"
+                  : "e.g. Lincoln High School or leave blank for independent tutor"
+            }
             value={orgName}
             onChange={(e) => setOrgName(e.target.value)}
             className="text-black dark:text-white"
@@ -241,7 +298,7 @@ export function StandardSignupCard({
         ) : (
           <div className="space-y-3 pt-1">
             <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-ink)]">
-              How are you starting?
+              {isEs ? "¿Cómo empezarás?" : isFr ? "Comment commencez-vous ?" : "How are you starting?"}
             </p>
             <label
               className={`block cursor-pointer rounded-2xl border p-3.5 transition ${
@@ -259,11 +316,15 @@ export function StandardSignupCard({
                   className="accent-[var(--lx-primary)]"
                 />
                 <span className="text-xs font-extrabold text-[var(--lx-ink)]">
-                  Learn independently
+                  {isEs ? "Aprender de forma independiente" : isFr ? "Apprendre en autonomie" : "Learn independently"}
                 </span>
               </div>
               <span className="mt-1 block pl-5 text-[11px] leading-relaxed text-[var(--lx-muted)]">
-                Start a self-paced English path with no class code.
+                {isEs
+                  ? "Inicia una ruta de inglés a tu ritmo sin código de clase."
+                  : isFr
+                    ? "Démarrez un parcours d'anglais à votre rythme sans code de classe."
+                    : "Start a self-paced English path with no class code."}
               </span>
             </label>
 
@@ -283,19 +344,23 @@ export function StandardSignupCard({
                   className="accent-[var(--lx-primary)]"
                 />
                 <span className="text-xs font-extrabold text-[var(--lx-ink)]">
-                  Join a teacher&apos;s class
+                  {isEs ? "Unirme a una clase" : isFr ? "Rejoindre une classe" : "Join a teacher's class"}
                 </span>
               </div>
               <span className="mt-1 block pl-5 text-[11px] leading-relaxed text-[var(--lx-muted)]">
-                Use the invitation code your teacher gave you.
+                {isEs
+                  ? "Usa el código de invitación que te entregó tu docente."
+                  : isFr
+                    ? "Utilisez le code d'invitation fourni par votre enseignant."
+                    : "Use the invitation code your teacher gave you."}
               </span>
             </label>
 
             {studentPath === "class" && (
               <Input
                 id="invite-code"
-                label="6-Character Class Code"
-                placeholder="e.g. X7K9PQ"
+                label={isEs ? "Código de clase (6 caracteres)" : isFr ? "Code de classe (6 caractères)" : "6-Character Class Code"}
+                placeholder={isEs ? "ej. X7K9PQ" : isFr ? "ex. X7K9PQ" : "e.g. X7K9PQ"}
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                 required
@@ -329,22 +394,42 @@ export function StandardSignupCard({
           disabled={loading}
         >
           {loading
-            ? "Creating account…"
+            ? isEs
+              ? "Creando cuenta…"
+              : isFr
+                ? "Création du compte…"
+                : "Creating account…"
             : mode === "teacher"
-            ? "Create Educator Account →"
-            : studentPath === "self-paced"
-            ? "Create Learning Path →"
-            : "Join Class & Start →"}
+              ? isEs
+                ? "Crear cuenta docente →"
+                : isFr
+                  ? "Créer un compte éducateur →"
+                  : "Create Educator Account →"
+              : studentPath === "self-paced"
+                ? isEs
+                  ? "Crear ruta de aprendizaje →"
+                  : isFr
+                    ? "Créer mon parcours →"
+                    : "Create Learning Path →"
+                : isEs
+                  ? "Unirse a la clase →"
+                  : isFr
+                    ? "Rejoindre la classe →"
+                    : "Join Class & Start →"}
         </Button>
 
         {loginUrl && (
           <p className="pt-2 text-center text-xs text-[var(--lx-muted)]">
-            Already have a Lurexa account?{" "}
+            {isEs
+              ? "¿Ya tienes una cuenta Lurexa? "
+              : isFr
+                ? "Vous avez déjà un compte Lurexa ? "
+                : "Already have a Lurexa account? "}
             <a
               href={loginUrl}
               className="font-extrabold text-[var(--lx-primary)] hover:underline"
             >
-              Sign In
+              {t("nav.signIn", "Sign In")}
             </a>
           </p>
         )}

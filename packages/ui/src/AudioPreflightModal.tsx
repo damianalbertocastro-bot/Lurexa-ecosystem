@@ -96,12 +96,13 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
       setSpeakerVerified(true);
     } catch (err) {
       console.error("AudioContext playback error:", err);
-      setErrorMessage("Could not play test sound. Please check your device volume.");
+      setErrorMessage("Could not play test sound. Please check your device volume or skip straight to microphone setup.");
     }
   };
 
   // Test Microphone: request permission and analyze audio level
   const handleTestMic = async () => {
+    setStep("mic");
     setMicStatus("requesting");
     setErrorMessage(null);
 
@@ -187,23 +188,28 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
       role="dialog"
       aria-modal="true"
       aria-labelledby="audio-preflight-title"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in"
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-card)] text-[var(--lx-ink)] shadow-2xl">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] shadow-2xl"
+      >
         {/* Header */}
-        <div className="border-b border-[var(--lx-border)] bg-[var(--lx-canvas-subtle)] px-6 py-4">
+        <div className="border-b border-[var(--lx-border)] bg-[var(--lx-canvas)] px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--lx-primary)]/10 text-lg text-[var(--lx-primary)]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--lx-primary)]/10 text-lg text-[var(--lx-primary)]" aria-hidden="true">
                 🎙️
               </span>
-              <h2 id="audio-preflight-title" className="text-base font-semibold tracking-tight">
-                Audio & Microphone Setup
+              <h2 id="audio-preflight-title" className="text-base font-semibold tracking-tight text-[var(--lx-ink)]">
+                Audio &amp; Microphone Setup
               </h2>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-[var(--lx-muted)] hover:bg-[var(--lx-border)]/40 hover:text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-primary)]"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-[var(--lx-muted)] hover:bg-[var(--lx-border)]/40 hover:text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
               aria-label="Close setup modal"
             >
               ✕
@@ -214,7 +220,7 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
         {/* Body Content */}
         <div className="space-y-6 px-6 py-5">
           {isInAppBrowser && (
-            <div className="rounded-xl border border-[var(--lx-warning)]/30 bg-[var(--lx-warning)]/10 p-3 text-xs text-[var(--lx-warning)]">
+            <div className="rounded-xl border border-[var(--lx-warning)]/30 bg-[var(--lx-warning-surface)] p-3 text-xs text-[var(--lx-warning-text)]">
               <p className="font-semibold">⚠️ In-App Browser Detected</p>
               <p className="mt-0.5">
                 Microphone access may be restricted inside social apps. For best results, tap <strong>•••</strong> and select{" "}
@@ -228,7 +234,7 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
             className={`rounded-xl border p-4 transition-all ${
               step === "speaker"
                 ? "border-[var(--lx-primary)] bg-[var(--lx-primary)]/5"
-                : "border-[var(--lx-border)] bg-[var(--lx-canvas)] opacity-70"
+                : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
             }`}
           >
             <div className="flex items-start justify-between">
@@ -239,10 +245,10 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
                   Tap below to play a test chime and verify sound is audible.
                 </p>
               </div>
-              {speakerVerified && <span className="text-base text-[var(--lx-success)]">✓</span>}
+              {speakerVerified && <span className="text-base font-bold text-[var(--lx-success-text)]" aria-label="Verified">✓</span>}
             </div>
 
-            <div className="mt-3 flex items-center space-x-3">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button size="sm" variant="secondary" onClick={handleTestSpeaker}>
                 🔊 Play Test Sound
               </Button>
@@ -259,24 +265,24 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
             className={`rounded-xl border p-4 transition-all ${
               step === "mic" || step === "done"
                 ? "border-[var(--lx-primary)] bg-[var(--lx-primary)]/5"
-                : "border-[var(--lx-border)] bg-[var(--lx-canvas)] opacity-50 pointer-events-none"
+                : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
             }`}
           >
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-[var(--lx-muted)]">Step 2</p>
-                <h3 className="text-sm font-semibold text-[var(--lx-ink)]">Microphone Permission & Input</h3>
+                <h3 className="text-sm font-semibold text-[var(--lx-ink)]">Microphone Permission &amp; Input</h3>
                 <p className="mt-1 text-xs text-[var(--lx-muted)]">
                   Say a few words to verify your microphone level.
                 </p>
               </div>
-              {micStatus === "granted" && <span className="text-base text-[var(--lx-success)]">✓</span>}
+              {micStatus === "granted" && <span className="text-base font-bold text-[var(--lx-success-text)]" aria-label="Verified">✓</span>}
             </div>
 
             <div className="mt-3 space-y-3">
-              {micStatus === "idle" && (
+              {(micStatus === "idle" || micStatus === "denied") && (
                 <Button size="sm" variant="primary" onClick={handleTestMic}>
-                  🎙️ Enable & Test Microphone
+                  🎙️ {micStatus === "denied" ? "Retry Microphone Check" : "Enable & Test Microphone"}
                 </Button>
               )}
 
@@ -286,7 +292,7 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
                     <span className="text-[var(--lx-muted)]">Voice input level:</span>
                     <span className="font-semibold text-[var(--lx-primary)]">{audioLevel}%</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-border)]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--lx-border)]" role="progressbar" aria-label="Microphone input level" aria-valuenow={audioLevel} aria-valuemin={0} aria-valuemax={100}>
                     <div
                       className="h-full bg-[var(--lx-success)] transition-all duration-75"
                       style={{ width: `${audioLevel}%` }}
@@ -303,24 +309,25 @@ export function AudioPreflightModal({ isOpen, onClose, onComplete }: AudioPrefli
           </div>
 
           {errorMessage && (
-            <div className="rounded-lg border border-[var(--lx-destructive)]/30 bg-[var(--lx-destructive)]/10 p-3 text-xs text-[var(--lx-destructive)]">
+            <div role="alert" className="rounded-lg border border-[var(--lx-destructive)]/30 bg-[var(--lx-destructive-surface)] p-3 text-xs font-medium text-[var(--lx-destructive-text)]">
               {errorMessage}
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-[var(--lx-border)] bg-[var(--lx-canvas-subtle)] px-6 py-4">
+        <div className="flex items-center justify-between border-t border-[var(--lx-border)] bg-[var(--lx-canvas)] px-6 py-4">
           <button
-            onClick={onClose}
-            className="text-xs text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+            type="button"
+            onClick={handleFinish}
+            className="min-h-11 rounded-lg px-2 text-xs font-semibold text-[var(--lx-muted)] hover:text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
           >
-            Skip for now
+            Continue without audio check
           </button>
           <Button
             size="sm"
             variant="primary"
-            disabled={!speakerVerified || micStatus === "idle" || micStatus === "denied"}
+            disabled={micStatus === "idle" || micStatus === "denied"}
             onClick={handleFinish}
           >
             Start Practice

@@ -5,6 +5,7 @@ import type { NavigationDomain, WorkspaceKey } from "./types";
 import { ECOSYSTEM_NAVIGATION_REGISTRY } from "./registry";
 import { MasterMark } from "../MasterMark";
 import { Avatar } from "../Avatar";
+import { getEcosystemUrl } from "@lurexa/config/domains";
 
 export interface GlobalDockTier1Props {
   activeDomain: NavigationDomain;
@@ -94,7 +95,7 @@ export function GlobalDockTier1({
           aria-label="Lurexa Home & Marketing"
           className="group relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-teal-500/20 text-white transition hover:scale-105 hover:from-indigo-500/30 hover:to-teal-500/30 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         >
-          <MasterMark className="h-6 w-6" />
+          <MasterMark inverse compact size="sm" />
           {/* Active indicator if Marketing is active */}
           {activeDomain === "marketing" && (
             <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
@@ -227,20 +228,21 @@ export function GlobalDockTier1({
               className="absolute bottom-0 left-14 z-50 w-64 rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-2xl text-xs space-y-2 animate-fade-slide-up"
             >
               <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-2">
-                Switch Product / Port
+                Switch Product
               </p>
               <div className="space-y-1">
                 {[
-                  { label: "Lurexa Learn (3001)", href: "http://localhost:3001", icon: "📚" },
-                  { label: "Lurexa Coach (3005)", href: "http://localhost:3005", icon: "🗣️" },
-                  { label: "Lurexa Teach (3002)", href: "http://localhost:3002", icon: "🎓" },
-                  { label: "Lurexa Studio (3001)", href: "http://localhost:3001", icon: "🛠️" },
-                  { label: "Lurexa Insight (3003)", href: "http://localhost:3003", icon: "📊" },
-                  { label: "Lurexa Admin (3004)", href: "http://localhost:3004", icon: "🛡️" },
-                  { label: "Marketing Portal (3000)", href: "http://localhost:3000", icon: "✨" },
+                  { id: "learn", label: "Lurexa Learn", href: getEcosystemUrl("learn"), icon: "📚" },
+                  { id: "coach", label: "Lurexa Coach", href: getEcosystemUrl("coach"), icon: "🗣️" },
+                  { id: "teach", label: "Lurexa Teach", href: getEcosystemUrl("teach"), icon: "🎓" },
+                  { id: "studio", label: "Lurexa Studio", href: getEcosystemUrl("studio"), icon: "🛠️" },
+                  { id: "insight", label: "Lurexa Insight", href: getEcosystemUrl("insight"), icon: "📊" },
+                  { id: "admin", label: "Lurexa Admin", href: getEcosystemUrl("admin"), icon: "🛡️" },
+                  { id: "docs", label: "Lurexa Docs", href: getEcosystemUrl("docs"), icon: "📖" },
+                  { id: "root", label: "Lurexa Ecosystem", href: getEcosystemUrl("root"), icon: "✨" },
                 ].map((item) => (
                   <a
-                    key={item.href}
+                    key={item.id}
                     href={item.href}
                     target="_blank"
                     rel="noreferrer"
