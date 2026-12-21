@@ -158,7 +158,7 @@ export default function InstitutionalManagementPage() {
                     <td className="py-3 font-mono text-xs">{member.userId}</td>
                     <td>
                       <select aria-label={`Role for ${member.userId}`} value={roleDrafts[member.userId] ?? member.role} disabled={member.role === "owner" || saving} onChange={(event) => setRoleDrafts((current) => ({ ...current, [member.userId]: event.target.value }))} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-2">
-                        <option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option>
+                        <option value="student">Student</option><option value="teacher">Teacher</option><option value="admin" disabled={snapshot.actorRole !== "owner"}>Admin (owner only)</option>
                       </select>
                     </td>
                     <td className="capitalize">{member.status}</td>
