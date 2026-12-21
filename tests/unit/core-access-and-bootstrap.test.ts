@@ -144,13 +144,13 @@ describe("Core Actor Access Context, Non-Downgrading Manual Grants & Admin Role 
 
   it("rejects owner-role and organization access when canonical ownership or organization status is invalid", async () => {
     const mismatchDb = createFakeAccessDb({
-      "users/u-owner": { role: "teacher", status: "active" },
+      "users/u-owner": { role: "student", status: "active" },
       "user-memberships/u-owner/organizations/org_alpha": { role: "owner", status: "active" },
       "organizations/org_alpha": { ownerId: "u-someone-else", status: "active" },
       "organizations/org_alpha/members/u-owner": { role: "owner", status: "active" },
     });
     const mismatchContext = await resolveCoreActorAccessContext(
-      { uid: "u-owner", email: "owner@lurexa.org", role: "teacher" },
+      { uid: "u-owner", email: "owner@lurexa.org", role: "student" },
       mismatchDb,
     );
     assert.deepEqual(mismatchContext.teacherOrganizations, []);
