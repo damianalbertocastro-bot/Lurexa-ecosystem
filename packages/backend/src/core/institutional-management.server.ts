@@ -291,7 +291,8 @@ export class CoreInstitutionalManagementService {
       const actorRole = String(actorMemberSnapshot.data()?.role ?? "");
       const actorStatus = String(actorMemberSnapshot.data()?.status ?? "active").trim().toLowerCase();
       const actorAccountStatus = String(actorUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
-      if (!actorMemberSnapshot.exists || INACTIVE_STATUSES.has(actorStatus) || (actorUserSnapshot.exists && INACTIVE_STATUSES.has(actorAccountStatus))) {
+      if (!actorMemberSnapshot.exists || !actorUserSnapshot.exists
+        || INACTIVE_STATUSES.has(actorStatus) || INACTIVE_STATUSES.has(actorAccountStatus)) {
         throw new Error("You are not an active member of this institution.");
       }
       if (!["owner", "admin"].includes(actorRole)) throw new Error("You are not authorized to manage this institution.");
@@ -308,8 +309,8 @@ export class CoreInstitutionalManagementService {
       const current = currentData as OrganizationMember;
       const targetStatus = String(currentData.status ?? "active").trim().toLowerCase();
       const targetAccountStatus = String(targetUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
-      if (INACTIVE_STATUSES.has(targetStatus) || (targetUserSnapshot.exists && INACTIVE_STATUSES.has(targetAccountStatus))) {
-        throw new Error("Inactive membership or account requires a dedicated reactivation workflow.");
+      if (!targetUserSnapshot.exists || INACTIVE_STATUSES.has(targetStatus) || INACTIVE_STATUSES.has(targetAccountStatus)) {
+        throw new Error("Inactive or uninitialized membership requires a dedicated reactivation workflow.");
       }
       if (current.role === "owner" || canonicalOwnerId === userId || indexSnapshot.data()?.role === "owner") {
         throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
@@ -365,21 +366,50 @@ export class CoreInstitutionalManagementService {
     const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
     const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
     const database = getServerFirestore();
-    const memberRef = database.collection("organizations").doc(organizationId).collection("members").doc(learnerId);
-    const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId);
-    const [member, cohort] = await Promise.all([memberRef.get(), cohortRef.get()]);
-    if (!member.exists || member.data()?.role !== "student" || ["suspended", "removed", "inactive"].includes(String(member.data()?.status ?? "active"))) {
-      throw new Error("Only active student members can be added to an organization cohort.");
-    }
-    if (!cohort.exists || cohort.data()?.status === "archived") throw new Error("Active organization cohort not found.");
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const memberRef = organizationRef.collection("members").doc(learnerId);
+    const learnerUserRef = database.collection("users").doc(learnerId);
+    const cohortRef = organizationRef.collection("cohorts").doc(cohortId);
+    const cohortMemberRef = cohortRef.collection("members").doc(learnerId);
+    const auditRef = organizationRef.collection("audit-events").doc();
     const now = new Date().toISOString();
-    await cohortRef.collection("members").doc(learnerId).set({
-      userId: learnerId, organizationId, cohortId, domain: "core_admin_organization_cohort",
-      addedBy: actor.uid, joinedAt: now,
-    });
-    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
-      eventType: "organization.cohort_member_added", actorId: actor.uid, organizationId,
-      targetId: learnerId, occurredAt: now, source: "core_api", metadata: { cohortId },
+
+    await database.runTransaction(async (transaction) => {
+      const [organizationSnapshot, memberSnapshot, learnerUserSnapshot, cohortSnapshot, cohortMemberSnapshot] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(memberRef),
+        transaction.get(learnerUserRef),
+        transaction.get(cohortRef),
+        transaction.get(cohortMemberRef),
+      ]);
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      const memberStatus = String(memberSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      const learnerStatus = String(learnerUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+
+      if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(organizationStatus)) {
+        throw new Error("This institution is not active.");
+      }
+      if (!memberSnapshot.exists || memberSnapshot.data()?.role !== "student"
+        || INACTIVE_STATUSES.has(memberStatus)
+        || !learnerUserSnapshot.exists
+        || INACTIVE_STATUSES.has(learnerStatus)) {
+        throw new Error("Only active student members can be added to an organization cohort.");
+      }
+      if (!cohortSnapshot.exists || cohortSnapshot.data()?.status === "archived") {
+        throw new Error("Active organization cohort not found.");
+      }
+      if (cohortMemberSnapshot.exists) {
+        throw new Error("This learner is already in the organization cohort.");
+      }
+
+      transaction.create(cohortMemberRef, {
+        userId: learnerId, organizationId, cohortId, domain: "core_admin_organization_cohort",
+        addedBy: actor.uid, joinedAt: now,
+      });
+      transaction.create(auditRef, {
+        eventType: "organization.cohort_member_added", actorId: actor.uid, organizationId,
+        targetId: learnerId, occurredAt: now, source: "core_api", metadata: { cohortId },
+      });
     });
   }
 
