@@ -71,6 +71,8 @@ try {
   const learnerA = await createUser("learner-a");
   const outsider = await createUser("outsider");
   const suspendedUser = await createUser("suspended-user");
+  const suspendedMemberUser = await createUser("suspended-member");
+  const legacyUser = await createUser("legacy-user");
   const spoofOwner = await createUser("spoof-owner");
 
   await auth.setCustomUserClaims(teacherB.localId, { role: "teacher" });
@@ -86,15 +88,20 @@ try {
   await Promise.all([
     database.collection("organizations").doc(orgA).set({ id: orgA, name: "Tenant A", ownerId: ownerA.localId, plan: "standard", status: "active", createdAt: now, updatedAt: now }),
     database.collection("organizations").doc(orgB).set({ id: orgB, name: "Tenant B", ownerId: teacherB.localId, plan: "standard", status: "active", createdAt: now, updatedAt: now }),
-    ...[ownerA, teacherA, teacherB, learnerA, outsider, spoofOwner].map((user) =>
+    ...[ownerA, teacherA, teacherB, learnerA, outsider, spoofOwner, suspendedMemberUser].map((user) =>
       database.collection("users").doc(user.localId).set({ uid: user.localId, status: "active" }),
     ),
+    // Legacy account records without status remain active, matching Core's resolver default.
+    database.collection("users").doc(legacyUser.localId).set({ uid: legacyUser.localId }),
     database.collection("users").doc(suspendedUser.localId).set({ uid: suspendedUser.localId, status: "suspended" }),
     database.collection("organizations").doc(orgA).collection("members").doc(ownerA.localId).set({ userId: ownerA.localId, orgId: orgA, role: "owner" }),
     database.collection("organizations").doc(orgA).collection("members").doc(teacherA.localId).set({ userId: teacherA.localId, orgId: orgA, role: "teacher" }),
     database.collection("organizations").doc(orgA).collection("members").doc(learnerA.localId).set({ userId: learnerA.localId, orgId: orgA, role: "student" }),
     database.collection("organizations").doc(orgB).collection("members").doc(teacherB.localId).set({ userId: teacherB.localId, orgId: orgB, role: "owner" }),
     database.collection("organizations").doc(orgA).collection("members").doc(suspendedUser.localId).set({ userId: suspendedUser.localId, orgId: orgA, role: "teacher", status: "active" }),
+    database.collection("organizations").doc(orgA).collection("members").doc(suspendedMemberUser.localId).set({ userId: suspendedMemberUser.localId, orgId: orgA, role: "student", status: "suspended" }),
+    // Legacy membership records without status remain active.
+    database.collection("organizations").doc(orgA).collection("members").doc(legacyUser.localId).set({ userId: legacyUser.localId, orgId: orgA, role: "student" }),
     database.collection("organizations").doc(orgA).collection("members").doc(spoofOwner.localId).set({ userId: spoofOwner.localId, orgId: orgA, role: "owner", status: "active" }),
     database.collection("courses").doc(courseA).set({ id: courseA, orgId: orgA, authorId: teacherA.localId, title: "Tenant A English", subject: "english", level: "A1", status: "published", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now }),
     database.collection("courses").doc(courseB).set({ id: courseB, orgId: orgB, authorId: teacherB.localId, title: "Tenant B English", subject: "english", level: "A1", status: "published", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now }),
@@ -106,6 +113,8 @@ try {
   assertStatus(await firestoreRequest(teacherBWithClaim.idToken, "GET", "courses", courseA), 403, "teacher role claim in Tenant B cannot read Tenant A course data");
   assertStatus(await firestoreRequest(outsider.idToken, "GET", "courses", courseA), 403, "authenticated outsider cannot read tenant course data");
   assertStatus(await firestoreRequest(suspendedUser.idToken, "GET", "courses", courseA), 403, "suspended user cannot read tenant course data despite an active membership record");
+  assertStatus(await firestoreRequest(suspendedMemberUser.idToken, "GET", "courses", courseA), 403, "suspended membership cannot read tenant course data despite an active account");
+  assertStatus(await firestoreRequest(legacyUser.idToken, "GET", "courses", courseA), 200, "legacy account and membership without status fields retain Core's active default");
   assertStatus(await firestoreRequest(spoofOwner.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Spoofed owner write" } } }, ["title"]), 403, "owner role without matching organizations.ownerId cannot manage tenant courses");
   assertStatus(await firestoreRequest(teacherA.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Tenant A English Updated" } } }, ["title"]), 200, "teacher membership can update a course inside its own tenant");
   assertStatus(await firestoreRequest(teacherBWithClaim.idToken, "PATCH", "courses", courseA, { fields: { title: { stringValue: "Cross-tenant overwrite" } } }, ["title"]), 403, "global teacher role claim cannot update another tenant's course");
