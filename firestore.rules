@@ -9,20 +9,27 @@ service cloud.firestore {
     function organizationPath(orgId) { return /databases/$(database)/documents/organizations/$(orgId); }
     function coursePath(courseId) { return /databases/$(database)/documents/courses/$(courseId); }
     function courseOrgId(courseId) { return get(coursePath(courseId)).data.orgId; }
+    function isNotInactive(data) {
+      // Legacy user and membership documents may predate explicit status fields.
+      // Match Core's resolver: a missing status defaults to active; explicit inactive
+      // states remain denied.
+      return !data.keys().hasAny(["status"])
+        || !(data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+    }
     function isActiveUser() {
       return isAuthenticated()
         && exists(userPath(request.auth.uid))
-        && !(get(userPath(request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+        && isNotInactive(get(userPath(request.auth.uid)).data);
     }
     function isActiveOrganization(orgId) {
       return exists(organizationPath(orgId))
-        && !(get(organizationPath(orgId)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"]);
+        && isNotInactive(get(organizationPath(orgId)).data);
     }
     function isActiveOrganizationMember(orgId) {
       return isActiveUser()
         && isActiveOrganization(orgId)
         && exists(memberPath(orgId, request.auth.uid))
-        && !(get(memberPath(orgId, request.auth.uid)).data.status in ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"])
+        && isNotInactive(get(memberPath(orgId, request.auth.uid)).data)
         && (
           (get(memberPath(orgId, request.auth.uid)).data.role == "owner"
             && get(organizationPath(orgId)).data.ownerId == request.auth.uid)
