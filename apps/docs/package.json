@@ -4,15 +4,16 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3004",
-    "build": "opennextjs-cloudflare build",
-    "build:next": "next build",
+    "generate:docs": "node scripts/generate-docs-bundle.mjs",
+    "dev": "pnpm run generate:docs && next dev --port 3004",
+    "build": "pnpm run generate:docs && opennextjs-cloudflare build",
+    "build:next": "pnpm run generate:docs && next build",
     "start": "next start --port 3004",
-    "lint": "eslint --max-warnings 0",
-    "check-types": "next typegen && tsc --noEmit",
-    "build:worker": "opennextjs-cloudflare build",
-    "preview:worker": "opennextjs-cloudflare preview",
-    "deploy:worker": "opennextjs-cloudflare deploy"
+    "lint": "pnpm run generate:docs && eslint --max-warnings 0",
+    "check-types": "pnpm run generate:docs && next typegen && tsc --noEmit",
+    "build:worker": "pnpm run generate:docs && opennextjs-cloudflare build",
+    "preview:worker": "pnpm run generate:docs && opennextjs-cloudflare preview",
+    "deploy:worker": "pnpm run generate:docs && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@lurexa/config": "workspace:*",

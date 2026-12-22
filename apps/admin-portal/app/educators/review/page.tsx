@@ -12,6 +12,7 @@ import type {
   EducatorSubject,
 } from "@lurexa/types";
 import { ProductMark } from "@lurexa/ui/ProductMark";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
@@ -38,6 +39,7 @@ function readError(payload: unknown): string {
 
 export default function QualificationReviewPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [organizationId, setOrganizationId] = useState("");
   const [snapshot, setSnapshot] = useState<EducatorGovernanceSnapshotV1 | null>(null);
   const [userId, setUserId] = useState("");
@@ -62,7 +64,13 @@ export default function QualificationReviewPage() {
   const [transitionEvidence, setTransitionEvidence] = useState("");
   const [validUntil, setValidUntil] = useState("");
 
-  useEffect(() => AuthService.onUserChanged((user) => { if (!user) router.replace("/login"); }), [router]);
+  useEffect(() => AuthService.onUserChanged((user) => {
+    if (!user) {
+      router.replace("/login?continue=/educators/review");
+      return;
+    }
+    setAuthReady(true);
+  }), [router]);
 
   const selectedPerson = useMemo(() => snapshot?.educators.find((person) => person.userId === userId) ?? null, [snapshot, userId]);
   const selectedQualification = useMemo(() => selectedPerson?.qualifications.find((item) => item.id === qualificationId) ?? null, [selectedPerson, qualificationId]);
@@ -146,6 +154,14 @@ export default function QualificationReviewPage() {
       await loadEvents(userId, qualificationId);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to transition qualification."); }
     finally { setSaving(false); }
+  }
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
   }
 
   return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">

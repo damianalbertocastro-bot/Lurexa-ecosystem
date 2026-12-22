@@ -1,5 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { GENERATED_DOCS } from "./generated-docs.mjs";
 
 export type CanonicalDoc = {
   slug: string[];
@@ -12,8 +11,6 @@ export type CanonicalDoc = {
   headings: Array<{ level: number; text: string; id: string }>;
 };
 
-let canonicalDocsCache: CanonicalDoc[] | null = null;
-
 const slugify = (value: string) => value
   .normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "")
@@ -21,28 +18,6 @@ const slugify = (value: string) => value
   .replace(/&/g, " and ")
   .replace(/[^a-z0-9]+/g, "-")
   .replace(/^-+|-+$/g, "");
-
-function findDocsRoot(): string {
-  const candidates = [
-    resolve(process.cwd(), "Docs"),
-    resolve(process.cwd(), "../../Docs"),
-    resolve(process.cwd(), "../Docs"),
-  ];
-  const root = candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isDirectory());
-  if (!root) throw new Error("Canonical Docs/ directory could not be located.");
-  return root;
-}
-
-function walkMarkdown(directory: string): string[] {
-  return readdirSync(directory)
-    .flatMap((name) => {
-      const fullPath = join(directory, name);
-      const stats = statSync(fullPath);
-      if (stats.isDirectory()) return walkMarkdown(fullPath);
-      return extname(name).toLowerCase() === ".md" ? [fullPath] : [];
-    })
-    .sort((a, b) => a.localeCompare(b));
-}
 
 function stripMarkdown(value: string): string {
   return value
@@ -58,46 +33,38 @@ function stripMarkdown(value: string): string {
     .trim();
 }
 
-function extractTitle(content: string, fallback: string): string {
-  const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  return heading || fallback.replace(/\.md$/i, "");
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
-function extractHeadings(content: string) {
-  const seen = new Map<string, number>();
-  return Array.from(content.matchAll(/^(#{1,6})\s+(.+)$/gm)).map((match) => {
-    const level = match[1]!.length;
-    const text = match[2]!.replace(/\s+#+\s*$/, "").trim();
-    const base = slugify(text) || "section";
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    return { level, text, id: count === 0 ? base : `${base}-${count + 1}` };
-  });
-}
+function resolveRelativeDocsPath(currentRelativePath: string, rawTarget: string): string | null {
+  const normalizedCurrent = currentRelativePath.replaceAll("\\", "/").replace(/^\/+/, "").replace(/^Docs\//, "");
+  const decodedTarget = safeDecodeURIComponent(rawTarget).replaceAll("\\", "/");
+  const dirParts = decodedTarget.startsWith("/")
+    ? []
+    : normalizedCurrent.split("/").slice(0, -1).filter(Boolean);
+  const rawParts = decodedTarget.replace(/^\/+/, "").split("/");
+  const resolved = [...dirParts];
 
-function toDoc(root: string, filePath: string): CanonicalDoc {
-  const relativePath = relative(root, filePath).replaceAll("\\", "/");
-  const parts = relativePath.split("/");
-  const slug = parts.map((part, index) => slugify(index === parts.length - 1 ? part.replace(/\.md$/i, "") : part));
-  const content = readFileSync(filePath, "utf8");
-  const plain = stripMarkdown(content);
-  return {
-    slug,
-    href: `/docs/${slug.map(encodeURIComponent).join("/")}`,
-    title: extractTitle(content, basename(filePath)),
-    section: parts[0] ?? "Docs",
-    relativePath: `Docs/${relativePath}`,
-    content,
-    excerpt: plain.slice(0, 240) + (plain.length > 240 ? "…" : ""),
-    headings: extractHeadings(content),
-  };
+  for (const part of rawParts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (resolved.length === 0) return null;
+      resolved.pop();
+      continue;
+    }
+    resolved.push(part);
+  }
+
+  return resolved.length ? resolved.join("/") : null;
 }
 
 export function getAllDocs(): CanonicalDoc[] {
-  if (canonicalDocsCache) return canonicalDocsCache;
-  const root = findDocsRoot();
-  canonicalDocsCache = walkMarkdown(root).map((filePath) => toDoc(root, filePath));
-  return canonicalDocsCache;
+  return GENERATED_DOCS;
 }
 
 export function getDocBySlug(slug: string[]): CanonicalDoc | null {
@@ -148,13 +115,12 @@ export function resolveCanonicalMarkdownHref(currentRelativePath: string, href: 
   if (href.startsWith("#") || /^https?:\/\//i.test(href) || href.startsWith("mailto:")) return href;
   if (!href.toLowerCase().includes(".md")) return href;
 
-  const root = findDocsRoot();
-  const currentAbsolute = resolve(root, currentRelativePath.replace(/^Docs\//, ""));
-  const targetAbsolute = resolve(dirname(currentAbsolute), decodeURIComponent(href.split("#")[0]!));
-  const targetRelative = relative(root, targetAbsolute).replaceAll("\\", "/");
-  if (targetRelative.startsWith("..")) return href;
+  const hashIndex = href.indexOf("#");
+  const rawTarget = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+  const hash = hashIndex >= 0 ? href.slice(hashIndex) : "";
+  const targetRelative = resolveRelativeDocsPath(currentRelativePath, rawTarget);
+  if (!targetRelative) return href;
 
   const target = getAllDocs().find((doc) => doc.relativePath === `Docs/${targetRelative}`);
-  const hash = href.includes("#") ? `#${href.split("#").slice(1).join("#")}` : "";
   return target ? `${target.href}${hash}` : href;
 }
