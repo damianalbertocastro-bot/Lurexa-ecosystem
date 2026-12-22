@@ -154,8 +154,18 @@ async function main() {
     "Only active student members",
     "suspended student cannot be added to an organization cohort",
   );
+  const suspendedAccountLearnerId = `suspended_account_${suffix}`;
+  await database.collection("users").doc(suspendedAccountLearnerId).set({ uid: suspendedAccountLearnerId, status: "suspended" });
+  await database.collection("organizations").doc(organization.id).collection("members").doc(suspendedAccountLearnerId).set({
+    userId: suspendedAccountLearnerId, orgId: organization.id, role: "student", status: "active",
+  });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.addLearnerToOrganizationCohort(owner, organization.id, cohort.id, suspendedAccountLearnerId),
+    "Only active student members",
+    "suspended account cannot be added to an organization cohort despite active membership",
+  );
   const snapshot = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(owner, organization.id);
-  check(snapshot.members.length === 4, "authorized management snapshot includes all tenant members with their status values");
+  check(snapshot.members.length === 5, "authorized management snapshot includes all tenant members with their status values");
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
   check(snapshot.cohorts.some((item) => item.id === cohort.id && item.members.some((member) => member.userId === learner.uid)), "organization cohort membership is persisted and readable through Core");
 
