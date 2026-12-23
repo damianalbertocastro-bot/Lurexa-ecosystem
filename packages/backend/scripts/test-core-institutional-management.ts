@@ -106,6 +106,7 @@ async function main() {
     "suspended teacher entitlement",
     "invitation redemption cannot reactivate a suspended teacher entitlement",
   );
+  await CoreInstitutionalManagementService.revokeInvitation(owner, suspendedTeacherInvite.id);
 
   const learnerInvite = await CoreInstitutionalManagementService.createInvitation(owner, organization.id, {
     email: learner.email,
@@ -176,6 +177,8 @@ async function main() {
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_added"), "cohort membership additions are recorded in the institutional audit timeline");
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_removed"), "cohort membership removals are recorded in the institutional audit timeline");
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_created"), "cohort creation is recorded in the institutional audit timeline");
+  check(auditPage.events.some((event) => event.eventType === "organization.invitation_created"), "invitation creation is recorded in the institutional audit timeline");
+  check(auditPage.events.some((event) => event.eventType === "organization.invitation_revoked"), "invitation revocation is recorded in the institutional audit timeline");
   await expectFailure(
     () => CoreInstitutionalManagementService.getOrganizationAuditEvents(outsider, organization.id, { limit: 25 }),
     "active member",
