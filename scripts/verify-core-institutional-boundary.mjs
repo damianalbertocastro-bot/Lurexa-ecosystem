@@ -5,6 +5,7 @@ const service = read("packages/backend/src/organization.service.ts");
 const core = read("packages/backend/src/core/institutional-management.server.ts");
 const learnRoute = read("apps/learn-web/app/api/core/institutional/route.ts");
 const adminRoute = read("apps/admin-portal/app/api/core/institutional/route.ts");
+const adminAuditRoute = read("apps/admin-portal/app/api/core/institutional/audit/route.ts");
 const adminWorkspace = read("apps/admin-portal/app/institutions/[organizationId]/page.tsx");
 const adminDirectory = read("apps/admin-portal/app/institutions/page.tsx");
 const integrationTest = read("packages/backend/scripts/test-core-institutional-management.ts");
@@ -65,7 +66,7 @@ check(integrationTest.includes("ownership records are inconsistent") && integrat
 check(platformAdmin.includes("Cannot grant institutional access to an uninitialized account"), "platform-admin organization grants require an initialized Core account");
 check(core.includes("assertTransactionOrganizationRole") && core.includes("transaction.create(auditRef"), "institutional mutations revalidate actor authority and commit audit records transactionally");
 check(core.includes("transferOrganizationOwnership") && core.includes("organization.owner_transferred"), "canonical ownership transfer is a dedicated audited Core transaction");
-check(core.includes("getOrganizationAuditEvents") && adminRoute.includes("institutional/audit"), "institutional audit events are exposed through an authorized Core API");
+check(core.includes("getOrganizationAuditEvents") && adminAuditRoute.includes("getOrganizationAuditEvents"), "institutional audit events are exposed through an authorized Core API");
 check(adminWorkspace.includes("Institutional audit timeline") && adminWorkspace.includes("Transfer ownership") && adminWorkspace.includes("<Modal"), "Admin exposes the audit timeline and accessible ownership-transfer confirmation");
 check(!adminWorkspace.includes("window.confirm") && !adminWorkspace.includes("window.alert"), "institutional workspace avoids native browser confirmation and alert dialogs");
 check(integrationTest.includes("direct invitation redemption rejects authenticated users without an initialized Core profile"), "emulator integration rejects invitation redemption by uninitialized accounts");
