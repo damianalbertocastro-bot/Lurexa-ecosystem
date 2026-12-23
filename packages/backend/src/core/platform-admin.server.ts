@@ -502,8 +502,11 @@ export const PlatformAdminService = {
       if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(organizationStatus)) {
         throw new Error("Cannot grant organization access while the institution is inactive.");
       }
+      if (!userSnapshot.exists) {
+        throw new Error("Cannot grant institutional access to an uninitialized account.");
+      }
       const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
-      if (userSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(userStatus)) {
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(userStatus)) {
         throw new Error("Inactive user accounts require a dedicated reactivation workflow.");
       }
       if (organizationSnapshot.data()?.ownerId === uid
