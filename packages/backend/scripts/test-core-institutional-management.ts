@@ -233,7 +233,7 @@ async function main() {
     "between 1 and 100",
     "audit pagination enforces a bounded page size",
   );
-  check(snapshot.members.length === 5, "authorized management snapshot includes all tenant members with their status values");
+  check(snapshot.members.length === 6, "authorized management snapshot includes all tenant members with their status values, including verified bootstrap signups");
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
   check(snapshot.cohorts.some((item) => item.id === cohort.id && item.members.some((member) => member.userId === learner.uid)), "organization cohort membership is persisted and readable through Core");
 
