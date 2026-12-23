@@ -17,6 +17,7 @@
     "check-types": "tsc --noEmit",
     "test:learn-rules": "node scripts/test-learn-progress-rules.mjs",
     "test:institution-isolation": "node scripts/test-institution-isolation-rules.mjs",
+    "test:core-institutional-management": "tsx scripts/test-core-institutional-management.ts",
     "test:learn-mvp-journey": "tsx scripts/test-learn-mvp-journey.ts",
     "test:working-mvp-journey": "tsx scripts/test-lurexa-working-mvp-journey.ts",
     "test:signature-delegation": "tsx scripts/test-signature-delegation.ts",

@@ -56,6 +56,12 @@ async function requireSuperAdmin(authorization: string | null): Promise<void> {
   if (token.role !== "super_admin") {
     throw new Error("Superadmin access is required.");
   }
+
+  const userSnapshot = await getServerFirestore().collection("users").doc(token.uid).get();
+  const accountStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+  if (!userSnapshot.exists || ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(accountStatus)) {
+    throw new Error("Superadmin access is disabled for inactive or uninitialized accounts.");
+  }
 }
 
 async function organizationOverview(
@@ -474,6 +480,46 @@ export const PlatformAdminService = {
 
     if (nextOrgId && (nextOrgId.includes("/") || nextOrgId.includes(".."))) {
       throw new Error("Invalid organizationId.");
+    }
+
+    // Validate institutional mutations before changing Firebase Auth claims or user records.
+    if (input.orgRole === "owner") {
+      throw new Error("Organization owner transfer must use a dedicated audited Core workflow.");
+    }
+    if (nextOrgId && input.orgRole) {
+      const organizationRef = database.collection("organizations").doc(nextOrgId);
+      const memberRef = organizationRef.collection("members").doc(uid);
+      const indexRef = database.collection("user-memberships").doc(uid).collection("organizations").doc(nextOrgId);
+      const userRef = database.collection("users").doc(uid);
+      const [organizationSnapshot, existingMemberSnapshot, existingIndexSnapshot, userSnapshot] = await Promise.all([
+        organizationRef.get(),
+        memberRef.get(),
+        indexRef.get(),
+        userRef.get(),
+      ]);
+      if (!organizationSnapshot.exists) throw new Error("Organization not found.");
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(organizationStatus)) {
+        throw new Error("Cannot grant organization access while the institution is inactive.");
+      }
+      if (!userSnapshot.exists) {
+        throw new Error("Cannot grant institutional access to an uninitialized account.");
+      }
+      const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(userStatus)) {
+        throw new Error("Inactive user accounts require a dedicated reactivation workflow.");
+      }
+      if (organizationSnapshot.data()?.ownerId === uid
+        || existingMemberSnapshot.data()?.role === "owner"
+        || existingIndexSnapshot.data()?.role === "owner") {
+        throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
+      if (existingMemberSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(String(existingMemberSnapshot.data()?.status ?? "active").toLowerCase())) {
+        throw new Error("Inactive organization membership requires a dedicated reactivation workflow.");
+      }
+      if (existingIndexSnapshot.exists && !existingMemberSnapshot.exists) {
+        throw new Error("Organization membership index is inconsistent; reconcile it before granting access.");
+      }
     }
 
     const nextClaims: Record<string, unknown> = {
