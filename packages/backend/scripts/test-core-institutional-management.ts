@@ -91,6 +91,34 @@ async function main() {
   const unverifiedInviteSnapshot = await database.collection("invitations").doc(unverifiedInvite.id).get();
   check(!unverifiedInviteSnapshot.data()?.usedAt, "failed unverified redemption leaves the invitation unused");
 
+  const uninitializedEmail = `uninitialized-${suffix}@example.test`;
+  const uninitializedAuth = await getServerFirebaseAuth().createUser({
+    email: uninitializedEmail, emailVerified: true, password: "LurexaInstitutionTest123!",
+  });
+  const uninitializedActor: AuthenticatedActor = { uid: uninitializedAuth.uid, email: uninitializedEmail };
+  const uninitializedInvite = await CoreInstitutionalManagementService.createInvitation(owner, organization.id, {
+    email: uninitializedEmail, role: "student",
+  });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.redeemInvitation(uninitializedActor, uninitializedInvite.code),
+    "active initialized account",
+    "direct invitation redemption rejects authenticated users without an initialized Core profile",
+  );
+
+  const signupEmail = `bootstrap-student-${suffix}@example.test`;
+  const signupAuth = await getServerFirebaseAuth().createUser({
+    email: signupEmail, emailVerified: true, password: "LurexaInstitutionTest123!",
+  });
+  const signupActor: AuthenticatedActor = { uid: signupAuth.uid, email: signupEmail };
+  const signupInvite = await CoreInstitutionalManagementService.createInvitation(owner, organization.id, {
+    email: signupEmail, role: "student",
+  });
+  const signupResult = await bootstrapCoreAccount(signupActor, { intent: "student", inviteCode: signupInvite.code });
+  const initializedSignupProfile = await database.collection("users").doc(signupAuth.uid).get();
+  check(Boolean(signupResult.organizationId) && initializedSignupProfile.exists
+    && initializedSignupProfile.data()?.status === "active",
+    "verified student signup initializes a least-privilege Core profile before authoritative invitation redemption");
+
   const suspendedTeacher = await createActor("suspended-teacher-entitlement");
   await database.collection("user-entitlements").doc(suspendedTeacher.uid).collection("products").doc("learn_teacher").set({
     userId: suspendedTeacher.uid,
