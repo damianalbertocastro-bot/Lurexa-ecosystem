@@ -293,6 +293,24 @@ async function main() {
     "not active",
     "suspended institution blocks institutional management access",
   );
+  await database.collection("organizations").doc(organization.id).update({ status: "active" });
+  await CoreInstitutionalManagementService.transferOrganizationOwnership(owner, organization.id, teacher.uid);
+  const transferredOrganization = await database.collection("organizations").doc(organization.id).get();
+  const transferredOwnerSnapshot = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(teacher, organization.id);
+  check(transferredOrganization.data()?.ownerId === teacher.uid
+    && transferredOwnerSnapshot.actorRole === "owner",
+    "ownership transfer atomically updates canonical ownerId and authoritative membership");
+  check(transferredOwnerSnapshot.members.some((member) => member.userId === owner.uid && member.role === "admin"),
+    "previous owner retains administrator access after controlled ownership transfer");
+  const transferAuditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(teacher, organization.id, { limit: 100 });
+  check(transferAuditPage.events.some((event) => event.eventType === "organization.owner_transferred"
+    && event.targetId === teacher.uid),
+    "ownership transfer is recorded in the institutional audit timeline");
+  await expectFailure(
+    () => CoreInstitutionalManagementService.transferOrganizationOwnership(owner, organization.id, learner.uid),
+    "Only the canonical active organization owner",
+    "previous owner cannot initiate a second ownership transfer after relinquishing ownership",
+  );
 
   console.log("Core institutional management emulator integration passed.");
 }
