@@ -160,10 +160,9 @@ export class CoreInstitutionalManagementService {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid invitation email.");
     const role = input.role === undefined ? "student" : input.role;
     if (role !== "student" && role !== "teacher") throw new Error("Only student and teacher invitations are supported.");
-    const membership = await assertOrganizationManager(actor, organizationId);
-    if (membership.data.role === "teacher" && role !== "student") throw new Error("Teachers may invite students only.");
     const database = getServerFirestore();
     const invitationRef = database.collection("invitations").doc(randomBytes(5).toString("hex").toUpperCase());
+    const auditRef = database.collection("organizations").doc(organizationId).collection("audit-events").doc();
     const expiresAtMillis = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const invitation: Invitation = {
       id: invitationRef.id,
@@ -175,11 +174,15 @@ export class CoreInstitutionalManagementService {
       expiresAtMillis,
       usedAt: null,
     };
-    await invitationRef.create(invitation);
-    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
-      eventType: "organization.invitation_created", actorId: actor.uid, organizationId,
-      targetId: invitationRef.id, occurredAt: new Date().toISOString(), source: "core_api",
-      metadata: { role },
+    await database.runTransaction(async (transaction) => {
+      const membership = await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin", "teacher"]);
+      if (membership.role === "teacher" && role !== "student") throw new Error("Teachers may invite students only.");
+      transaction.create(invitationRef, invitation);
+      transaction.create(auditRef, {
+        eventType: "organization.invitation_created", actorId: actor.uid, organizationId,
+        targetId: invitationRef.id, occurredAt: new Date().toISOString(), source: "core_api",
+        metadata: { role },
+      });
     });
     return invitation;
   }
