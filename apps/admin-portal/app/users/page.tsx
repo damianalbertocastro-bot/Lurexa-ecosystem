@@ -56,7 +56,7 @@ export default function AdminUsersPage() {
     try {
       const user = AuthService.getCurrentUser();
       if (!user) {
-        router.replace("/login");
+        router.replace("/login?continue=/users");
         return;
       }
       const token = await user.getIdToken();
