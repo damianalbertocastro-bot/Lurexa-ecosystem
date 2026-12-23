@@ -190,6 +190,34 @@ export async function bootstrapCoreAccount(
     let redeemedTeacherInvite = false;
 
     if (rawInviteCode) {
+      const redemptionAuthUser = await auth.getUser(actor.uid);
+      const actorEmail = (actor.email ?? "").trim().toLowerCase();
+      if (!redemptionAuthUser.emailVerified
+        || !actorEmail
+        || (redemptionAuthUser.email ?? "").trim().toLowerCase() !== actorEmail) {
+        throw new Error("A verified account email matching the invitation is required.");
+      }
+
+      // Initialize a least-privilege Core profile before the single authoritative
+      // invitation workflow checks account status. This avoids treating a missing
+      // profile as an active account while preserving verified-email signup.
+      if (!existingUserSnap.exists) {
+        await userRef.create({
+          id: actor.uid,
+          uid: actor.uid,
+          email: redemptionAuthUser.email ?? actor.email,
+          displayName: composedDisplayName,
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          ...(phone ? { phone } : {}),
+          role: "student",
+          subscriptionTier: existingTier,
+          status: "active",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
       const redemption = await CoreInstitutionalManagementService.redeemInvitation(actor, rawInviteCode);
       assignedOrgId = redemption.orgId;
       redeemedTeacherInvite = redemption.role === "teacher";
