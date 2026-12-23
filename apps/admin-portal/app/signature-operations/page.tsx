@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthService } from "@lurexa/backend";
 import type { SignatureOperationalRollupV1 } from "@lurexa/types";
 import { ProductMark } from "@lurexa/ui/ProductMark";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
 
@@ -19,6 +20,7 @@ function readError(payload: unknown): string {
 
 export default function SignatureOperationsPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [windowMinutes, setWindowMinutes] = useState<number>(60);
   const [rollup, setRollup] = useState<SignatureOperationalRollupV1 | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,15 +44,24 @@ export default function SignatureOperationsPage() {
 
   useEffect(() => AuthService.onUserChanged((user) => {
     if (!user) {
-      router.replace("/login");
+      router.replace("/login?continue=/signature-operations");
       return;
     }
+    setAuthReady(true);
     void load(windowMinutes);
   }), [load, router, windowMinutes]);
 
   const resolutionRate = rollup && rollup.bridge.created > 0
     ? Math.round((rollup.bridge.resolved / rollup.bridge.created) * 100)
     : null;
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
     <header className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
