@@ -10,6 +10,8 @@ const exists = (relative) => fs.existsSync(path.join(root, relative));
 
 const ignoredSourceDirectories = new Set([
   ".next",
+  ".open-next",
+  ".wrangler",
   ".turbo",
   "node_modules",
   "dist",
@@ -77,7 +79,11 @@ if (!urlContract.includes('community: "NEXT_PUBLIC_LUREXA_COMMUNITY_URL"')) {
   pass("cross-product public URL names are centralized");
 }
 
-const sourceFiles = walk("apps").filter((file) => /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(file));
+const sourceFiles = walk("apps").filter(
+  (file) =>
+    /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(file) &&
+    file.replaceAll("\\", "/") !== "apps/docs/lib/generated-docs.mjs",
+);
 for (const file of sourceFiles) {
   const content = read(file);
   const matches = content.match(/NEXT_PUBLIC_LUREXA_[A-Z_]+/g) ?? [];
