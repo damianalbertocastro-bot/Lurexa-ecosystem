@@ -435,8 +435,16 @@ export class CoreInstitutionalManagementService {
         || newOwner.role !== "admin") {
         throw new Error("The new owner must be an active initialized organization administrator.");
       }
-      if (!oldOwnerIndexSnapshot.exists || oldOwnerIndexSnapshot.data()?.role !== "owner"
-        || !newOwnerIndexSnapshot.exists || newOwnerIndexSnapshot.data()?.role !== "admin") {
+      const oldOwnerIndex = oldOwnerIndexSnapshot.data() ?? {};
+      const newOwnerIndex = newOwnerIndexSnapshot.data() ?? {};
+      const oldIndexStatus = String(oldOwnerIndex.status ?? "active").trim().toLowerCase();
+      const newIndexStatus = String(newOwnerIndex.status ?? "active").trim().toLowerCase();
+      if (!oldOwnerIndexSnapshot.exists || oldOwnerIndex.role !== "owner"
+        || oldOwnerIndex.userId !== actor.uid || oldOwnerIndex.orgId !== organizationId
+        || INACTIVE_STATUSES.has(oldIndexStatus)
+        || !newOwnerIndexSnapshot.exists || newOwnerIndex.role !== "admin"
+        || newOwnerIndex.userId !== newOwnerId || newOwnerIndex.orgId !== organizationId
+        || INACTIVE_STATUSES.has(newIndexStatus)) {
         throw new Error("Organization membership indexes are inconsistent; reconcile them before transferring ownership.");
       }
 
