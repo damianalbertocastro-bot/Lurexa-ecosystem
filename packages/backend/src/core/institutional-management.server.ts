@@ -74,6 +74,45 @@ async function assertOrganizationManager(actor: AuthenticatedActor, organization
   return membership;
 }
 
+async function assertTransactionOrganizationRole(
+  transaction: FirebaseFirestore.Transaction,
+  database: FirebaseFirestore.Firestore,
+  actor: AuthenticatedActor,
+  organizationId: string,
+  allowed: readonly string[],
+): Promise<FirebaseFirestore.DocumentData> {
+  const organizationRef = database.collection("organizations").doc(organizationId);
+  const memberRef = organizationRef.collection("members").doc(actor.uid);
+  const userRef = database.collection("users").doc(actor.uid);
+  const [organizationSnapshot, memberSnapshot, userSnapshot] = await Promise.all([
+    transaction.get(organizationRef),
+    transaction.get(memberRef),
+    transaction.get(userRef),
+  ]);
+  const organizationData = organizationSnapshot.data() ?? {};
+  const memberData = memberSnapshot.data() ?? {};
+  const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+  const memberStatus = String(memberData.status ?? "active").trim().toLowerCase();
+  const organizationStatus = String(organizationData.status ?? "active").trim().toLowerCase();
+
+  if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(organizationStatus)) {
+    throw new Error("This institution is not active.");
+  }
+  if (!userSnapshot.exists || INACTIVE_STATUSES.has(userStatus)
+    || !memberSnapshot.exists || INACTIVE_STATUSES.has(memberStatus)) {
+    throw new Error("You are not an active member of this institution.");
+  }
+
+  const role = String(memberData.role ?? "");
+  assertRole(role, allowed);
+  const canonicalOwnerId = typeof organizationData.ownerId === "string" ? organizationData.ownerId : "";
+  if ((role === "owner" && canonicalOwnerId !== actor.uid)
+    || (canonicalOwnerId === actor.uid && role !== "owner")) {
+    throw new Error("Organization ownership records are inconsistent.");
+  }
+  return memberData;
+}
+
 export class CoreInstitutionalManagementService {
   static async createOrganization(actor: AuthenticatedActor, input: { name: unknown; slug: unknown }): Promise<Organization> {
     const name = requiredString(input.name, "organization name", 120);
