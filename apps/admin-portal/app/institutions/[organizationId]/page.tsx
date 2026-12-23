@@ -50,6 +50,7 @@ export default function InstitutionalManagementPage() {
   const [auditHasMore, setAuditHasMore] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const [pendingOwnerTransfer, setPendingOwnerTransfer] = useState<Member | null>(null);
 
   const loadAuditEvents = useCallback(async (cursor?: string, append = false) => {
     if (!organizationId) return;
@@ -195,11 +196,7 @@ export default function InstitutionalManagementPage() {
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button>
                         {snapshot.actorRole === "owner" && member.role === "admin" ? (
-                          <button type="button" disabled={saving} onClick={() => {
-                            if (window.confirm("Transfer institution ownership to this administrator? You will retain administrator access.")) {
-                              void mutate("transfer_organization_ownership", { userId: member.userId });
-                            }
-                          }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button>
+                          <button type="button" disabled={saving} onClick={() => setPendingOwnerTransfer(member)} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button>
                         ) : null}
                       </div>
                     </td>
@@ -283,6 +280,26 @@ export default function InstitutionalManagementPage() {
           {!auditEvents.length && !auditLoading && !auditError ? <p className="mt-4 text-sm text-[var(--lx-muted)]">No institutional audit events have been recorded yet.</p> : null}
           {auditHasMore ? <button type="button" disabled={auditLoading || !auditCursor} onClick={() => void loadAuditEvents(auditCursor ?? undefined, true)} className="mt-4 rounded-lg bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{auditLoading ? "Loading…" : "Load older events"}</button> : null}
         </section>
+        {pendingOwnerTransfer ? (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={(event) => {
+            if (event.target === event.currentTarget) setPendingOwnerTransfer(null);
+          }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="ownership-transfer-title" aria-describedby="ownership-transfer-description" className="w-full max-w-lg rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-2xl">
+              <h2 id="ownership-transfer-title" className="text-xl font-black">Transfer institution ownership?</h2>
+              <p id="ownership-transfer-description" className="mt-3 text-sm text-[var(--lx-muted)]">
+                Transfer ownership of {snapshot.organization.name} to this administrator ({pendingOwnerTransfer.userId})? You will become an administrator and retain institution access. This action is recorded in the Core audit timeline.
+              </p>
+              <div className="mt-6 flex justify-end gap-3">
+                <button type="button" onClick={() => setPendingOwnerTransfer(null)} className="rounded-xl border border-[var(--lx-border)] px-4 py-2 text-sm font-bold">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => {
+                  const targetUserId = pendingOwnerTransfer.userId;
+                  setPendingOwnerTransfer(null);
+                  void mutate("transfer_organization_ownership", { userId: targetUserId });
+                }} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Confirm transfer</button>
+              </div>
+            </section>
+          </div>
+        ) : null}
       </div>
     </main>
   );
