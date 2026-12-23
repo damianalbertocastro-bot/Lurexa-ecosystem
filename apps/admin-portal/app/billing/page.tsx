@@ -209,6 +209,7 @@ export default function AdminBillingPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { playClick, playSuccess } = useSoundEffects();
+  const [authReady, setAuthReady] = useState(false);
 
   // Active operations tab ("all" preserves every panel visible on initial load)
   const [activeTab, setActiveTab] = useState<BillingOpsTab>("all");
