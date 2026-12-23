@@ -69,7 +69,7 @@ export default function InstitutionalManagementPage() {
     } finally {
       setAuditLoading(false);
     }
-  }, [loadAuditEvents, organizationId]);
+  }, [organizationId]);
 
   const loadSnapshot = useCallback(async () => {
     if (!organizationId) return;
@@ -91,7 +91,7 @@ export default function InstitutionalManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, [loadAuditEvents, organizationId]);
 
   useEffect(() => AuthService.onUserChanged((user) => {
     if (!user) {
