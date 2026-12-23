@@ -11,6 +11,7 @@ import { Input } from "@lurexa/ui/Input";
 import { ProductMark } from "@lurexa/ui/ProductMark";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
+import { AppLoadingState } from "@lurexa/ui/AppLoadingState";
 import { useToast } from "@lurexa/ui/Toast";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
 import { AuthService } from "@lurexa/backend";
@@ -206,6 +207,7 @@ function formatDaysRemainingLabel(stage: RenewalStage, daysRemaining: number): s
 
 export default function AdminBillingPage() {
   const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const { toast } = useToast();
   const { playClick, playSuccess } = useSoundEffects();
 
@@ -377,9 +379,10 @@ export default function AdminBillingPage() {
   useEffect(() => {
     return AuthService.onUserChanged((user) => {
       if (!user) {
-        router.replace("/login");
+        router.replace("/login?continue=/billing");
         return;
       }
+      setAuthReady(true);
       void loadBillingData();
       void loadManualGrants();
       void loadRenewalReminders();
@@ -909,6 +912,14 @@ export default function AdminBillingPage() {
   const showPaddleReconcile = activeTab === "all" || activeTab === "paddle";
   const showTeacherCalendar = activeTab === "all" || activeTab === "teachers";
   const showInstitutional = activeTab === "all" || activeTab === "institutional";
+
+  if (!authReady) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] py-12">
+        <AppLoadingState product="admin" label="Verifying admin access…" />
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
