@@ -12,6 +12,7 @@ const actionBodySchema = z.object({
     "redeem_invitation",
     "revoke_invitation",
     "change_member_role",
+    "transfer_organization_ownership",
     "create_organization_cohort",
     "update_organization_cohort",
     "add_learner_to_organization_cohort",
@@ -74,6 +75,8 @@ export async function POST(request: Request): Promise<Response> {
         await CoreInstitutionalManagementService.revokeInvitation(actor, body.invitationId); data = { success: true }; break;
       case "change_member_role":
         await CoreInstitutionalManagementService.changeMemberRole(actor, String(body.organizationId ?? ""), { userId: body.userId, role: body.role }); data = { success: true }; break;
+      case "transfer_organization_ownership":
+        await CoreInstitutionalManagementService.transferOrganizationOwnership(actor, String(body.organizationId ?? ""), body.userId); data = { success: true }; break;
       case "create_organization_cohort":
         data = await CoreInstitutionalManagementService.createOrganizationCohort(actor, String(body.organizationId ?? ""), { name: body.name, description: body.description }); break;
       case "update_organization_cohort":
