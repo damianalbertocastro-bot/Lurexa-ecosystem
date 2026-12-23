@@ -128,6 +128,18 @@ async function main() {
     "owner membership can only be changed",
     "canonical organization owner cannot be changed through ordinary role management",
   );
+  const staleIndexTarget = await createActor("stale-index-target");
+  await database.collection("user-memberships").doc(staleIndexTarget.uid).collection("organizations").doc(organization.id).set({
+    userId: staleIndexTarget.uid, orgId: organization.id, role: "student", status: "active",
+  });
+  await expectFailure(
+    () => CoreInstitutionalManagementService.changeMemberRole(owner, organization.id, {
+      userId: staleIndexTarget.uid,
+      role: "teacher",
+    }),
+    "index is inconsistent",
+    "stale membership index cannot be used to grant an organization role",
+  );
   await CoreInstitutionalManagementService.changeMemberRole(owner, organization.id, {
     userId: teacher.uid,
     role: "admin",
