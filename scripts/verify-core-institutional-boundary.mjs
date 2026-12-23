@@ -62,5 +62,14 @@ check(adminDirectory.includes("getMembershipsForUser") && adminDirectory.include
 check(integrationTest.includes("redeemInvitation") && integrationTest.includes("cross-tenant administrator") && integrationTest.includes("suspended institution"), "emulator integration covers invitation lifecycle, tenant isolation, and suspended organizations");
 check(integrationTest.includes("bootstrapCoreAccount") && integrationTest.includes("unverified account cannot redeem"), "emulator integration proves signup cannot bypass verified-email redemption");
 check(integrationTest.includes("ownership records are inconsistent") && integrationTest.includes("suspended user account"), "emulator integration covers owner mismatch and suspended account denial");
+check(platformAdmin.includes("Cannot grant institutional access to an uninitialized account"), "platform-admin organization grants require an initialized Core account");
+check(core.includes("assertTransactionOrganizationRole") && core.includes("transaction.create(auditRef"), "institutional mutations revalidate actor authority and commit audit records transactionally");
+check(core.includes("transferOrganizationOwnership") && core.includes("organization.owner_transferred"), "canonical ownership transfer is a dedicated audited Core transaction");
+check(core.includes("getOrganizationAuditEvents") && adminRoute.includes("institutional/audit"), "institutional audit events are exposed through an authorized Core API");
+check(adminWorkspace.includes("Institutional audit timeline") && adminWorkspace.includes("Transfer ownership") && adminWorkspace.includes("<Modal"), "Admin exposes the audit timeline and accessible ownership-transfer confirmation");
+check(!adminWorkspace.includes("window.confirm") && !adminWorkspace.includes("window.alert"), "institutional workspace avoids native browser confirmation and alert dialogs");
+check(integrationTest.includes("direct invitation redemption rejects authenticated users without an initialized Core profile"), "emulator integration rejects invitation redemption by uninitialized accounts");
+check(integrationTest.includes("ownership transfer is recorded in the institutional audit timeline"), "emulator integration verifies ownership transfer audit evidence");
+check(integrationTest.includes("audit timeline returns bounded pages") && integrationTest.includes("non-member cannot read institutional audit events"), "emulator integration verifies bounded, authorized audit pagination");
 
-console.log("Core institutional boundary verification passed (19 checks).");
+console.log("Core institutional boundary verification passed (29 checks).");
