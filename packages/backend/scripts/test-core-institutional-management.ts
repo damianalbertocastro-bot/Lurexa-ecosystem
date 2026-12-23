@@ -145,6 +145,13 @@ async function main() {
     description: "Institution-level grouping for the A1 pilot.",
   });
   await CoreInstitutionalManagementService.addLearnerToOrganizationCohort(owner, organization.id, cohort.id, learner.uid);
+  await expectFailure(
+    () => CoreInstitutionalManagementService.removeLearnerFromOrganizationCohort(owner, organization.id, cohort.id, outsider.uid),
+    "not a member",
+    "cohort removal rejects learners who are not currently members",
+  );
+  await CoreInstitutionalManagementService.removeLearnerFromOrganizationCohort(owner, organization.id, cohort.id, learner.uid);
+  await CoreInstitutionalManagementService.addLearnerToOrganizationCohort(owner, organization.id, cohort.id, learner.uid);
   const suspendedLearnerId = `suspended_${suffix}`;
   await database.collection("organizations").doc(organization.id).collection("members").doc(suspendedLearnerId).set({
     userId: suspendedLearnerId, orgId: organization.id, role: "student", status: "suspended",
@@ -165,6 +172,20 @@ async function main() {
     "suspended account cannot be added to an organization cohort despite active membership",
   );
   const snapshot = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(owner, organization.id);
+  const auditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 100 });
+  check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_added"), "cohort membership additions are recorded in the institutional audit timeline");
+  check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_removed"), "cohort membership removals are recorded in the institutional audit timeline");
+  check(auditPage.events.some((event) => event.eventType === "organization.cohort_created"), "cohort creation is recorded in the institutional audit timeline");
+  await expectFailure(
+    () => CoreInstitutionalManagementService.getOrganizationAuditEvents(outsider, organization.id, { limit: 25 }),
+    "active member",
+    "non-member cannot read institutional audit events",
+  );
+  await expectFailure(
+    () => CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 101 }),
+    "between 1 and 100",
+    "audit pagination enforces a bounded page size",
+  );
   check(snapshot.members.length === 5, "authorized management snapshot includes all tenant members with their status values");
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
   check(snapshot.cohorts.some((item) => item.id === cohort.id && item.members.some((member) => member.userId === learner.uid)), "organization cohort membership is persisted and readable through Core");
