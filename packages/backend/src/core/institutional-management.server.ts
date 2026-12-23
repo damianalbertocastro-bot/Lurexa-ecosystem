@@ -376,38 +376,51 @@ export class CoreInstitutionalManagementService {
   }
 
   static async createOrganizationCohort(actor: AuthenticatedActor, organizationId: string, input: { name: unknown; description?: unknown }): Promise<InstitutionalCohort> {
-    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const name = requiredString(input.name, "cohort name", 120);
     const description = typeof input.description === "string" ? input.description.trim().slice(0, 1000) : undefined;
     const database = getServerFirestore();
     const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc();
+    const auditRef = database.collection("organizations").doc(organizationId).collection("audit-events").doc();
     const now = new Date().toISOString();
     const cohort: InstitutionalCohort = {
       id: cohortRef.id, organizationId, name, ...(description ? { description } : {}),
       status: "active", createdBy: actor.uid, createdAt: now, updatedAt: now,
     };
-    await cohortRef.create({ ...cohort, domain: "core_admin_organization_cohort" });
-    await database.collection("organizations").doc(organizationId).collection("audit-events").add({
-      eventType: "organization.cohort_created", actorId: actor.uid, organizationId,
-      targetId: cohortRef.id, occurredAt: now, source: "core_api",
+    await database.runTransaction(async (transaction) => {
+      await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin"]);
+      transaction.create(cohortRef, { ...cohort, domain: "core_admin_organization_cohort" });
+      transaction.create(auditRef, {
+        eventType: "organization.cohort_created", actorId: actor.uid, organizationId,
+        targetId: cohortRef.id, occurredAt: now, source: "core_api",
+      });
     });
     return cohort;
   }
 
   static async updateOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, input: { name?: unknown; description?: unknown; status?: unknown }): Promise<void> {
-    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
-    const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    const database = getServerFirestore();
+    const cohortRef = database.collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId);
+    const auditRef = database.collection("organizations").doc(organizationId).collection("audit-events").doc();
+    const now = new Date().toISOString();
+    const updates: Record<string, unknown> = { updatedAt: now };
     if (input.name !== undefined) updates.name = requiredString(input.name, "cohort name", 120);
     if (input.description !== undefined) updates.description = typeof input.description === "string" ? input.description.trim().slice(0, 1000) : "";
     if (input.status !== undefined) {
       if (input.status !== "active" && input.status !== "archived") throw new Error("Invalid cohort status.");
       updates.status = input.status;
     }
-    await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).update(updates);
-    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
-      eventType: "organization.cohort_updated", actorId: actor.uid, organizationId,
-      targetId: cohortId, occurredAt: new Date().toISOString(), source: "core_api",
+    await database.runTransaction(async (transaction) => {
+      await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin"]);
+      const cohortSnapshot = await transaction.get(cohortRef);
+      if (!cohortSnapshot.exists) throw new Error("Organization cohort not found.");
+      transaction.update(cohortRef, updates);
+      transaction.create(auditRef, {
+        eventType: "organization.cohort_updated", actorId: actor.uid, organizationId,
+        targetId: cohortId, occurredAt: now, source: "core_api", metadata: {
+          changedFields: Object.keys(updates).filter((field) => field !== "updatedAt"),
+        },
+      });
     });
   }
 
