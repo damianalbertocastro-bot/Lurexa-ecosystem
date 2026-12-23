@@ -126,6 +126,7 @@ export class CoreInstitutionalManagementService {
     }
     const organizationRef = database.collection("organizations").doc();
     const slugRef = database.collection("organization-slugs").doc(slug);
+    const userRef = database.collection("users").doc(actor.uid);
     const legacySlugMatches = await database.collection("organizations").where("slug", "==", slug).limit(1).get();
     if (!legacySlugMatches.empty) throw new Error("That organization URL is already in use.");
     const now = new Date().toISOString();
@@ -141,7 +142,14 @@ export class CoreInstitutionalManagementService {
     };
     const member: OrganizationMember = { id: actor.uid, orgId: organizationRef.id, userId: actor.uid, role: "owner", joinedAt: now };
     await database.runTransaction(async (transaction) => {
-      const slugSnapshot = await transaction.get(slugRef);
+      const [slugSnapshot, transactionUserSnapshot] = await Promise.all([
+        transaction.get(slugRef),
+        transaction.get(userRef),
+      ]);
+      const transactionUserStatus = String(transactionUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (!transactionUserSnapshot.exists || INACTIVE_STATUSES.has(transactionUserStatus)) {
+        throw new Error("Forbidden: an active initialized account is required to create an organization.");
+      }
       if (slugSnapshot.exists) throw new Error("That organization URL is already in use.");
       transaction.create(organizationRef, organization);
       transaction.create(slugRef, { organizationId: organizationRef.id, createdAt: now });
@@ -207,6 +215,7 @@ export class CoreInstitutionalManagementService {
       throw new Error("Forbidden: account is suspended or inactive.");
     }
 
+    const userRef = database.collection("users").doc(actor.uid);
     const matchingInvitations = await database.collection("invitations").where("code", "==", code).limit(1).get();
     const invitationRef = matchingInvitations.empty
       ? database.collection("invitations").doc(code)
@@ -233,12 +242,17 @@ export class CoreInstitutionalManagementService {
       const organizationRef = database.collection("organizations").doc(invitation.orgId);
       const memberRef = organizationRef.collection("members").doc(actor.uid);
       const indexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(invitation.orgId);
-      const [organizationSnapshot, existingMember, existingIndex] = await Promise.all([
+      const [organizationSnapshot, existingMember, existingIndex, transactionUserSnapshot] = await Promise.all([
         transaction.get(organizationRef),
         transaction.get(memberRef),
         transaction.get(indexRef),
+        transaction.get(userRef),
       ]);
       const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      const transactionUserStatus = String(transactionUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (!transactionUserSnapshot.exists || INACTIVE_STATUSES.has(transactionUserStatus)) {
+        throw new Error("Forbidden: an active initialized account is required to redeem an invitation.");
+      }
       if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(organizationStatus)) {
         throw new Error("This institution is not active.");
       }
