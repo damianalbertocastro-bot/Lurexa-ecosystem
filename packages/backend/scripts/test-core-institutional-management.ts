@@ -174,6 +174,10 @@ async function main() {
   );
   const snapshot = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(owner, organization.id);
   const auditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 100 });
+  const firstAuditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 2 });
+  check(firstAuditPage.events.length === 2 && firstAuditPage.hasMore && Boolean(firstAuditPage.nextCursor), "audit timeline returns bounded pages with a continuation cursor");
+  const secondAuditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 2, cursor: firstAuditPage.nextCursor ?? undefined });
+  check(secondAuditPage.events.length > 0 && secondAuditPage.events[0]?.id !== firstAuditPage.events[0]?.id, "audit timeline cursor advances without repeating the previous page's first event");
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_added"), "cohort membership additions are recorded in the institutional audit timeline");
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_member_removed"), "cohort membership removals are recorded in the institutional audit timeline");
   check(auditPage.events.some((event) => event.eventType === "organization.cohort_created"), "cohort creation is recorded in the institutional audit timeline");
