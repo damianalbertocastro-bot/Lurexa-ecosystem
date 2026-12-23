@@ -378,6 +378,85 @@ export class CoreInstitutionalManagementService {
     });
   }
 
+  static async transferOrganizationOwnership(
+    actor: AuthenticatedActor,
+    organizationId: string,
+    newOwnerIdValue: unknown,
+  ): Promise<void> {
+    const newOwnerId = requiredString(newOwnerIdValue, "new owner identifier", 128);
+    if (newOwnerId === actor.uid) throw new Error("The current owner already owns this institution.");
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const oldOwnerRef = organizationRef.collection("members").doc(actor.uid);
+    const newOwnerRef = organizationRef.collection("members").doc(newOwnerId);
+    const oldOwnerUserRef = database.collection("users").doc(actor.uid);
+    const newOwnerUserRef = database.collection("users").doc(newOwnerId);
+    const oldOwnerIndexRef = database.collection("user-memberships").doc(actor.uid).collection("organizations").doc(organizationId);
+    const newOwnerIndexRef = database.collection("user-memberships").doc(newOwnerId).collection("organizations").doc(organizationId);
+    const auditRef = organizationRef.collection("audit-events").doc();
+    const now = new Date().toISOString();
+
+    await database.runTransaction(async (transaction) => {
+      const [
+        organizationSnapshot,
+        oldOwnerSnapshot,
+        newOwnerSnapshot,
+        oldOwnerUserSnapshot,
+        newOwnerUserSnapshot,
+        oldOwnerIndexSnapshot,
+        newOwnerIndexSnapshot,
+      ] = await Promise.all([
+        transaction.get(organizationRef),
+        transaction.get(oldOwnerRef),
+        transaction.get(newOwnerRef),
+        transaction.get(oldOwnerUserRef),
+        transaction.get(newOwnerUserRef),
+        transaction.get(oldOwnerIndexRef),
+        transaction.get(newOwnerIndexRef),
+      ]);
+      if (!organizationSnapshot.exists || INACTIVE_STATUSES.has(String(organizationSnapshot.data()?.status ?? "active").toLowerCase())) {
+        throw new Error("This institution is not active.");
+      }
+      const organizationData = organizationSnapshot.data() ?? {};
+      const oldOwner = oldOwnerSnapshot.data() ?? {};
+      const newOwner = newOwnerSnapshot.data() ?? {};
+      const oldOwnerStatus = String(oldOwner.status ?? "active").trim().toLowerCase();
+      const newOwnerStatus = String(newOwner.status ?? "active").trim().toLowerCase();
+      const oldAccountStatus = String(oldOwnerUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      const newAccountStatus = String(newOwnerUserSnapshot.data()?.status ?? "active").trim().toLowerCase();
+
+      if (!oldOwnerSnapshot.exists || !oldOwnerUserSnapshot.exists
+        || INACTIVE_STATUSES.has(oldOwnerStatus) || INACTIVE_STATUSES.has(oldAccountStatus)
+        || oldOwner.role !== "owner" || organizationData.ownerId !== actor.uid) {
+        throw new Error("Only the canonical active organization owner can transfer ownership.");
+      }
+      if (!newOwnerSnapshot.exists || !newOwnerUserSnapshot.exists
+        || INACTIVE_STATUSES.has(newOwnerStatus) || INACTIVE_STATUSES.has(newAccountStatus)
+        || newOwner.role !== "admin") {
+        throw new Error("The new owner must be an active initialized organization administrator.");
+      }
+      if (!oldOwnerIndexSnapshot.exists || oldOwnerIndexSnapshot.data()?.role !== "owner"
+        || !newOwnerIndexSnapshot.exists || newOwnerIndexSnapshot.data()?.role !== "admin") {
+        throw new Error("Organization membership indexes are inconsistent; reconcile them before transferring ownership.");
+      }
+
+      transaction.update(organizationRef, { ownerId: newOwnerId, updatedAt: now });
+      transaction.update(oldOwnerRef, { role: "admin", updatedAt: now });
+      transaction.update(newOwnerRef, { role: "owner", updatedAt: now });
+      transaction.update(oldOwnerIndexRef, { role: "admin", updatedAt: now });
+      transaction.update(newOwnerIndexRef, { role: "owner", updatedAt: now });
+      transaction.create(auditRef, {
+        eventType: "organization.owner_transferred",
+        actorId: actor.uid,
+        organizationId,
+        targetId: newOwnerId,
+        occurredAt: now,
+        source: "core_api",
+        metadata: { previousOwnerId: actor.uid, newOwnerId },
+      });
+    });
+  }
+
   static async createOrganizationCohort(actor: AuthenticatedActor, organizationId: string, input: { name: unknown; description?: unknown }): Promise<InstitutionalCohort> {
     const name = requiredString(input.name, "cohort name", 120);
     const description = typeof input.description === "string" ? input.description.trim().slice(0, 1000) : undefined;
