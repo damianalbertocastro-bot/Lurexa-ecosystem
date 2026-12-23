@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthService } from "@lurexa/backend";
+import { Modal } from "@lurexa/ui/Modal";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
 type Member = { userId: string; role: string; status: string; joinedAt: string };
@@ -280,13 +281,10 @@ export default function InstitutionalManagementPage() {
           {!auditEvents.length && !auditLoading && !auditError ? <p className="mt-4 text-sm text-[var(--lx-muted)]">No institutional audit events have been recorded yet.</p> : null}
           {auditHasMore ? <button type="button" disabled={auditLoading || !auditCursor} onClick={() => void loadAuditEvents(auditCursor ?? undefined, true)} className="mt-4 rounded-lg bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{auditLoading ? "Loading…" : "Load older events"}</button> : null}
         </section>
-        {pendingOwnerTransfer ? (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={(event) => {
-            if (event.target === event.currentTarget) setPendingOwnerTransfer(null);
-          }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="ownership-transfer-title" aria-describedby="ownership-transfer-description" className="w-full max-w-lg rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-2xl">
-              <h2 id="ownership-transfer-title" className="text-xl font-black">Transfer institution ownership?</h2>
-              <p id="ownership-transfer-description" className="mt-3 text-sm text-[var(--lx-muted)]">
+        <Modal isOpen={Boolean(pendingOwnerTransfer)} onClose={() => setPendingOwnerTransfer(null)} title="Transfer institution ownership?">
+          {pendingOwnerTransfer ? (
+            <>
+              <p className="text-sm text-[var(--lx-muted)]">
                 Transfer ownership of {snapshot.organization.name} to this administrator ({pendingOwnerTransfer.userId})? You will become an administrator and retain institution access. This action is recorded in the Core audit timeline.
               </p>
               <div className="mt-6 flex justify-end gap-3">
@@ -297,9 +295,9 @@ export default function InstitutionalManagementPage() {
                   void mutate("transfer_organization_ownership", { userId: targetUserId });
                 }} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Confirm transfer</button>
               </div>
-            </section>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Modal>
       </div>
     </main>
   );
