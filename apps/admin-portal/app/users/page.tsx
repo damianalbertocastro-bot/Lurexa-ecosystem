@@ -375,31 +375,31 @@ export default function AdminUsersPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
                           u.role === "super_admin"
-                            ? "bg-violet-100 text-violet-900 border border-violet-300"
+                            ? "bg-violet-100 text-violet-900 border border-violet-300 dark:bg-violet-950/60 dark:text-violet-200 dark:border-violet-700/60"
                             : u.role === "teacher" || u.role === "educator" || u.profileType === "educator"
-                            ? "bg-teal-100 text-teal-900 border border-teal-300"
-                            : "bg-slate-100 text-slate-800 border border-slate-300"
+                            ? "bg-teal-100 text-teal-900 border border-teal-300 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-700/60"
+                            : "bg-[var(--lx-canvas)] text-[var(--lx-ink)] border border-[var(--lx-border)]"
                         }`}
                       >
                         {u.role}
                       </span>
                       {u.organizationId && (
-                        <span className="rounded-full bg-slate-100 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        <span className="rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-ink)]">
                           Org: {u.organizationId}
                         </span>
                       )}
                       {u.teachReviewer && (
-                        <span className="rounded-full bg-emerald-50 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        <span className="rounded-full bg-emerald-50 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700/60">
                           Teach Reviewer
                         </span>
                       )}
                       {u.teachAssessor && (
-                        <span className="rounded-full bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        <span className="rounded-full bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700/60">
                           Teach Assessor
                         </span>
                       )}
                       {u.cefrLevel && (
-                        <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                        <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-700/60">
                           CEFR: {u.cefrLevel}
                         </span>
                       )}
@@ -428,7 +428,7 @@ export default function AdminUsersPage() {
                       size="sm"
                       onClick={() => void handleResetPlacement(u)}
                       disabled={deletingId === u.uid}
-                      className="rounded-xl text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                      className="rounded-xl text-xs font-bold text-[var(--lx-primary)] hover:bg-[var(--lx-primary)]/10"
                     >
                       Reset Placement
                     </Button>
@@ -439,7 +439,7 @@ export default function AdminUsersPage() {
                         size="sm"
                         onClick={() => setConfirmDeleteUser(u)}
                         disabled={deletingId === u.uid}
-                        className="rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 hover:bg-rose-100"
+                        className="rounded-xl bg-[var(--lx-destructive-surface)] border border-rose-500/30 text-xs font-bold text-[var(--lx-destructive-text)] hover:bg-rose-500/20"
                       >
                         Delete User
                       </Button>

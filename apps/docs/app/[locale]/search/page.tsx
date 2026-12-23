@@ -31,10 +31,10 @@ export default async function LocalizedDocsSearchPage({
     <DocsShell>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-12 sm:px-8 sm:py-16">
         <section className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--lx-secondary)] to-[var(--lx-primary)] p-8 text-white sm:p-10">
-          <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">CANONICAL FULL-TEXT SEARCH</p>
+          <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">PUBLIC DOCUMENTATION SEARCH</p>
           <h1 className="mt-3 text-4xl font-black tracking-[-.055em] sm:text-5xl">Search Lurexa Docs</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-indigo-100">
-            Results are generated from the actual Markdown files under <code className="rounded bg-white/10 px-1.5 py-1">Docs/</code>. No duplicate web copy is indexed.
+            Search curated public guides covering architecture overviews, product boundaries, pedagogy, design standards, and legal policies.
           </p>
           <form action={searchAction} className="mt-7 flex flex-col gap-3 sm:flex-row">
             <label className="sr-only" htmlFor="docs-search">Search documentation</label>
@@ -53,9 +53,9 @@ export default async function LocalizedDocsSearchPage({
 
         {!query ? (
           <section className="mt-8 rounded-[26px] border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center">
-            <h2 className="text-xl font-black text-[var(--lx-ink)]">Search the source of truth.</h2>
+            <h2 className="text-xl font-black text-[var(--lx-ink)]">Search published Lurexa guides.</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--lx-muted)]">
-              Titles, paths, and Markdown content are searchable across the canonical repository documentation.
+              Titles and content are searchable across approved public Lurexa documentation.
             </p>
           </section>
         ) : (
@@ -83,19 +83,18 @@ export default async function LocalizedDocsSearchPage({
                       <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[var(--lx-primary)]">
                         {result.section}
                       </span>
-                      <code className="break-all text-[10px] font-bold text-[var(--lx-muted)]">{result.relativePath}</code>
                     </div>
                     <h3 className="mt-3 text-xl font-black tracking-[-.035em] text-[var(--lx-ink)]">{result.title}</h3>
                     <p className="mt-2 text-sm leading-7 text-[var(--lx-muted)]">{result.matchExcerpt}</p>
-                    <span className="mt-4 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">Read canonical document →</span>
+                    <span className="mt-4 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">Read public guide →</span>
                   </Link>
                 ))}
               </div>
             ) : (
               <div className="mt-5 rounded-[24px] border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-9 text-center">
-                <b className="text-lg text-[var(--lx-ink)]">No canonical document matched that query.</b>
+                <b className="text-lg text-[var(--lx-ink)]">No public document matched that query.</b>
                 <p className="mt-2 text-sm text-[var(--lx-muted)]">
-                  Try a broader term or search by product, architecture concept, competency, or file topic.
+                  Try a broader term or search by product, architecture concept, competency, or policy topic.
                 </p>
               </div>
             )}

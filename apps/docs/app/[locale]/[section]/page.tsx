@@ -19,9 +19,12 @@ const sections = {
   engineering: { title: "Engineering", eyebrow: "IMPLEMENTATION DISCIPLINE", description: "Standards for turning the architecture into reliable software: coding, accessibility, AI development, reviews, branches, dependencies, errors, verification, and documentation quality.", responsibility: "Use this section while implementing, reviewing, deploying, or verifying repository changes." },
   governance: { title: "Governance", eyebrow: "CHANGE CONTROL", description: "How important decisions are reviewed, documented, superseded, and carried into future implementation without allowing repository context to fragment.", responsibility: "Use this section when changing architecture, source-of-truth documentation, review practices, or decision authority." },
   design: { title: "Design", eyebrow: "EXPERIENCE SYSTEM", description: "The shared Lurexa experience language: visual foundations, interaction quality, accessibility, learning UX, product identity, and patterns that keep products coherent without making them identical.", responsibility: "Use this section before creating or redesigning product interfaces, interaction patterns, navigation, learning experiences, or shared visual components." },
+  legal: { title: "Legal", eyebrow: "LEGAL & POLICIES", description: "Public privacy, terms of service, and refund policies governing use of the Lurexa ecosystem.", responsibility: "Use this section to review user rights, data handling commitments, billing terms, and cancellation policies." },
 } as const;
 
 type SectionKey = keyof typeof sections;
+
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return SUPPORTED_LOCALE_CODES.flatMap((locale) =>
@@ -86,26 +89,26 @@ export default async function LocalizedDocumentationSectionPage({
 
         <section className="mt-12 grid gap-5 lg:grid-cols-[.72fr_1.28fr]">
           <aside className="h-fit rounded-[28px] bg-gradient-to-br from-[#0a1931] via-[#15274f] to-[var(--lx-primary)] p-7 text-white shadow-xl lg:sticky lg:top-28">
-            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">CANONICAL CONTENT</p>
-            <h2 className="mt-3 text-2xl font-black tracking-[-.04em] text-white">These pages read directly from the repository.</h2>
+            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">PUBLIC DOCUMENTATION</p>
+            <h2 className="mt-3 text-2xl font-black tracking-[-.04em] text-white">Curated guides approved for public access.</h2>
             <p className="mt-4 text-sm leading-7 text-indigo-100">
-              There is no duplicated web-document copy. Edit the Markdown file under <code className="rounded bg-white/10 px-1.5 py-1">Docs/</code> and the rendered document/search index follows it.
+              This portal publishes selected architecture overviews, product boundaries, pedagogy, design standards, and legal policies. Operational runbooks, security internals, and internal commercial specs remain private.
             </p>
             <Link
               href={localizePathname(locale, "/search")}
               className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)] shadow-md transition hover:bg-slate-100"
             >
-              Search all Docs →
+              Search public Docs →
             </Link>
           </aside>
           <div>
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">CANONICAL DOCUMENTS</p>
-                <h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-[var(--lx-ink)]">Repository source files</h2>
+                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">PUBLISHED GUIDES</p>
+                <h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-[var(--lx-ink)]">Approved public documents</h2>
               </div>
               <span className="rounded-full bg-[var(--lx-surface)] border border-[var(--lx-border)] px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)]">
-                {docs.length} documents
+                {docs.length} document{docs.length === 1 ? "" : "s"}
               </span>
             </div>
             <div className="mt-5 space-y-3">
@@ -122,7 +125,6 @@ export default async function LocalizedDocumentationSectionPage({
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words text-base font-black">{doc.title}</h3>
                       <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--lx-muted)]">{doc.excerpt}</p>
-                      <code className="mt-3 block break-all text-[11px] font-bold text-[var(--lx-muted)]">{doc.relativePath}</code>
                       <span className="mt-3 inline-flex text-sm font-extrabold text-[var(--lx-secondary)]">Read document →</span>
                     </div>
                   </div>
