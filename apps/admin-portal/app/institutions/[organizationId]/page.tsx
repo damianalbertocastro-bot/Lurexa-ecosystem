@@ -176,7 +176,7 @@ export default function InstitutionalManagementPage() {
 
         <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
           <h2 className="text-lg font-black">People and membership roles</h2>
-          <p className="mt-1 text-sm text-[var(--lx-muted)]">Role changes are executed by Core. The organization owner cannot be demoted here; only the owner can grant administrator access.</p>
+          <p className="mt-1 text-sm text-[var(--lx-muted)]">Role changes are executed by Core. Only the current owner can grant administrator access or transfer ownership to an active administrator.</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead><tr className="border-b border-[var(--lx-border)] text-xs uppercase text-[var(--lx-muted)]"><th className="py-3">Member ID</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
@@ -191,7 +191,18 @@ export default function InstitutionalManagementPage() {
                     </td>
                     <td className="capitalize">{member.status}</td>
                     <td>{member.joinedAt ? new Date(member.joinedAt).toLocaleDateString() : "—"}</td>
-                    <td><button type="button" disabled={saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button></td>
+                    <td>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button>
+                        {snapshot.actorRole === "owner" && member.role === "admin" ? (
+                          <button type="button" disabled={saving} onClick={() => {
+                            if (window.confirm("Transfer institution ownership to this administrator? You will retain administrator access.")) {
+                              void mutate("transfer_organization_ownership", { userId: member.userId });
+                            }
+                          }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
