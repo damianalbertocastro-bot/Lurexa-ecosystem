@@ -292,15 +292,23 @@ export class CoreInstitutionalManagementService {
     const snapshot = await invitationRef.get();
     if (!snapshot.exists) return;
     const invitation = snapshot.data() as Invitation;
-    const membership = await assertOrganizationManager(actor, invitation.orgId);
-    if (invitation.usedAt) throw new Error("A redeemed invitation cannot be revoked.");
-    if (membership.data.role === "teacher" && invitation.role !== "student") {
-      throw new Error("Teachers may revoke student invitations only.");
-    }
-    await invitationRef.delete();
-    await database.collection("organizations").doc(invitation.orgId).collection("audit-events").add({
-      eventType: "organization.invitation_revoked", actorId: actor.uid, organizationId: invitation.orgId,
-      targetId: invitationId, occurredAt: new Date().toISOString(), source: "core_api",
+    const organizationId = requiredString(invitation.orgId, "invitation organization identifier", 128);
+    const auditRef = database.collection("organizations").doc(organizationId).collection("audit-events").doc();
+    await database.runTransaction(async (transaction) => {
+      const currentInvitation = await transaction.get(invitationRef);
+      if (!currentInvitation.exists) return;
+      const current = currentInvitation.data() as Invitation;
+      if (current.orgId !== organizationId) throw new Error("Invitation organization changed; retry the operation.");
+      const membership = await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin", "teacher"]);
+      if (current.usedAt) throw new Error("A redeemed invitation cannot be revoked.");
+      if (membership.role === "teacher" && current.role !== "student") {
+        throw new Error("Teachers may revoke student invitations only.");
+      }
+      transaction.delete(invitationRef);
+      transaction.create(auditRef, {
+        eventType: "organization.invitation_revoked", actorId: actor.uid, organizationId,
+        targetId: invitationId, occurredAt: new Date().toISOString(), source: "core_api",
+      });
     });
   }
 
