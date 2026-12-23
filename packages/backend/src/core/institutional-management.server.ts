@@ -505,6 +505,49 @@ export class CoreInstitutionalManagementService {
       });
     });
   }
+  static async getOrganizationAuditEvents(
+    actor: AuthenticatedActor,
+    organizationId: string,
+    input: { limit?: number; cursor?: string },
+  ) {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const database = getServerFirestore();
+    const eventsRef = database.collection("organizations").doc(organizationId).collection("audit-events");
+    const requestedLimit = input.limit ?? 25;
+    if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+      throw new Error("Audit page size must be between 1 and 100.");
+    }
+
+    let cursorSnapshot: FirebaseFirestore.DocumentSnapshot | undefined;
+    if (input.cursor) {
+      const cursorId = requiredString(input.cursor, "audit cursor", 150);
+      cursorSnapshot = await eventsRef.doc(cursorId).get();
+      if (!cursorSnapshot.exists) throw new Error("Audit cursor is invalid or expired.");
+    }
+
+    let query: FirebaseFirestore.Query = eventsRef.orderBy("occurredAt", "desc");
+    if (cursorSnapshot) query = query.startAfter(cursorSnapshot);
+    const snapshot = await query.limit(requestedLimit + 1).get();
+    const hasMore = snapshot.docs.length > requestedLimit;
+    const page = snapshot.docs.slice(0, requestedLimit);
+    return {
+      events: page.map((document) => {
+        const data = document.data();
+        return {
+          id: document.id,
+          eventType: String(data.eventType ?? "unknown"),
+          actorId: String(data.actorId ?? ""),
+          targetId: String(data.targetId ?? ""),
+          occurredAt: String(data.occurredAt ?? ""),
+          source: String(data.source ?? ""),
+          metadata: data.metadata && typeof data.metadata === "object" ? data.metadata : {},
+        };
+      }),
+      hasMore,
+      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+    };
+  }
+
   static async getOrganizationManagementSnapshot(actor: AuthenticatedActor, organizationId: string) {
     const membership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const database = getServerFirestore();
