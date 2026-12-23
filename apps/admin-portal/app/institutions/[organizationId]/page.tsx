@@ -19,6 +19,8 @@ type Snapshot = {
   invitations: Invitation[];
   cohorts: Cohort[];
 };
+type AuditEvent = { id: string; eventType: string; actorId: string; targetId: string; occurredAt: string; source: string; metadata: Record<string, unknown> };
+type AuditPage = { events: AuditEvent[]; hasMore: boolean; nextCursor: string | null };
 type ApiResponse<T> = { data?: T; error?: string };
 
 function errorMessage(payload: unknown, fallback: string): string {
@@ -43,6 +45,31 @@ export default function InstitutionalManagementPage() {
   const [cohortDescription, setCohortDescription] = useState("");
   const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
   const [learnerDrafts, setLearnerDrafts] = useState<Record<string, string>>({});
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+
+  const loadAuditEvents = useCallback(async (cursor?: string, append = false) => {
+    if (!organizationId) return;
+    setAuditLoading(true);
+    setAuditError(null);
+    try {
+      const query = new URLSearchParams({ organizationId, limit: "25" });
+      if (cursor) query.set("cursor", cursor);
+      const response = await authenticatedFetch(`/api/core/institutional/audit?${query.toString()}`, { cache: "no-store" });
+      const payload = await response.json() as ApiResponse<AuditPage>;
+      if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load the audit timeline."));
+      setAuditEvents((current) => append ? [...current, ...payload.data!.events] : payload.data!.events);
+      setAuditCursor(payload.data.nextCursor);
+      setAuditHasMore(payload.data.hasMore);
+    } catch (caught) {
+      setAuditError(caught instanceof Error ? caught.message : "Unable to load the audit timeline.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [loadAuditEvents, organizationId]);
 
   const loadSnapshot = useCallback(async () => {
     if (!organizationId) return;
@@ -57,6 +84,7 @@ export default function InstitutionalManagementPage() {
       if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution management."));
       setSnapshot(payload.data);
       setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
+      await loadAuditEvents();
     } catch (caught) {
       setSnapshot(null);
       setError(caught instanceof Error ? caught.message : "Unable to load institution management.");
@@ -218,6 +246,31 @@ export default function InstitutionalManagementPage() {
               {snapshot.cohorts.length === 0 ? <p className="text-sm text-[var(--lx-muted)]">No organization cohorts created yet.</p> : null}
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black">Institutional audit timeline</h2>
+              <p className="mt-1 text-sm text-[var(--lx-muted)]">Core records administrative events for this institution. Access is limited to owners and administrators.</p>
+            </div>
+            <button type="button" disabled={auditLoading} onClick={() => void loadAuditEvents()} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Refresh</button>
+          </div>
+          {auditError ? <p role="alert" className="mt-4 text-sm text-rose-700">{auditError}</p> : null}
+          <ol className="mt-5 space-y-3">
+            {auditEvents.map((event) => (
+              <li key={event.id} className="rounded-xl border border-[var(--lx-border)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="text-sm font-bold">{event.eventType.replaceAll(".", " ")}</p>
+                  <time className="text-xs text-[var(--lx-muted)]" dateTime={event.occurredAt}>{event.occurredAt ? new Date(event.occurredAt).toLocaleString() : "Time unavailable"}</time>
+                </div>
+                <p className="mt-2 text-xs text-[var(--lx-muted)]">Actor: <code>{event.actorId || "Unknown"}</code> · Target: <code>{event.targetId || "—"}</code> · Source: {event.source || "—"}</p>
+                {Object.keys(event.metadata).length ? <pre className="mt-2 overflow-x-auto rounded-lg bg-[var(--lx-canvas)] p-2 text-[11px]">{JSON.stringify(event.metadata, null, 2)}</pre> : null}
+              </li>
+            ))}
+          </ol>
+          {!auditEvents.length && !auditLoading && !auditError ? <p className="mt-4 text-sm text-[var(--lx-muted)]">No institutional audit events have been recorded yet.</p> : null}
+          {auditHasMore ? <button type="button" disabled={auditLoading || !auditCursor} onClick={() => void loadAuditEvents(auditCursor ?? undefined, true)} className="mt-4 rounded-lg bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{auditLoading ? "Loading…" : "Load older events"}</button> : null}
         </section>
       </div>
     </main>
