@@ -20,8 +20,8 @@ const ADMIN_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ADMIN_URL ?? "https://admin.
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#070c1d" },
-    { media: "(prefers-color-scheme: dark)", color: "#070c1d" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#060d21" },
   ],
   width: "device-width",
   initialScale: 1,

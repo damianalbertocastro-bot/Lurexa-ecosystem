@@ -7,7 +7,7 @@ import {
 import { getAllDocs } from "../lib/docs-content";
 
 const DOCS_ORIGIN = (process.env.NEXT_PUBLIC_LUREXA_DOCS_URL ?? "https://docs.lurexa.org").replace(/\/+$/, "");
-const SECTIONS = ["/architecture", "/product", "/curriculum", "/engineering", "/governance", "/design"];
+const SECTIONS = ["/architecture", "/product", "/curriculum", "/engineering", "/governance", "/design", "/legal"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();

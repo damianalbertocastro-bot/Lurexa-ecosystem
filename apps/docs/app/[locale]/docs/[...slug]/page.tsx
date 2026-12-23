@@ -10,8 +10,12 @@ import {
 import { DocsShell } from "../../../components/DocsShell";
 import { MarkdownDocument } from "../../../components/MarkdownDocument";
 import { getAllDocs, getDocBySlug } from "../../../../lib/docs-content";
+import { PUBLIC_DOC_SECTIONS } from "../../../../lib/public-docs-allowlist.mjs";
 
 const DOCS_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_DOCS_URL ?? "https://docs.lurexa.org";
+const PUBLIC_SECTIONS = new Set<string>(PUBLIC_DOC_SECTIONS);
+
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   const allDocs = getAllDocs();
@@ -59,7 +63,11 @@ export default async function LocalizedCanonicalDocumentPage({
   if (!isSupportedLocale(locale)) notFound();
   const doc = getDocBySlug(slug);
   if (!doc) notFound();
-  const sectionHref = localizePathname(locale, `/${doc.section.toLowerCase()}`);
+  const normalizedSection = doc.section.toLowerCase();
+  const sectionHref = localizePathname(
+    locale,
+    PUBLIC_SECTIONS.has(normalizedSection) ? `/${normalizedSection}` : "/",
+  );
 
   return (
     <DocsShell active={doc.section}>
@@ -67,8 +75,9 @@ export default async function LocalizedCanonicalDocumentPage({
         <div className="grid gap-8 xl:grid-cols-[240px_minmax(0,1fr)_260px]">
           <aside className="hidden xl:block">
             <div className="sticky top-28 rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-[0_10px_28px_rgba(32,52,128,.05)]">
-              <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-muted)]">CANONICAL SOURCE</p>
-              <p className="mt-3 break-words text-xs font-bold leading-5 text-[var(--lx-muted)]">{doc.relativePath}</p>
+              <p className="text-[10px] font-extrabold tracking-[.16em] text-[var(--lx-muted)]">DOCUMENT SECTION</p>
+              <p className="mt-2 text-sm font-black text-[var(--lx-ink)]">{doc.section}</p>
+              <p className="mt-1 text-xs font-medium leading-5 text-[var(--lx-muted)]">Published public documentation</p>
               <Link href={sectionHref} className="mt-5 inline-flex min-h-11 items-center text-sm font-extrabold text-[var(--lx-secondary)]">
                 ← {doc.section}
               </Link>

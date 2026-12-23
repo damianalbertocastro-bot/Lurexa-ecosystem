@@ -82,7 +82,7 @@ export function AdminRelatedExperiences() {
   ];
 
   return (
-    <div className="bg-[var(--lx-surface)] px-5 pb-14 sm:px-8">
+    <div className="border-t border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-14 sm:px-8">
       <div className="mx-auto max-w-7xl">
         <section
           className="mb-8 grid gap-4 sm:grid-cols-2"

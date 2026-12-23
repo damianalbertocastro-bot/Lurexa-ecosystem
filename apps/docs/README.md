@@ -4,9 +4,9 @@
 
 ## Core rule
 
-Do not copy canonical Markdown into `apps/docs` to make a web page. The web app discovers, indexes, renders, and searches `Docs/**/*.md` directly.
+Do not copy canonical Markdown into `apps/docs` to make a web page. Instead, `scripts/generate-docs-bundle.mjs` generates the gitignored `lib/generated-docs.mjs` bundle at build time strictly from the explicit deny-by-default allowlist in `lib/public-docs-allowlist.mjs`.
 
-When a canonical file changes, the website should reflect that change without maintaining a second body of documentation.
+Internal engineering runbooks, environment variable matrices, deployment topology, superadmin procedures, commercial strategy/payroll docs, linguistic error corpora, lesson blueprints, and root agent directives remain private in the repository and are never bundled into the public Worker.
 
 ## Documentation domains
 
@@ -16,46 +16,52 @@ When a canonical file changes, the website should reflect that change without ma
 - Engineering
 - Governance
 - Design
+- Legal
 
 The site must not invent a competing hierarchy or silently reconcile conflicting source files. Source-of-truth precedence remains governed by `AGENTS.md`, `Docs/00-Lurexa-Bible.md`, explicit newer decisions, and the applicable detailed specifications.
 
-## Canonical content system
+## Public allowlist content system
 
-`lib/docs-content.ts` locates the repository-level `Docs/` directory, recursively indexes Markdown files, creates stable URL slugs, extracts titles/excerpts/headings, powers full-text search, and resolves relative Markdown-to-Markdown links into Lurexa Docs routes.
+`lib/public-docs-allowlist.mjs` exports `PUBLIC_DOCS_ALLOWLIST` and `PUBLIC_DOC_SECTIONS`.
 
-`app/docs/[...slug]/page.tsx` renders canonical documents.
+`scripts/generate-docs-bundle.mjs` reads only allowlisted Markdown files from `Docs/`, validates that each path exists and does not escape `Docs/`, creates stable URL slugs, extracts titles/excerpts/headings, and writes `lib/generated-docs.mjs` (gitignored).
+
+`lib/docs-content.ts` queries that generated bundle without runtime `node:fs` or `node:path` imports so it runs cleanly on Cloudflare Workers.
+
+`app/[locale]/docs/[...slug]/page.tsx` renders allowlisted documents.
 
 Example:
 
 ```text
 Docs/Architecture/Learner Model Architecture.md
         ↓
-/docs/architecture/learner-model-architecture
+/en/docs/architecture/learner-model-architecture
 ```
 
-`app/search/page.tsx` searches canonical titles, paths, and Markdown content. Search does not depend on a separately maintained index.
+`app/[locale]/search/page.tsx` searches titles and Markdown content strictly across allowlisted public documents.
 
-The Markdown presentation layer escapes raw HTML before rendering and supports headings/deep links, paragraphs, lists, blockquotes, fenced code, tables, inline emphasis/code, and links.
+The Markdown presentation layer escapes raw HTML before rendering and supports headings/deep links, paragraphs, lists, blockquotes, fenced code, tables, inline emphasis/code, and links. Links pointing to excluded internal Markdown files render as muted plain text instead of dead anchors.
 
 ## Deployment
 
-`next.config.js` sets the repository as the output-file tracing root and includes `../../Docs/**/*.md` so canonical Markdown remains available in the deployed Next.js server bundle.
+`apps/docs` builds via OpenNext for Cloudflare Workers using the build-time generated `lib/generated-docs.mjs` bundle. Only the allowlisted public documents ship in the deployed Worker.
 
 ## Design direction
 
-Lurexa Docs is a first-class ecosystem experience and uses the shared Lurexa master mark, navy/violet/blue/cyan visual family, responsive navigation, accessible focus states, reduced-motion behavior, readable long-form typography, document table-of-contents navigation, and canonical source-path metadata.
+Lurexa Docs is a first-class ecosystem experience and uses the shared Lurexa master mark, navy/violet/blue/cyan visual family, responsive navigation, accessible focus states, reduced-motion behavior, readable long-form typography, and document table-of-contents navigation.
 
 ## Routes
 
-- `/` — documentation home and source-of-truth orientation
-- `/architecture`
-- `/product`
-- `/curriculum`
-- `/engineering`
-- `/governance`
-- `/design`
-- `/search?q=...` — full-text canonical search
-- `/docs/[...slug]` — canonical Markdown document renderer
+- `/[locale]` — documentation home and source-of-truth orientation
+- `/[locale]/architecture`
+- `/[locale]/product`
+- `/[locale]/curriculum`
+- `/[locale]/engineering`
+- `/[locale]/governance`
+- `/[locale]/design`
+- `/[locale]/legal`
+- `/[locale]/search?q=...` — full-text search across public allowlisted guides
+- `/[locale]/docs/[...slug]` — public Markdown document renderer
 
 ## Local development
 
