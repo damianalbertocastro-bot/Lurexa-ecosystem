@@ -425,7 +425,6 @@ export class CoreInstitutionalManagementService {
   }
 
   static async addLearnerToOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, learnerIdValue: unknown): Promise<void> {
-    await assertOrganizationManager(actor, organizationId, ["owner", "admin", "teacher"]);
     const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
     const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
     const database = getServerFirestore();
@@ -438,6 +437,7 @@ export class CoreInstitutionalManagementService {
     const now = new Date().toISOString();
 
     await database.runTransaction(async (transaction) => {
+      await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin", "teacher"]);
       const [organizationSnapshot, memberSnapshot, learnerUserSnapshot, cohortSnapshot, cohortMemberSnapshot] = await Promise.all([
         transaction.get(organizationRef),
         transaction.get(memberRef),
@@ -477,13 +477,32 @@ export class CoreInstitutionalManagementService {
   }
 
   static async removeLearnerFromOrganizationCohort(actor: AuthenticatedActor, organizationId: string, cohortIdValue: unknown, learnerIdValue: unknown): Promise<void> {
-    await assertOrganizationManager(actor, organizationId, ["owner", "admin", "teacher"]);
     const cohortId = requiredString(cohortIdValue, "cohort identifier", 128);
     const learnerId = requiredString(learnerIdValue, "learner identifier", 128);
-    await getServerFirestore().collection("organizations").doc(organizationId).collection("cohorts").doc(cohortId).collection("members").doc(learnerId).delete();
-    await getServerFirestore().collection("organizations").doc(organizationId).collection("audit-events").add({
-      eventType: "organization.cohort_member_removed", actorId: actor.uid, organizationId,
-      targetId: learnerId, occurredAt: new Date().toISOString(), source: "core_api", metadata: { cohortId },
+    const database = getServerFirestore();
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const cohortRef = organizationRef.collection("cohorts").doc(cohortId);
+    const cohortMemberRef = cohortRef.collection("members").doc(learnerId);
+    const auditRef = organizationRef.collection("audit-events").doc();
+    const now = new Date().toISOString();
+
+    await database.runTransaction(async (transaction) => {
+      await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin", "teacher"]);
+      const [cohortSnapshot, cohortMemberSnapshot] = await Promise.all([
+        transaction.get(cohortRef),
+        transaction.get(cohortMemberRef),
+      ]);
+      if (!cohortSnapshot.exists || cohortSnapshot.data()?.status === "archived") {
+        throw new Error("Active organization cohort not found.");
+      }
+      if (!cohortMemberSnapshot.exists) {
+        throw new Error("Learner is not a member of this organization cohort.");
+      }
+      transaction.delete(cohortMemberRef);
+      transaction.create(auditRef, {
+        eventType: "organization.cohort_member_removed", actorId: actor.uid, organizationId,
+        targetId: learnerId, occurredAt: now, source: "core_api", metadata: { cohortId },
+      });
     });
   }
   static async getOrganizationManagementSnapshot(actor: AuthenticatedActor, organizationId: string) {
