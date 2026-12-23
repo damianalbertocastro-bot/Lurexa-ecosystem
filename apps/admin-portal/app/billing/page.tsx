@@ -207,7 +207,6 @@ function formatDaysRemainingLabel(stage: RenewalStage, daysRemaining: number): s
 
 export default function AdminBillingPage() {
   const router = useRouter();
-  const [authReady, setAuthReady] = useState(false);
   const { toast } = useToast();
   const { playClick, playSuccess } = useSoundEffects();
 
