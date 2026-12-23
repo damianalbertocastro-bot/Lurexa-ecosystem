@@ -394,7 +394,6 @@ export default function AdminBillingPage() {
     loadRenewalReminders,
     loadTeacherCalendarAndPayouts,
     payoutMonth,
-    setAuthReady,
     router,
   ]);
 
