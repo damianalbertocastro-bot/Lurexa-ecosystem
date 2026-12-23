@@ -200,7 +200,10 @@ export class CoreInstitutionalManagementService {
     const database = getServerFirestore();
     const userSnapshot = await database.collection("users").doc(actor.uid).get();
     const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
-    if (userSnapshot.exists && INACTIVE_STATUSES.has(userStatus)) {
+    if (!userSnapshot.exists) {
+      throw new Error("Forbidden: an active initialized account is required to redeem an invitation.");
+    }
+    if (INACTIVE_STATUSES.has(userStatus)) {
       throw new Error("Forbidden: account is suspended or inactive.");
     }
 
