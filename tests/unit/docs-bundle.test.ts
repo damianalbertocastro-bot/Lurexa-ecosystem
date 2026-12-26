@@ -131,4 +131,10 @@ describe("apps/docs build-time public allowlist bundle (Cloudflare Workers safe)
     assert.ok(slugPage.includes("export const dynamicParams = false;"), "Docs slug route must set dynamicParams = false");
     assert.ok(sectionPage.includes("export const dynamicParams = false;"), "Docs section route must set dynamicParams = false");
   });
+
+  it("keeps apps/docs/wrangler.toml free of [build] hooks that wipe StaticAssetsIncrementalCache", () => {
+    const wrangler = readFileSync(resolve(process.cwd(), "apps/docs/wrangler.toml"), "utf8");
+    assert.ok(!wrangler.includes("[build]"), "apps/docs/wrangler.toml must not define a [build] block that re-runs during wrangler deploy");
+    assert.ok(!wrangler.includes("opennextjs-cloudflare build"), "apps/docs/wrangler.toml must not invoke opennextjs-cloudflare build after populateStaticAssetsIncrementalCache()");
+  });
 });

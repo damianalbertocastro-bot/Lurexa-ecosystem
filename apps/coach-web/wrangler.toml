@@ -5,9 +5,6 @@ compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat", "enable_weak_ref", "allow_eval_during_startup"]
 workers_dev = false
 
-[build]
-command = "opennextjs-cloudflare build"
-
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"

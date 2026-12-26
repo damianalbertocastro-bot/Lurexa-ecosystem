@@ -57,11 +57,11 @@ for (const surface of SURFACES) {
   }
   pass(`${surface.workerName}: compatibility_flags includes all required runtime flags`);
 
-  // 3. Cloudflare Workers Builds build command check
-  if (!content.includes("[build]") || !content.includes('command = "opennextjs-cloudflare build"')) {
-    fail(`${surface.dir}/wrangler.toml must declare [build] with command = "opennextjs-cloudflare build" for Cloudflare production deployment`);
+  // 3. Ensure wrangler.toml does NOT re-run opennextjs-cloudflare build during deploy
+  if (content.includes("[build]") && content.includes("opennextjs-cloudflare build")) {
+    fail(`${surface.dir}/wrangler.toml must not declare [build] running "opennextjs-cloudflare build" because wrangler deploy executes it after opennextjs-cloudflare deploy populates the static-assets/R2 cache, wiping cdn-cgi/_next_cache and mismatching OPEN_NEXT_BUILD_ID`);
   } else {
-    pass(`${surface.workerName}: build command configured for Cloudflare Workers Builds`);
+    pass(`${surface.workerName}: wrangler.toml avoids duplicate post-populate OpenNext build`);
   }
 
   // 4. Asset binding
@@ -121,8 +121,15 @@ for (const surface of SURFACES) {
   const pkgPath = path.join(root, surface.dir, "package.json");
   if (fs.existsSync(pkgPath)) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-    if (!pkg.scripts?.["build:worker"] || !pkg.scripts?.["deploy:worker"]) {
-      fail(`${surface.dir}/package.json missing build:worker or deploy:worker script`);
+    const buildScript = pkg.scripts?.build ?? "";
+    const buildWorkerScript = pkg.scripts?.["build:worker"] ?? "";
+    const deployWorkerScript = pkg.scripts?.["deploy:worker"] ?? "";
+    if (
+      !buildScript.includes("opennextjs-cloudflare build") ||
+      !buildWorkerScript.includes("opennextjs-cloudflare build") ||
+      !deployWorkerScript
+    ) {
+      fail(`${surface.dir}/package.json must define build and build:worker invoking 'opennextjs-cloudflare build', plus deploy:worker`);
     } else {
       pass(`${surface.workerName}: worker lifecycle scripts verified in package.json`);
     }
