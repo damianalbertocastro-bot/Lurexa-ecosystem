@@ -43,7 +43,7 @@ function inlineMarkdown(value: string, currentRelativePath: string, locale?: Sup
   let text = escapeHtml(value);
   const code: string[] = [];
   text = text.replace(/`([^`]+)`/g, (_, content: string) => {
-    const token = `@@LUREXA_CODE_${code.length}@@`;
+    const token = `@@LUREXACODE${code.length}@@`;
     code.push(`<code>${content}</code>`);
     return token;
   });
@@ -54,6 +54,9 @@ function inlineMarkdown(value: string, currentRelativePath: string, locale?: Sup
   });
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label: string, href: string) => {
     const target = safeHref(currentRelativePath, href, locale, false);
+    if (target === "#" && href.trim() !== "#") {
+      return `<span class="font-medium text-[var(--lx-muted)]">${label}</span>`;
+    }
     const external = /^https?:\/\//i.test(target);
     return `<a href="${target}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>${label}</a>`;
   });
@@ -64,7 +67,7 @@ function inlineMarkdown(value: string, currentRelativePath: string, locale?: Sup
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
     .replace(/(^|[^_])_([^_]+)_/g, "$1<em>$2</em>");
   code.forEach((html, index) => {
-    text = text.replace(`@@LUREXA_CODE_${index}@@`, html);
+    text = text.replace(`@@LUREXACODE${index}@@`, html);
   });
   return text;
 }

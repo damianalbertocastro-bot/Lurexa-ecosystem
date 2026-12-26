@@ -17,6 +17,7 @@ const sections = [
   ["Engineering", "/engineering"],
   ["Governance", "/governance"],
   ["Design", "/design"],
+  ["Legal", "/legal"],
 ] as const;
 
 export function DocsShell({ active, showRelated = true, children }: { active?: string; showRelated?: boolean; children: React.ReactNode }) {
@@ -59,6 +60,7 @@ export function DocsShell({ active, showRelated = true, children }: { active?: s
       case "Engineering": return t("docs.navEngineering");
       case "Governance": return t("docs.navGovernance");
       case "Design": return t("docs.navDesign");
+      case "Legal": return locale === "es" ? "Legal" : locale === "fr" ? "Mentions légales" : "Legal";
       default: return label;
     }
   };
@@ -140,11 +142,11 @@ export function DocsShell({ active, showRelated = true, children }: { active?: s
               <DocsMark />
               <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">
                 {locale === "es" ? (
-                  <>Vista renderizada y buscable sobre la documentación oficial del repositorio en <code>Docs/</code>.</>
+                  <>Guías públicas seleccionadas sobre arquitectura, producto, pedagogía, diseño y políticas de Lurexa.</>
                 ) : locale === "fr" ? (
-                  <>Vue consultable et indexée de la documentation canonique du dépôt dans <code>Docs/</code>.</>
+                  <>Guides publics sélectionnés sur l’architecture, les produits, la pédagogie, le design et les politiques de Lurexa.</>
                 ) : (
-                  <>A rendered and searchable view over the canonical repository documentation in <code>Docs/</code>.</>
+                  <>Curated public guides covering Lurexa architecture, products, pedagogy, design standards, and policies.</>
                 )}
               </p>
             </div>
@@ -152,10 +154,10 @@ export function DocsShell({ active, showRelated = true, children }: { active?: s
               <Link href={searchHref} className="text-sm font-extrabold text-[var(--lx-secondary)]">{t("docs.searchDocs")}</Link>
               <p className="mt-2 text-xs font-bold text-[var(--lx-muted)]">
                 {locale === "es"
-                  ? "Lurexa Learning Technologies · Documentación fuente oficial"
+                  ? "Lurexa Learning Technologies · Documentación pública seleccionada"
                   : locale === "fr"
-                    ? "Lurexa Learning Technologies · Documentation source canonique"
-                    : "Lurexa Learning Technologies · Canonical-source documentation"}
+                    ? "Lurexa Learning Technologies · Documentation publique sélectionnée"
+                    : "Lurexa Learning Technologies · Curated public documentation"}
               </p>
             </div>
           </div>
