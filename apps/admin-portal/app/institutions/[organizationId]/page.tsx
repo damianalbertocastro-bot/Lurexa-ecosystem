@@ -74,7 +74,7 @@ function MemberDirectory(props: {
     }
   }, [appliedSearch, props.organizationId, roleFilter, statusFilter]);
 
-  useEffect(() => { void load(null, true); }, [load, props.refreshKey]);
+  useEffect(() => { void Promise.resolve().then(() => load(null, true)); }, [load, props.refreshKey]);
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
