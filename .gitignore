@@ -37,3 +37,8 @@ playwright-report/
 
 # Credentials & Service Account Keys
 service-account*.json*
+
+# Private operational roadmaps & internal Founder notes (never commit to public repo)
+ROADMAP.private.md
+*.private.md
+

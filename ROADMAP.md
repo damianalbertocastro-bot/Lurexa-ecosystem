@@ -1,541 +1,281 @@
-# Lurexa Roadmap
+# Lurexa Roadmap & Operational Source of Truth
 
-Updated: 2026-09-22
+**Updated:** 2026-12-28  
+**Owner:** Lurexa Learning Technologies  
+**Audience:** Founder + Autonomous Coding Agents (Codex / Antigravity)  
+**Visibility:** Public-safe canonical roadmap (unredacted internal operational metrics, compliance IDs, payroll schedules, and margin targets live exclusively in gitignored `ROADMAP.private.md` — never commit `*.private.md` files to this repository)  
+**Commercial Baseline:** `packages/types/src/subscription.ts` (`V2_PPP_PRICING_CATALOG`) + `Docs/Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md`  
+**Supersedes:** Legacy `2026-09-22` root roadmap (`R1–R8`, dual-numbered `Phases 5–7` and `Commercial Phases 6–20`), and consolidates execution sequencing across all four domain sub-roadmaps (see [Section 9](#9-ai-agent-operating-guardrails--consolidated-roadmap-index)). Historical phase records remain in git history and `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`.
 
-Lurexa is the commercial multi-product EdTech ecosystem built by **Lurexa Learning Technologies**. The earlier thesis prototype is a validation/reference artifact and does not define production architecture.
-
-This roadmap distinguishes **implementation tasks** from **product maturity**. A checked task means that scoped repository work exists; it does **not** mean the containing product is deployed or production-ready.
-
-## Maturity model
-
-All phase-level status claims use the operational maturity vocabulary defined in `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`:
-
-**Concept → Architecture → Prototype → Contract implemented → MVP implemented → Verified → Deployed → Production ready**
-
-Promotion requires evidence for the new state. A page, mock, checked task, or manifest entry is never sufficient by itself.
+> **Core Operational Rule:** Checked repository tasks prove **code exists** — never that a product is **production-ready**. Promotion to `Production ready` requires live paying customers, verified operational telemetry, security/emulator test passes, and empirical device/AI acceptance evidence.
 
 ---
 
-## Ecosystem architecture
+## 1. Maturity Model
+
+All product, surface, and subsystem claims use the operational vocabulary defined in `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`:
+
+**Concept → Architecture → Prototype → Contract implemented → MVP implemented → Verified → Deployed → Production ready**
+
+Promotion requires verifiable evidence for the new state. A route, mock, unit test with in-memory fakes, or checked roadmap box is never sufficient by itself. No product may be marked **Production ready** while external paying customer adoption, security emulator coverage, or empirical latency/cost/device gates remain open.
+
+---
+
+## 2. Live Production Reality Snapshot (2026-12-28)
+
+| Dimension | Verified Truth on `main` (Public-Safe) |
+| :--- | :--- |
+| **Hosting & Edge Runtime** | **8 Cloudflare Workers** (`@opennextjs/cloudflare`) + **Cloudflare R2** (`media.lurexa.org`) + native `RATE_LIMITER` + **Firebase (`lurexa-app`)** + shared `.lurexa.org` SSO. Vercel is retired. |
+| **Deployment Pipeline** | Automated CI (`Verify Foundation & Build` + `.github/workflows/deploy.yml`) active on `main` through **PR #154** (`pnpm verify:cloudflare` active). Only open PR is draft **PR #145** (institutional management & boundary spec). |
+| **AI & Speech Runtime** | Live production text/multimodal traffic runs **100% Direct Gemini (`GEMINI_API_KEY`)**; speech synthesis runs strictly on **Google Cloud TTS (`Chirp 3: HD` mins 1–180 → `Neural2` mins 181–360 step-down)**; PCM16 Gemini Live (`models/gemini-3.1-flash-live-preview`) is gated strictly to `Ultra` & `Guided` (`<= 60m/mo`). **ElevenLabs is removed and prohibited.** *(Note: `ai-validation.server.ts` and `capability-registry.ts` still default text tasks to OpenRouter before silently failing over to Gemini; scheduled for cleanup in Step 4.)* |
+| **Payment Rails** | **Rail 1 (DR Local Bank Transfer + WhatsApp + Admin Manual Grant):** Code merged and ready (`0%` fee).<br>**Rail 2 (Global Merchant of Record):** Transitioning to a provider-agnostic Core Billing Abstraction (`NormalizedBillingEvent` + `BillingProviderAdapter` via `BILLING_MOR_PROVIDER`) targeting **Dodo Payments** (onboarding under review; adapter not yet built). Existing **Paddle Billing v2** code (`paddle.adapter.ts`, `paddle-webhook.service.ts`) remains dormant/optional on `main`. Legacy Stripe code/CI jobs are retired and scheduled for removal in Step 3. |
+| **Commercial Stage** | **Pre-revenue / Wave 1 activation pending.** Initial Dominican Republic school/academy onboarding proceeds immediately on **Rail 1** without blocking on Global MoR approval. |
+| **Active Bottleneck** | **P0 Wave 1 launch hardening, Dominican Republic Rail 1 commercial activation, and Global MoR cutover — NOT speculative feature expansion.** |
+
+---
+
+## 3. Ecosystem Architecture, Ownership & Hard Scope Freeze
 
 ```text
 Lurexa Learning Technologies
 │
-├── Shared ecosystem layers
-│   ├── Lurexa Core
-│   └── Lurexa Mind
+├── Shared Ecosystem Layers (Non-Product Infrastructure)
+│   ├── Lurexa Core   — Identity, .lurexa.org SSO, RBAC, billing_entitlements, atomic quotas,
+│   │                   human_credits, slot locks, teacher_payout_ledger, authoritative persistence.
+│   └── Lurexa Mind   — Read-only bounded learning intelligence, diagnostics, Thinking Bubbles,
+│                       cross-product Learner Model. Never owns permissions or canonical storage.
 │
-├── Six sibling products
-│   ├── Lurexa Learn
-│   ├── Lurexa Coach
-│   ├── Lurexa Teach
-│   ├── Lurexa Admin
-│   ├── Lurexa Insight
-│   └── Lurexa Studio
+├── Six Deployed Sibling Products (Cloudflare Workers)
+│   ├── Lurexa Learn   (learn.lurexa.org)   — Courses, classes, enrollments, assignments, A1–C2 lessons,
+│   │                                         6 Career Tracks (36 modules), Learn Teacher Workspace (Human > AI).
+│   ├── Lurexa Coach   (coach.lurexa.org)   — Speaking Studio (Cascaded + gated Gemini Live), 84 packs
+│   │                                         (48 A1–C2 + 36 Career Track), Pronunciation Lab, multi-L1 phonology.
+│   ├── Lurexa Teach   (teach.lurexa.org)   — Educator PD (T1–T5 + Multi-L1 Phonology), AI Classroom
+│   │                                         Simulator, peer review, LTX-... credentials (B2+ floor).
+│   ├── Lurexa Admin   (admin.lurexa.org)   — Platform ops (super_admin), manual DR grants, seats & quotas.
+│   │                                         Institutional governance (/institutions/[organizationId]) is
+│   │                                         PENDING merge of draft PR #145 (not yet on main).
+│   ├── Lurexa Insight (insight.lurexa.org) — Cohort analytics, Phonemic Heatmaps, outcome reports.
+│   └── Lurexa Studio  (studio.lurexa.org)  — Governed Curriculum V2 authoring, CEFR/L1 linter, AI Copilot.
 │
-├── Institutional shell
-│   └── Lurexa Campus
+├── Gateway & Documentation Surfaces (Cloudflare Workers)
+│   ├── Marketing Gateway (lurexa.org)      — Public positioning, 3-tab PPP pricing, legal/compliance.
+│   └── Documentation     (docs.lurexa.org) — Public allowlisted architecture, curriculum & legal docs.
 │
-└── Shared signature experience layer
-    ├── Learner Pulse
-    ├── Adaptive Learning Path
-    ├── Memory Thread
-    ├── Mind Trace
-    ├── Product Bridge
-    └── Knowledge Object
+└── Deferred Surfaces (STRICTLY OUT OF v2.0 SCOPE)
+    ├── Lurexa Campus       — Deferred future institutional workspace shell inside apps/admin-portal
+    │                         (no standalone apps/campus-web Worker; omitted from lurexa.org; only a
+    │                         labeled non-live prototype exists at apps/learn-web/app/campus/page.tsx).
+    ├── Learn Mobile        — apps/mobile (Expo) frozen until post-revenue.
+    └── Teacher Marketplace — Deferred until MoR/payout/tax/dispute infrastructure exists.
 ```
 
-Core owns trusted records, identity, authorization, persistence, provenance and shared platform services. Mind interprets explicitly authorized evidence but does not grant permissions or own canonical persistence. Campus is structurally different from the six sibling products.
-
-> **One learner. One evolving model. Every Lurexa experience adapts around it.**
-
----
-
-# Immediate reconciliation program
-
-This program takes precedence over new product expansion until the repository, deployment topology and maturity claims agree.
-
-## R1 — Security & Governance
-
-**Maturity: Verified**
-
-Completed scope:
-
-- [x] Remove tracked temporary-value artifacts and reject their return through CI.
-- [x] Add CODEOWNERS repository ownership.
-- [x] Pin pnpm to 10.3.0 and keep CI aligned.
-- [x] Add repository-hygiene verification to `Verify Foundation & Build`.
-- [x] Establish active `main` ruleset requiring pull requests and `Verify Foundation & Build`.
-- [x] Require branches to be current before merge.
-- [x] Require review-thread resolution.
-- [x] Block `main` deletion and non-fast-forward/force updates.
-- [x] Keep bypass actor list empty.
-
-Operational note: if a removed historical temp artifact ever contained a live credential, credential rotation/history remediation remains an external security action; file deletion alone cannot revoke a secret.
-
-## R2 — Ecosystem Reconciliation
-
-**Maturity: Verified**
-
-- [x] Establish exactly six sibling products: Learn, Coach, Teach, Admin, Insight and Studio.
-- [x] Classify Campus as institutional shell/orchestration experience.
-- [x] Keep Core and Mind as shared layers rather than products.
-- [x] Keep Learn Teacher Workspace inside Learn.
-- [x] Keep Community as a future product concept.
-- [x] Align product-registry and CI invariants to this taxonomy.
-
-## R3 — Coach first-class product
-
-**Maturity: Verified MVP implementation**
-
-- [x] Create canonical standalone `apps/coach-web` workspace.
-- [x] Make Coach the owner of speaking/pronunciation/fluency UI.
-- [x] Keep Learn `/coach` routes as compatibility launch redirects only.
-- [x] Route Teach educator professional-language practice directly to Coach.
-- [x] Preserve learner → Learn and educator → Teach return loops.
-- [x] Preserve learner/professional evidence separation.
-- [x] Add independent Coach lint/type/build validation and product-boundary verification.
-
-Deployment truth: the repository implementation is verified; independent external Vercel project/domain health is a later Deployment Reconciliation concern and must not be inferred from this phase.
-
-## R4 — Prototype Containment
-
-**Maturity: Verified containment**
-
-- [x] Make Marketplace non-transactional and explicitly future/conceptual.
-- [x] Remove fake purchase, receipt, sales and author-earnings claims from user-facing flows.
-- [x] Make billing a non-transactional planning preview.
-- [x] Remove canned Learn AI Tutor responses that presented themselves as live AI.
-- [x] Redirect legacy generic chat to canonical Coach instead of owning another conversation product.
-- [x] Make Campus a representative shell prototype without live institution/SSO/accreditation/entitlement/analytics claims.
-- [x] Make Learn-hosted Studio explicitly local/non-persistent and represent A1–C2 honestly.
-- [x] Add executable prototype-containment CI verification.
-
-## R5 — Roadmap & Documentation Truth
-
-**Maturity: Verified**
-
-- [x] Define repository maturity vocabulary.
-- [x] Add operational maturity matrix.
-- [x] Reconcile root README with six products + Campus shell.
-- [x] Document Coach as standalone rather than Learn-embedded.
-- [x] Align Node/pnpm requirements with actual repository policy.
-- [x] Remove ghost Storybook/runtime claims from the root workspace overview.
-- [x] Correct Learn local port documentation.
-- [x] Replace phase-level completion inflation with explicit maturity status.
-- [x] Defer volatile external deployment-health claims to Deployment Reconciliation rather than treating repository manifests as proof.
-- [x] Add executable documentation-truth verification to the required CI gate.
-
-## R6 — Platform / Package Reconciliation
-
-**Maturity: Verified**
-
-Completed scope:
-
-- [x] Classify every active shared package as Production, Contract or Test and record retired package names separately.
-- [x] Remove the zero-runtime-consumer `@lurexa/auth` and `@lurexa/database` scaffolds after import-graph verification.
-- [x] Keep authentication, authorization and persistence ownership in governed app/Core/backend boundaries rather than recreating generic parallel packages.
-- [x] Keep `@lurexa/sdk` contract-only and prevent it from becoming a second authority/implementation layer.
-- [x] Tighten `@lurexa/backend` to a browser-safe root plus explicit `*.server`, `core/*.server` and `mind/*.server` capability exports.
-- [x] Remove unrestricted backend wildcard exports and TypeScript aliases that could bypass the governed server boundary.
-- [x] Remove stale Learn build hooks for retired packages.
-- [x] Remove unsafe Phase-0 commerce/billing/quota authority stubs until governed server-owned replacements exist.
-- [x] Introduce canonical typed environment contracts, normalize public/server environment names and prohibit legacy aliases in runtime source.
-- [x] Reconcile repository/bootstrap package inventories with the actual workspace.
-- [x] Enforce package retirement, backend export policy and environment contracts through required CI.
-- [x] Verify frozen dependency installation, repository gates, Phase 0, and all configured product lint/type/build validations after the cleanup.
-
-Exit evidence: PR #75 normalized environment contracts and PR #76 completed the package/runtime-policy cleanup. Both exact heads passed the protected `Verify Foundation & Build` gate and Product Deployment Validation before merge.
-
-## R7 — Deployment Reconciliation
-
-**Maturity: Verified / Operationally Standardized**
-
-Completed scope:
-
-- [x] Reconcile deployment topology with authoritative edge target: transitioned primary hosting to Cloudflare Workers via OpenNext while retaining Vercel configurations for reference.
-- [x] Canonical branch standard: locked production deployment branch to `main` across all services.
-- [x] All 8 application surfaces configured with autonomous `wrangler.toml` files, OpenNext build directives (`opennextjs-cloudflare build`), and explicit Node.js compatibility flags.
-- [x] Automated deployment CI workflow (`.github/workflows/deploy.yml`) active and passing for pull requests and `main` merges.
-- [x] Production secret provisioning automation (`scripts/cloudflare-secret-provisioner.mjs`) implemented and tested with `--check`, `--dry-run`, `--deploy`, and `--surface` selective targeting for `FIREBASE_SERVICE_ACCOUNT_JSON` and `GEMINI_API_KEY`.
-- [x] Stop modeling Learn Teacher Workspace as a second independent deployment; consolidated under `apps/learn-web/app/teacher`.
-- [x] Provision standalone Coach project configuration and canonical domain (`https://coach.lurexa.org`).
-- [x] Reconcile Admin, Insight, Studio, and Teach preview and production topologies.
-- [x] Automated repository ↔ deployment drift detection active via `pnpm verify:cloudflare`.
-
-Exit evidence: PR #110 and PR #111 locked `main` as the authoritative Cloudflare production deployment branch with verified build directives across all 8 surfaces, and CI deployment workflow plus secret provisioning tooling are operational.
-
-
-
-## R7.1 — Commercial Reconciliation & Pre-Phase-5 Entitlement Gate
-
-**Maturity: Verified / pre-Phase-5 gate closed**
-
-This gate records the approved commercial decisions before technical entitlement enforcement.
-
-- [x] Resolve Plus ElevenLabs contradiction: premium ElevenLabs is product-scoped for Learn Plus and Coach Plus.
-- [x] Freeze Ultra's current commercial boundary at full Learn + Coach plus deeper cross-product adaptation and premium AI/speech.
-- [x] Keep Ultra future-product entitlements extensible; Teach, Studio and future products are not automatically included.
-- [x] Define Business for small and medium organizations.
-- [x] Define Business as an organization contract + learner/seat allowance + negotiated usage.
-- [x] Define Business as ecosystem access configured through capabilities rather than Basic/Pro/Enterprise SKU packages.
-- [x] Define pooled organizational usage with optional individual limits.
-- [x] Define standard Business capabilities: groups/cohorts, assignments, analytics, reporting, role management, audit, SSO, data export and teacher/admin management.
-- [x] Define negotiated support and contract-based customization for custom curricula, Studio authoring, branding and integrations.
-- [x] Set Business pricing as contract/quote based with no public fixed price.
-- [x] Create canonical commercial specification at `Docs/Product/LUREXA_COMMERCIAL_SPECIFICATION.md`.
-- [x] Reconcile subscription types with product-scoped premium voice and Business contract capabilities.
-- [x] Remove superseded Enterprise pricing from the customer-facing Learn billing surface.
-- [x] Migrate individual entitlement logic away from the legacy `enterprise` tier; remaining `enterprise` references are institutional/branding legacy and require separate migration decisions.
-- [x] Add capability-level entitlement resolution and pooled Business usage accounting contract/checks.
-- [x] Persist organization-level Business quota usage with transactional enforcement.
-- [x] Connect persisted Business consumption to the implemented Learn/Coach AI and voice runtime entry points, including Coach live-stream entitlement gating.
-- [x] Prove end-to-end Business enforcement through the repository verification gate and successful Product Deployment Validation.
-- [x] Add automated commercial-contract verification before Phase 5.
-- [x] Run the equivalent protected CI verification suite for the PR head and resolve all regressions before Phase 5 enforcement.
-
-**Exit condition:** no customer-facing surface presents superseded Enterprise pricing; canonical commercial rules and capability contracts agree; legacy runtime dependencies are identified; verification is green.
-
-## Execution Phases 5–7 — Quality, Controlled AI & Offline PWA
-
-These phases are the implementation sequence carried forward from the earlier platform roadmap. They are evaluated separately from product maturity so an implemented subsystem is not mistaken for a production-ready product.
-
-### Phase 5 — Testing, Security & Observability
-**Status: Verified baseline**
-
-- [x] Critical learner/teacher journeys have Playwright coverage.
-- [x] Accessibility baseline exists for critical Learn journeys.
-- [x] Commercial entitlement and Business quota enforcement have executable regression checks.
-- [x] Structured operational telemetry with request correlation and redaction is enforced on critical AI paths.
-- [x] Protected CI and Product Deployment Validation are green on the current branch head.
-
-### Phase 6 — Controlled AI Tutor
-**Status: Verified implementation baseline**
-
-- [x] Provider/model fallback boundary exists behind the Learn Tutor service.
-- [x] Trusted curriculum capability is resolved server-side.
-- [x] Authorized learner context is grounded into the tutor request.
-- [x] Prompt contract is versioned (learn-tutor-roleplay-v1).
-- [x] Audio turns request structured JSON and are parsed into bounded tutor/evaluation fields.
-- [x] Deterministic fallback exists when the provider is unavailable.
-- [x] AI turns are connected to Business pooled usage enforcement.
-- [x] Tutor evidence records provider/model and prompt-version provenance.
-- [ ] Complete empirical AI evaluation dataset and latency/cost acceptance thresholds before production promotion.
-
-### Phase 7 — PWA / Offline
-**Status: Verified implementation baseline**
-
-- [x] Installable Learn PWA manifest and service worker exist.
-- [x] Static assets and audio use explicit cache strategies.
-- [x] Successful navigations are cached for offline fallback.
-- [x] IndexedDB stores lessons, progress, evidence, learner-model deltas and audio.
-- [x] Offline progress queues and retries are implemented.
-- [x] Offline evidence is synchronized to Core before local deletion.
-- [x] Spoken offline evidence uploads through the canonical evidence endpoint before local deletion.
-- [x] Idempotent Core evidence persistence prevents duplicate evidence from duplicate retries.
-- [ ] Complete representative-device/low-bandwidth field validation before claiming production-ready offline support.
-## R8 — Product Expansion Foundations
-
-**Maturity: Pending**
-
-Do not claim standalone product completion simply because a prototype route exists.
-
-### Insight
-
-Target maturity: **Contract implemented / standalone foundation**
-
-- define institutional/cohort analytics product boundary separate from Learn Teacher Insights;
-- define purpose-scoped aggregation contracts and privacy thresholds;
-- introduce `apps/insight-web` only when the standalone product contract is ready;
-- keep learner-level instructional actions owned by Learn.
-
-### Studio
-
-Target maturity: **Contract implemented / standalone foundation**
-
-- define authoritative Knowledge Object authoring/versioning/publishing workflow;
-- define provenance, review, approval and publication states;
-- introduce `apps/studio-web` only when it can use governed Core records rather than local UI state;
-- keep Learn Teacher Workspace prototype clearly non-authoritative until then.
-
-### Campus
-
-Target maturity: **Contract implemented / standalone shell foundation**
-
-- define authenticated Core-owned organization resolution;
-- define institutional role/entitlement projection and Product Bridge context;
-- introduce `apps/campus-web` when the shell can use trusted tenant state;
-- preserve Campus as orchestration shell, not seventh product owner.
-
-Marketplace remains deferred until server-owned payment, entitlement, publisher/payout, refund/dispute and audit architecture exists.
+### Hard Scope Freeze (Non-Goals Until Post-Wave-2 Revenue)
+1. **No ElevenLabs** in any consumer, school, or guided tier.
+2. **No standalone `apps/campus-web` Worker** (`campus.lurexa.org`). Future Campus shell will live inside `apps/admin-portal` after institutional demand justifies activation.
+3. **No `apps/mobile` feature work** or native IAP billing until web revenue and retention gates pass.
+4. **No Lurexa Marketplace**, **no public third-party developer APIs**, and **no standalone Community social feed**.
+5. **No per-teacher personal Google OAuth calendars** (Zero-OAuth Service Account Calendar Bridge only).
+6. **No expansion to non-Spanish L1 target markets** until Dominican Republic (`es-DO`) beachhead conversion, retention, and unit-economics KPIs are validated.
+7. **No silent/automatic billing reconciliation repairs** (discrepancies surface to platform operators in `apps/admin-portal`).
 
 ---
 
-# Horizontal Program S — Signature Experience
+## 4. Ecosystem Maturity Matrix
 
-**Current maturity: Verified baseline across implemented scopes**
+Synced with `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md` (updated `2026-12-28`):
 
-Detailed work lives in `Docs/Product/LUREXA_SIGNATURE_EXPERIENCE_ROADMAP.md`.
-
-Implemented baseline includes:
-
-- [x] v1 signature contracts and shared UI primitives.
-- [x] Learner Pulse projection.
-- [x] Memory Thread projection.
-- [x] Adaptive Learning Path.
-- [x] Mind Trace.
-- [x] expiring/single-use Product Bridge.
-- [x] Knowledge Object contracts/catalog foundations.
-- [x] Learn ↔ Coach continuity and educator Coach → Teach professional-growth loop.
-- [x] tenant/course-scoped Learn Teacher projections.
-
-Still requiring empirical/product validation before broad production claims:
-
-- [ ] complete visual/accessibility review across representative mobile, keyboard, reduced-motion and high-zoom conditions;
-- [ ] learner comprehension validation for Pulse/Path/Mind Trace;
-- [ ] production telemetry/latency/cost acceptance thresholds per deployed product.
-
----
-
-# Product maturity roadmap
-
-## Lurexa Learn
-
-**Current maturity: Verified MVP implementation**
-
-Implemented scope includes onboarding, A1–C2 curriculum planning/runtime foundations, lesson navigation, trusted evidence flows, learner dashboard, Teacher Workspace, placement/start-check foundations, adaptive recommendations and Signature Experience integration.
-
-Next promotion work focuses on deployment/runtime acceptance, real user testing, accessibility/device validation, production observability and operational readiness rather than adding decorative features.
-
-## Lurexa Coach
-
-**Current maturity: Verified MVP implementation**
-
-Implemented scope includes standalone product surface, authorized learner context, learner and educator-professional modes, Dominican-Spanish linguistic transfer foundations, minimized evidence completion, and governed return bridges.
-
-Next promotion work focuses on independent deployment, production speech/audio experience validation, longitudinal history projections, quality evaluation and cost/latency acceptance.
-
-## Lurexa Teach
-
-**Current maturity: Verified MVP implementation**
-
-Implemented scope includes professional-growth profile/pathways, educator evidence, qualification/benefit integration, credentials and Coach professional-practice bridge.
-
-Next promotion work focuses on production deployment acceptance and deeper curriculum/professional-program validation.
-
-## Lurexa Admin
-
-**Current maturity: Verified MVP subset**
-
-Verified scope includes educator qualification lifecycle/reviewer workflow and exact teaching authorization governance.
-
-Not implied complete: billing settlement, every organization operation, all compliance tooling, or production deployment.
-
-## Lurexa Insight
-
-**Current maturity: Architecture / contract foundations**
-
-Learn Teacher Insights are an instructional Learn feature. Standalone institutional analytics, cohort intelligence, privacy thresholds and leadership surfaces remain product-expansion work.
-
-## Lurexa Studio
-
-**Current maturity: Architecture / prototype foundations**
-
-Knowledge Object/catalog services exist. Standalone governed authoring, review, versioning and publishing remain product-expansion work.
-
-## Lurexa Campus
-
-**Current maturity: Architecture / representative prototype**
-
-Campus is the institutional shell. Real tenant identity, SSO, entitlement navigation, institutional analytics and standalone runtime remain product-expansion work.
-
-## Learn mobile
-
-**Current maturity: Implementation subset**
-
-The Expo surface exists but does not yet have web-equivalent release gates or representative-device validation. Mobile production claims remain pending a dedicated quality/release program.
+| Area / Surface | Structural Role | Current Maturity | Evidence / Limitation |
+| :--- | :--- | :--- | :--- |
+| **Lurexa Core** | Shared platform layer | **Verified baseline** | Auth, RBAC, append-only evidence, atomic quotas, billing entitlements, and Calendar Bridge exist; PR #145 institutional management & full emulator coverage pending. |
+| **Lurexa Mind** | Shared intelligence layer | **Verified baseline** | Bounded interpretation, Thinking Bubbles (`mindSuggestions[]`), and Dominican L1 rules exist; Direct-Gemini code default, EN/ES guardrails, and golden evals pending. |
+| **Lurexa Learn** (`learn.lurexa.org`) | Sibling product | **Deployed** | Cloudflare Worker live; A1–C2 runner, 6 Career Tracks, Teacher Workspace, and PWA offline sync exist. Requires Step 1 billing/tutor/capstone hardening and Wave 1 empirical validation before `Production ready`. |
+| **Lurexa Coach** (`coach.lurexa.org`) | Sibling product | **Deployed** | Standalone Cloudflare Worker live; 84 speaking packs + gated Gemini Live token endpoint. Requires REST TTS migration, R2 caching, and actual-duration Live metering before `Production ready`. |
+| **Lurexa Teach** (`teach.lurexa.org`) | Sibling product | **Deployed** | Standalone Cloudflare Worker live; 6 interactive courses, AI Classroom Simulator, and T1 capstone UI. Requires rubric-grounded capstone scoring (removing length checks) and dual-axis `TCH.*` alignment. |
+| **Lurexa Admin** (`admin.lurexa.org`) | Sibling product | **Deployed** | Standalone Cloudflare Worker live; manual DR grants, educator governance, billing ops, and payroll ledger. `/institutions/[organizationId]` governance awaits merge of draft PR #145. |
+| **Lurexa Insight** (`insight.lurexa.org`) | Sibling product | **Deployed** | Standalone Cloudflare Worker live; cohort analytics and Phonemic Heatmaps wired to Core APIs. Awaits live Wave 1 cohort data and privacy-threshold calibration. |
+| **Lurexa Studio** (`studio.lurexa.org`) | Sibling product | **Deployed** | Standalone Cloudflare Worker live; Firestore `studio-knowledge-objects`, CEFR/accent linter, and Mind Copilot. Core Learn/Coach/Tracks remain TypeScript-authored. |
+| **Marketing Gateway** (`lurexa.org`) | Public gateway | **Deployed** | 3-tab PPP pricing, bilingual legal policies, MoR-compliant copy guard (`paddle-domain-copy.test.ts`), and 6-product showcase live. |
+| **Documentation** (`docs.lurexa.org`) | Documentation surface | **Deployed** | Strict deny-by-default public allowlist bundle (`apps/docs/lib/public-docs-allowlist.mjs`) safe for Cloudflare Workers (excludes commercial, ops, and roadmap docs). |
+| **Dual-Rail Billing** | Core/Admin capability | **Deployed (Rail 1) / MoR Adapter Pending** | DR Bank Transfer + Admin manual grants ready; Paddle v2 code dormant; provider-agnostic Dodo Payments adapter not yet implemented; legacy Stripe cleanup pending. |
+| **Signature Experience** | Shared UX/read-model layer | **Verified baseline** | 6 shared primitives & Learn↔Coach Product Bridge live; rollout flag inconsistent across dashboard, primitives are English-only, dark-mode & a11y gaps queued in Step 5. |
+| **Curriculum Portfolio** | Shared content layer | **Authored / Uncalibrated** | A1–C2 (144+ lessons), 6 Career Tracks (36 modules), 84 Coach packs, and Teach T1–T5 authored; `curriculumComplete` remains `false` pending Step 1 fixes and Wave 1–2 calibration. |
+| **Lurexa Campus** | Institutional shell | **Architecture / representative prototype** | Deferred inside `apps/admin-portal` (no standalone `apps/campus-web`); only a labeled prototype page exists inside Learn. |
+| **Learn Mobile** (`apps/mobile`) | Learn surface | **Architecture / frozen subset** | Expo client exists with shared tokens/i18n; frozen until post-revenue. |
+| **Lurexa Marketplace** | Future concept/capability | **Concept / deferred** | Disabled/non-transactional; requires future MoR/payout/tax/dispute infrastructure. |
 
 ---
 
-# Future capability directions
+## 5. Canonical Commercial Baseline
 
-These are directions, not completed roadmap phases:
+Single source of truth for **all pricing, plan keys, and runtime quotas**: **`packages/types/src/subscription.ts` (`V2_PPP_PRICING_CATALOG`)**. Product UIs, API routes, and docs MUST consume or match these values directly — never hardcode ad-hoc prices or limits. *(Internal teacher payout schedules, margin targets, and B2B cost bands are maintained strictly outside this public repository.)*
 
-- additional L1 linguistic profiles beyond Dominican Spanish;
-- broader Spanish regional transfer profiles;
-- additional subjects;
-- Marketplace and institutional content licensing;
-- public/partner APIs;
-- corporate learning;
-- government/large-institution deployment patterns;
-- future Lurexa Community product if justified;
-- native/mobile expansion where product evidence supports it.
+| Plan (`planKey`) | Products | DR Monthly (Annual/mo) | US Monthly (Annual/mo) | Key Quotas & Entitlements |
+| :--- | :--- | :--- | :--- | :--- |
+| **`basic`** | Learn, Coach | `RD$0` | `$0` | Diagnostic + trial modules, `40` AI turns/mo, **`25m` Google Cloud TTS `Neural2` target** *(currently `15m` in `subscription.ts`; raising in Step 1 w/ R2 caching)*, Career Tracks locked |
+| **`learn_plus`** | Learn | `RD$430` (`RD$358`) | `$12.99` (`$10.83`) | Full A1–C2 Learn, `1,000` AI turns/mo, `60m` `Neural2`, `1` offline module, Career Tracks locked |
+| **`coach_plus`** | Coach | `RD$490` (`RD$408`) | `$14.99` (`$12.49`) | Full Coach Studio + BPO & Hospitality packs, `300` AI turns/mo, `180m` `Chirp 3: HD` |
+| **`ultra`** | Learn + Coach | `RD$800` (`RD$667`) | `$24.99` (`$20.83`) | Full Learn + Coach, **all 6 Career Tracks**, `2,500` AI turns/mo, **`360m` voice** (`180m Chirp 3: HD` → `180m Neural2`), **`<= 60m/mo` Gemini Live** *(soft-gated until Step 1 metering)*, unlimited offline, sync |
+| **`guided_pod`** | Learn + Coach | `RD$2,400` (`RD$2,000`) | `$59` (`$49`) | Full Ultra + weekly live small-group instructor pods (`authority: "human_teacher"`) |
+| **`guided_1on1_tactical`** | Learn + Coach | `RD$4,200` (`RD$3,500`) | `$99` (`$82.50`) | Full Ultra + scheduled 1:1 tactical human coaching |
+| **`guided_1on1_intensive`** | Learn + Coach | `RD$7,800` (`RD$6,500`) | `$179` (`$149`) | Full Ultra + high-frequency 1:1 human coaching |
+| **`school_student_upgrade`** | Learn + Coach | `RD$300` (`RD$250`) | N/A (DR institutional add-on) | Full Learn + Coach, **all 6 Career Tracks**, `1,000` AI turns/mo, `150m` `Neural2`, unlimited offline, no Gemini Live |
+| **`teach_starter`** | Teach | `RD$0` | `$0` | Free educator entry, `25` AI classroom-simulator turns/mo |
+| **`teach_pro`** | Teach | `RD$550` (`RD$458`) | `$14.99` (`$12.49`) | Full Teach PD, `1,000` AI turns/mo, `60m` `Neural2`, **`T1–T2` pedagogy micro-credentials (`B1+`)** + **`B2+` English-teaching / Guided Gate**, `25%` Ultra discount |
+| **`business`** | All 6 products | Contract / quote | Contract / quote | `model: "organization_contract"` — pooled org usage, SSO, cohorts, analytics, custom curricula (no public per-seat price) |
 
-Dominican Spanish remains the first deep linguistic specialization, not a technical limitation.
+- **Modular Human Session / Review Packs:** Single sessions expire in **60 days**; **4-packs expire in 90 days**.
+- **Owner Decisions Locked (A1–A6 + 2026-12-28 Rulings):** Career Tracks locked on `Learn Plus` (unlocked on `Ultra`, `Guided`, `School Upgrade`, `Business`; BPO & Hospitality Coach packs surfaced in `Coach Plus`); ElevenLabs prohibited in live tiers; Zero-OAuth Service Account Google Calendar Bridge only; `authority: "human_teacher"` supersedes AI drafts; teacher-only `mindSuggestions[]` strictly isolated from learner APIs/Firestore; `Basic` `25m/mo` `Neural2` target (with R2 caching to preserve Google Cloud's free 1M-char/mo tier); dual-axis `Teach` `B2+` scoping (`B1+` eligible for `T1–T2` pedagogy micro-credentials); tiered minor consent (`<10` blocked, `10–15` DPA/guardian required, `16–17` self-serve free + guardian for paid, `18+` full).
 
 ---
 
-# Quality and governance requirements
+## 6. 2026–2027 Standards & Best Practices (9-Specialist Synthesis)
 
-These requirements apply continuously and do not become permanently “done”:
+All upcoming PRs across engineering, pedagogy, UX, security, and QA must align with these 2026–2027 standards:
 
-- protect `main` through repository rulesets and required CI;
-- maintain evidence/inference separation;
-- maintain Core ownership of trusted records/authorization;
-- keep Mind storage-free unless an explicitly governed service boundary is introduced;
-- test cross-tenant/course authorization boundaries;
-- prevent prototype/demo state from being presented as production truth;
-- preserve Knowledge Object version/provenance stability once trusted evidence references it;
-- evaluate AI usefulness, reliability, latency and cost before production-critical promotion;
-- validate Dominican-Spanish linguistic claims with ELT/linguistic expertise;
-- maintain accessibility, privacy and observability as release gates rather than one-time tasks.
+1. **Teacher-Mediated AI & Child Safety (2026 IES / AERO / K–12 Governance):**
+   - Causal evidence favors **teacher-mediated, AI-augmented instruction** over autonomous chatbots that cause novice cognitive offloading. Preserve `authority: "human_teacher"`, graduated hints (never direct answer-dumping), and intelligibility-first `es-DO` phonetics (zero accent erasure).
+   - Separate English CEFR proficiency from `TCH.*` pedagogical capability in educator reporting (`B2+` strictly gates English-teaching certification & Lurexa Guided rosters; `B1+` educators may earn `T1–T2` pedagogy micro-credentials).
+   - Enforce the ratified **tiered minor age & consent policy**: `<10` blocked server-side; **`10–15`** require School DPA or verifiable guardian consent ledger before activation/AI usage (COPPA 10–12 + DR Law 172-13, zero self-serve checkout); **`16–17`** may self-initiate a **free `Basic` account** under minor-safe AI guardrails, requiring verified guardian consent/payer (`18+` or School DPA) for **any paid tier**; **`18+`** full independent self-serve.
+2. **Edge-First Cloudflare Workers Architecture & AI FinOps:**
+   - Replace brittle gRPC Node SDKs (`@google-cloud/text-to-speech` + `@protobufjs/codegen` patch) with lightweight `fetch` + `node:crypto` RS256 JWT REST calls matching `calendar-sync.service.ts`.
+   - Cache deterministic TTS output on Cloudflare R2 (`media.lurexa.org`) before calling Google Cloud TTS (keeping Wave 1–2 `Basic` `25m/mo` `Neural2` usage within Google Cloud's 1M-char/mo free tier).
+   - Enforce `build:worker` in CI with compressed bundle budgets (`<10 MiB`), quarterly `compatibility_date` bumps, native `[observability]` + alerting, and GCP Gemini/TTS spend caps.
+   - Track per-call `estimatedCostUsd`, token counts, and latency off Firestore hot docs; replace isolate-local `Map` circuit breakers with Workers-safe health/KV or Cloudflare AI Gateway; debit quotas post-success (or refund on provider failure).
+   - Isolate `*-preview` Workers onto a dedicated **`lurexa-staging`** Firebase project so previews cannot mutate production `lurexa-app`.
+3. **Provider-Agnostic Multi-MoR Commerce:**
+   - Normalize all global payment webhooks into Core `NormalizedBillingEvent` behind `BillingProviderAdapter` (`BILLING_MOR_PROVIDER=dodo|paddle`) with HMAC verification, 300s replay tolerance, and monotonic idempotency.
+   - Segregate self-serve digital software subscriptions from live human-instructor sessions to minimize MoR AUP/dispute risk; keep zero hardcoded vendor names, jargon (`TTS Neural2`, `AI turns`), or price literals in buyer-facing UIs (use rubric badges like `"CEFR Rubric Check · Human-Guided"`).
+4. **Security, Privacy & Empirical Quality Gates:**
+   - OWASP LLM Top 10: EN/ES prompt-injection screening, pre-LLM PII redaction, and child-safety moderation inside `ai-guardrails.server.ts`.
+   - Automated **30-day cascading ARCO deletion** across Auth, Firestore, `mind-suggestions`, `whatsapp_retention_log`, and R2/GCS audio binaries, paired with audio TTL.
+   - Full Auth + Firestore emulator tests across all 35+ collections (`mind-suggestions`, `billing_*`, `human_credits`, `teacher_payout_ledger`, `users`/`organizations` privileged fields, cross-org denials).
+   - **Golden `es-DO` eval suite** (`>= 100` ELT-annotated utterances A1–C2 + BPO/Hospitality) scored on intelligibility, CEFR bounds, `0%` accent erasure, and L1-transfer F1 (`>= 0.85`).
+   - **Throttled-4G Android Playwright + axe WCAG 2.2 AA** checks (`360px`, `200%/400%` zoom, `LCP <= 2.5s`, `INP <= 200ms`, `CLS <= 0.1`).
 
-# End-state principle
+---
 
-> **Lurexa Learning Technologies builds the ecosystem.**  
-> **Lurexa Core owns trust.**  
-> **Lurexa Mind interprets learning.**  
-> **Products deliver experiences and generate evidence.**  
-> **Campus connects the institutional experience.**  
-> **One learner. One evolving model. Every Lurexa experience adapts around it.**
+## 7. Master Ordered Execution Plan (Steps 0 → 6)
 
-## Commercial Architecture Program — Phases 6–15
+Execute sequentially where dependencies exist. Each PR must cite its Step ID and pass the stated Exit Criteria.
 
-**Supersession note:** The earlier implementation-only Phase 6 (Controlled AI Tutor) and Phase 7 (PWA/Offline) remain valid implementation records, but their numbering is superseded for the next commercial-architecture sequence below. Do not use numeric phase labels without this program context.
+### Step 0 — Documentation, Pricing, Public-Repo Redaction & CI Truth Lock *(COMPLETED 2026-12-28)*
+- **Owner:** AI Agents + Founder approval
+- **Scope:** Unified public-safe `ROADMAP.md`, gitignored `ROADMAP.private.md`, `.gitignore` + `scripts/verify-repository-hygiene.mjs` guard, reconciled 4 sub-roadmaps in place (CI-safe), synced `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`, `Docs/LUREXA_PROJECT_CURRENT_STATE_REPORT.md`, `README.md`, `apps/learn-web/README.md`, and `scripts/verify-documentation-truth.mjs`; **removed `Docs/Engineering/SUPERADMIN_BOOTSTRAP.md`** from the public repo and redacted sensitive literals/bands/subdomains from `LUREXA_B2B_PILOT_CASE_STUDY_PLAYBOOK.md`, `ENVIRONMENT_VARIABLES.md`, `DEPLOYMENT_TOPOLOGY.md`, `LUREXA_TESTING_MATRIX.md`, `LUREXA_PLAN_BENEFITS_AND_PURCHASE_GUIDANCE.md`, and `LUREXA_COMMERCIAL_PRODUCTION_READINESS_RUNBOOK.md`.
+- **Exit Criteria:** `verify-documentation-truth.mjs`, `verify-repository-hygiene.mjs`, `verify-curriculum-portfolio.mjs`, `verify-phase15-20.mjs`, `verify-prototype-containment.mjs`, `verify-superadmin-bootstrap.mjs`, and `apps/docs` allowlist bundle build all pass with zero sensitive strings in `ROADMAP.md` or `Docs/`.
 
-### Phase 6 — Formalize Campus
-**Status: Contract implemented — runtime migration baseline audited**
+### Step 1 — P0 Wave 1 Pre-Launch Code, Checkout, Edge TTS & Safety Blockers
+- **Owner:** AI Agents (bounded PRs) + Founder env/DPA confirmation
+- **Priority:** **P0 — MUST complete before onboarding first paying DR cohort**
+- **Workstreams & Exact Target Files:**
+  1. **Billing, Checkout Integrity, Basic `25m` & Pre-MoR Card Waitlist:**
+     - `packages/types/src/subscription.ts` + `tests/unit/commercial-v2-core.test.ts`: Raise `Basic` Cascaded voice cap from `15m` to **`25m/mo` `Neural2`** (paired with R2 curriculum audio caching to stay inside Google Cloud's 1M-char/mo free tier).
+     - `apps/learn-web/app/billing/page.tsx`, `apps/web/app/components/PricingCards.tsx`: Wire `?plan=` query param (currently dropped in favor of `?recommendedTier=`); replace hardcoded prices (`$69`, `$159`, `$16.99`) and `"60 days"` 4-pack mismatch with `V2_PPP_PRICING_CATALOG` (`90 days` on 4-packs); **gate USD/international card checkout buttons behind a waitlist / "Notify me when card checkout opens" CTA until Dodo Payments clears** while making **Rail 1 (DR Local Bank Transfer + WhatsApp 0% Fee)** the prominent primary path; add 1-tap DR bank account copy + activation SLA; scrub vendor/trigger jargon (`TTS Neural2`, `AI turns`).
+     - `packages/backend/src/billing/dr-bank-transfer.ts`: Move bank/WhatsApp config off `NEXT_PUBLIC_*` to authenticated Core API; add server-side `pending_verification` invoice records; verify live env vars so `PENDIENTE-CONFIGURAR-*` never renders.
+  2. **Edge TTS & Gemini Live COGS Protection:**
+     - `packages/backend/src/speech-gateway.server.ts`: Migrate off gRPC `@google-cloud/text-to-speech` (removing `patches/@protobufjs__codegen@2.0.5.patch`) to RS256 JWT REST `fetch` with timeouts/retries/telemetry; wire R2 caching (`media.lurexa.org`, fixing `media.lurexa.com` default in `packages/backend/src/media-edge-cache.server.ts`).
+     - `packages/backend/src/coach-platform.server.ts`: **Soft-gate PCM16 Gemini Live behind a server feature flag** (gracefully routing `Ultra`/`Guided` users to Cascaded `Chirp 3: HD`) **until** actual session-duration reconciliation + `UsageLedgerService` logging replace the upfront 1m-for-30m token deduction; env-pin Gemini Live model (`gemini-3.1-flash-live-preview` default).
+  3. **Pedagogy, Dual-Axis Teach, Speaking Gate, Capstone & Evidence Integrity:**
+     - `packages/backend/src/learn-tutor.server.ts`: Block `maximumTurns` auto-completion when `goalAchieved === false`; persist `audioFeedback` and first-attempt/hint flags into `LearningEvidence`; restore `phaseInstruction`, `goalCriteria`, A1 length caps, and anti-accent-erasure guardrails on audio turns; add graduated hints.
+     - `packages/backend/src/a1-capstone.server.ts` & `teach-t1.service.ts`: Replace heuristic substring/length scorers (`fluency: 88`, `length > 50`) with rubric-grounded Mind evaluation + `authority: "human_teacher"` review.
+     - `packages/backend/src/mind-thinking-bubbles.server.ts`: Populate `recentHomeworkMistakes`, replace flat `<75%` cutoffs with CEFR-aware thresholds, and close the `mind_suggestion_calibration` read loop.
+     - `packages/backend/src/curriculum/*`: Set **`required: true` on ≥1 unscripted `recorded_speaking` or `ai_roleplay` block per module** (starting A1/A2 + BPO/Hospitality, scaling to all A1–C2 & Tracks), backed by an **offline/mic-unavailable IndexedDB retry queue** (never silently granting mastery without spoken evidence); stamp `curriculumVersion`.
+     - `packages/backend/src/educator-access.server.ts` / `apps/teach-web`: Decouple dual-axis reporting so **`B2+` English strictly gates English-teaching certification & Lurexa Guided rosters**, while **`B1+` educators can earn `T1–T2` pedagogy micro-credentials**.
+  4. **Security, Privacy & Tiered Minor Governance:**
+     - Rebase & merge hardened **PR #145** (`firestore.rules` suspended-user checks + `packages/backend/src/core/institutional-management.server.ts` + Admin `/institutions/[organizationId]`); add `.size()` bounds on client-writable collections (`/users`, `/educatorProfiles`, `/teachCommunityPosts`).
+     - Expand Auth + Firestore emulator tests to cover `mind-suggestions`, `human_credits`, `teacher_payout_ledger`, `billing_*`, privileged fields, and `authorizeCommercialCapability` cross-org denials.
+     - `packages/backend/src/core/platform-admin.server.ts`: Add cascading R2/GCS audio, `mind-suggestions`, and `whatsapp_retention_log` purge to `deleteEcosystemEntity` + audio TTL to meet the 30-day Privacy Policy SLA.
+     - Enforce **tiered server DOB/age & consent ledger**: `<10` blocked; **`10–15`** require School DPA / verifiable guardian consent ledger before activation (no self-serve checkout); **`16–17`** allowed self-initiated free `Basic` under minor-safe guardrails, verified guardian (`18+` or School DPA) required for **any paid tier**; **`18+`** full self-serve.
+     - `packages/backend/src/mind/ai-guardrails.server.ts` & `security-audit.server.ts`: Add EN/ES prompt-injection defense, pre-LLM PII redaction, and K–12 safety filters; replace hardcoded `"PASSED"` status.
+  5. **CI, Staging Isolation & Deploy Safety:**
+     - Provision dedicated **`lurexa-staging` Firebase project** for `*-preview` Cloudflare Workers (`learn-web`, `coach-web`, `teach-web`), blocking preview writes to prod `lurexa-app`.
+     - `.github/workflows/deploy.yml`: Fail (do not exit 0 with dry-run success badge) when `CLOUDFLARE_API_TOKEN` or production Rail 1 vars are missing on `main`; add post-deploy HTTP/SSR/webhook probes across all 8 domains.
+     - `.github/workflows/ci.yml` & `scripts/verify-cloudflare-deployment-readiness.mjs`: Gate CI on `build:worker` (<10 MiB compressed budget); extend `FORBIDDEN_SECRETS_IN_VARS` with `PADDLE_*`, `DODO_*`, and `LUREXA_SCHEDULER_SERVICE_ACCOUNT_JSON`; enable `[observability]` + alerting in `apps/*/wrangler.toml` + GCP Gemini/TTS spend alarms.
+- **Exit Criteria:** All 5 workstreams merged cleanly via PR with green `ci.yml` (including emulator tests + `build:worker`), live 8-domain probes passing, `lurexa-staging` isolated, Gemini Live soft-gated or metered accurately, and zero hardcoded pricing/placeholder DR bank copy.
 
-- [x] Authoritative institutional capability matrix.
-- [x] Products attach independently to organizations.
-- [x] Legacy institutional identifiers treated as migration inputs, not authorization authority.
-- [ ] Runtime migration of all institutional authorization checks to capability projections.
+### Step 2 — P0 Wave 1 Dominican Republic Commercial Activation (Rail 1)
+- **Owner:** Founder (partner ops & onboarding) + AI Agents (support/analytics)
+- **Priority:** **P0 — Does NOT wait on Global MoR approval**
+- **Scope:** Onboard first Wave 1 Dominican school/academy cohort (target `30–50` learners + `3–5` educators) via **Rail 1** (`DR Local Bank Transfer + WhatsApp + Admin Manual Grant`, signed School DPA / guardian consent for `10–15` and paid `16–17`, `RD$300/mo` School Student Upgrades). Measure live `es-DO` ASR WER, Thinking Bubble accept/edit/dismiss rates, 14-day retention, A1 capstone inter-rater agreement, and real DR Android 3G/4G PWA sync telemetry.
+- **Exit Criteria:** Active paying Wave 1 learners on Rail 1, verified unit-economics logs in Core, and documented Wave 1 calibration findings (private KPI tracking in `ROADMAP.private.md`).
 
-### Phase 7 — Formalize Business
-**Status: Contract implemented**
+### Step 3 — Global MoR Provider-Agnostic Cutover (`Dodo Payments`) & Stripe Retirement
+- **Owner:** AI Agents (code) + Founder (compliance & live keys)
+- **Priority:** **P0/P1**
+- **Scope:**
+  - Extract provider-neutral Core billing (`NormalizedBillingEvent`, `BillingProviderAdapter` supporting `"dodo" | "paddle"` via `BILLING_MOR_PROVIDER`) out of `packages/backend/src/billing/paddle-webhook.service.ts`; enforce `.server` export gating on `packages/backend/package.json`.
+  - Implement `dodo.adapter.ts`, `/api/billing/webhook/dodo` (HMAC + 300s replay + monotonic idempotency), generalized checkout/portal routes, Dodo CSP, and billing property/fuzz tests; lift the Step 1 USD card waitlist once live.
+  - Segregate self-serve digital software plans from live human coaching packs if required by MoR AUP; update `Docs/Legal/{PRIVACY_POLICY,TERMS_OF_SERVICE,REFUND_POLICY}.md` to reflect active MoR processor(s).
+  - Delete dead Stripe runtime/CI code (`stripe.adapter.ts`, `stripe-webhook.service.ts`, `/api/billing/webhook/route.ts`, Stripe jobs in `ci.yml`, `commercial-live-acceptance.yml` Stripe checks) and wire active MoR verifier into `ci.yml`.
+  - Configure DR DGII RNC/NCF/e-CF invoicing workflow for local school and `RD$300/mo` upgrades.
+- **Exit Criteria:** Live `$1` E2E purchase + refund webhook lifecycle verified on active Global MoR; zero legacy Stripe runtime routes or CI steps remain.
 
-- [x] Customer definition: small and medium organizations.
-- [x] Organization user/role model.
-- [x] Product access and organizational capabilities.
-- [x] Workforce learning model.
-- [x] Analytics/privacy boundary.
-- [x] AI governance contract.
-- [x] Contract/quote commercial model with no invented public prices.
-- [ ] Final commercial approval of any future public Business service profiles.
+### Step 4 — AI Gateway Direct-Gemini Lock, FinOps & Dead-Code Pruning
+- **Owner:** AI Agents
+- **Priority:** **P1**
+- **Scope:**
+  - Set Direct Gemini as default primary in `packages/backend/src/mind/ai-validation.server.ts` and `packages/types/src/capability-registry.ts` (keep OpenRouter strictly opt-in).
+  - Replace isolate-local `Map` circuit breaker in `packages/backend/src/mind/ai-gateway.server.ts` with Workers-safe health/KV or Cloudflare AI Gateway; debit quotas post-success (or refund on provider failure); log `estimatedCostUsd`, token counts, and `latencyMs` to `UsageLedgerService` off hot Firestore docs.
+  - Delete dead stubs (`packages/backend/src/offline-sync-engine.ts`, `packages/backend/src/coach-live-streaming.server.ts`) and retired env vars (`ELEVENLABS_*`, `STRIPE_*`, `VERCEL_ENV` in `packages/config/src/environment.ts`).
+  - Remove retired `enterprise` key from `packages/config/src/product-registry.ts` (`lurexaFutureConcepts`).
+- **Exit Criteria:** Zero silent OpenRouter failover logs in production; accurate per-call cost telemetry; `pnpm verify:local` green.
 
-### Phase 8 — Build Capability Registry
-**Status: Implementation baseline — production completeness still audited**
+### Step 5 — Signature Experience Graduation, Localization, Accessibility & Low-Bandwidth UX
+- **Owner:** AI Agents
+- **Priority:** **P1**
+- **Scope:**
+  - **Graduate `NEXT_PUBLIC_SIGNATURE_EXPERIENCE_V1` to default-on and remove the split-brained env flag** across `apps/learn-web/app/dashboard/page.tsx` and `SignatureExperiencePanel.tsx` immediately after completing the EN/ES/FR localization and dark-mode fixes below.
+  - Localize all 6 Signature primitives (`packages/ui/src/{LearnerPulse,AdaptiveLearningPath,MemoryThread,MindTrace,ProductBridge,KnowledgeObject}.tsx`) across `es`, `en`, and `fr`.
+  - Fix dark-mode bug (`text-slate-950` in `KnowledgeObject.tsx`), smooth-scroll reduced-motion leaks (`billing/page.tsx`, `coach-web/app/practice/page.tsx`), merge colliding mobile PWA bottom banners, and lazy-load secondary dashboard cards for DR 3G/4G payloads.
+  - Add exponential backoff + `audioCache` eviction in `packages/backend/src/offline-sync.service.ts`.
+  - Surface Coach `0.8x` slow replay (`practice/page.tsx`) and wire `MindTrace` `onFeedback`.
+  - Replace regex-only `scripts/verify-a11y-wcag.mjs` checks with Playwright + axe WCAG 2.2 AA CI (`360px` Android, `200%/400%` zoom, throttled 4G CWV budgets).
+- **Exit Criteria:** Flag removed (default-on); throttled-4G Android `LCP <= 2.5s`, `INP <= 200ms`, `CLS <= 0.1`, zero axe critical violations across EN/ES/FR light/dark modes.
 
-- [x] Registry schema covers owner, product, entitlement source, quota, AI provider, speech provider, authorization and organization scope.
-- [x] Initial executable registry created.
-- [ ] Expand registry to every production capability and make CI completeness mandatory.
+### Step 6 — Post-Wave-1 Calibration, v2.1 Career Track Micro-Credentials, Studio Hybrid & Expansion Gate
+- **Owner:** Founder + Curriculum Specialists + AI Agents
+- **Priority:** **P2 — Start only after Step 2 Wave 1 data arrives**
+- **Scope:**
+  - Build `>= 100`-utterance ELT-annotated `es-DO` golden eval dataset (A1–C2 + BPO/Hospitality) and weekly automated eval run (`>= 90%` rubric match, `0%` accent erasure, L1-transfer F1 `>= 0.85`).
+  - Replace placeholder vocabulary meanings in `b2-production-curriculum.server.ts` and extend `scripts/verify-curriculum-portfolio.mjs` to validate A2–C2, Career Tracks, and `TCH.*`.
+  - **v2.1 Career Track Micro-Credentials:** Ship **workplace defense capstones + verifiable competency-tagged micro-credentials** for all 6 Career Tracks alongside rubric-grounded B1–C2 & T2–T5 capstones.
+  - **Hybrid Studio Scope (v2.2+):** Keep canonical A1–C2 & 6 Career Tracks **code-authored in version-controlled TypeScript through Wave 1–2**; scope `apps/studio-web` (`studio-knowledge-objects`) strictly to **custom institutional lessons, B2B vertical scenarios, and school teacher supplements**, publishing immutable versioned R2/JSON bundles post-Wave-2.
+  - Re-evaluate deferred surfaces (`Lurexa Campus` shell inside `apps/admin-portal`, `apps/mobile` unfreeze, second L1 profile) **only** after Wave 1–2 revenue, retention, and unit-economics gates pass.
 
-### Phase 9 — Integrate AI Gateway
-**Status: Implementation complete — pending protected CI/runtime validation**
+---
 
-- [x] Provider-neutral AI Gateway contract created.
-- [x] OpenRouter adapter boundary created.
-- [x] Usage provenance hook created.
-- [x] Migrate Learn Tutor text, opener and speech-analysis provider calls behind the gateway.
-- [x] Resolve entitlement and capability server-side before provider execution.
-- [x] Add production timeout/retry/circuit-breaker policy and empirical acceptance thresholds mechanism.
-- [ ] Validate empirical latency/cost/error thresholds before production promotion.
+## 8. Promotion Gates (`Deployed` → `Production ready`)
 
-### Phase 10 — Implement OpenRouter Roleplay
-**Status: Implementation complete — pending protected CI/runtime validation**
+No Lurexa product may be promoted from `Deployed` to `Production ready` until **all 6 gates** pass with verifiable evidence:
 
-- [x] conversational roleplay established as a first-class Mind capability in the registry.
-- [x] Learn identified as the first major consumer.
-- [x] Move runtime text roleplay and opener generation to OpenRouter through the AI Gateway.
-- [ ] Define Teach professional-simulation consumer contract without duplicating the Mind capability.
+1. **Commercial Adoption Gate:** Active paying external customers via Rail 1 (DR Bank Transfer → Admin approval) **and** verified live `$1` E2E purchase + refund on active Global MoR. *(Wave 1 DR pilot may launch on Rail 1 alone; full `Production ready` requires both rails.)*
+2. **Reliability Gate:** 14 consecutive days with zero Sev-1 incidents, working `[observability]` alerts, and green post-deploy 8-domain synthetic probes.
+3. **Security & Privacy Gate:** Auth + Firestore emulator suite passing across all 35+ collections and cross-org negative tests; cascading 30-day R2/GCS + Firestore ARCO deletion verified; minor consent & School DPA active for any `<18` cohort.
+4. **Empirical AI & Phonetic Gate:** `es-DO` golden eval suite passing (`>= 90%` rubric alignment, `0%` accent erasure, L1-transfer F1 `>= 0.85`) and Thinking Bubble calibration loop active.
+5. **Device & Accessibility Gate:** Throttled-4G Android PWA offline/sync test passing (`LCP <= 2.5s`, `INP <= 200ms`, `CLS <= 0.1`), WCAG 2.2 AA axe checks clean across EN/ES/FR light/dark modes.
+6. **Unit-Economics Gate:** Actual Gemini Live duration metering live, R2 TTS cache hit rate measured, per-call AI `estimatedCostUsd` logged, and GCP budget alerts configured.
 
-### Phase 11 — Implement Speech Gateway
-**Status: Implementation complete — pending protected CI/runtime validation**
+---
 
-- [x] Entitlement-driven standard vs ElevenLabs provider selection implemented.
-- [x] ElevenLabs is explicit entitlement, never fallback.
-- [x] Product/provider usage attribution implemented.
-- [x] Migrate Learn curriculum speech behind the Speech Gateway.
-- [x] Premium provider choice is entitlement-driven and server-enforced.
-- [x] Migrate remaining Coach live authorization path behind the capability contract.
-- [ ] Add dedicated speech provider health, timeout and cost controls.
+## 9. AI-Agent Operating Guardrails & Consolidated Roadmap Index
 
-### Phase 12 — Reconcile Pricing UX
-**Status: Implementation baseline — canonical individual pricing now wired**
+### Mandatory Rules for Codex / Antigravity
+- **Never edit or create `ROADMAP.private.md` content inside tracked files.** Never commit `*.private.md`, internal payroll rates, margin targets, account counts, compliance ticket IDs, or personal bank/phone details to this public repository.
+- **Pricing & Quotas:** Read `packages/types/src/subscription.ts` (`V2_PPP_PRICING_CATALOG`) — never invent prices or revive legacy `$9.99`/`$19.99`, `RD$390`/`450`/`790`, ElevenLabs, or `"Teach Plus"`.
+- **Deployment Topology:** Read `deployment/products.json` — 8 Cloudflare Workers; Vercel is retired.
+- **Core / Mind / Product Boundaries:** Follow `AGENTS.md`, `.agents/orchestration.md`, and `Docs/Product/LUREXA_LEARN_TEACH_BOUNDARY.md`. Keep `mindSuggestions[]` strictly teacher-only.
+- **Documentation Verification:** Whenever updating `ROADMAP.md`, `README.md`, `apps/learn-web/README.md`, or `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`, run `node scripts/verify-documentation-truth.mjs` and `node scripts/verify-repository-hygiene.mjs`.
+- **Truthfulness:** Never mark a product `Production ready` or check off an empirical gate without executable evidence.
 
-- [x] Canonical pricing UX rules documented.
-- [x] Business quote semantics documented.
-- [x] Teach/institutional pricing explicitly protected from invented legacy assumptions.
-- [x] Wire the public ecosystem and Learn individual price surfaces to canonical individual definitions.
-- [ ] Finish any remaining product-specific pricing surface migration.
+### Consolidated Sub-Roadmap Index (Paths Preserved for CI Compatibility)
 
-### Phase 13 — Enforcement
-**Status: Implementation substantially complete — Phase 17 audit continuing**
-
-- [x] Server-side capability enforcement architecture documented.
-- [x] Gateway boundaries require capability resolution.
-- [x] AI and Speech gateways resolve entitlement + capability server-side before execution.
-- [x] Coach streaming now resolves streaming entitlement rather than directly reading tier quotas.
-- [x] Audit remaining legacy quota/role paths and remove the identified non-authoritative runtime checks from protected provider/streaming paths.
-- [ ] Complete cross-tenant authorization fixtures for all protected runtime surfaces.
-
-### Phase 14 — Usage Accounting
-**Status: Implementation substantially complete — durable reporting added in Phase 18**
-
-- [x] Product/capability/provider/organization/user/entitlement/billing-period ledger contract implemented.
-- [x] Business pooled quota remains enforced separately.
-- [x] Add idempotency-key support to the usage ledger.
-- [x] AI and Speech gateways record product/capability/provider/user/organization/billing-period provenance.
-- [x] Add durable monthly reporting aggregates and Business reconciliation.
-- [ ] Connect and reconcile any remaining premium runtime paths.
-
-### Phase 15 — Testing Matrix
-**Status: Executable verification baseline — full runtime matrix remains a release gate**
-
-- [x] Individual, Teach, Campus and Business test matrix documented.
-- [x] Capability-independent testing requirements defined.
-- [x] Add executable Phase 15–20 contract verification and CI-ready checks.
-- [ ] Expand the matrix into provider-backed integration fixtures before production promotion.
-
-**Execution status:** Phases 9–15 implementation is substantially present but remains blocked from production promotion until protected CI is green. Phase 16 resilience, Phase 17 authorization audit, Phase 18 reporting, Phase 19 commercial source-of-truth and Phase 20 expansion contracts are now implemented at baseline. The remaining work is verification, empirical acceptance, cross-tenant fixtures and final release evidence—not speculative product expansion.
-
-### Post-Phase-15 Execution Sequence — Production Hardening & Expansion Readiness
-
-This sequence starts only after Phases 9–15 pass protected CI and Product Deployment Validation. It is the next implementation track; it does not declare product readiness by itself.
-
-#### Phase 16 — AI Gateway Production Resilience
-**Status: Implementation complete — pending protected CI and empirical acceptance validation**
-- [x] Add bounded provider timeouts.
-- [x] Add retry policy limited to safe transient failures.
-- [x] Add circuit-breaker/health state without changing entitlement decisions.
-- [x] Record latency, provider outcome and bounded cost metadata.
-- [ ] Validate empirical latency/cost/error acceptance thresholds before production promotion.
-
-#### Phase 17 — Runtime Authorization Audit
-**Status: Implementation baseline — cross-tenant/runtime audit continues**
-- [x] Inventory remaining direct tier/plan/quota checks across backend runtime paths.
-- [x] Replace non-authoritative checks with capability resolution where appropriate.
-- [x] Complete Coach live-stream authorization under the same server-owned capability contract.
-- [ ] Verify cross-tenant and cross-product authorization boundaries with integration fixtures.
-
-#### Phase 18 — Usage & Reporting Completion
-**Status: Implementation baseline — durable aggregates and reconciliation implemented**
-- [x] Add durable monthly usage aggregates derived from the ledger.
-- [x] Preserve product/capability/provider/organization/user attribution.
-- [x] Add reconciliation checks between pooled Business usage and ledger totals.
-- [x] Define reporting retention and correction/replay rules.
-
-#### Phase 19 — Commercial UX Source-of-Truth
-**Status: Implementation baseline — canonical individual pricing wired**
-- [x] Make public pricing surfaces consume canonical individual commercial definitions.
-- [x] Keep Business quote-based and capability-driven.
-- [x] Validate Learn/Coach/Teach/institutional messaging against approved commercial contracts.
-- [x] Add CI checks preventing pricing-copy drift.
-
-#### Phase 20 — Product Expansion Readiness Gate
-**Status: Contract implemented — final release evidence gate remains**
-- [x] Define production contracts for Insight, Studio and Campus before adding substantial standalone functionality.
-- [x] Confirm Core/Mind/Product ownership boundaries.
-- [x] Establish deployment, observability, accessibility and authorization gates per product.
-- [ ] Only then open implementation phases for the next standalone product surfaces after final release evidence passes.
-
+| Document | Current Role (Post-2026-12-28) |
+| :--- | :--- |
+| **`ROADMAP.md`** *(this file)* | **Sole public-safe operational execution Source of Truth** for Founder + AI Agents |
+| **`ROADMAP.private.md`** *(gitignored local + artifact)* | Unredacted private Founder operational annex (live metrics, MoR IDs, payroll, margins, open rulings) |
+| `Docs/Commercial/LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md` | Commercial packaging & policy spec (execution timelines superseded by `ROADMAP.md`; synced to `subscription.ts`; payroll/margins redacted) |
+| `Docs/Curriculum/40-CURRICULUM-PRODUCT-IMPLEMENTATION-ROADMAP.md` | Pedagogical quality & release-gate reference (execution sequence superseded by `ROADMAP.md` Steps 1 & 6) |
+| `Docs/Product/LUREXA_SIGNATURE_EXPERIENCE_ROADMAP.md` | Historical PR #61 vertical-slice record (execution superseded by `ROADMAP.md` Step 5) |
+| `Docs/Product/LUREXA_CAMPUS_IMPLEMENTATION_ROADMAP.md` | Deferred post-v2.0 institutional shell reference (planned inside `apps/admin-portal`; not active v2.0 scope) |
+| `Docs/Engineering/REPOSITORY_MATURITY_STATUS.md` | Operational maturity vocabulary & surface-by-surface status matrix (synced with Section 4) |
+| `Docs/LUREXA_PROJECT_CURRENT_STATE_REPORT.md` | Superseded `2026-08-28` historical snapshot (do not treat as current state) |

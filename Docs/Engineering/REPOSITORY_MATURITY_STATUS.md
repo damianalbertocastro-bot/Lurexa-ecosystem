@@ -1,8 +1,8 @@
 # Lurexa Repository Maturity Status
 
-Updated: 2026-08-27
+Updated: 2026-12-28
 
-This document is the operational maturity truth model for the Lurexa repository. It complements product architecture documents; it does not replace them.
+This document is the operational maturity truth model for the Lurexa repository. Active execution sequencing lives in root [`ROADMAP.md`](../../ROADMAP.md).
 
 ## Maturity vocabulary
 
@@ -15,7 +15,7 @@ Every product, surface, capability, or program should use the highest state it c
 5. **MVP implemented** — the intended MVP flow exists in repository code.
 6. **Verified** — the implemented scope passes the repository's relevant automated quality/security/architecture gates.
 7. **Deployed** — a dedicated intended runtime/deployment exists and is reachable in the target environment.
-8. **Production ready** — deployment, operational ownership, security, monitoring, data governance, acceptance testing, and truthful UX are all complete for the stated scope.
+8. **Production ready** — deployment, operational ownership, security, monitoring, data governance, acceptance testing, live paying adoption, and truthful UX are all complete for the stated scope.
 
 A lower maturity state is not a failure. It is an accurate statement of what is ready to depend on.
 
@@ -23,33 +23,36 @@ A lower maturity state is not a failure. It is an accurate statement of what is 
 
 | Area | Structural role | Current maturity | Evidence / limitation |
 | --- | --- | --- | --- |
-| Lurexa Core | Shared trusted platform layer | Verified baseline | Trusted identity/evidence/authorization services and CI boundaries exist; platform capability reconciliation is still ongoing. |
-| Lurexa Mind | Shared intelligence layer | Verified baseline | Storage-free interpretation and governed Core approval contracts are verified; broader product intelligence remains incremental. |
-| Lurexa Learn | Sibling product | Verified MVP implementation | Learner runtime, onboarding, curriculum runner, Teacher Workspace and trusted evidence flows are implemented and verified. Production-readiness remains an operational/deployment acceptance claim, not a checkbox. |
-| Lurexa Coach | Sibling product | Verified MVP implementation | `apps/coach-web` is the canonical standalone Coach surface; Learn/Teach launch it through governed bridges. Vercel project/domain provisioning remains a deployment task until independently verified. |
-| Lurexa Teach | Sibling product | Verified MVP implementation | Standalone professional-development surface, educator growth path and governed evidence boundaries are implemented and verified. |
-| Lurexa Admin | Sibling product | Verified contract/MVP subset | Educator qualification/authorization governance is implemented. Do not infer that billing, all institutional operations, or production deployment are complete. |
-| Lurexa Insight | Sibling product | Architecture / contract foundations | Aggregation and teacher instructional intelligence foundations exist, but there is no canonical standalone `apps/insight-web` product yet. Learn Teacher Insights are a Learn feature, not Lurexa Insight. |
-| Lurexa Studio | Sibling product | Architecture / prototype foundations | Knowledge Object/catalog contracts exist. The Learn Teacher Workspace Studio page is an explicitly local prototype, not the standalone product or authoritative publisher. |
-| Lurexa Campus | Institutional shell | Architecture / representative prototype | Campus is not a seventh sibling product. The Learn-hosted Campus page is representative only; no real tenant, SSO, entitlement, enrollment or institutional analytics claims are made. |
-| Lurexa Marketplace | Future concept/capability | Concept / contained prototype | Transactions, receipts, payouts and publishing are disabled. A server-owned commerce and entitlement architecture is required before activation. |
-| Billing / subscriptions | Core/Admin capability direction | Prototype / planning only | Current user-facing billing surface is non-transactional. Real payment settlement, webhook reconciliation and trusted subscription records are required. |
-| Learn mobile | Learn product surface | Architecture / implementation subset | Expo app exists, but dedicated mobile quality/release validation is not yet equivalent to the web product gates. |
+| Lurexa Core | Shared trusted platform layer | Verified baseline | Auth, RBAC, append-only evidence, atomic quotas, billing entitlements, and Calendar Bridge verified in repo; PR #145 institutional management & full Auth/Firestore emulator coverage pending. |
+| Lurexa Mind | Shared intelligence layer | Verified baseline | Storage-free interpretation, Thinking Bubbles (`mindSuggestions[]`), and Dominican L1 rules exist; Direct-Gemini code default, EN/ES guardrails, and golden `es-DO` evals pending. |
+| Lurexa Learn | Sibling product | Deployed | Cloudflare Worker (`learn.lurexa.org`) deployed via OpenNext; A1–C2 runner, 6 Career Tracks (36 modules), Teacher Workspace, and PWA offline sync exist. Requires `ROADMAP.md` Step 1 hardening and Wave 1 empirical validation before `Production ready`. |
+| Lurexa Coach | Sibling product | Deployed | Standalone Cloudflare Worker (`coach.lurexa.org`) deployed; 84 speaking packs + gated Gemini Live token endpoint. Requires REST TTS migration, R2 caching, and actual-duration Live metering before `Production ready`. |
+| Lurexa Teach | Sibling product | Deployed | Standalone Cloudflare Worker (`teach.lurexa.org`) deployed; 6 interactive courses, AI Classroom Simulator, and T1 capstone UI. Requires rubric-grounded capstone scoring and dual-axis `TCH.*` alignment before `Production ready`. |
+| Lurexa Admin | Sibling product | Deployed | Standalone Cloudflare Worker (`admin.lurexa.org`) deployed; manual DR grants, educator governance, billing ops, and payroll ledger exist. `/institutions/[organizationId]` awaits merge of draft PR #145. |
+| Lurexa Insight | Sibling product | Deployed | Standalone Cloudflare Worker (`insight.lurexa.org`) deployed; cohort analytics and Phonemic Heatmaps wired to Core APIs. Awaits live Wave 1 cohort data and privacy-threshold calibration. |
+| Lurexa Studio | Sibling product | Deployed | Standalone Cloudflare Worker (`studio.lurexa.org`) deployed; Firestore `studio-knowledge-objects`, CEFR/accent linter, and Mind Copilot. Core Learn/Coach/Tracks remain TypeScript-authored. |
+| Marketing Gateway | Public gateway surface | Deployed | Cloudflare Worker (`lurexa.org`) deployed; 3-tab PPP pricing, bilingual legal policies, MoR-compliant copy guard, and 6-product showcase. |
+| Lurexa Docs | Documentation surface | Deployed | Cloudflare Worker (`docs.lurexa.org`) deployed with deny-by-default public allowlist (`apps/docs/lib/public-docs-allowlist.mjs`). |
+| Lurexa Campus | Institutional shell | Architecture / representative prototype | Campus is not a seventh sibling product and is strictly deferred out of v2.0 (planned inside `apps/admin-portal`, no standalone `apps/campus-web`). Only a labeled non-live prototype exists at `apps/learn-web/app/campus/page.tsx`. |
+| Lurexa Marketplace | Future concept/capability | Concept / deferred | Transactions, receipts, payouts, and publishing are disabled until server-owned commerce/tax/dispute infrastructure exists. |
+| Billing / subscriptions | Core/Admin capability | Deployed (Rail 1) / MoR Adapter Pending | Rail 1 (DR Local Bank Transfer + WhatsApp + Admin manual grants) is deployed; Rail 2 is transitioning to a provider-agnostic Global MoR adapter targeting Dodo Payments (Paddle v2 code dormant; legacy Stripe retired). |
+| Signature Experience | Shared UX/read-model layer | Verified baseline | 6 shared primitives and Learn↔Coach Product Bridge exist; flag unification, EN/ES/FR localization, dark-mode, and WCAG 2.2 AA CI fixes tracked in `ROADMAP.md` Step 5. |
+| Learn mobile | Learn product surface | Architecture / frozen subset | Expo React Native app exists with shared tokens/i18n; frozen until post-revenue. |
 | Community | Future product concept | Concept | Not a current product or active deployment target. Teach Community/professional circles are distinct from a future Lurexa Community product. |
 
 ## Deployment truth
 
-`deployment/products.json` declares intended deployable topology. Its status field is repository intent and must not be treated as proof of live production health by itself.
+`deployment/products.json` declares the 8 Cloudflare Workers deployment topology (`@opennextjs/cloudflare`; Vercel is retired). Its status field is repository intent and must not be treated as proof of live production health by itself.
 
-A deployment can only be called **Deployed** or **Production ready** after the Deployment Reconciliation program verifies the corresponding external Vercel project/domain/environment and runtime acceptance checks.
+A deployment can only be called **Deployed** or **Production ready** after deployment workflows verify the corresponding Cloudflare Worker/domain/environment, and **Production ready** additionally requires all 6 promotion gates in [`ROADMAP.md`](../../ROADMAP.md) (including live paying adoption, observability/probes, emulator security tests, empirical `es-DO` evals, and throttled-4G Android checks).
 
-Shared layers Core and Mind are not standalone web products. Learn Teacher Workspace is a surface inside the Learn deployment, not a second product deployment. Campus may become its own application while remaining structurally an institutional shell.
+Shared layers Core and Mind are not standalone web products. Learn Teacher Workspace is a surface inside the Learn deployment (`apps/learn-web/app/teacher`), not a second product deployment. Future Campus is planned inside `apps/admin-portal` (no standalone `apps/campus-web` Worker in v2.0).
 
 ## Roadmap semantics
 
 Detailed roadmap checkboxes may record that a scoped implementation task exists. They do **not** independently mean that the product or phase is production-ready.
 
-Every major roadmap phase should therefore carry an explicit maturity statement and exit evidence. Product launch decisions must use this maturity model, not checkbox totals.
+Every major roadmap step carries an explicit owner, priority, and exit gate in [`ROADMAP.md`](../../ROADMAP.md). Product launch decisions must use this maturity model, not checkbox totals.
 
 ## Promotion rule
 
@@ -58,7 +61,7 @@ A surface may move to a higher maturity state only when the repository can point
 - Prototype → Contract implemented requires governed ownership/contracts rather than local/demo state.
 - Contract implemented → MVP implemented requires the intended end-user flow.
 - MVP implemented → Verified requires applicable CI/security/architecture gates.
-- Verified → Deployed requires the intended external runtime/project/domain.
-- Deployed → Production ready requires operational acceptance, monitoring, security, governance and truthful UX.
+- Verified → Deployed requires the intended external Cloudflare Worker runtime/domain.
+- Deployed → Production ready requires live paying adoption, operational acceptance, monitoring, security emulator coverage, empirical AI/device evals, governance, and truthful UX.
 
 Never promote maturity solely because a page exists, a roadmap checkbox is checked, or a mock/demo flow renders successfully.

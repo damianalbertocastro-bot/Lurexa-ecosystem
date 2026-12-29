@@ -16,6 +16,8 @@ const forbiddenTrackedPatterns = [
   /(^|\/)\.env(?:\.|$)/,
   /(^|\/)firebase-debug\.log$/,
   /(^|\/)firestore-debug\.log$/,
+  /(^|\/)ROADMAP\.private\.md$/,
+  /\.private\.md$/,
 ];
 
 for (const file of tracked) {
