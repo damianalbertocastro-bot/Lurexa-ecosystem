@@ -4,7 +4,9 @@ import type {
   EducatorBenefitEntitlementsV1,
   EducatorDevelopmentRecommendationV1,
   EducatorEntitlementV1,
+  EducatorLevel,
   EducatorQualificationScopeV1,
+  GuidedRosterEligibilityV1,
   TeachingAuthorizationV1,
 } from "@lurexa/types";
 import { getServerFirebaseAuth, getServerFirestore } from "./firebase-admin.server";
@@ -382,4 +384,83 @@ export async function getEducatorCourseAccessDecision(input: {
     authorization: courseAuthorization.authorization,
     reason: "authorized",
   };
+}
+
+const EDUCATOR_CEFR_RANK: Record<EducatorLevel, number> = {
+  A1: 1,
+  A2: 2,
+  B1: 3,
+  B2: 4,
+  C1: 5,
+  C2: 6,
+};
+
+/**
+ * Pure dual-axis evaluator enforcing B2+ verified CEFR strictly for English-teaching
+ * certification and Lurexa Guided rosters, while permitting B1+ educators to pursue
+ * T1-T2 pedagogy micro-credentials.
+ */
+export function evaluateGuidedRosterEligibilityFromProfile(input: {
+  userId: string;
+  verifiedCefrLevel?: EducatorLevel | null;
+  suspended?: boolean;
+}): GuidedRosterEligibilityV1 {
+  const verifiedCefrLevel = input.verifiedCefrLevel ?? null;
+  if (input.suspended) {
+    return {
+      contractVersion: "1",
+      userId: input.userId,
+      verifiedCefrLevel,
+      eligibleForGuidedRoster: false,
+      eligibleForT1T2PedagogyMicroCredentials: false,
+      reason: "suspended_educator",
+      note: "Educator status is suspended; Guided roster and credential progression are paused.",
+    };
+  }
+  if (!verifiedCefrLevel) {
+    return {
+      contractVersion: "1",
+      userId: input.userId,
+      verifiedCefrLevel: null,
+      eligibleForGuidedRoster: false,
+      eligibleForT1T2PedagogyMicroCredentials: false,
+      reason: "missing_verified_cefr",
+      note: "Complete a verified CEFR assessment. B1+ unlocks T1-T2 pedagogy micro-credentials; B2+ is required for Lurexa Guided rosters.",
+    };
+  }
+
+  const rank = EDUCATOR_CEFR_RANK[verifiedCefrLevel];
+  const eligibleForT1T2 = rank >= EDUCATOR_CEFR_RANK.B1;
+  const eligibleForGuidedRoster = rank >= EDUCATOR_CEFR_RANK.B2;
+
+  return {
+    contractVersion: "1",
+    userId: input.userId,
+    verifiedCefrLevel,
+    eligibleForGuidedRoster,
+    eligibleForT1T2PedagogyMicroCredentials: eligibleForT1T2,
+    reason: eligibleForGuidedRoster ? "eligible" : "cefr_below_b2_for_guided_roster",
+    note: eligibleForGuidedRoster
+      ? "Verified B2+ CEFR satisfies both T1-T2 pedagogy micro-credentials and Lurexa Guided roster language eligibility."
+      : eligibleForT1T2
+        ? "Verified B1 CEFR unlocks T1-T2 pedagogy micro-credentials. B2+ verified CEFR is strictly required for English-teaching certification and Lurexa Guided rosters."
+        : "Verified CEFR must reach B1+ for T1-T2 pedagogy micro-credentials and B2+ for Lurexa Guided rosters.",
+  };
+}
+
+export async function getGuidedRosterEligibility(userId: string): Promise<GuidedRosterEligibilityV1> {
+  const [profileDoc, suspended] = await Promise.all([
+    getServerFirestore().collection("educatorProfiles").doc(userId).get(),
+    hasSuspendedEducatorStatus(userId),
+  ]);
+  const rawLevel = profileDoc.exists ? profileDoc.data()?.verifiedCefrLevel : null;
+  const verifiedCefrLevel =
+    typeof rawLevel === "string" && rawLevel in EDUCATOR_CEFR_RANK
+      ? (rawLevel as EducatorLevel)
+      : null;
+  return evaluateGuidedRosterEligibilityFromProfile({
+    userId,
+    verifiedCefrLevel,
+    suspended,
+  });
 }

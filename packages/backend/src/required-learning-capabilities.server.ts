@@ -22,12 +22,16 @@ function sourceMatches(data: FirebaseFirestore.DocumentData, courseId: string, l
   return source?.courseId === courseId && source.lessonId === lessonId && source.activityId === activityId;
 }
 
-function evidenceCompletesCapability(capability: LearningCapability, data: FirebaseFirestore.DocumentData): boolean {
+export function evidenceCompletesCapability(capability: LearningCapability, data: FirebaseFirestore.DocumentData): boolean {
   const payload = data.payload as Record<string, unknown> | undefined;
   if (!payload) return false;
   if (capability.kind === "model_listening") return payload.event === "model_listening.completed";
   if (capability.kind === "recorded_speaking") return payload.event === "spoken_evidence.recorded";
-  return payload.event === "ai_roleplay.turn" && payload.completedMinimumTurns === true;
+  if (payload.event !== "ai_roleplay.turn") return false;
+  if (typeof payload.goalAchieved === "boolean") {
+    return payload.goalAchieved === true;
+  }
+  return payload.completedMinimumTurns === true;
 }
 
 export const RequiredLearningCapabilityService = {

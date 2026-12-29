@@ -74,6 +74,7 @@ function requirementIdsFor(competencyIds: string[]): string[] {
 function reviewable(evidence: LearningEvidence): boolean {
   const payload = payloadFor(evidence);
   if (payload.event === "capstone.performance_validated") return false;
+  if (payload.event === "capstone.oral_defense_submitted") return true;
   if (payload.event === "spoken_evidence.recorded") return true;
   if (payload.event === "ai_roleplay.turn" && payload.completedMinimumTurns === true) return true;
   if (payload.activityType === "short_response" && payload.submitted === true) return true;
@@ -136,7 +137,12 @@ export const CapstonePerformanceValidationService = {
       .map((item) => {
         const payload = payloadFor(item);
         const competencyIds = competencyIdsFor(item);
-        const response = typeof payload.response === "string" ? cleanText(payload.response, 600) : null;
+        const response =
+          typeof payload.response === "string"
+            ? cleanText(payload.response, 600)
+            : typeof payload.defenseSummary === "string"
+              ? cleanText(payload.defenseSummary, 600)
+              : null;
         return {
           evidenceId: item.id,
           lessonId: item.source.lessonId ?? null,
@@ -204,6 +210,7 @@ export const CapstonePerformanceValidationService = {
         sourceEvidenceId: source.id,
         competencyIds: requirement.competencyIds,
         performanceJudgment: input.judgment,
+        authority: "human_teacher",
         confidence: input.confidence,
         rationale,
         rubricVersion: "a1-capstone-v1",

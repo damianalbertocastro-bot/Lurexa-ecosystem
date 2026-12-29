@@ -9,6 +9,7 @@ import {
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const A2_PRODUCTION_COURSE_ID = "english-a2-everyday-conversations";
+export const A2_CURRICULUM_VERSION = "en-a2-v2.0";
 
 export interface A2ProductionCurriculumBundle {
   course: Course;
@@ -878,7 +879,7 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
           correctionPolicy: "post_turn_salient",
           competencyIds: [...moduleData.competencyIds, `EN.A2.INTERACT.M${moduleData.order}_ROLEPLAY`],
           estimatedMinutes: 4,
-          required: false,
+          required: true,
         },
       },
     },
@@ -969,7 +970,7 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
           kind: "recorded_speaking",
           stage: "CREATE_APPLY",
           title: `Create & Apply Portfolio: ${moduleData.createApplyTask.title}`,
-          instructions: "Optional Deep Dive Extension: record a spoken performance artifact to strengthen your verified A2 Can-Do portfolio.",
+          instructions: "Required spoken evidence: record a spoken performance artifact to strengthen your verified A2 Can-Do portfolio. If offline or without a mic, queue it for retry—mastery stays pending until audio is evaluated.",
           prompt: moduleData.createApplyTask.prompt,
           targetText: moduleData.spokenPrompts[0] ?? scenario.shadowingPhrase,
           locale: accent.locale,
@@ -980,7 +981,7 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
           evidencePurpose: "performance",
           competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
           estimatedMinutes: 4,
-          required: false,
+          required: true,
         },
       },
     },
@@ -996,6 +997,7 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
       order: 1,
       estimatedMinutes: 11,
       cefrLevel: "A2",
+      curriculumVersion: A2_CURRICULUM_VERSION,
       competencyIds: moduleData.competencyIds,
       canDoStatement: `I can understand key details and use core patterns for ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
@@ -1011,11 +1013,12 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
       order: 2,
       estimatedMinutes: 10,
       cefrLevel: "A2",
+      curriculumVersion: A2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, `EN.A2.ONLINE.M${moduleData.order}_EXCHANGE`],
       canDoStatement: `I can handle live and online conversations for ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 6,
-      extensionBlockIds: [`${lesson2Id}-roleplay`],
+      coreEstimatedMinutes: 10,
+      extensionBlockIds: [],
     },
     {
       id: lesson3Id,
@@ -1026,11 +1029,12 @@ function buildA2LessonsForModule(moduleData: A2ModuleData): Lesson[] {
       order: 3,
       estimatedMinutes: 11,
       cefrLevel: "A2",
+      curriculumVersion: A2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
       canDoStatement: `I can relay key information across Spanish and English and speak fluently about ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 7,
-      extensionBlockIds: [`${lesson3Id}-create-apply-speaking`],
+      coreEstimatedMinutes: 11,
+      extensionBlockIds: [],
     },
   ];
 }
@@ -1061,6 +1065,7 @@ export function buildA2ProductionCurriculum(now: string = new Date().toISOString
       "Full authored CEFR A2 curriculum with 24 hybrid micro-lessons, multi-speaker dialogues, minimal-pair phonetics, Spanish↔English mediation, online interaction, and bidirectional voice AI roleplays.",
     subject: "english",
     level: "A2",
+    curriculumVersion: A2_CURRICULUM_VERSION,
     status: "published",
     isTemplate: true,
     moduleIds: modules.map((m) => m.id),

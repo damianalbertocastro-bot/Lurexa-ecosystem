@@ -266,12 +266,34 @@ export interface TeachCredentialRequirement {
   minimumCount?: number;
 }
 
+export type TeachCredentialTrack =
+  | "pedagogy_micro_credential"
+  | "english_teaching_certification";
+
 export interface TeachCredentialDefinition {
   id: string;
   name: string;
   description: string;
   requirements: TeachCredentialRequirement[];
   active: boolean;
+  credentialTrack?: TeachCredentialTrack;
+  guidedRosterEligible?: boolean;
+}
+
+export interface TeachDualAxisReadiness {
+  verifiedCefrLevel: TeachCefrLevel | null;
+  pedagogyMicroCredentials: {
+    minimumCefr: "B1";
+    eligibleForT1T2: boolean;
+    earnedCredentialIds: string[];
+  };
+  englishTeachingAndGuidedRoster: {
+    minimumCefr: "B2";
+    verifiedCefrMet: boolean;
+    eligibleForEnglishTeachingCertification: boolean;
+    eligibleForGuidedRoster: boolean;
+    earnedCredentialIds: string[];
+  };
 }
 
 export interface TeachCredentialAward {
@@ -388,6 +410,9 @@ export interface T1EvaluationDimension {
 
 export interface T1EvaluationRubric {
   rubricId: "T1_RUBRIC_V1";
+  rubricVersion?: string;
+  reviewStatus?: "pending_human_review" | "human_verified";
+  authority?: "mind_provisional" | "human_teacher";
   dimensionScores: {
     coherenceAndStructure: T1EvaluationDimension;
     objectiveMeasurability: T1EvaluationDimension;

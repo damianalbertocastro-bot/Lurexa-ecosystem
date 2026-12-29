@@ -9,6 +9,7 @@ import {
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const C2_PRODUCTION_COURSE_ID = "english-c2-mastery";
+export const C2_CURRICULUM_VERSION = "en-c2-v2.0";
 
 export interface C2ProductionCurriculumBundle {
   course: Course;
@@ -1291,7 +1292,7 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
           correctionPolicy: "direct_precision",
           competencyIds: [...moduleData.competencyIds, `EN.C2.INTERACT.M${moduleData.order}_ROLEPLAY`],
           estimatedMinutes: 6,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1383,7 +1384,7 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
           stage: "CREATE_APPLY",
           title: `Create & Apply Magnum Opus: ${moduleData.createApplyTask.title}`,
           instructions:
-            "Optional Extension: record an unedited C2 spoken showcase for your verified Magnum Opus portfolio, prioritizing intelligibility, prosodic control, and authentic bilingual voice.",
+            "Required spoken evidence: record an unedited C2 spoken showcase for your verified Magnum Opus portfolio, prioritizing intelligibility, prosodic control, and authentic bilingual voice. If offline or without a mic, queue it for retry—mastery stays pending until audio is evaluated.",
           prompt: moduleData.createApplyTask.prompt,
           targetText: moduleData.spokenPrompts[0] ?? scenario.shadowingPhrase,
           locale: accent.locale,
@@ -1394,7 +1395,7 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
           evidencePurpose: "performance",
           competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
           estimatedMinutes: 5,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1410,6 +1411,7 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
       order: 1,
       estimatedMinutes: 12,
       cefrLevel: "C2",
+      curriculumVersion: C2_CURRICULUM_VERSION,
       competencyIds: moduleData.competencyIds,
       canDoStatement: `I can decode full-speed ${accent.accentLabel} discourse, deploy C2 syntax accurately, and apply prosodic precision for ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
@@ -1426,11 +1428,12 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
       order: 2,
       estimatedMinutes: 14,
       cefrLevel: "C2",
+      curriculumVersion: C2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, `EN.C2.ONLINE.M${moduleData.order}_THREAD`],
       canDoStatement: `I can calibrate register and subtext online and sustain poised spontaneous interaction under unscripted pressure for ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 8,
-      extensionBlockIds: [`${lesson2Id}-roleplay`],
+      coreEstimatedMinutes: 14,
+      extensionBlockIds: [],
     },
     {
       id: lesson3Id,
@@ -1442,11 +1445,12 @@ function buildC2LessonsForModule(moduleData: C2ModuleData): Lesson[] {
       order: 3,
       estimatedMinutes: 14,
       cefrLevel: "C2",
+      curriculumVersion: C2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
       canDoStatement: `I can mediate complex diplomatic or scholarly meaning across Spanish and English and sustain spontaneous C2 rhetoric on ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 9,
-      extensionBlockIds: [`${lesson3Id}-create-apply-speaking`],
+      coreEstimatedMinutes: 14,
+      extensionBlockIds: [],
     },
   ];
 }
@@ -1479,6 +1483,7 @@ export function buildC2ProductionCurriculum(
       "Full authored CEFR C2 curriculum with 24 hybrid micro-lessons across 8 modules: global English accent rotation, subtextual diplomacy, crisis arbitration, hermeneutic critique, adaptive register control without accent erasure, classical oratory, meta-governance, wry wit, CEFR mediation (MED), online interaction (ONLINE), 90s rhetoric sprints, and bidirectional voice roleplays.",
     subject: "english",
     level: "C2",
+    curriculumVersion: C2_CURRICULUM_VERSION,
     status: "published",
     isTemplate: true,
     moduleIds: modules.map((m) => m.id),

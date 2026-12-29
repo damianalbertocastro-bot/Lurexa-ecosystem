@@ -9,6 +9,7 @@ import {
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const C1_PRODUCTION_COURSE_ID = "english-c1-advanced-fluency";
+export const C1_CURRICULUM_VERSION = "en-c1-v2.0";
 
 export interface C1ProductionCurriculumBundle {
   course: Course;
@@ -1199,7 +1200,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
           correctionPolicy: "balanced",
           competencyIds: [...moduleData.competencyIds, `EN.C1.INTERACT.M${moduleData.order}_ROLEPLAY`],
           estimatedMinutes: 6,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1296,7 +1297,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
           stage: "CREATE_APPLY",
           title: `Create & Apply Defense Portfolio: ${moduleData.createApplyTask.title}`,
           instructions:
-            "Optional Doctoral / Executive Extension: record an authoritative C1 spoken defense for your verified epistemic portfolio.",
+            "Required spoken evidence: record an authoritative C1 spoken defense for your verified epistemic portfolio. If offline or without a mic, queue it for retry—mastery stays pending until audio is evaluated.",
           prompt: moduleData.createApplyTask.prompt,
           targetText: moduleData.spokenPrompts[0] ?? scenario.shadowingPhrase,
           locale: accent.locale,
@@ -1307,7 +1308,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
           evidencePurpose: "performance",
           competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
           estimatedMinutes: 5,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1323,6 +1324,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
       order: 1,
       estimatedMinutes: 13,
       cefrLevel: "C1",
+      curriculumVersion: C1_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, "EN.C1.PHON.PROSODIC_INTELLIGIBILITY"],
       canDoStatement: `I can deconstruct complex ${accent.accentLabel} expert discourse and deploy C1 syntactic precision in ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
@@ -1339,6 +1341,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
       order: 2,
       estimatedMinutes: 13,
       cefrLevel: "C1",
+      curriculumVersion: C1_CURRICULUM_VERSION,
       competencyIds: [
         ...moduleData.competencyIds,
         `EN.C1.ONLINE.M${moduleData.order}_THREAD`,
@@ -1346,8 +1349,8 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
       ],
       canDoStatement: `I can refine publication-grade drafts, lead strategic online threads, and handle unscripted voice cross-examination on ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 7,
-      extensionBlockIds: [`${lesson2Id}-roleplay`],
+      coreEstimatedMinutes: 13,
+      extensionBlockIds: [],
     },
     {
       id: lesson3Id,
@@ -1359,6 +1362,7 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
       order: 3,
       estimatedMinutes: 14,
       cefrLevel: "C1",
+      curriculumVersion: C1_CURRICULUM_VERSION,
       competencyIds: [
         ...moduleData.competencyIds,
         scenario.mediation.competencyId,
@@ -1367,8 +1371,8 @@ function buildC1LessonsForModule(moduleData: C1ModuleData): Lesson[] {
       ],
       canDoStatement: `I can mediate complex Spanish sources into authoritative English and defend nuanced positions with sustained C1 fluency in ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 9,
-      extensionBlockIds: [`${lesson3Id}-create-apply-speaking`],
+      coreEstimatedMinutes: 14,
+      extensionBlockIds: [],
     },
   ];
 }
@@ -1402,6 +1406,7 @@ export function buildC1ProductionCurriculum(
       "Full authored CEFR C1 curriculum with 24 hybrid micro-lessons across 8 doctoral and executive modules: multi-accent scholarly colloquia, lexical-stress intelligibility, high-register online threads, bidirectional voice cross-examinations, CEFR mediation (MED/PLURI), and 90-second analytical fluency sprints.",
     subject: "english",
     level: "C1",
+    curriculumVersion: C1_CURRICULUM_VERSION,
     status: "published",
     isTemplate: true,
     moduleIds: modules.map((m) => m.id),

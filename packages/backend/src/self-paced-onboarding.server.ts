@@ -355,6 +355,7 @@ function structuredA1Lesson(spec: A1LessonBlueprint): Lesson {
     summary: spec.summary,
     order: spec.order,
     estimatedMinutes: 21,
+    curriculumVersion: "en-a1-v2.0",
     contentBlocks: [
       { id: `${prefix}-mission`, type: "text", order: 1, data: { text: `Mission: ${spec.mission}\n\n${spec.dialogue}\n\nWork for meaning first. Then use the short English chunks in your own response.` } },
       { id: `${prefix}-listen`, type: "interactive", order: 2, data: { capability: { schemaVersion: "1", id: `${prefix}-model-listening`, kind: "model_listening", stage: "CONTEXTUAL_INPUT", title: "Listen for meaning", instructions: "Listen once without reading for every word. Listen again to notice the useful chunks.", competencyIds: spec.competencies, estimatedMinutes: 2, required: false, modelText: spec.dialogue, locale: "en-US", playbackGoal: "meaning" } } },
@@ -417,7 +418,7 @@ export function a1StarterCourse(now: string): { course: Course; modules: Module[
   const finalArtifact = structuredA1Lesson({
     id: "a1-module-one-create-apply", moduleId: "english-a1-real-introductions", title: "Create & Apply: My introduction", summary: "Create a short introduction artifact and retrieve earlier language without a visible model.", mission: "I can introduce myself clearly to a new class or community.", dialogue: "Hello, I'm Paulo. I'm from Brazil. I'm a teacher. Nice to meet you.\nPartner: Nice to meet you, Paulo. Can you spell your name?\nPaulo: P-A-U-L-O.", listeningPrompt: "What does the partner ask Paulo to do?", listeningOptions: ["Spell his name", "Name his teacher", "Repeat his country"], listeningAnswer: "Spell his name", builder: ["Nice", "to", "meet", "you."], spokenPrompt: "Record a 45–90 second introduction. Include a greeting, name, country, one optional identity detail, one question, and a polite closing.", role: "a new learning-community member", situation: "You are making a first introduction for a class community.", goal: "Complete a 45–90 second supported introduction exchange, use a repair phrase if needed, and close politely.", openingLine: "Welcome! Please introduce yourself. I may ask you to repeat or spell one detail.", writingPrompt: "Create a short personal introduction artifact: a written profile plus a 45–90 second recording when available. Include only details you are comfortable sharing.", competencies: ["EN.A1.CREATE.PERSONAL_INTRODUCTION", "EN.A1.ONLINE.SHORT_SOCIAL_EXCHANGE", "EN.A1.STRAT.ASK_REPEAT", "EN.A1.CONV.PERSONAL_INTRODUCTION"], order: 3, roleplayTurns: [6, 10], spokenDuration: { minimumSeconds: 45, maximumSeconds: 90 },
   });
-  const entryLesson: Lesson = { id: LESSON_ID, moduleId: MODULE_ID, title: "Greetings that work", summary: "Greet someone, say your name, listen to a first meeting, speak, interact, and create a short introduction.", contentBlocks: lessonContentBlocks(), order: 1, estimatedMinutes: 23 };
+  const entryLesson: Lesson = { id: LESSON_ID, moduleId: MODULE_ID, title: "Greetings that work", summary: "Greet someone, say your name, listen to a first meeting, speak, interact, and create a short introduction.", curriculumVersion: "en-a1-v2.0", contentBlocks: lessonContentBlocks(), order: 1, estimatedMinutes: 23 };
   const modules: Module[] = [
     { id: MODULE_ID, courseId: COURSE_ID, title: "Meeting people", description: "Greet people, exchange names, and close a short conversation.", order: 1, lessonIds: [LESSON_ID, unitOneNames.id] },
     { id: "english-a1-who-am-i", courseId: COURSE_ID, title: "Who am I?", description: "Share country and identity details with useful am/are patterns.", order: 2, lessonIds: [countries.id, beQuestions.id] },
@@ -426,7 +427,7 @@ export function a1StarterCourse(now: string): { course: Course; modules: Module[
     { id: "english-a1-real-introductions", courseId: COURSE_ID, title: "Real-life introductions", description: "Integrate Module 1 language in a short conversation and introduction artifact.", order: 5, lessonIds: [buildIntroduction.id, introductionConversation.id, finalArtifact.id] },
   ];
   const lessons = [entryLesson, unitOneNames, countries, beQuestions, occupations, profile, alphabet, repair, buildIntroduction, introductionConversation, finalArtifact];
-  const course: Course = { id: COURSE_ID, orgId: ORGANIZATION_ID, authorId: "lurexa-system", title: "English A1 Foundations", description: "Module 1: Hello, This Is Me — a structured five-unit foundation for real introductions.", subject: "english", status: "published", isTemplate: false, moduleIds: modules.map((module) => module.id), createdAt: now, updatedAt: now };
+  const course: Course = { id: COURSE_ID, orgId: ORGANIZATION_ID, authorId: "lurexa-system", title: "English A1 Foundations", description: "Module 1: Hello, This Is Me — a structured five-unit foundation for real introductions.", subject: "english", curriculumVersion: "en-a1-v2.0", status: "published", isTemplate: false, moduleIds: modules.map((module) => module.id), createdAt: now, updatedAt: now };
   return { course, modules, lessons, entryLesson };
 }
 

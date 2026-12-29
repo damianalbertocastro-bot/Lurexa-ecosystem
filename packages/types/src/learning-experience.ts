@@ -92,11 +92,20 @@ export interface LearnTutorTurn {
   timestamp: string;
   isAudio?: boolean;
   transcription?: string;
+  hintUsed?: boolean;
+  hintLevel?: 0 | 1 | 2 | 3;
   audioFeedback?: {
     intelligibilityScore?: number;
     feedback?: string;
     detectedPatterns?: string[];
   };
+}
+
+export interface LearnTutorGraduatedHint {
+  level: 1 | 2 | 3;
+  cue: string;
+  exampleStarter?: string;
+  remainingLevels: number;
 }
 
 export interface LearnTutorSession {
@@ -128,6 +137,9 @@ export interface LearnTutorTurnRequest {
   audioBase64?: string;
   audioMimeType?: string;
   audioDurationMs?: number;
+  hintUsed?: boolean;
+  hintLevel?: 0 | 1 | 2 | 3;
+  requestHint?: boolean;
 }
 
 export interface LearnTutorTurnResult {
@@ -143,6 +155,8 @@ export interface LearnTutorTurnResult {
   goalAchieved?: boolean;
   goalProgressSummary?: string;
   communicativeRecast?: string;
+  graduatedHint?: LearnTutorGraduatedHint;
+  maximumTurnsReachedWithoutGoal?: boolean;
   learnerContextUsed: {
     cefr: string | null;
     activeTargetCount: number;

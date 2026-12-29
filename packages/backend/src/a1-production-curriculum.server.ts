@@ -5,6 +5,7 @@ import { a1StarterCourse } from "./self-paced-onboarding.server";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const A1_PRODUCTION_COURSE_ID = "english-a1-foundations";
+export const A1_CURRICULUM_VERSION = "en-a1-v2.0";
 const MODULE_1_ID = "english-a1-introductions";
 
 export interface A1ProductionCurriculumBundle {
@@ -364,6 +365,7 @@ function buildLesson(spec: A1LessonSpec): Lesson {
     order: spec.order,
     estimatedMinutes: 12,
     cefrLevel: "A1",
+    curriculumVersion: A1_CURRICULUM_VERSION,
     competencyIds: spec.competencyIds,
     canDoStatement: `I can ${spec.mission.charAt(0).toLowerCase()}${spec.mission.slice(1)}`,
     pacingMode: "hybrid_micro",
@@ -507,6 +509,7 @@ export function buildA1ProductionCurriculum(now = new Date().toISOString()): A1P
     title: "English A1 Foundations",
     description: "Foundations for real communication: an evidence-based A1 path from first interaction through integrated level-exit performance.",
     subject: "english",
+    curriculumVersion: A1_CURRICULUM_VERSION,
     status: "published",
     isTemplate: false,
     moduleIds: [MODULE_1_ID, ...modules.map((module) => module.id)],
