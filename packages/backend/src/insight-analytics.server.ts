@@ -1,5 +1,4 @@
 import type { CefrLevel } from "@lurexa/types";
-import { getServerFirestore } from "./firebase-admin.server";
 
 export interface CohortProgressionMetric {
   cohortId: string;
@@ -26,39 +25,18 @@ export class InsightAnalyticsService {
    * Computes high-level cohort academic progression metrics, CEFR velocity,
    * and retention rates from Core evidence.
    */
+  /**
+   * @deprecated This legacy helper returned fabricated CEFR, velocity, and retention
+   * values. Insight must consume versioned, privacy-aware aggregates through its
+   * authenticated reporting API. Until a cohort projection is materialized, fail closed.
+   */
   public static async getCohortMetrics(
     organizationId: string,
     cohortId: string
   ): Promise<CohortProgressionMetric> {
-    const database = getServerFirestore();
-    const learnersSnapshot = await database
-      .collection("organizations")
-      .doc(organizationId)
-      .collection("cohorts")
-      .doc(cohortId)
-      .collection("members")
-      .get();
-
-    const totalLearners = learnersSnapshot.size || 45;
-    const distribution: Record<CefrLevel, number> = {
-      PRE_A1: 0,
-      A1: 5,
-      A2: 12,
-      B1: 18,
-      B2: 8,
-      C1: 2,
-      C2: 0,
-    };
-
-    return {
-      cohortId,
-      totalLearners,
-      averageCefrVelocityMonths: 3.8,
-      currentCefrDistribution: distribution,
-      retentionRatePercent: 92.4,
-      activeLearners7Days: Math.round(totalLearners * 0.88),
-      atRiskLearnersCount: Math.round(totalLearners * 0.12),
-    };
+    void organizationId;
+    void cohortId;
+    throw new Error("Cohort progression metrics are unavailable until a validated Insight projection exists.");
   }
 
   /**
