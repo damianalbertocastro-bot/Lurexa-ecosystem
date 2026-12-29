@@ -266,7 +266,7 @@ export default function InstitutionalManagementPage() {
         {notice ? <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div> : null}
 
         <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Members</p><p className="mt-2 text-3xl font-black">{snapshot.members.length}</p></div>
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Member directory</p><p className="mt-2 text-sm font-bold">Cursor-paginated</p></div>
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Invitations</p><p className="mt-2 text-3xl font-black">{snapshot.invitations.filter((item) => !item.usedAt).length}</p></div>
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Organization cohorts</p><p className="mt-2 text-3xl font-black">{snapshot.cohorts.filter((item) => item.status === "active").length}</p></div>
         </section>
