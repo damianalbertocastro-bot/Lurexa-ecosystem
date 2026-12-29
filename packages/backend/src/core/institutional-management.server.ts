@@ -652,13 +652,66 @@ export class CoreInstitutionalManagementService {
     };
   }
 
+  static async getOrganizationMembersPage(
+    actor: AuthenticatedActor,
+    organizationId: string,
+    input: { limit?: number; cursor?: string; role?: string; status?: string; search?: string },
+  ) {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    const database = getServerFirestore();
+    const requestedLimit = input.limit ?? 25;
+    if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+      throw new Error("Member page size must be between 1 and 100.");
+    }
+    const role = input.role?.trim() ?? "";
+    const status = input.status?.trim() ?? "";
+    if (role && !["owner", "admin", "teacher", "student"].includes(role)) throw new Error("Invalid member role filter.");
+    if (status && !["active", "suspended", "inactive", "removed"].includes(status)) throw new Error("Invalid member status filter.");
+    const search = input.search?.trim() ?? "";
+    if (search.length > 128 || search.includes("/")) throw new Error("Invalid member search.");
+    const membersRef = database.collection("organizations").doc(organizationId).collection("members");
+    let query: FirebaseFirestore.Query = membersRef.orderBy("userId", "asc");
+    if (role) query = query.where("role", "==", role);
+    if (status) query = query.where("status", "==", status);
+    if (search) query = query.where("userId", ">=", search).where("userId", "<=", search + "\uf8ff");
+    if (input.cursor) {
+      const cursorId = requiredString(input.cursor, "member cursor", 128);
+      const cursorSnapshot = await membersRef.doc(cursorId).get();
+      if (!cursorSnapshot.exists) throw new Error("Member cursor is invalid or expired.");
+      query = query.startAfter(cursorSnapshot);
+    }
+    const pageSnapshot = await query.limit(requestedLimit + 1).get();
+    const hasMore = pageSnapshot.docs.length > requestedLimit;
+    const page = pageSnapshot.docs.slice(0, requestedLimit);
+    const userRefs = page.map((document) => database.collection("users").doc(document.id));
+    const userSnapshots = userRefs.length ? await database.getAll(...userRefs) : [];
+    const profiles = new Map(userSnapshots.map((snapshot) => [snapshot.id, snapshot.data() ?? {}]));
+    return {
+      members: page.map((document) => {
+        const membership = document.data();
+        const profile = profiles.get(document.id) ?? {};
+        const displayName = [profile.displayName, profile.fullName, profile.name]
+          .find((value) => typeof value === "string" && value.trim()) as string | undefined;
+        return {
+          userId: document.id,
+          displayName: displayName?.trim() ?? "",
+          email: typeof profile.email === "string" ? profile.email : "",
+          role: String(membership.role ?? "student"),
+          status: String(membership.status ?? "active"),
+          joinedAt: String(membership.joinedAt ?? ""),
+        };
+      }),
+      hasMore,
+      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+    };
+  }
+
   static async getOrganizationManagementSnapshot(actor: AuthenticatedActor, organizationId: string) {
     const membership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const database = getServerFirestore();
     const organizationRef = database.collection("organizations").doc(organizationId);
-    const [organizationSnapshot, membersSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
+    const [organizationSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
       organizationRef.get(),
-      organizationRef.collection("members").get(),
       database.collection("invitations").where("orgId", "==", organizationId).get(),
       organizationRef.collection("cohorts").get(),
     ]);
@@ -687,15 +740,7 @@ export class CoreInstitutionalManagementService {
         status: String(organizationData.status ?? "active"),
       },
       actorRole: membership.data.role,
-      members: membersSnapshot.docs.map((memberDocument) => {
-        const data = memberDocument.data();
-        return {
-          userId: memberDocument.id,
-          role: String(data.role ?? "student"),
-          status: String(data.status ?? "active"),
-          joinedAt: String(data.joinedAt ?? ""),
-        };
-      }),
+      members: [],
       invitations: invitationsSnapshot.docs.map((invitationDocument) => {
         const data = invitationDocument.data() as Invitation;
         return {
