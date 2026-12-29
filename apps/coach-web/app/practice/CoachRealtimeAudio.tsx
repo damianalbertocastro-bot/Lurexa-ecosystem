@@ -55,7 +55,7 @@ export function CoachRealtimeAudio({
   const [isCapturingCascadedTurn, setIsCapturingCascadedTurn] = useState(false);
   const [isSendingCascadedTurn, setIsSendingCascadedTurn] = useState(false);
   const [statusMessage, setStatusMessage] = useState(
-    "Dual-mode voice ready: Gemini Live streaming when configured, or automatic Cascaded Voice Fallback.",
+    "Guided HD Voice mode ready. Start a session to speak turn-by-turn and hear Coach reply.",
   );
 
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -632,7 +632,7 @@ export function CoachRealtimeAudio({
       } else {
         setStreamingMode("cascaded_fast");
         setStatusMessage(
-          "Turn-by-turn voice mode ready. Tap \"Record Voice Turn\" to speak and hear Coach reply.",
+          `${tokenData.softGatedReason ?? "Turn-by-turn voice mode ready."} Tap "Record Voice Turn" to speak and hear Coach reply.`,
         );
       }
 

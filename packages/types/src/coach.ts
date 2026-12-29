@@ -131,6 +131,8 @@ export interface CoachStreamingTokenResponse {
   audioSampleRateHz: number;
   systemInstruction: string;
   fallbackAvailable: boolean;
+  mode?: "live_gemini" | "cascaded_hd";
+  softGatedReason?: string;
 }
 
 export interface SelectivePhonemeEvidence {

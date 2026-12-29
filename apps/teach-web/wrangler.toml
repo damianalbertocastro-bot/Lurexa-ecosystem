@@ -19,6 +19,11 @@ binding = "NEXT_INC_CACHE_R2_BUCKET"
 bucket_name = "lurexa-next-inc-cache"
 preview_bucket_name = "lurexa-next-inc-cache-preview"
 
+[[r2_buckets]]
+binding = "LUREXA_MEDIA_R2_BUCKET"
+bucket_name = "lurexa-media-prod"
+preview_bucket_name = "lurexa-media-prod"
+
 [vars]
 ENVIRONMENT = "production"
 NEXT_PUBLIC_APP_ENV = "production"
@@ -70,6 +75,11 @@ simple = { limit = 60, period = 60 }
 binding = "NEXT_INC_CACHE_R2_BUCKET"
 bucket_name = "lurexa-next-inc-cache-preview"
 preview_bucket_name = "lurexa-next-inc-cache-preview"
+
+[[env.preview.r2_buckets]]
+binding = "LUREXA_MEDIA_R2_BUCKET"
+bucket_name = "lurexa-media-prod"
+preview_bucket_name = "lurexa-media-prod"
 
 [env.preview.vars]
 ENVIRONMENT = "preview"

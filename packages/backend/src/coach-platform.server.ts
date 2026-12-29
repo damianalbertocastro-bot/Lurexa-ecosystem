@@ -22,6 +22,7 @@ import { BusinessUsageService } from "./business-usage.server";
 import { AIGateway } from "./mind/ai-gateway.server";
 import { CoachCatalogService } from "./coach-catalog";
 import { SpeechGateway } from "./speech-gateway.server";
+import { UsageLedgerService } from "./usage-ledger.server";
 import {
   CoachHistorySequencerService,
   type PhonemePracticeRecord,
@@ -32,6 +33,17 @@ import {
   resolveCanonicalCommercialEntitlements,
 } from "./capability-enforcement.server";
 import { evaluateCoachCareerPackAccess } from "./specialized-tracks-access.server";
+
+export const DEFAULT_GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview";
+
+export function isGeminiLiveEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.LUREXA_ENABLE_GEMINI_LIVE?.trim().toLowerCase() === "true";
+}
+
+export function resolveGeminiLiveModel(env: Record<string, string | undefined> = process.env): string {
+  const configured = env.LUREXA_GEMINI_LIVE_MODEL?.trim();
+  return configured ? configured.replace(/^models\//, "") : DEFAULT_GEMINI_LIVE_MODEL;
+}
 
 export interface CoachTurnResult {
   session: CoachSession;
@@ -1112,10 +1124,48 @@ export const CoachPlatformService = {
     });
 
     const businessContract = organizationId ? await BusinessUsageService.getContract(organizationId) : null;
+    if (
+      businessContract
+      && (!businessContract.productAccess.includes("COACH") || !businessContract.capabilities.includes("live_streaming"))
+    ) {
+      throw new Error("Business contract does not grant Coach live streaming access.");
+    }
+
+    const systemInstruction =
+      session.mode === "educator_professional"
+        ? `You are Lurexa Coach in Educator Professional Mode supporting an English educator (${l1Name} background) at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Instructional Coach"}. Focus on clear classroom instructions, ICQs/CCQs, and supportive recasting—never accent erasure. Keep spoken turns concise (1-2 sentences).`
+        : `You are Lurexa Coach, an empathetic spoken English partner for a ${l1Name} (${l1Code}) speaker at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Conversation Partner"}. Scenario: ${session.focus?.packTitle ?? "Everyday Speaking"}. Learner goal: ${session.focus?.learnerGoal ?? "Build spoken clarity and confidence"}. Prioritize intelligibility and naturalness—NEVER optimize for accent erasure. Keep spoken turns concise (1-2 sentences) and prompt the learner to speak.`;
+
+    // Soft-gate PCM16 streaming behind LUREXA_ENABLE_GEMINI_LIVE BEFORE consuming streaming_audio quota
+    // until actual-duration session metering replaces upfront unit reservation.
+    if (!isGeminiLiveEnabled()) {
+      await UsageLedgerService.record({
+        product: "COACH",
+        capabilityId: "coach.live_streaming",
+        provider: "google_chirp3_hd",
+        organizationId: resolvedOrgId,
+        userId: actor.uid,
+        entitlementSource: businessContract ? "business_contract" : "individual_or_explicit",
+        usage: { voiceMinutes: 0 },
+        providerModel: "cascaded-chirp3-hd",
+        outcome: "fallback",
+        estimatedCostUsd: 0,
+      }).catch(() => undefined);
+
+      return {
+        token: `lx-cascaded-hd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        wsUrl: "",
+        model: "cascaded-chirp3-hd",
+        audioSampleRateHz: 16000,
+        systemInstruction,
+        fallbackAvailable: true,
+        mode: "cascaded_hd",
+        softGatedReason: "Guided HD Voice Mode is active for this session.",
+      };
+    }
+
     if (businessContract) {
-      if (!businessContract.productAccess.includes("COACH") || !businessContract.capabilities.includes("live_streaming")) {
-        throw new Error("Business contract does not grant Coach live streaming access.");
-      }
       const remaining = await BusinessUsageService.getRemainingAllowance(organizationId!);
       if (remaining.voiceMinutes <= 0) {
         throw new Error("Business monthly voice allowance exceeded.");
@@ -1138,11 +1188,7 @@ export const CoachPlatformService = {
       }
     }
 
-    const systemInstruction =
-      session.mode === "educator_professional"
-        ? `You are Lurexa Coach in Educator Professional Mode supporting an English educator (${l1Name} background) at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Instructional Coach"}. Focus on clear classroom instructions, ICQs/CCQs, and supportive recasting—never accent erasure. Keep spoken turns concise (1-2 sentences).`
-        : `You are Lurexa Coach, an empathetic spoken English partner for a ${l1Name} (${l1Code}) speaker at CEFR ${cefr}. Role: ${session.focus?.scenarioRole ?? "Conversation Partner"}. Scenario: ${session.focus?.packTitle ?? "Everyday Speaking"}. Learner goal: ${session.focus?.learnerGoal ?? "Build spoken clarity and confidence"}. Prioritize intelligibility and naturalness—NEVER optimize for accent erasure. Keep spoken turns concise (1-2 sentences) and prompt the learner to speak.`;
-
+    const liveModel = resolveGeminiLiveModel();
     const apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
       try {
@@ -1160,7 +1206,7 @@ export const CoachPlatformService = {
             expireTime,
             newSessionExpireTime,
             liveConnectConstraints: {
-              model: "models/gemini-3.1-flash-live-preview",
+              model: `models/${liveModel}`,
               config: {
                 sessionResumption: {},
                 responseModalities: ["AUDIO"],
@@ -1176,14 +1222,27 @@ export const CoachPlatformService = {
           const data = (await response.json()) as { name?: string; token?: string };
           const token = data.name || data.token;
           if (token) {
+            await UsageLedgerService.record({
+              product: "COACH",
+              capabilityId: "coach.live_streaming",
+              provider: "gemini_live_pcm16",
+              organizationId: resolvedOrgId,
+              userId: actor.uid,
+              entitlementSource: businessContract ? "business_contract" : "individual_or_explicit",
+              usage: { voiceMinutes: 0 },
+              providerModel: liveModel,
+              outcome: "success",
+            }).catch(() => undefined);
+
             return {
               token,
               expiresAt: expireTime,
               wsUrl: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?access_token=${token}`,
-              model: "gemini-3.1-flash-live-preview",
+              model: liveModel,
               audioSampleRateHz: 16000,
               systemInstruction,
               fallbackAvailable: true,
+              mode: "live_gemini",
             };
           }
         }
@@ -1197,10 +1256,11 @@ export const CoachPlatformService = {
       token: fallbackToken,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       wsUrl: "",
-      model: "cascaded-fast-turn-v1",
+      model: "cascaded-chirp3-hd",
       audioSampleRateHz: 16000,
       systemInstruction,
       fallbackAvailable: true,
+      mode: "cascaded_hd",
     };
   },
 

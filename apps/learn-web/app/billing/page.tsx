@@ -16,11 +16,11 @@ import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { useLocale } from "@lurexa/i18n";
 import { AuthService } from "@lurexa/backend";
 import {
+  DR_BANK_ACTIVATION_SLA,
   DR_BANK_TRANSFER_PLANS,
   FX_DOP_PER_USD,
   buildDrBankReferenceCode,
-  buildWhatsAppReceiptUrl,
-  getDrBankTransferConfig,
+  type DrBankAccountInfo,
   type DrBankTransferPlan,
   type DrBankTransferPlanId,
 } from "@lurexa/backend/billing/dr-bank-transfer";
@@ -31,7 +31,6 @@ import {
   PLUS_PRODUCT_OFFERS,
   SCHOOL_STUDENT_UPGRADE_OFFER,
   TEACH_PRO_OFFER,
-  ULTRA_PLAN_OFFER,
   V2_PPP_PRICING_CATALOG,
   type CommercialPlanKey,
   type PaddleCreditGrantPayload,
@@ -57,6 +56,8 @@ const PADDLE_CLIENT_ENV =
   process.env.NEXT_PUBLIC_PADDLE_ENVIRONMENT?.trim().toLowerCase() === "production"
     ? "production"
     : "sandbox";
+const CARD_CHECKOUT_ENABLED =
+  process.env.NEXT_PUBLIC_CARD_CHECKOUT_ENABLED?.trim().toLowerCase() === "true";
 
 let paddleInitialized = false;
 
@@ -72,6 +73,14 @@ function ensurePaddleInitialized(): boolean {
     paddleInitialized = true;
   }
   return true;
+}
+
+function scrollToElementRespectingMotion(element: HTMLElement | null, block: ScrollLogicalPosition = "center"): void {
+  if (!element || typeof window === "undefined") return;
+  const prefersReduced =
+    typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block });
 }
 
 type MarketMode = "dr" | "us";
@@ -120,6 +129,35 @@ interface InlineNotice {
   body: string;
 }
 
+interface ServerBankInstructionsView {
+  whatsappNumber: string;
+  whatsappConfigured: boolean;
+  accounts: DrBankAccountInfo[];
+  accountsConfigured: boolean;
+  supportEmail: string;
+}
+
+interface DrBankInvoiceResponse {
+  invoice: {
+    id: string;
+    status: string;
+    amountDop: number;
+    referenceCode: string;
+  };
+  referenceCode: string;
+  bankConfig: ServerBankInstructionsView;
+  whatsappReceiptUrl: string;
+  mailtoFallbackUrl: string;
+}
+
+interface CardWaitlistSelection {
+  planKey: string;
+  label: string;
+  market: MarketMode;
+  billingCycle: "monthly" | "annual" | "one_time";
+  product: "LEARN" | "COACH" | "TEACH";
+}
+
 interface ModularCreditPackOffer {
   id: string;
   priceKey: PaddlePriceKey;
@@ -150,7 +188,7 @@ const MODULAR_HUMAN_CREDIT_PACKS: readonly ModularCreditPackOffer[] = [
     drBankPlanId: "async_review_pack_4",
     creditGrant: { creditType: "async_review", quantity: 4, expiresInDays: 90 },
     description: "Four personalized audio or writing rubric reviews from a verified Lurexa educator.",
-    validityNote: "Expires 60 days from purchase · Works on any tier",
+    validityNote: "Expires 90 days from purchase · Works on any tier",
   },
   {
     id: "live_25m_single",
@@ -171,7 +209,7 @@ const MODULAR_HUMAN_CREDIT_PACKS: readonly ModularCreditPackOffer[] = [
     usdPrice: 44,
     creditGrant: { creditType: "live_25m", quantity: 4, expiresInDays: 90 },
     description: "Four 25-minute 1:1 live coaching sessions for weekly spoken fluency and interview prep.",
-    validityNote: "Expires 60 days from purchase · Book in /coaching",
+    validityNote: "Expires 90 days from purchase · Book in /coaching",
   },
   {
     id: "live_50m_single",
@@ -191,7 +229,7 @@ const MODULAR_HUMAN_CREDIT_PACKS: readonly ModularCreditPackOffer[] = [
     usdPrice: 79,
     creditGrant: { creditType: "live_50m", quantity: 4, expiresInDays: 90 },
     description: "Four 50-minute deep-dive 1:1 live coaching sessions for rapid CEFR advancement and capstone prep.",
-    validityNote: "Expires 60 days from purchase · Book in /coaching",
+    validityNote: "Expires 90 days from purchase · Book in /coaching",
   },
 ] as const;
 
@@ -218,16 +256,32 @@ function BillingContent() {
   const { locale } = useLocale();
   const isEs = locale === "es";
   const isFr = locale === "fr";
-  const recommendedParam = (searchParams.get("recommendedTier") ?? "").trim().toLowerCase();
+  const selectedPlanParam = (
+    searchParams.get("plan")
+    ?? searchParams.get("recommendedTier")
+    ?? ""
+  ).trim().toLowerCase();
+  const marketParam = (searchParams.get("market") ?? "").trim().toLowerCase();
+  const cycleParam = (searchParams.get("cycle") ?? "").trim().toLowerCase();
   const checkoutParam = (searchParams.get("checkout") ?? "").trim().toLowerCase();
 
-  const [market, setMarket] = useState<MarketMode>("dr");
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
+  const [market, setMarket] = useState<MarketMode>(() => (marketParam === "us" ? "us" : "dr"));
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(() =>
+    cycleParam === "annual" ? "annual" : "monthly",
+  );
   const [user, setUser] = useState<SignedInSummary | null>(null);
   const [selectedDrPlanId, setSelectedDrPlanId] = useState<DrBankTransferPlanId | null>(null);
   const [selectedBankName, setSelectedBankName] = useState<string>("");
+  const [drInvoiceState, setDrInvoiceState] = useState<DrBankInvoiceResponse | null>(null);
+  const [drLoading, setDrLoading] = useState(false);
+  const [drError, setDrError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedAccountKey, setCopiedAccountKey] = useState<string | null>(null);
   const [checkoutPolicyAccepted, setCheckoutPolicyAccepted] = useState(false);
+  const [waitlistSelection, setWaitlistSelection] = useState<CardWaitlistSelection | null>(null);
+  const [waitlistEmail, setWaitlistEmail] = useState("");
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistNotice, setWaitlistNotice] = useState<InlineNotice | null>(null);
 
   const [trialStatus, setTrialStatus] = useState<TrialStatusResponse | null>(null);
   const [activeCheckoutKey, setActiveCheckoutKey] = useState<string | null>(null);
@@ -238,12 +292,11 @@ function BillingContent() {
       ? {
           tone: "success",
           title: "Checkout completed",
-          body: "Your Paddle payment was submitted. Canonical Lurexa entitlements and prepaid coaching packs synchronize automatically via verified webhooks.",
+          body: "Your card payment was submitted. Canonical Lurexa entitlements and prepaid coaching packs synchronize automatically via verified webhooks.",
         }
       : null,
   );
 
-  const bankConfig = useMemo(() => getDrBankTransferConfig(), []);
   const productUrls = useMemo(() => resolveLurexaPublicUrls(), []);
 
   const loadTrialStatus = useCallback(async () => {
@@ -261,6 +314,7 @@ function BillingContent() {
     return AuthService.onUserChanged((nextUser) => {
       if (nextUser) {
         setUser({ uid: nextUser.uid, email: nextUser.email });
+        setWaitlistEmail((prev) => prev || nextUser.email || "");
         void loadTrialStatus();
       } else {
         setUser(null);
@@ -268,6 +322,15 @@ function BillingContent() {
       }
     });
   }, [loadTrialStatus]);
+
+  useEffect(() => {
+    if (!selectedPlanParam || typeof document === "undefined") return;
+    const planAnchorId = `plan-card-${selectedPlanParam === "plus" ? "learn_plus" : selectedPlanParam}`;
+    const timer = window.setTimeout(() => {
+      scrollToElementRespectingMotion(document.getElementById(planAnchorId), "center");
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [selectedPlanParam]);
 
   const learnPlusOffer = PLUS_PRODUCT_OFFERS.find((offer) => offer.planKey === "learn_plus")!;
   const coachPlusOffer = PLUS_PRODUCT_OFFERS.find((offer) => offer.planKey === "coach_plus")!;
@@ -277,22 +340,17 @@ function BillingContent() {
     : null;
 
   const activeReferenceCode = useMemo(() => {
+    if (drInvoiceState?.referenceCode) return drInvoiceState.referenceCode;
     if (!selectedDrPlan) return "";
     return buildDrBankReferenceCode(user?.uid || "guest", selectedDrPlan.code);
-  }, [selectedDrPlan, user?.uid]);
+  }, [drInvoiceState?.referenceCode, selectedDrPlan, user?.uid]);
 
-  const activeBankName = selectedBankName || bankConfig.accounts[0]?.bankName || "Banreservas";
-
-  const whatsappReceiptUrl = useMemo(() => {
-    if (!selectedDrPlan) return "";
-    return buildWhatsAppReceiptUrl({
-      referenceCode: activeReferenceCode,
-      planName: selectedDrPlan.name,
-      amountDop: selectedDrPlan.amountDop,
-      bankName: activeBankName,
-      userEmail: user?.email ?? undefined,
-    });
-  }, [activeBankName, activeReferenceCode, selectedDrPlan, user?.email]);
+  const serverAccounts = drInvoiceState?.bankConfig.accounts ?? [];
+  const activeBankName = selectedBankName || serverAccounts[0]?.bankName || "";
+  const whatsappReceiptUrl = drInvoiceState?.whatsappReceiptUrl || "";
+  const mailtoFallbackUrl =
+    drInvoiceState?.mailtoFallbackUrl
+    || `mailto:billing@lurexa.org?subject=${encodeURIComponent(`DR Bank Transfer Receipt — ${activeReferenceCode}`)}`;
 
   const requireCheckoutConsent = (): boolean => {
     if (checkoutPolicyAccepted) return true;
@@ -302,16 +360,48 @@ function BillingContent() {
       body: "Please check the confirmation box above to confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms of Service, Privacy Policy, and Refund Policy before checking out.",
     });
     if (typeof document !== "undefined") {
-      document.getElementById("billing-policy-consent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      scrollToElementRespectingMotion(document.getElementById("billing-policy-consent"), "center");
     }
     return false;
   };
 
-  const openDrCheckout = (planId: DrBankTransferPlanId) => {
+  const openDrCheckout = async (planId: DrBankTransferPlanId) => {
     if (!requireCheckoutConsent()) return;
+    if (!user) {
+      setNotice({
+        tone: "info",
+        title: "Sign in required for DR bank transfer",
+        body: "Please sign in to your Lurexa account first so we can link your transfer reference code and pending verification invoice directly to your account.",
+      });
+      return;
+    }
+
     setCopiedCode(false);
-    setSelectedBankName(bankConfig.accounts[0]?.bankName ?? "Banreservas");
+    setCopiedAccountKey(null);
+    setDrError(null);
+    setDrInvoiceState(null);
+    setSelectedBankName("");
     setSelectedDrPlanId(planId);
+    setDrLoading(true);
+    try {
+      const response = await authenticatedFetch("/api/billing/dr-bank-transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as DrBankInvoiceResponse & { error?: string };
+      if (!response.ok || !payload.referenceCode) {
+        throw new Error(payload.error ?? "Unable to create pending bank transfer invoice.");
+      }
+      setDrInvoiceState(payload);
+      if (payload.bankConfig.accounts[0]?.bankName) {
+        setSelectedBankName(payload.bankConfig.accounts[0].bankName);
+      }
+    } catch (caught) {
+      setDrError(caught instanceof Error ? caught.message : "Unable to load transfer instructions.");
+    } finally {
+      setDrLoading(false);
+    }
   };
 
   const handleCopyReferenceCode = async () => {
@@ -322,6 +412,74 @@ function BillingContent() {
       window.setTimeout(() => setCopiedCode(false), 2500);
     } catch {
       setCopiedCode(false);
+    }
+  };
+
+  const handleCopyAccountNumber = async (accountNumber: string, key: string) => {
+    if (!accountNumber || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setCopiedAccountKey(key);
+      window.setTimeout(() => setCopiedAccountKey(null), 2500);
+    } catch {
+      setCopiedAccountKey(null);
+    }
+  };
+
+  const openCardWaitlist = (selection: CardWaitlistSelection) => {
+    setWaitlistNotice(null);
+    setWaitlistEmail((prev) => prev || user?.email || "");
+    setWaitlistSelection(selection);
+  };
+
+  const handleSubmitCardWaitlist = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!waitlistSelection) return;
+    const trimmedEmail = waitlistEmail.trim();
+    if (!trimmedEmail) {
+      setWaitlistNotice({
+        tone: "error",
+        title: "Email required",
+        body: "Enter the email address where we should notify you when card checkout opens.",
+      });
+      return;
+    }
+
+    setWaitlistSubmitting(true);
+    setWaitlistNotice(null);
+    try {
+      const response = await authenticatedFetch("/api/billing/card-waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          planKey: waitlistSelection.planKey,
+          market: waitlistSelection.market,
+          billingCycle: waitlistSelection.billingCycle,
+          product: waitlistSelection.product,
+          sourceSurface: "learn-billing",
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        alreadyRegistered?: boolean;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to save your waitlist request.");
+      }
+      setWaitlistNotice({
+        tone: "success",
+        title: payload.alreadyRegistered ? "You are already on the waitlist" : "Added to the card checkout waitlist",
+        body: `We will notify ${trimmedEmail} as soon as international card checkout opens for ${waitlistSelection.label}. Need access now in the DR? Use 0%-fee DR Bank Transfer.`,
+      });
+    } catch (caught) {
+      setWaitlistNotice({
+        tone: "error",
+        title: "Unable to join waitlist",
+        body: caught instanceof Error ? caught.message : "Please try again in a moment.",
+      });
+    } finally {
+      setWaitlistSubmitting(false);
     }
   };
 
@@ -337,7 +495,7 @@ function BillingContent() {
       setNotice({
         tone: "info",
         title: "Sign in required for card checkout",
-        body: "Please sign in to your Lurexa account first so Paddle can attach your subscription or Prepaid Live Coaching Pack directly to your Learner Model.",
+        body: "Please sign in to your Lurexa account first so we can attach your subscription or Prepaid Live Coaching Pack directly to your Learner Model.",
       });
       return;
     }
@@ -372,14 +530,14 @@ function BillingContent() {
       if (response.status === 503 && body.code === "paddle_not_configured") {
         setNotice({
           tone: "info",
-          title: "Paddle checkout not yet provisioned in this environment",
-          body: "Live Paddle Billing v2 credentials (PADDLE_API_KEY / PADDLE_PRICE_MAP_JSON) are not configured on this server yet. In the Dominican Republic, you can activate immediately via 0%-fee DR Bank Transfer or start a 7-day no-card Plus trial.",
+          title: "International card checkout is opening soon",
+          body: "Card checkout is not yet active in this environment. In the Dominican Republic, you can activate immediately via 0%-fee DR Bank Transfer or start a 7-day no-card Plus trial.",
         });
         return;
       }
 
       if (!response.ok || (!body.checkoutUrl && !body.transactionId)) {
-        throw new Error(body.error ?? "Unable to initialize Paddle checkout.");
+        throw new Error(body.error ?? "Unable to initialize card checkout.");
       }
 
       if (body.transactionId && ensurePaddleInitialized()) {
@@ -396,7 +554,7 @@ function BillingContent() {
     } catch (caught) {
       setNotice({
         tone: "error",
-        title: "Unable to start Paddle checkout",
+        title: "Unable to start card checkout",
         body: caught instanceof Error ? caught.message : "An unexpected error occurred.",
       });
     } finally {
@@ -437,7 +595,7 @@ function BillingContent() {
         tone: "success",
         title: `7-Day ${planKey === "learn_plus" ? "Learn Plus" : "Coach Plus"} Trial Activated`,
         body: body.trial
-          ? `Your no-card trial is active until ${formatShortDate(body.trial.expiresAt)} (${body.trial.aiTurnsCap} AI turns & ${body.trial.voiceMinutesCap} voice mins included).`
+          ? `Your no-card trial is active until ${formatShortDate(body.trial.expiresAt)} (${body.trial.aiTurnsCap} guided turns & ${body.trial.voiceMinutesCap} voice mins included).`
           : "Your 7-day no-card Plus trial is now active.",
       });
       await loadTrialStatus();
@@ -457,7 +615,7 @@ function BillingContent() {
       setNotice({
         tone: "info",
         title: "Sign in required",
-        body: "Sign in to your Lurexa account to open your Paddle billing and invoice portal.",
+        body: "Sign in to your Lurexa account to open your card billing and invoice portal.",
       });
       return;
     }
@@ -477,8 +635,8 @@ function BillingContent() {
       if (response.status === 404) {
         setNotice({
           tone: "info",
-          title: "No Paddle billing profile yet",
-          body: body.error ?? "Your account does not have an active Paddle card subscription yet. Invoices appear here once you subscribe through Paddle.",
+          title: "No card billing profile yet",
+          body: body.error ?? "Your account does not have an active international card subscription yet. Invoices appear here once card billing opens and you subscribe.",
         });
         return;
       }
@@ -486,21 +644,21 @@ function BillingContent() {
       if (response.status === 503 && body.code === "paddle_not_configured") {
         setNotice({
           tone: "info",
-          title: "Paddle portal not yet provisioned",
-          body: "Paddle Billing v2 API credentials are not configured in this environment yet.",
+          title: "Card portal not yet provisioned",
+          body: "International card billing credentials are not configured in this environment yet.",
         });
         return;
       }
 
       if (!response.ok || !body.portalUrl) {
-        throw new Error(body.error ?? "Unable to open Paddle billing portal.");
+        throw new Error(body.error ?? "Unable to open billing portal.");
       }
 
       window.location.assign(body.portalUrl);
     } catch (caught) {
       setNotice({
         tone: "error",
-        title: "Unable to open Paddle portal",
+        title: "Unable to open billing portal",
         body: caught instanceof Error ? caught.message : "An unexpected error occurred.",
       });
     } finally {
@@ -508,12 +666,12 @@ function BillingContent() {
     }
   };
 
-  const buildBusinessQuoteWhatsAppUrl = () => {
+  const buildBusinessQuoteMailtoUrl = () => {
     const lines = [
       "Hello Lurexa team, I would like a Lurexa Business / School institutional quote.",
-      user?.email ? `• Contact Email: ${user.email}` : "",
+      user?.email ? `Contact Email: ${user.email}` : "",
     ].filter(Boolean);
-    return `https://wa.me/${bankConfig.whatsappNumber}?text=${encodeURIComponent(lines.join("\n"))}`;
+    return `mailto:billing@lurexa.org?subject=${encodeURIComponent("Lurexa Business / School Quote Request")}&body=${encodeURIComponent(lines.join("\n"))}`;
   };
 
   const basicPricing = V2_PPP_PRICING_CATALOG.basic;
@@ -526,8 +684,12 @@ function BillingContent() {
   const schoolPricing = V2_PPP_PRICING_CATALOG.school_student_upgrade;
   const teachProPricing = V2_PPP_PRICING_CATALOG.teach_pro;
 
-  const isUltraRecommended = recommendedParam === "ultra";
-  const isPlusRecommended = recommendedParam === "plus" || recommendedParam === "learn_plus";
+  const isBasicSelected = selectedPlanParam === "basic";
+  const isPlusRecommended = selectedPlanParam === "plus" || selectedPlanParam === "learn_plus";
+  const isCoachPlusSelected = selectedPlanParam === "coach_plus";
+  const isUltraRecommended = selectedPlanParam === "ultra";
+  const isSchoolSelected = selectedPlanParam === "school_student_upgrade";
+  const isTeachProSelected = selectedPlanParam === "teach_pro";
 
   const renderPlanPrice = (planKey: CommercialPlanKey) => {
     const entry = V2_PPP_PRICING_CATALOG[planKey];
@@ -588,9 +750,13 @@ function BillingContent() {
           <span className="text-xs font-bold text-[var(--lx-muted)]">/ mo</span>
         </div>
         <p className="mt-1 text-[11px] font-semibold text-[var(--lx-muted)]">
-          {billingCycle === "annual"
-            ? `Billed annually (${formatUsd(usd * 12)}/yr) via Paddle`
-            : "US Diaspora / Global USD · Paddle Billing v2"}
+          {!CARD_CHECKOUT_ENABLED
+            ? billingCycle === "annual"
+              ? `Annual equivalent (${formatUsd(usd * 12)}/yr) · Card waitlist open`
+              : "US Diaspora / Global USD · Card waitlist open"
+            : billingCycle === "annual"
+              ? `Billed annually (${formatUsd(usd * 12)}/yr)`
+              : "US Diaspora / Global USD"}
         </p>
       </div>
     );
@@ -631,7 +797,7 @@ function BillingContent() {
       tabIndex={-1}
       className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 text-[var(--lx-ink)] sm:px-8"
     >
-      {PADDLE_CLIENT_TOKEN ? (
+      {PADDLE_CLIENT_TOKEN && CARD_CHECKOUT_ENABLED ? (
         <Script
           src="https://cdn.paddle.com/paddle/v2/paddle.js"
           strategy="afterInteractive"
@@ -657,10 +823,10 @@ function BillingContent() {
               </h1>
               <p className="text-xs text-[var(--lx-muted)]">
                 {isEs
-                  ? "Precios duales para RD y el extranjero con Paddle Billing v2, transferencias locales RD$ sin comisión y voz comercial Google Cloud TTS."
+                  ? "Precios duales para RD y el extranjero: transferencias locales RD$ sin comisión activas ahora y práctica de voz guiada de alta claridad."
                   : isFr
-                    ? "Tarification double marché via Paddle Billing v2, virements locaux RD$ sans frais et synthèse vocale commerciale Google Cloud TTS."
-                    : "Commercial v2.0 dual-market pricing powered by Paddle Billing v2, 0%-fee DR Bank Transfers, Google Cloud TTS Chirp 3: HD + Neural2, and Gemini Live."}
+                    ? "Tarification double marché : virements locaux RD$ sans frais disponibles dès maintenant et pratique vocale guidée haute clarté."
+                    : "Dual-market pricing with 0%-fee DR Bank Transfers active now, natural guided spoken playback, and structured live coaching packs."}
               </p>
             </div>
           </div>
@@ -671,7 +837,7 @@ function BillingContent() {
               <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
               <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
             </div>
-            {user ? (
+            {user && CARD_CHECKOUT_ENABLED ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -679,16 +845,16 @@ function BillingContent() {
                 isLoading={openingPortal}
                 onClick={() => void handleOpenPaddlePortal()}
               >
-                {isEs ? "Gestionar facturación" : isFr ? "Gérer la facturation" : "Manage Billing & Invoices (Paddle Portal)"}
+                {isEs ? "Gestionar facturación" : isFr ? "Gérer la facturation" : "Manage Billing & Invoices"}
               </Button>
-            ) : (
+            ) : !user ? (
               <Link
                 href="/login?next=/billing"
                 className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--lx-primary)]/40 bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--lx-primary)] shadow-sm transition hover:border-[var(--lx-primary)]"
               >
                 {isEs ? "Iniciar sesión →" : isFr ? "Se connecter →" : "Sign In to Checkout →"}
               </Link>
-            )}
+            ) : null}
             <Link
               href="/coaching"
               className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
@@ -722,7 +888,7 @@ function BillingContent() {
                 {trialStatus.trial.planKey === "learn_plus" ? "Lurexa Learn Plus" : "Lurexa Coach Plus"} trial expires on {formatShortDate(trialStatus.trial.expiresAt)}.
               </p>
               <p className="text-xs text-[var(--lx-muted)]">
-                Includes {trialStatus.trial.aiTurnsCap} AI turns and {trialStatus.trial.voiceMinutesCap} voice minutes. Upgrade anytime below to keep uninterrupted progress.
+                Includes {trialStatus.trial.aiTurnsCap} guided turns and {trialStatus.trial.voiceMinutesCap} voice minutes. Upgrade anytime below to keep uninterrupted progress.
               </p>
             </div>
             <Link
@@ -809,10 +975,10 @@ function BillingContent() {
                 }`}
               >
                 {isEs
-                  ? "Diáspora US / Global (USD · Tarjeta)"
+                  ? CARD_CHECKOUT_ENABLED ? "Diáspora US / Global (USD · Tarjeta)" : "Diáspora US / Global (USD · Lista de espera)"
                   : isFr
-                    ? "Diaspora US / Global (USD · Carte)"
-                    : "US Diaspora / Global (USD · Paddle Card)"}
+                    ? CARD_CHECKOUT_ENABLED ? "Diaspora US / Global (USD · Carte)" : "Diaspora US / Global (USD · Liste d'attente)"
+                    : CARD_CHECKOUT_ENABLED ? "US Diaspora / Global (USD · Card)" : "US Diaspora / Global (USD · Waitlist)"}
               </button>
             </div>
 
@@ -850,79 +1016,54 @@ function BillingContent() {
 
           <p className="text-center text-[11px] font-medium text-[var(--lx-muted)]">
             {market === "dr"
-              ? `Instant 0%-fee DR bank transfer via Banreservas, Banco Popular, or Banco BHD (1 USD = RD$${FX_DOP_PER_USD.toFixed(2)}) — or pay by international card on quarterly/annual Paddle plans.`
-              : "Instant USD card, Apple Pay, and PayPal checkout powered by Paddle Billing v2 (Merchant of Record)."}
+              ? `Instant 0%-fee DR Bank Transfer via local Dominican banks (1 USD = RD$${FX_DOP_PER_USD.toFixed(2)}). ${DR_BANK_ACTIVATION_SLA.en}`
+              : CARD_CHECKOUT_ENABLED
+                ? "Instant USD card, Apple Pay, and PayPal checkout."
+                : "International USD card checkout is opening soon. Join the waitlist on any plan below, or switch to DR Bank Transfer (RD$) for immediate activation."}
           </p>
         </section>
+
+        {/* Pre-MoR US Market Notice */}
+        {!CARD_CHECKOUT_ENABLED && market === "us" ? (
+          <section
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100"
+          >
+            <div className="space-y-0.5">
+              <p className="font-black">International card checkout is completing onboarding</p>
+              <p className="opacity-90">
+                Leave your email on any plan below to get priority notice the moment USD card checkout opens. In the Dominican Republic, 0%-fee DR Bank Transfer is live immediately.
+              </p>
+            </div>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setMarket("dr")}>
+              Switch to DR Bank Transfer (RD$) →
+            </Button>
+          </section>
+        ) : null}
 
         {/* Asymmetric Dual-Door Individual Plans Grid */}
         <section aria-label="Individual plans" className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {/* Lurexa Basic */}
-          <Card
-            title={basicPricing.name}
-            subtitle="Oral placement diagnostic & foundational A1 trial."
-            action={<Badge variant="default">Free</Badge>}
-            className="flex flex-col justify-between border border-[var(--lx-border)]"
-          >
-            <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
-                {renderPlanPrice("basic")}
-              </div>
+          <div id="plan-card-basic" className="flex">
+            <Card
+              title={basicPricing.name}
+              subtitle="Oral placement diagnostic & foundational A1 trial."
+              action={<Badge variant={isBasicSelected ? "info" : "default"}>{isBasicSelected ? "Selected" : "Free"}</Badge>}
+              className={`flex w-full flex-col justify-between ${
+                isBasicSelected ? "border-2 border-[var(--lx-primary)] shadow-lg" : "border border-[var(--lx-border)]"
+              }`}
+            >
+              <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
+                <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
+                  {renderPlanPrice("basic")}
+                </div>
 
-              <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
-                {[
-                  "Adaptive oral CEFR diagnostic placement",
-                  "3 foundational A1 preview modules",
-                  "40 guided curriculum feedback turns/month",
-                  "15 voice minutes/month (commercial Google Cloud TTS Neural2)",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="shrink-0 font-bold text-emerald-600">✓</span>
-                    <span className="leading-snug">{item}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="border-t border-[var(--lx-border)] pt-4">
-                <Link
-                  href="/dashboard"
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:border-[var(--lx-primary)]/40"
-                >
-                  Continue on Basic →
-                </Link>
-              </div>
-            </div>
-          </Card>
-
-          {/* Lurexa Learn Plus */}
-          <Card
-            title={learnPlusPricing.name}
-            subtitle="144 human-authored CEFR A1–C2 lessons inside Lurexa Learn."
-            action={
-              isPlusRecommended ? (
-                <Badge variant="info">Recommended</Badge>
-              ) : (
-                <Badge variant="default">Learn Only</Badge>
-              )
-            }
-            className={`flex flex-col justify-between ${
-              isPlusRecommended
-                ? "border-2 border-[var(--lx-primary)] shadow-lg"
-                : "border border-[var(--lx-border)]"
-            }`}
-          >
-            <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
-                {renderPlanPrice("learn_plus")}
-              </div>
-
-              <div className="flex-1 space-y-4">
-                <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
+                <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "144 human-authored A1–C2 Lurexa Learn lessons",
-                    "1,000 guided curriculum feedback turns/month",
-                    "60 voice minutes/month (commercial Google Cloud TTS Neural2)",
-                    "1 full offline module download",
+                    "Adaptive oral CEFR diagnostic placement",
+                    "3 foundational A1 preview modules",
+                    "40 guided curriculum feedback turns/month",
+                    "25 voice minutes/month (natural guided spoken playback)",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
                       <span className="shrink-0 font-bold text-emerald-600">✓</span>
@@ -931,104 +1072,349 @@ function BillingContent() {
                   ))}
                 </ul>
 
-                <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)]">
-                  <p className="font-bold text-[var(--lx-ink)]">Not included in Learn Plus:</p>
-                  <ul className="mt-1 space-y-1">
-                    {learnPlusOffer.notIncluded.map((exclusion) => (
-                      <li key={exclusion} className="flex items-start gap-1.5">
-                        <span aria-hidden="true">✕</span>
-                        <span>{exclusion}</span>
+                <div className="border-t border-[var(--lx-border)] pt-4">
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:border-[var(--lx-primary)]/40"
+                  >
+                    Continue on Basic →
+                  </Link>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Lurexa Learn Plus */}
+          <div id="plan-card-learn_plus" className="flex">
+            <Card
+              title={learnPlusPricing.name}
+              subtitle="144 human-authored CEFR A1–C2 lessons inside Lurexa Learn."
+              action={
+                isPlusRecommended ? (
+                  <Badge variant="info">Recommended</Badge>
+                ) : (
+                  <Badge variant="default">Learn Only</Badge>
+                )
+              }
+              className={`flex w-full flex-col justify-between ${
+                isPlusRecommended
+                  ? "border-2 border-[var(--lx-primary)] shadow-lg"
+                  : "border border-[var(--lx-border)]"
+              }`}
+            >
+              <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
+                <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
+                  {renderPlanPrice("learn_plus")}
+                </div>
+
+                <div className="flex-1 space-y-4">
+                  <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
+                    {[
+                      "144 human-authored A1–C2 Lurexa Learn lessons",
+                      "1,000 guided curriculum feedback turns/month",
+                      "60 voice minutes/month (natural guided spoken playback)",
+                      "1 full offline module download",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span className="shrink-0 font-bold text-emerald-600">✓</span>
+                        <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
-                </div>
-              </div>
 
-              <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
-                {market === "dr" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => openDrCheckout("learn_plus_monthly")}
-                    >
-                      Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.learn_plus_monthly.amountDop)}/mo)
-                    </Button>
+                  <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)]">
+                    <p className="font-bold text-[var(--lx-ink)]">Not included in Learn Plus:</p>
+                    <ul className="mt-1 space-y-1">
+                      {learnPlusOffer.notIncluded.map((exclusion) => (
+                        <li key={exclusion} className="flex items-start gap-1.5">
+                          <span aria-hidden="true">✕</span>
+                          <span>{exclusion}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
+                  {market === "dr" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        className="w-full"
+                        onClick={() => void openDrCheckout("learn_plus_monthly")}
+                      >
+                        Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.learn_plus_monthly.amountDop)}/mo · 0% Fee) →
+                      </Button>
+                      {CARD_CHECKOUT_ENABLED ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          isLoading={
+                            activeCheckoutKey ===
+                            (billingCycle === "annual" ? "learn_plus_dr_annual" : "learn_plus_dr_quarterly")
+                          }
+                          onClick={() =>
+                            void handleStartPaddleCheckout({
+                              priceKey:
+                                billingCycle === "annual"
+                                  ? "learn_plus_dr_annual"
+                                  : "learn_plus_dr_quarterly",
+                              planKey: "learn_plus",
+                              product: "LEARN",
+                            })
+                          }
+                        >
+                          {billingCycle === "annual"
+                            ? "Pay Annual by Card →"
+                            : "Pay Quarterly ($19.99/qtr · Card) →"}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() =>
+                            openCardWaitlist({
+                              planKey: "learn_plus",
+                              label: "Lurexa Learn Plus",
+                              market: "dr",
+                              billingCycle,
+                              product: "LEARN",
+                            })
+                          }
+                        >
+                          Join International Card Waitlist →
+                        </Button>
+                      )}
+                    </>
+                  ) : CARD_CHECKOUT_ENABLED ? (
                     <Button
                       type="button"
                       variant="primary"
-                      size="sm"
                       className="w-full"
                       isLoading={
                         activeCheckoutKey ===
-                        (billingCycle === "annual" ? "learn_plus_dr_annual" : "learn_plus_dr_quarterly")
+                        (billingCycle === "annual" ? "learn_plus_us_annual" : "learn_plus_us_monthly")
                       }
                       onClick={() =>
                         void handleStartPaddleCheckout({
                           priceKey:
                             billingCycle === "annual"
-                              ? "learn_plus_dr_annual"
-                              : "learn_plus_dr_quarterly",
+                              ? "learn_plus_us_annual"
+                              : "learn_plus_us_monthly",
                           planKey: "learn_plus",
                           product: "LEARN",
                         })
                       }
                     >
                       {billingCycle === "annual"
-                        ? "Pay Annual by Card (Paddle) →"
-                        : "Pay Quarterly ($19.99/qtr · Paddle) →"}
+                        ? `Subscribe Annual (${formatUsd(learnPlusPricing.usAnnualMonthlyUsd ?? 10.83)}/mo) →`
+                        : `Subscribe Monthly (${formatUsd(learnPlusPricing.usMonthlyUsd ?? 12.99)}/mo) →`}
                     </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="w-full"
-                    isLoading={
-                      activeCheckoutKey ===
-                      (billingCycle === "annual" ? "learn_plus_us_annual" : "learn_plus_us_monthly")
-                    }
-                    onClick={() =>
-                      void handleStartPaddleCheckout({
-                        priceKey:
-                          billingCycle === "annual"
-                            ? "learn_plus_us_annual"
-                            : "learn_plus_us_monthly",
-                        planKey: "learn_plus",
-                        product: "LEARN",
-                      })
-                    }
-                  >
-                    {billingCycle === "annual"
-                      ? "Subscribe Annual ($10.83/mo · Paddle) →"
-                      : "Subscribe via Paddle ($12.99/mo) →"}
-                  </Button>
-                )}
-                {renderTrialButton("learn_plus")}
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-full"
+                      onClick={() =>
+                        openCardWaitlist({
+                          planKey: "learn_plus",
+                          label: "Lurexa Learn Plus (USD)",
+                          market: "us",
+                          billingCycle,
+                          product: "LEARN",
+                        })
+                      }
+                    >
+                      Join International Card Waitlist →
+                    </Button>
+                  )}
+                  {renderTrialButton("learn_plus")}
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
 
           {/* Lurexa Coach Plus */}
-          <Card
-            title={coachPlusPricing.name}
-            subtitle="Guided pronunciation & workplace speaking simulations."
-            action={<Badge variant="info">Speaking Simulations</Badge>}
-            className="flex flex-col justify-between border border-[var(--lx-border)]"
-          >
-            <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
-                {renderPlanPrice("coach_plus")}
-              </div>
+          <div id="plan-card-coach_plus" className="flex">
+            <Card
+              title={coachPlusPricing.name}
+              subtitle="Guided pronunciation & workplace speaking simulations."
+              action={<Badge variant={isCoachPlusSelected ? "info" : "info"}>{isCoachPlusSelected ? "Selected Plan" : "Speaking Simulations"}</Badge>}
+              className={`flex w-full flex-col justify-between ${
+                isCoachPlusSelected
+                  ? "border-2 border-[var(--lx-primary)] shadow-lg"
+                  : "border border-[var(--lx-border)]"
+              }`}
+            >
+              <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
+                <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
+                  {renderPlanPrice("coach_plus")}
+                </div>
 
-              <div className="flex-1 space-y-4">
-                <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
+                <div className="flex-1 space-y-4">
+                  <ul className="space-y-2.5 text-xs text-[var(--lx-ink)]">
+                    {[
+                      "300 automated speech & intelligibility feedback turns/month",
+                      "180 voice minutes/month (studio-quality guided spoken playback)",
+                      "48 pre-scripted A1–C2 scenarios + BPO & Hospitality speaking simulations",
+                      "Dominican-Spanish-to-English phonological remediation",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span className="shrink-0 font-bold text-emerald-600">✓</span>
+                        <span className="leading-snug">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)]">
+                    <p className="font-bold text-[var(--lx-ink)]">Not included in Coach Plus:</p>
+                    <ul className="mt-1 space-y-1">
+                      {coachPlusOffer.notIncluded.map((exclusion) => (
+                        <li key={exclusion} className="flex items-start gap-1.5">
+                          <span aria-hidden="true">✕</span>
+                          <span>{exclusion}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
+                  {market === "dr" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        className="w-full"
+                        onClick={() => void openDrCheckout("coach_plus_monthly")}
+                      >
+                        Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.coach_plus_monthly.amountDop)}/mo · 0% Fee) →
+                      </Button>
+                      {CARD_CHECKOUT_ENABLED ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          isLoading={
+                            activeCheckoutKey ===
+                            (billingCycle === "annual" ? "coach_plus_dr_annual" : "coach_plus_dr_quarterly")
+                          }
+                          onClick={() =>
+                            void handleStartPaddleCheckout({
+                              priceKey:
+                                billingCycle === "annual"
+                                  ? "coach_plus_dr_annual"
+                                  : "coach_plus_dr_quarterly",
+                              planKey: "coach_plus",
+                              product: "COACH",
+                            })
+                          }
+                        >
+                          {billingCycle === "annual"
+                            ? "Pay Annual by Card →"
+                            : "Pay Quarterly ($21.99/qtr · Card) →"}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() =>
+                            openCardWaitlist({
+                              planKey: "coach_plus",
+                              label: "Lurexa Coach Plus",
+                              market: "dr",
+                              billingCycle,
+                              product: "COACH",
+                            })
+                          }
+                        >
+                          Join International Card Waitlist →
+                        </Button>
+                      )}
+                    </>
+                  ) : CARD_CHECKOUT_ENABLED ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-full"
+                      isLoading={
+                        activeCheckoutKey ===
+                        (billingCycle === "annual" ? "coach_plus_us_annual" : "coach_plus_us_monthly")
+                      }
+                      onClick={() =>
+                        void handleStartPaddleCheckout({
+                          priceKey:
+                            billingCycle === "annual"
+                              ? "coach_plus_us_annual"
+                              : "coach_plus_us_monthly",
+                          planKey: "coach_plus",
+                          product: "COACH",
+                        })
+                      }
+                    >
+                      {billingCycle === "annual"
+                        ? `Subscribe Annual (${formatUsd(coachPlusPricing.usAnnualMonthlyUsd ?? 12.49)}/mo) →`
+                        : `Subscribe Monthly (${formatUsd(coachPlusPricing.usMonthlyUsd ?? 14.99)}/mo) →`}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-full"
+                      onClick={() =>
+                        openCardWaitlist({
+                          planKey: "coach_plus",
+                          label: "Lurexa Coach Plus (USD)",
+                          market: "us",
+                          billingCycle,
+                          product: "COACH",
+                        })
+                      }
+                    >
+                      Join International Card Waitlist →
+                    </Button>
+                  )}
+                  {renderTrialButton("coach_plus")}
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Lurexa Ultra */}
+          <div id="plan-card-ultra" className="flex">
+            <Card
+              title={ultraPricing.name}
+              subtitle="Full cross-product Learn + Coach access with all 6 Career Tracks and deeper Learner Model adaptation."
+              action={
+                isUltraRecommended ? (
+                  <Badge variant="success">Recommended · All Access</Badge>
+                ) : (
+                  <Badge variant="success">Best Value</Badge>
+                )
+              }
+              className="relative flex w-full flex-col justify-between border-2 border-[var(--lx-primary)] shadow-xl"
+            >
+              <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
+                <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
+                  {renderPlanPrice("ultra")}
+                </div>
+
+                <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
                   {[
-                    "300 automated speech & intelligibility feedback turns/month",
-                    "180 voice minutes/month (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
-                    "48 pre-scripted A1–C2 scenarios + BPO & Hospitality speaking simulations",
-                    "Dominican-Spanish-to-English phonological remediation",
+                    "Full Lurexa Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
+                    "Cross-Product Universal Learner Model (Mind) Sync",
+                    "2,500 guided curriculum & speech feedback turns/month",
+                    "360 voice mins/mo (studio-quality playback + up to 60 mins live speaking audio)",
+                    "Unlimited offline modules & B1/B2 Capstone evaluation",
+                    "25% Lurexa Teach Pro bridge discount",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
                       <span className="shrink-0 font-bold text-emerald-600">✓</span>
@@ -1037,179 +1423,104 @@ function BillingContent() {
                   ))}
                 </ul>
 
-                <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-3 text-[11px] text-[var(--lx-muted)]">
-                  <p className="font-bold text-[var(--lx-ink)]">Not included in Coach Plus:</p>
-                  <ul className="mt-1 space-y-1">
-                    {coachPlusOffer.notIncluded.map((exclusion) => (
-                      <li key={exclusion} className="flex items-start gap-1.5">
-                        <span aria-hidden="true">✕</span>
-                        <span>{exclusion}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
-                {market === "dr" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => openDrCheckout("coach_plus_monthly")}
-                    >
-                      Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.coach_plus_monthly.amountDop)}/mo)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      className="w-full"
-                      isLoading={
-                        activeCheckoutKey ===
-                        (billingCycle === "annual" ? "coach_plus_dr_annual" : "coach_plus_dr_quarterly")
-                      }
-                      onClick={() =>
-                        void handleStartPaddleCheckout({
-                          priceKey:
-                            billingCycle === "annual"
-                              ? "coach_plus_dr_annual"
-                              : "coach_plus_dr_quarterly",
-                          planKey: "coach_plus",
-                          product: "COACH",
-                        })
-                      }
-                    >
-                      {billingCycle === "annual"
-                        ? "Pay Annual by Card (Paddle) →"
-                        : "Pay Quarterly ($21.99/qtr · Paddle) →"}
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="w-full"
-                    isLoading={
-                      activeCheckoutKey ===
-                      (billingCycle === "annual" ? "coach_plus_us_annual" : "coach_plus_us_monthly")
-                    }
-                    onClick={() =>
-                      void handleStartPaddleCheckout({
-                        priceKey:
-                          billingCycle === "annual"
-                            ? "coach_plus_us_annual"
-                            : "coach_plus_us_monthly",
-                        planKey: "coach_plus",
-                        product: "COACH",
-                      })
-                    }
-                  >
-                    {billingCycle === "annual"
-                      ? "Subscribe Annual ($12.49/mo · Paddle) →"
-                      : "Subscribe via Paddle ($14.99/mo) →"}
-                  </Button>
-                )}
-                {renderTrialButton("coach_plus")}
-              </div>
-            </div>
-          </Card>
-
-          {/* Lurexa Ultra */}
-          <Card
-            title={ultraPricing.name}
-            subtitle={ULTRA_PLAN_OFFER.purpose}
-            action={
-              isUltraRecommended ? (
-                <Badge variant="success">Recommended · All Access</Badge>
-              ) : (
-                <Badge variant="success">Best Value</Badge>
-              )
-            }
-            className="relative flex flex-col justify-between border-2 border-[var(--lx-primary)] shadow-xl"
-          >
-            <div className="flex flex-1 flex-col justify-between space-y-5 pt-4">
-              <div className="flex min-h-[88px] flex-col justify-end border-b border-[var(--lx-border)] pb-4">
-                {renderPlanPrice("ultra")}
-              </div>
-
-              <ul className="flex-1 space-y-2.5 text-xs text-[var(--lx-ink)]">
-                {[
-                  "Full Lurexa Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
-                  "Cross-Product Universal Learner Model (Mind) Sync",
-                  "2,500 guided curriculum & speech feedback turns/month",
-                  "360 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2) incl. up to 60 mins live speaking audio",
-                  "Unlimited offline modules & B1/B2 Capstone evaluation",
-                  "25% Lurexa Teach Pro bridge discount",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="shrink-0 font-bold text-emerald-600">✓</span>
-                    <span className="leading-snug">{item}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
-                {market === "dr" ? (
-                  <>
+                <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
+                  {market === "dr" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        className="w-full"
+                        onClick={() => void openDrCheckout("ultra_monthly")}
+                      >
+                        Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.ultra_monthly.amountDop)}/mo · 0% Fee) →
+                      </Button>
+                      {CARD_CHECKOUT_ENABLED ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          isLoading={
+                            activeCheckoutKey ===
+                            (billingCycle === "annual" ? "ultra_dr_annual" : "ultra_dr_monthly")
+                          }
+                          onClick={() =>
+                            void handleStartPaddleCheckout({
+                              priceKey:
+                                billingCycle === "annual" ? "ultra_dr_annual" : "ultra_dr_monthly",
+                              planKey: "ultra",
+                              product: "LEARN",
+                            })
+                          }
+                        >
+                          {billingCycle === "annual"
+                            ? "Pay Annual by Card →"
+                            : "Pay Monthly by Card →"}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() =>
+                            openCardWaitlist({
+                              planKey: "ultra",
+                              label: "Lurexa Ultra",
+                              market: "dr",
+                              billingCycle,
+                              product: "LEARN",
+                            })
+                          }
+                        >
+                          Join International Card Waitlist →
+                        </Button>
+                      )}
+                    </>
+                  ) : CARD_CHECKOUT_ENABLED ? (
                     <Button
                       type="button"
                       variant="primary"
                       className="w-full"
-                      onClick={() => openDrCheckout("ultra_monthly")}
-                    >
-                      Pay via DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS.ultra_monthly.amountDop)}/mo)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="w-full"
                       isLoading={
                         activeCheckoutKey ===
-                        (billingCycle === "annual" ? "ultra_dr_annual" : "ultra_dr_monthly")
+                        (billingCycle === "annual" ? "ultra_us_annual" : "ultra_us_monthly")
                       }
                       onClick={() =>
                         void handleStartPaddleCheckout({
                           priceKey:
-                            billingCycle === "annual" ? "ultra_dr_annual" : "ultra_dr_monthly",
+                            billingCycle === "annual" ? "ultra_us_annual" : "ultra_us_monthly",
                           planKey: "ultra",
                           product: "LEARN",
                         })
                       }
                     >
                       {billingCycle === "annual"
-                        ? "Pay Annual ($109/yr · Paddle) →"
-                        : "Pay Monthly by Card (Paddle) →"}
+                        ? `Subscribe Ultra Annual (${formatUsd(ultraPricing.usAnnualMonthlyUsd ?? 20.83)}/mo) →`
+                        : `Subscribe Ultra Monthly (${formatUsd(ultraPricing.usMonthlyUsd ?? 24.99)}/mo) →`}
                     </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="w-full"
-                    isLoading={
-                      activeCheckoutKey ===
-                      (billingCycle === "annual" ? "ultra_us_annual" : "ultra_us_monthly")
-                    }
-                    onClick={() =>
-                      void handleStartPaddleCheckout({
-                        priceKey:
-                          billingCycle === "annual" ? "ultra_us_annual" : "ultra_us_monthly",
-                        planKey: "ultra",
-                        product: "LEARN",
-                      })
-                    }
-                  >
-                    {billingCycle === "annual"
-                      ? "Subscribe Ultra Annual ($20.83/mo · Paddle) →"
-                      : "Subscribe Ultra via Paddle ($24.99/mo) →"}
-                  </Button>
-                )}
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="w-full"
+                      onClick={() =>
+                        openCardWaitlist({
+                          planKey: "ultra",
+                          label: "Lurexa Ultra (USD)",
+                          market: "us",
+                          billingCycle,
+                          product: "LEARN",
+                        })
+                      }
+                    >
+                      Join International Card Waitlist →
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
         </section>
 
         {/* Lurexa Guided & Prepaid Live Coaching Packs Section */}
@@ -1249,23 +1560,23 @@ function BillingContent() {
                 {
                   planKey: "guided_pod" as const,
                   priceKey: "guided_pod_us_monthly" as const,
+                  drBankPlanId: "guided_pod_monthly" as const,
                   entry: guidedPodPricing,
-                  usDisplay: "$69.00",
                   badge: "4× 50m Live Pods / mo",
                   bullets: [
-                    "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
+                    "Full Lurexa Ultra (Learn + Coach + Guided HD Voice + all 6 Career Tracks)",
                     "4 monthly Guided Pod live sessions (small-group 50-min speaking pods, max 6 seats)",
-                    "Automatic monthly session allowance renewal each Paddle billing cycle",
+                    "Automatic monthly session allowance renewal each billing cycle",
                   ],
                 },
                 {
                   planKey: "guided_1on1_tactical" as const,
                   priceKey: "guided_1on1_tactical_us_monthly" as const,
+                  drBankPlanId: "guided_1on1_tactical_monthly" as const,
                   entry: guidedTacticalPricing,
-                  usDisplay: "$99.00",
                   badge: "4× 25m 1:1 / mo",
                   bullets: [
-                    "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
+                    "Full Lurexa Ultra (Learn + Coach + Guided HD Voice + all 6 Career Tracks)",
                     "4 monthly 25-minute 1:1 tactical live coaching sessions",
                     "Focused pronunciation, BPO/interview drills & Mind pre-class brief",
                   ],
@@ -1273,68 +1584,146 @@ function BillingContent() {
                 {
                   planKey: "guided_1on1_intensive" as const,
                   priceKey: "guided_1on1_intensive_us_monthly" as const,
+                  drBankPlanId: "guided_1on1_intensive_monthly" as const,
                   entry: guidedIntensivePricing,
-                  usDisplay: "$159.00",
                   badge: "4× 50m 1:1 / mo",
                   bullets: [
-                    "Full Lurexa Ultra (Learn + Coach + Gemini Live + all 6 Career Tracks)",
+                    "Full Lurexa Ultra (Learn + Coach + Guided HD Voice + all 6 Career Tracks)",
                     "4 monthly 50-minute 1:1 intensive live coaching sessions",
                     "Deep CEFR progression, capstone prep & dedicated Mind brief tracking",
                   ],
                 },
               ] as const
-            ).map((guided) => (
-              <Card
-                key={guided.planKey}
-                title={guided.entry.name}
-                subtitle={guided.entry.summary}
-                action={<Badge variant="info">{guided.badge}</Badge>}
-                className="flex flex-col justify-between border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60"
-              >
-                <div className="flex flex-1 flex-col justify-between space-y-4 pt-3">
-                  <div className="border-b border-[var(--lx-border)] pb-3">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)]">
-                        {guided.usDisplay}
-                      </span>
-                      <span className="text-xs font-bold text-[var(--lx-muted)]">/ mo USD</span>
+            ).map((guided) => {
+              const isSelected = selectedPlanParam === guided.planKey;
+              const usDisplay = formatUsd(guided.entry.usMonthlyUsd ?? 0);
+              const drDop = guided.entry.drMonthlyDop ?? DR_BANK_TRANSFER_PLANS[guided.drBankPlanId].amountDop;
+              return (
+                <div
+                  key={guided.planKey}
+                  id={`plan-card-${guided.planKey}`}
+                  className={isSelected ? "rounded-3xl ring-2 ring-[var(--lx-primary)] ring-offset-2 ring-offset-[var(--lx-canvas)]" : ""}
+                >
+                  <Card
+                    title={guided.entry.name}
+                    subtitle={guided.entry.summary}
+                    action={<Badge variant="info">{guided.badge}</Badge>}
+                    className="flex h-full flex-col justify-between border border-[var(--lx-border)] bg-[var(--lx-canvas)]/60"
+                  >
+                    <div className="flex flex-1 flex-col justify-between space-y-4 pt-3">
+                      <div className="border-b border-[var(--lx-border)] pb-3">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-2xl font-black text-[var(--color-brand-navy)] dark:text-[var(--lx-ink)]">
+                            {market === "dr" ? formatDop(drDop) : usDisplay}
+                          </span>
+                          <span className="text-xs font-bold text-[var(--lx-muted)]">
+                            {market === "dr" ? "/ mo" : "/ mo USD"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] font-medium text-[var(--lx-muted)]">
+                          {market === "dr"
+                            ? `~${formatUsd(drDop / FX_DOP_PER_USD)}/mo · 0% DR bank fee`
+                            : `Local DR equivalent: ${formatDop(drDop)}/mo`}
+                        </p>
+                      </div>
+
+                      <ul className="flex-1 space-y-2 text-xs text-[var(--lx-ink)]">
+                        {guided.bullets.map((bullet) => (
+                          <li key={bullet} className="flex items-start gap-2">
+                            <span className="shrink-0 font-bold text-emerald-600">✓</span>
+                            <span className="leading-snug">{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="space-y-2 border-t border-[var(--lx-border)] pt-3">
+                        {market === "dr" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              className="w-full"
+                              onClick={() => void openDrCheckout(guided.drBankPlanId)}
+                            >
+                              DR Bank Transfer ({formatDop(drDop)}/mo) →
+                            </Button>
+                            {CARD_CHECKOUT_ENABLED ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="w-full"
+                                isLoading={activeCheckoutKey === guided.priceKey}
+                                onClick={() =>
+                                  void handleStartPaddleCheckout({
+                                    priceKey: guided.priceKey,
+                                    planKey: guided.planKey,
+                                    product: "LEARN",
+                                  })
+                                }
+                              >
+                                Pay by Card ({usDisplay}/mo USD) →
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="w-full"
+                                onClick={() =>
+                                  openCardWaitlist({
+                                    planKey: guided.planKey,
+                                    label: guided.entry.name,
+                                    market: "dr",
+                                    billingCycle: "monthly",
+                                    product: "LEARN",
+                                  })
+                                }
+                              >
+                                Join International Card Waitlist →
+                              </Button>
+                            )}
+                          </>
+                        ) : CARD_CHECKOUT_ENABLED ? (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            className="w-full"
+                            isLoading={activeCheckoutKey === guided.priceKey}
+                            onClick={() =>
+                              void handleStartPaddleCheckout({
+                                priceKey: guided.priceKey,
+                                planKey: guided.planKey,
+                                product: "LEARN",
+                              })
+                            }
+                          >
+                            Start {guided.entry.name.replace("Lurexa ", "")} ({usDisplay}/mo) →
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            className="w-full"
+                            onClick={() =>
+                              openCardWaitlist({
+                                planKey: guided.planKey,
+                                label: `${guided.entry.name} (USD)`,
+                                market: "us",
+                                billingCycle: "monthly",
+                                product: "LEARN",
+                              })
+                            }
+                          >
+                            Join International Card Waitlist →
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    {guided.entry.drMonthlyDop ? (
-                      <p className="mt-1 text-[11px] font-medium text-[var(--lx-muted)]">
-                        Ref. local equivalent: ~{formatDop(guided.entry.drMonthlyDop)}/mo · Billed via Paddle
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <ul className="flex-1 space-y-2 text-xs text-[var(--lx-ink)]">
-                    {guided.bullets.map((bullet) => (
-                      <li key={bullet} className="flex items-start gap-2">
-                        <span className="shrink-0 font-bold text-emerald-600">✓</span>
-                        <span className="leading-snug">{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="border-t border-[var(--lx-border)] pt-3">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      className="w-full"
-                      isLoading={activeCheckoutKey === guided.priceKey}
-                      onClick={() =>
-                        void handleStartPaddleCheckout({
-                          priceKey: guided.priceKey,
-                          planKey: guided.planKey,
-                          product: "LEARN",
-                        })
-                      }
-                    >
-                      Start {guided.entry.name.replace("Lurexa ", "")} ({guided.usDisplay}/mo) →
-                    </Button>
-                  </div>
+                  </Card>
                 </div>
-              </Card>
-            ))}
+              );
+            })}
           </div>
 
           {/* 5 Prepaid Live Coaching Packs & Async Teacher Review Pack */}
@@ -1344,7 +1733,7 @@ function BillingContent() {
                 Prepaid Live Coaching Packs &amp; Async Teacher Review Pack (No Subscription Required)
               </h3>
               <span className="text-xs text-[var(--lx-muted)]">
-                Expires 60 days from purchase · Bookable in{" "}
+                Single packs expire in 60 days · 4-packs expire in 90 days · Bookable in{" "}
                 <Link href="/coaching" className="font-bold text-[var(--lx-primary)] underline">
                   /coaching
                 </Link>
@@ -1372,33 +1761,90 @@ function BillingContent() {
                   </div>
 
                   <div className="mt-4 space-y-2 border-t border-[var(--lx-border)] pt-3">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      className="w-full"
-                      isLoading={activeCheckoutKey === pack.priceKey}
-                      onClick={() =>
-                        void handleStartPaddleCheckout({
-                          priceKey: pack.priceKey,
-                          product: "LEARN",
-                          creditGrant: pack.creditGrant,
-                        })
-                      }
-                    >
-                      Buy Pack ({formatUsd(pack.usdPrice)} · Paddle)
-                    </Button>
                     {market === "dr" && pack.drBankPlanId ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => void openDrCheckout(pack.drBankPlanId!)}
+                        >
+                          DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS[pack.drBankPlanId].amountDop)})
+                        </Button>
+                        {CARD_CHECKOUT_ENABLED ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="w-full"
+                            isLoading={activeCheckoutKey === pack.priceKey}
+                            onClick={() =>
+                              void handleStartPaddleCheckout({
+                                priceKey: pack.priceKey,
+                                product: "LEARN",
+                                creditGrant: pack.creditGrant,
+                              })
+                            }
+                          >
+                            Buy Pack ({formatUsd(pack.usdPrice)} · Card)
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="w-full"
+                            onClick={() =>
+                              openCardWaitlist({
+                                planKey: pack.id,
+                                label: pack.title,
+                                market: "dr",
+                                billingCycle: "one_time",
+                                product: "LEARN",
+                              })
+                            }
+                          >
+                            Card Waitlist
+                          </Button>
+                        )}
+                      </>
+                    ) : CARD_CHECKOUT_ENABLED ? (
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant="primary"
                         size="sm"
                         className="w-full"
-                        onClick={() => openDrCheckout(pack.drBankPlanId!)}
+                        isLoading={activeCheckoutKey === pack.priceKey}
+                        onClick={() =>
+                          void handleStartPaddleCheckout({
+                            priceKey: pack.priceKey,
+                            product: "LEARN",
+                            creditGrant: pack.creditGrant,
+                          })
+                        }
                       >
-                        DR Bank ({formatDop(DR_BANK_TRANSFER_PLANS[pack.drBankPlanId].amountDop)})
+                        Buy Pack ({formatUsd(pack.usdPrice)})
                       </Button>
-                    ) : null}
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="w-full"
+                        onClick={() =>
+                          openCardWaitlist({
+                            planKey: pack.id,
+                            label: `${pack.title} (USD)`,
+                            market,
+                            billingCycle: "one_time",
+                            product: "LEARN",
+                          })
+                        }
+                      >
+                        Join Card Waitlist ({formatUsd(pack.usdPrice)})
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1408,8 +1854,11 @@ function BillingContent() {
 
         {/* School Student Upgrade RD$300/mo Callout */}
         <section
+          id="plan-card-school_student_upgrade"
           aria-label="School Student Upgrade offer"
-          className="rounded-3xl border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 via-[var(--lx-surface)] to-[var(--lx-surface)] p-6 shadow-md dark:from-emerald-950/30 sm:p-8"
+          className={`rounded-3xl border-2 bg-gradient-to-br from-emerald-50/80 via-[var(--lx-surface)] to-[var(--lx-surface)] p-6 shadow-md dark:from-emerald-950/30 sm:p-8 ${
+            isSchoolSelected ? "border-[var(--lx-primary)] ring-2 ring-[var(--lx-primary)]/40" : "border-emerald-500/40"
+          }`}
         >
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-2">
@@ -1418,19 +1867,19 @@ function BillingContent() {
                 <Badge variant="info">{formatDop(schoolPricing.drMonthlyDop ?? 300)}/mo (~$4.88/mo)</Badge>
               </div>
               <h2 className="text-xl font-black tracking-tight text-[var(--lx-ink)] sm:text-2xl">
-                {SCHOOL_STUDENT_UPGRADE_OFFER.name} — {formatDop(300)}/month
+                {SCHOOL_STUDENT_UPGRADE_OFFER.name} — {formatDop(schoolPricing.drMonthlyDop ?? 300)}/month
               </h2>
               <p className="text-xs leading-5 text-[var(--lx-muted)] sm:text-sm">
-                Built for students enrolled in partner Dominican schools: unlocks Full Learn + Coach, all 6 Career &amp; Industry Tracks, Cross-Product Mind Sync, 1,000 AI turns/mo, 150 Cascaded Neural2 voice mins/mo, and unlimited offline caching (excludes Gemini Live).
+                Built for students enrolled in partner Dominican schools: unlocks Full Learn + Coach, all 6 Career &amp; Industry Tracks, Cross-Product Mind Sync, 1,000 AI turns/mo, 150 Standard HD voice mins/mo, and unlimited offline caching (excludes real-time streaming audio).
               </p>
             </div>
             <div className="shrink-0">
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => openDrCheckout("school_student_upgrade")}
+                onClick={() => void openDrCheckout("school_student_upgrade")}
               >
-                Activate Student Upgrade ({formatDop(300)}/mo) →
+                Activate Student Upgrade ({formatDop(schoolPricing.drMonthlyDop ?? 300)}/mo) →
               </Button>
             </div>
           </div>
@@ -1438,81 +1887,125 @@ function BillingContent() {
 
         {/* Lurexa Teach Pro & Lurexa Business / Schools */}
         <section className="grid gap-6 lg:grid-cols-2">
-          <Card
-            title={TEACH_PRO_OFFER.name}
-            subtitle="Standalone educator professional development, CEFR growth, and verified credentials."
-            action={<Badge variant="info">teach.lurexa.org</Badge>}
-            className="flex flex-col justify-between border border-[var(--lx-border)]"
+          <div
+            id="plan-card-teach_pro"
+            className={isTeachProSelected ? "rounded-3xl ring-2 ring-[var(--lx-primary)] ring-offset-2 ring-offset-[var(--lx-canvas)]" : ""}
           >
-            <div className="flex flex-1 flex-col justify-between space-y-5 pt-3">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-black text-[var(--lx-ink)]">
-                    {market === "dr"
-                      ? `${formatDop(teachProPricing.drMonthlyDop ?? 550)}/mo`
-                      : "$16.99/mo"}
-                  </span>
-                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    25% off for Lurexa Ultra members
-                  </span>
+            <Card
+              title={TEACH_PRO_OFFER.name}
+              subtitle="Standalone educator professional development, CEFR growth, and verified credentials."
+              action={<Badge variant="info">teach.lurexa.org</Badge>}
+              className="flex h-full flex-col justify-between border border-[var(--lx-border)]"
+            >
+              <div className="flex flex-1 flex-col justify-between space-y-5 pt-3">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-2xl font-black text-[var(--lx-ink)]">
+                      {market === "dr"
+                        ? `${formatDop(teachProPricing.drMonthlyDop ?? 550)}/mo`
+                        : `${formatUsd(
+                            billingCycle === "annual"
+                              ? (teachProPricing.usAnnualMonthlyUsd ?? 12.49)
+                              : (teachProPricing.usMonthlyUsd ?? 14.99),
+                          )}/mo`}
+                    </span>
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      25% off for Lurexa Ultra members
+                    </span>
+                  </div>
+                  <p className="text-xs leading-5 text-[var(--lx-muted)]">
+                    {TEACH_PRO_OFFER.purpose}
+                  </p>
+                  <ul className="space-y-2 text-xs text-[var(--lx-ink)]">
+                    {TEACH_PRO_OFFER.benefits.map((benefit) => (
+                      <li key={benefit.id} className="flex items-start gap-2">
+                        <span className="shrink-0 font-bold text-emerald-600">✓</span>
+                        <span>
+                          <strong>{benefit.label}:</strong> {benefit.description}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="text-xs leading-5 text-[var(--lx-muted)]">
-                  {TEACH_PRO_OFFER.purpose}
-                </p>
-                <ul className="space-y-2 text-xs text-[var(--lx-ink)]">
-                  {TEACH_PRO_OFFER.benefits.map((benefit) => (
-                    <li key={benefit.id} className="flex items-start gap-2">
-                      <span className="shrink-0 font-bold text-emerald-600">✓</span>
-                      <span>
-                        <strong>{benefit.label}:</strong> {benefit.description}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
-              <div className="flex flex-wrap gap-2 border-t border-[var(--lx-border)] pt-4">
-                {market === "dr" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => openDrCheckout("teach_pro_monthly")}
+                <div className="flex flex-wrap gap-2 border-t border-[var(--lx-border)] pt-4">
+                  {market === "dr" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => void openDrCheckout("teach_pro_monthly")}
+                      >
+                        DR Bank Transfer ({formatDop(teachProPricing.drMonthlyDop ?? 550)}/mo)
+                      </Button>
+                      {!CARD_CHECKOUT_ENABLED ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() =>
+                            openCardWaitlist({
+                              planKey: "teach_pro",
+                              label: "Lurexa Teach Pro",
+                              market: "dr",
+                              billingCycle,
+                              product: "TEACH",
+                            })
+                          }
+                        >
+                          Card Waitlist
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : CARD_CHECKOUT_ENABLED ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      isLoading={
+                        activeCheckoutKey ===
+                        (billingCycle === "annual" ? "teach_pro_us_annual" : "teach_pro_us_monthly")
+                      }
+                      onClick={() =>
+                        void handleStartPaddleCheckout({
+                          priceKey:
+                            billingCycle === "annual" ? "teach_pro_us_annual" : "teach_pro_us_monthly",
+                          planKey: "teach_pro",
+                          product: "TEACH",
+                        })
+                      }
+                    >
+                      {billingCycle === "annual"
+                        ? `Subscribe Teach Pro Annual (${formatUsd(teachProPricing.usAnnualMonthlyUsd ?? 12.49)}/mo) →`
+                        : `Subscribe Teach Pro (${formatUsd(teachProPricing.usMonthlyUsd ?? 14.99)}/mo) →`}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={() =>
+                        openCardWaitlist({
+                          planKey: "teach_pro",
+                          label: "Lurexa Teach Pro (USD)",
+                          market: "us",
+                          billingCycle,
+                          product: "TEACH",
+                        })
+                      }
+                    >
+                      Join International Card Waitlist →
+                    </Button>
+                  )}
+                  <a
+                    href={productUrls.teach}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:border-[var(--lx-primary)]/40"
                   >
-                    DR Bank Transfer ({formatDop(550)}/mo)
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    isLoading={
-                      activeCheckoutKey ===
-                      (billingCycle === "annual" ? "teach_pro_us_annual" : "teach_pro_us_monthly")
-                    }
-                    onClick={() =>
-                      void handleStartPaddleCheckout({
-                        priceKey:
-                          billingCycle === "annual" ? "teach_pro_us_annual" : "teach_pro_us_monthly",
-                        planKey: "teach_pro",
-                        product: "TEACH",
-                      })
-                    }
-                  >
-                    {billingCycle === "annual"
-                      ? "Subscribe Teach Pro Annual (Paddle) →"
-                      : "Subscribe Teach Pro ($16.99/mo · Paddle) →"}
-                  </Button>
-                )}
-                <a
-                  href={productUrls.teach}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-4 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:border-[var(--lx-primary)]/40"
-                >
-                  Open Lurexa Teach (teach.lurexa.org) ↗
-                </a>
+                    Open Lurexa Teach (teach.lurexa.org) ↗
+                  </a>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
 
           <Card
             title="Lurexa Business & Schools"
@@ -1544,12 +2037,10 @@ function BillingContent() {
 
               <div className="flex flex-wrap gap-2 border-t border-[var(--lx-border)] pt-4">
                 <a
-                  href={buildBusinessQuoteWhatsAppUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={buildBusinessQuoteMailtoUrl()}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--color-brand-navy)] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
                 >
-                  Request Institutional Quote via WhatsApp →
+                  Request Institutional Quote →
                 </a>
                 <a
                   href="mailto:billing@lurexa.org?subject=Lurexa%20Business%20%2F%20School%20Quote%20Request"
@@ -1599,120 +2090,223 @@ function BillingContent() {
                   Exact Transfer Amount ({selectedDrPlan.durationDays} days)
                 </p>
                 <p className="mt-1 text-2xl font-black text-[var(--lx-ink)]">
-                  {formatDop(selectedDrPlan.amountDop)}
+                  {formatDop(drInvoiceState?.invoice.amountDop ?? selectedDrPlan.amountDop)}
                 </p>
               </div>
               <div className="text-right">
                 <Badge variant="success">0% Bank Fee</Badge>
                 <p className="mt-1 text-[11px] font-semibold text-[var(--lx-muted)]">
-                  ~{formatUsd(selectedDrPlan.equivalentUsd)} USD (1 USD = RD${FX_DOP_PER_USD.toFixed(2)})
+                  ~{formatUsd((drInvoiceState?.invoice.amountDop ?? selectedDrPlan.amountDop) / FX_DOP_PER_USD)} USD (1 USD = RD${FX_DOP_PER_USD.toFixed(2)})
                 </p>
               </div>
             </div>
 
-            {/* Deterministic Reference Code */}
-            <div className="space-y-2 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-muted)]">
-                  1. Include this Reference Code in Transfer Memo
-                </span>
-                {copiedCode ? <Badge variant="success">Copied</Badge> : null}
-              </div>
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2.5">
-                <code className="font-mono text-sm font-black tracking-wide text-[var(--lx-primary)]">
-                  {activeReferenceCode}
-                </code>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleCopyReferenceCode()}
-                >
-                  {copiedCode ? "Copied ✓" : "Copy"}
-                </Button>
-              </div>
-              <p className="text-[11px] text-[var(--lx-muted)]">
-                {user
-                  ? `Linked to your Lurexa account (${user.email ?? user.uid}).`
-                  : "Tip: Sign in first so your reference code links directly to your Lurexa UID."}
-              </p>
+            <div className="rounded-2xl border border-[var(--lx-info)]/30 bg-[var(--lx-info-surface)]/70 p-3 text-[11px] font-medium text-[var(--lx-ink)]">
+              <strong className="font-black">Activation SLA:</strong> {DR_BANK_ACTIVATION_SLA.en}
             </div>
 
-            {/* Bank Accounts (Env-Driven) */}
-            <div className="space-y-2">
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-muted)]">
-                2. Select a Dominican Bank Account
+            {drLoading ? (
+              <p className="text-xs font-semibold text-[var(--lx-muted)]">
+                Creating your pending verification invoice and loading bank transfer instructions…
               </p>
-              <div className="space-y-2">
-                {bankConfig.accounts.map((account) => {
-                  const isChosen = activeBankName === account.bankName;
-                  return (
-                    <button
-                      key={`${account.bankName}-${account.accountNumber}`}
+            ) : drError ? (
+              <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-100">
+                <p className="font-black">Unable to load transfer instructions</p>
+                <p className="mt-1">{drError}</p>
+              </div>
+            ) : (
+              <>
+                {/* Deterministic Reference Code */}
+                <div className="space-y-2 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-muted)]">
+                      1. Include this Reference Code in Transfer Memo
+                    </span>
+                    {copiedCode ? <Badge variant="success">Copied</Badge> : null}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2.5">
+                    <code className="font-mono text-sm font-black tracking-wide text-[var(--lx-primary)]">
+                      {activeReferenceCode}
+                    </code>
+                    <Button
                       type="button"
-                      onClick={() => setSelectedBankName(account.bankName)}
-                      className={`w-full rounded-2xl border p-3 text-left transition ${
-                        isChosen
-                          ? "border-[var(--lx-primary)] bg-[var(--lx-primary)]/5"
-                          : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
-                      }`}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleCopyReferenceCode()}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-[var(--lx-ink)]">
-                          {account.bankName}
-                        </span>
-                        <span className="text-[10px] font-bold uppercase text-[var(--lx-muted)]">
-                          {account.currency}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-[var(--lx-muted)]">
-                        {account.accountType} · {account.accountHolder}
-                      </p>
-                      <p className="mt-1 font-mono text-xs font-bold text-[var(--lx-ink)]">
-                        {account.accountNumber}
-                      </p>
-                      {account.rncOrId ? (
-                        <p className="mt-0.5 text-[10px] text-[var(--lx-muted)]">
-                          RNC / ID: {account.rncOrId}
-                        </p>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-              {!bankConfig.accountsConfigured ? (
-                <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                  Live bank account numbers are confirmed via WhatsApp until production env values are provisioned.
-                </p>
-              ) : null}
-            </div>
+                      {copiedCode ? "Copied ✓" : "Copy"}
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-[var(--lx-muted)]">
+                    {drInvoiceState?.invoice.id
+                      ? `Pending verification invoice logged (${drInvoiceState.invoice.id}) for ${user?.email ?? user?.uid}.`
+                      : user
+                        ? `Linked to your Lurexa account (${user.email ?? user.uid}).`
+                        : "Sign in first so your reference code links directly to your Lurexa account."}
+                  </p>
+                </div>
 
-            {/* 1-Tap WhatsApp Receipt CTA */}
-            <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
-              <p className="text-[11px] text-[var(--lx-muted)]">
-                3. Send a screenshot of your transfer receipt via WhatsApp. Our admin team activates your canonical Lurexa entitlement immediately after verification.
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setSelectedDrPlanId(null)}
-                >
-                  Close
-                </Button>
-                <a
-                  href={whatsappReceiptUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
-                >
-                  Send Receipt via WhatsApp →
-                </a>
-              </div>
-            </div>
+                {/* Bank Accounts (Server-Driven, zero placeholders) */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-muted)]">
+                    2. Select a Dominican Bank Account
+                  </p>
+                  {serverAccounts.length > 0 ? (
+                    <div className="space-y-2">
+                      {serverAccounts.map((account) => {
+                        const acctKey = `${account.bankName}-${account.accountNumber}`;
+                        const isChosen = activeBankName === account.bankName;
+                        return (
+                          <div
+                            key={acctKey}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedBankName(account.bankName)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedBankName(account.bankName);
+                              }
+                            }}
+                            className={`w-full cursor-pointer rounded-2xl border p-3 text-left transition ${
+                              isChosen
+                                ? "border-[var(--lx-primary)] bg-[var(--lx-primary)]/5"
+                                : "border-[var(--lx-border)] bg-[var(--lx-surface)] hover:border-[var(--lx-primary)]/40"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-extrabold text-[var(--lx-ink)]">
+                                {account.bankName}
+                              </span>
+                              <span className="text-[10px] font-bold uppercase text-[var(--lx-muted)]">
+                                {account.currency}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[var(--lx-muted)]">
+                              {account.accountType} · {account.accountHolder}
+                            </p>
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <p className="font-mono text-xs font-bold text-[var(--lx-ink)]">
+                                {account.accountNumber}
+                              </p>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void handleCopyAccountNumber(account.accountNumber, acctKey);
+                                }}
+                              >
+                                {copiedAccountKey === acctKey ? "Copied ✓" : "Copy account"}
+                              </Button>
+                            </div>
+                            {account.rncOrId ? (
+                              <p className="mt-0.5 text-[10px] text-[var(--lx-muted)]">
+                                RNC / ID: {account.rncOrId}
+                              </p>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100">
+                      Your reference code is ready. Confirm live Dominican bank account details with our billing desk via{" "}
+                      <a href={whatsappReceiptUrl || mailtoFallbackUrl} className="font-black underline">
+                        {whatsappReceiptUrl ? "official WhatsApp" : "billing@lurexa.org"}
+                      </a>{" "}
+                      before sending your transfer.
+                    </div>
+                  )}
+                </div>
+
+                {/* 1-Tap Receipt CTA */}
+                <div className="space-y-2 border-t border-[var(--lx-border)] pt-4">
+                  <p className="text-[11px] text-[var(--lx-muted)]">
+                    3. Send a screenshot of your transfer receipt. Our admin team activates your canonical Lurexa entitlement immediately after verification.
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setSelectedDrPlanId(null)}
+                    >
+                      Close
+                    </Button>
+                    {whatsappReceiptUrl ? (
+                      <a
+                        href={whatsappReceiptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
+                      >
+                        Send Receipt via WhatsApp →
+                      </a>
+                    ) : (
+                      <a
+                        href={mailtoFallbackUrl}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
+                      >
+                        Email Receipt to billing@lurexa.org →
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </Modal>
       ) : null}
+
+      {/* International Card Checkout Waitlist Modal */}
+      <Modal
+        isOpen={waitlistSelection !== null}
+        onClose={() => setWaitlistSelection(null)}
+        title={`Card Checkout Waitlist — ${waitlistSelection?.label ?? ""}`}
+      >
+        <form onSubmit={(event) => void handleSubmitCardWaitlist(event)} className="space-y-4 pt-1 text-xs">
+          <p className="leading-5 text-[var(--lx-muted)]">
+            International USD card checkout is currently completing payment-processor onboarding. Enter your email and we will notify you first as soon as card checkout opens for <strong>{waitlistSelection?.label}</strong>.
+          </p>
+          <div className="space-y-1.5">
+            <label htmlFor="learn-card-waitlist-email" className="block font-bold text-[var(--lx-ink)]">
+              Email address
+            </label>
+            <input
+              id="learn-card-waitlist-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={waitlistEmail}
+              onChange={(event) => setWaitlistEmail(event.target.value)}
+              placeholder="you@example.com"
+              className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-xs text-[var(--lx-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-primary)]"
+            />
+          </div>
+          {waitlistNotice ? (
+            <div
+              role={waitlistNotice.tone === "error" ? "alert" : "status"}
+              className={`rounded-xl border p-3 text-xs ${
+                waitlistNotice.tone === "success"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+                  : "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-100"
+              }`}
+            >
+              <p className="font-black">{waitlistNotice.title}</p>
+              <p className="mt-1 opacity-90">{waitlistNotice.body}</p>
+            </div>
+          ) : null}
+          <div className="flex flex-col gap-2 border-t border-[var(--lx-border)] pt-3 sm:flex-row sm:justify-end">
+            <Button type="button" variant="secondary" onClick={() => setWaitlistSelection(null)}>
+              Close
+            </Button>
+            <Button type="submit" variant="primary" isLoading={waitlistSubmitting}>
+              Notify Me When Card Opens →
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </main>
   );
 }

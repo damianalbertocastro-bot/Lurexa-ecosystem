@@ -51,6 +51,10 @@ export const lurexaServerEnv = {
   stripeSecretKey: "STRIPE_SECRET_KEY",
   stripeWebhookSecret: "STRIPE_WEBHOOK_SECRET",
   billingWebhookUrl: "LUREXA_BILLING_WEBHOOK_URL",
+  drBankAccountsJson: "LUREXA_DR_BANK_ACCOUNTS_JSON",
+  whatsappNumber: "LUREXA_WHATSAPP_NUMBER",
+  enableGeminiLive: "LUREXA_ENABLE_GEMINI_LIVE",
+  geminiLiveModel: "LUREXA_GEMINI_LIVE_MODEL",
 } as const;
 
 export const lurexaPlatformEnv = {

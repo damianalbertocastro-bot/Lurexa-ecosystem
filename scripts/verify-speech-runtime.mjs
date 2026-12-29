@@ -50,6 +50,12 @@ for (const token of ["selectSpeechProvider", "google_chirp3_hd", "google_neural2
     fail(`SpeechGateway missing Commercial v2.0 Google TTS routing token: ${token}`);
   }
 }
+if (speechGateway.includes("@google-cloud/text-to-speech")) {
+  fail("SpeechGateway must not import gRPC @google-cloud/text-to-speech (use Edge-safe REST fetch).");
+}
+if (!speechGateway.includes("texttospeech.googleapis.com/v1/text:synthesize")) {
+  fail("SpeechGateway must call the Google Cloud TTS REST endpoint texttospeech.googleapis.com/v1/text:synthesize.");
+}
 
 if (failures.length) {
   console.error("\nSpeech runtime verification failed:");

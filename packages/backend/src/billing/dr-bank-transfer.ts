@@ -1,13 +1,22 @@
-import type { CommercialPlanKey } from "@lurexa/types";
+import { V2_PPP_PRICING_CATALOG, type CommercialPlanKey } from "@lurexa/types";
 
 /** Authoritative Commercial v2.0 Dominican Peso exchange rate anchor (RD$ per USD). */
 export const FX_DOP_PER_USD = 61.42;
+
+export const DR_BANK_ACTIVATION_SLA = {
+  en: "Typical activation: 15–60 minutes (8:00 AM–9:00 PM AST) after WhatsApp receipt verification; max 4 hours.",
+  es: "Activación habitual: 15–60 minutos (8:00 a. m.–9:00 p. m. hora RD) tras verificar tu comprobante por WhatsApp; máximo 4 horas.",
+  fr: "Activation habituelle : 15 à 60 minutes (8 h–21 h heure RD) après vérification du reçu via WhatsApp ; maximum 4 heures.",
+} as const;
 
 export type DrBankTransferPlanId =
   | "school_student_upgrade"
   | "learn_plus_monthly"
   | "coach_plus_monthly"
   | "ultra_monthly"
+  | "guided_pod_monthly"
+  | "guided_1on1_tactical_monthly"
+  | "guided_1on1_intensive_monthly"
   | "teach_pro_monthly"
   | "async_review_pack_4"
   | "live_1on1_25m_single";
@@ -73,6 +82,42 @@ export const DR_BANK_TRANSFER_PLANS: Record<DrBankTransferPlanId, DrBankTransfer
     durationDays: 30,
     description:
       "Full Learn + Coach, all 6 Career Tracks, 2,500 AI turns/mo, 360 voice mins/mo (180m Chirp 3: HD + 180m Neural2), and up to 60m/mo Gemini Live.",
+  },
+  guided_pod_monthly: {
+    id: "guided_pod_monthly",
+    code: "GPD2400",
+    name: "Lurexa Guided Pod Monthly",
+    nameEs: "Lurexa Guided Pod Mensual",
+    planKey: "guided_pod",
+    amountDop: V2_PPP_PRICING_CATALOG.guided_pod.drMonthlyDop ?? 2400,
+    equivalentUsd: Number(((V2_PPP_PRICING_CATALOG.guided_pod.drMonthlyDop ?? 2400) / FX_DOP_PER_USD).toFixed(2)),
+    durationDays: 30,
+    description:
+      "Full Lurexa Ultra software ecosystem access paired with 4 weekly live small-group speaking pods (50 min each).",
+  },
+  guided_1on1_tactical_monthly: {
+    id: "guided_1on1_tactical_monthly",
+    code: "GTAC4200",
+    name: "Lurexa Guided 1-on-1 Tactical Monthly",
+    nameEs: "Lurexa Guided 1-a-1 Táctico Mensual",
+    planKey: "guided_1on1_tactical",
+    amountDop: V2_PPP_PRICING_CATALOG.guided_1on1_tactical.drMonthlyDop ?? 4200,
+    equivalentUsd: Number(((V2_PPP_PRICING_CATALOG.guided_1on1_tactical.drMonthlyDop ?? 4200) / FX_DOP_PER_USD).toFixed(2)),
+    durationDays: 30,
+    description:
+      "Full Lurexa Ultra software ecosystem access paired with 4 monthly 25-minute 1-on-1 tactical live coaching sessions.",
+  },
+  guided_1on1_intensive_monthly: {
+    id: "guided_1on1_intensive_monthly",
+    code: "GINT7800",
+    name: "Lurexa Guided 1-on-1 Intensive Monthly",
+    nameEs: "Lurexa Guided 1-a-1 Intensivo Mensual",
+    planKey: "guided_1on1_intensive",
+    amountDop: V2_PPP_PRICING_CATALOG.guided_1on1_intensive.drMonthlyDop ?? 7800,
+    equivalentUsd: Number(((V2_PPP_PRICING_CATALOG.guided_1on1_intensive.drMonthlyDop ?? 7800) / FX_DOP_PER_USD).toFixed(2)),
+    durationDays: 30,
+    description:
+      "Full Lurexa Ultra software ecosystem access paired with 4 monthly 50-minute 1-on-1 intensive live coaching sessions.",
   },
   teach_pro_monthly: {
     id: "teach_pro_monthly",
@@ -172,18 +217,19 @@ export function buildDrBankReferenceCode(userId: string, planCode: string): stri
 }
 
 /**
- * Reads Dominican Republic bank transfer & WhatsApp receipt settings from public env vars,
- * falling back to safe placeholder Banreservas / Banco Popular / BHD defaults when unconfigured.
+ * Reads Dominican Republic bank transfer & WhatsApp receipt settings, preferring
+ * server-only env vars (`LUREXA_*`) and falling back to transitional `NEXT_PUBLIC_*`
+ * vars, then safe placeholder Banreservas / Banco Popular / BHD defaults when unconfigured.
  */
 export function getDrBankTransferConfig(
   env?: Record<string, string | undefined>,
 ): DrBankTransferConfig {
-  const rawWhatsapp =
-    (env
-      ? env.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER
-      : typeof process !== "undefined"
-        ? process.env.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER
-        : undefined)?.trim() ?? "";
+  const sourceEnv = env ?? (typeof process !== "undefined" ? process.env : {});
+  const rawWhatsapp = (
+    sourceEnv.LUREXA_WHATSAPP_NUMBER?.trim()
+    || sourceEnv.NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER?.trim()
+    || ""
+  );
   const sanitizedWhatsapp = rawWhatsapp.replace(/[^\d]/g, "");
   const whatsappConfigured = sanitizedWhatsapp.length >= 10;
   const whatsappNumber = whatsappConfigured ? sanitizedWhatsapp : DEFAULT_PLACEHOLDER_WHATSAPP;
@@ -192,12 +238,10 @@ export function getDrBankTransferConfig(
   let accountsConfigured = false;
 
   const rawAccountsJson = (
-    env
-      ? env.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON
-      : typeof process !== "undefined"
-        ? process.env.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON
-        : undefined
-  )?.trim();
+    sourceEnv.LUREXA_DR_BANK_ACCOUNTS_JSON?.trim()
+    || sourceEnv.NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON?.trim()
+    || ""
+  );
   if (rawAccountsJson) {
     try {
       const parsed: unknown = JSON.parse(rawAccountsJson);

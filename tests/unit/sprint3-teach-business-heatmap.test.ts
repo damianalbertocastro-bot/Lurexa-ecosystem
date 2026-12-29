@@ -550,17 +550,17 @@ describe("Suite 1 — Lurexa Teach B2+ Credential Floor", () => {
 describe("Suite 2 — Teach Commercial Entitlements, Module Gating & 25% Ultra Bridge Discount", () => {
   it("calculates standard and 25% Ultra Bridge discounted Teach Pro pricing accurately", () => {
     const standard = calculateTeachProPricing(false);
-    assert.equal(standard.drMonthlyUsd, 8.99);
+    assert.equal(standard.drMonthlyUsd, 8.95);
     assert.equal(standard.drMonthlyDop, 550);
-    assert.equal(standard.usMonthlyUsd, 16.99);
-    assert.equal(standard.usAnnualUsd, 139);
+    assert.equal(standard.usMonthlyUsd, 14.99);
+    assert.equal(standard.usAnnualUsd, 149.88);
 
     const discounted = calculateTeachProPricing(true);
     assert.equal(TEACH_PRO_ULTRA_DISCOUNT_PERCENT, 25);
-    assert.equal(discounted.drMonthlyUsd, 6.74);
+    assert.equal(discounted.drMonthlyUsd, 6.71);
     assert.equal(discounted.drMonthlyDop, 415);
-    assert.equal(discounted.usMonthlyUsd, 12.74);
-    assert.equal(discounted.usAnnualUsd, 104.25);
+    assert.equal(discounted.usMonthlyUsd, 11.24);
+    assert.equal(discounted.usAnnualUsd, 112.41);
   });
 
   it("gates teach_starter to T1 Module 1 only while unlocking all 6 core courses for teach_pro, teach_for_schools, and educator_teach_grant", () => {
@@ -740,7 +740,7 @@ describe("Suite 2 — Teach Commercial Entitlements, Module Gating & 25% Ultra B
     assert.equal(basicSnap.monthlySimulatorVoiceMinutes, 0);
     assert.equal(basicSnap.ultraBridgeDiscountEligible, false);
     assert.equal(basicSnap.ultraBridgeDiscountPercent, 0);
-    assert.equal(basicSnap.pricing.usMonthlyUsd, 16.99);
+    assert.equal(basicSnap.pricing.usMonthlyUsd, 14.99);
 
     // 2. Active Teach Pro entitlement
     const teachProSnap = await resolveTeachCommercialAccess({
@@ -790,10 +790,10 @@ describe("Suite 2 — Teach Commercial Entitlements, Module Gating & 25% Ultra B
       assert.equal(bridgeSnap.canIssueCredentials, false);
       assert.equal(bridgeSnap.ultraBridgeDiscountEligible, true);
       assert.equal(bridgeSnap.ultraBridgeDiscountPercent, 25);
-      assert.equal(bridgeSnap.pricing.usMonthlyUsd, 12.74);
-      assert.equal(bridgeSnap.pricing.drMonthlyUsd, 6.74);
+      assert.equal(bridgeSnap.pricing.usMonthlyUsd, 11.24);
+      assert.equal(bridgeSnap.pricing.drMonthlyUsd, 6.71);
       assert.equal(bridgeSnap.pricing.drMonthlyDop, 415);
-      assert.equal(bridgeSnap.pricing.usAnnualUsd, 104.25);
+      assert.equal(bridgeSnap.pricing.usAnnualUsd, 112.41);
     }
 
     // 6. Active Ultra + A2 learner: NOT eligible for Ultra Bridge discount
@@ -804,7 +804,7 @@ describe("Suite 2 — Teach Commercial Entitlements, Module Gating & 25% Ultra B
     assert.equal(ultraA2Snap.tier, "teach_starter");
     assert.equal(ultraA2Snap.ultraBridgeDiscountEligible, false);
     assert.equal(ultraA2Snap.ultraBridgeDiscountPercent, 0);
-    assert.equal(ultraA2Snap.pricing.usMonthlyUsd, 16.99);
+    assert.equal(ultraA2Snap.pricing.usMonthlyUsd, 14.99);
   });
 
   it("includes new Teach Pro & capstone Paddle price keys in PADDLE_COMMERCIAL_PRICE_KEYS and passes economics validation", () => {

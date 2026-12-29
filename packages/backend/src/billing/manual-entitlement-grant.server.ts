@@ -312,6 +312,47 @@ export async function grantManualEntitlement(
     );
   });
 
+  const referenceCode = input.referenceCode?.trim();
+  if (
+    referenceCode
+    && (input.source === "manual_bank_transfer" || input.source === "school_student_upgrade")
+  ) {
+    try {
+      const invoicesCol = database.collection("billing_invoices");
+      if (invoicesCol.where) {
+        let invoiceQuery = invoicesCol.where("referenceCode", "==", referenceCode);
+        if (invoiceQuery.limit) {
+          invoiceQuery = invoiceQuery.limit(10);
+        }
+        const invoiceSnap = await invoiceQuery.get();
+        if (!invoiceSnap.empty) {
+          for (const invoiceDoc of invoiceSnap.docs) {
+            const invoiceData = invoiceDoc.data();
+            if (invoiceData?.status === "pending_verification") {
+              const targetRef = invoicesCol.doc(invoiceDoc.id) as {
+                set?: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<unknown>;
+              };
+              if (typeof targetRef.set === "function") {
+                await targetRef.set(
+                  {
+                    status: "paid",
+                    paidAt: effectiveAt,
+                    approvedGrantId: grantId,
+                    approvedByAdminId: adminActorId,
+                    updatedAt: effectiveAt,
+                  },
+                  { merge: true },
+                );
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-blocking: manual entitlement grant already committed
+    }
+  }
+
   if (!input.databaseOverride && targetProducts.includes("TEACH")) {
     try {
       const { TeachReviewServerService } = await import("../teach-review.server");
