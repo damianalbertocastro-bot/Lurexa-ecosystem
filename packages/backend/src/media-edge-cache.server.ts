@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * media-edge-cache.server.ts
  * Edge CDN Caching, Byte-Range Streaming, and Custom Domain Routing for Lurexa Media
@@ -64,9 +66,33 @@ export function parseByteRange(
 
 export function buildZeroEgressMediaUrl(
   storageKey: string,
-  customDomain = process.env.R2_PUBLIC_DOMAIN || "https://media.lurexa.com"
+  customDomain = process.env.R2_PUBLIC_DOMAIN || "https://media.lurexa.org"
 ): string {
   const cleanDomain = customDomain.replace(/\/+$/, "");
   const cleanKey = storageKey.replace(/^\/+/, "");
   return `${cleanDomain}/${cleanKey}`;
+}
+
+export interface TtsCacheKeyInput {
+  provider: string;
+  voiceName: string;
+  languageCode: string;
+  speakingRate: number;
+  textOrSsml: string;
+  format?: string;
+}
+
+export function buildTtsCacheKey(input: TtsCacheKeyInput): string {
+  const safeProvider = input.provider.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "tts";
+  const safeVoice = input.voiceName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-") || "default";
+  const format = (input.format ?? "mp3").trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "mp3";
+  const canonicalPayload = JSON.stringify({
+    provider: safeProvider,
+    voiceName: input.voiceName.trim(),
+    languageCode: input.languageCode.trim(),
+    speakingRate: Math.round(input.speakingRate * 100) / 100,
+    textOrSsml: input.textOrSsml.trim(),
+  });
+  const digest = createHash("sha256").update(canonicalPayload).digest("hex");
+  return `tts-cache/v1/${safeProvider}/${safeVoice}/${digest}.${format}`;
 }

@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   CAPABILITY_REGISTRY,
   type AIRoleplayCapability,
@@ -13,13 +16,32 @@ import {
   type QuotaTransactionLike,
 } from "../../packages/backend/src/core/quota-enforcement.server";
 import { resolveCanonicalCommercialEntitlements } from "../../packages/backend/src/capability-enforcement.server";
-import { selectSpeechProvider } from "../../packages/backend/src/speech-gateway.server";
+import {
+  estimateTtsCostUsd,
+  selectSpeechProvider,
+  synthesizeGoogleTtsRestWithCache,
+} from "../../packages/backend/src/speech-gateway.server";
+import {
+  buildTtsCacheKey,
+  buildZeroEgressMediaUrl,
+} from "../../packages/backend/src/media-edge-cache.server";
+import {
+  DEFAULT_GEMINI_LIVE_MODEL,
+  isGeminiLiveEnabled,
+  resolveGeminiLiveModel,
+} from "../../packages/backend/src/coach-platform.server";
 import {
   DR_BANK_TRANSFER_PLANS,
   buildDrBankReferenceCode,
   buildWhatsAppReceiptUrl,
   getDrBankTransferConfig,
 } from "../../packages/backend/src/billing/dr-bank-transfer";
+import {
+  createPendingDrBankInvoice,
+  getServerDrBankTransferInstructions,
+  registerBillingCardWaitlist,
+  type BillingDbLike,
+} from "../../packages/backend/src/billing/dr-bank-transfer.server";
 import {
   grantManualEntitlement,
   listManualEntitlements,
@@ -474,13 +496,13 @@ describe("1. Atomic Fail-Closed Quota Enforcement (QuotaEnforcementServerService
       actorId: "u_revoked",
       product: "LEARN",
       usageType: "voice_minutes",
-      unitsToConsume: 16,
+      unitsToConsume: 26,
       databaseOverride: db,
     });
     assert.equal(revokedRes.allowed, false);
     assert.equal(revokedRes.activeTier, "BASIC");
     assert.equal(revokedRes.planKey, "basic");
-    assert.equal(revokedRes.limit, 15);
+    assert.equal(revokedRes.limit, 25);
 
     const activeRes = await QuotaEnforcementServerService.assertAndConsumeQuota({
       actorId: "u_active",
@@ -563,7 +585,7 @@ describe("1. Atomic Fail-Closed Quota Enforcement (QuotaEnforcementServerService
       },
     });
 
-    // Basic: 40 AI turns / 15 voice mins
+    // Basic: 40 AI turns / 25 voice mins
     const basicAi = await QuotaEnforcementServerService.assertAndConsumeQuota({
       actorId: "u_basic",
       product: "LEARN",
@@ -577,11 +599,11 @@ describe("1. Atomic Fail-Closed Quota Enforcement (QuotaEnforcementServerService
       actorId: "u_basic",
       product: "LEARN",
       usageType: "voice_minutes",
-      unitsToConsume: 16,
+      unitsToConsume: 26,
       databaseOverride: db,
     });
     assert.equal(basicVoiceOver.allowed, false);
-    assert.equal(basicVoiceOver.limit, 15);
+    assert.equal(basicVoiceOver.limit, 25);
 
     // Learn Plus: 1,000 AI turns / 60 voice mins
     const lpAi = await QuotaEnforcementServerService.assertAndConsumeQuota({
@@ -768,7 +790,7 @@ describe("2. Single-Product Plus Isolation & Teach Capabilities (SubscriptionSer
       const resolved = SubscriptionService.resolveEntitlements(input);
       assert.equal(resolved.planKey, "basic");
       assert.equal(resolved.monthlyAiTurns, 40);
-      assert.equal(resolved.monthlyVoiceMinutes, 15);
+      assert.equal(resolved.monthlyVoiceMinutes, 25);
       assert.equal(resolved.capabilities.includes("offline_learning"), false);
       assert.equal(resolved.capabilities.includes("premium_voice"), false);
       assert.deepEqual(resolved.capabilities, ["coach_access"]);
@@ -784,7 +806,7 @@ describe("2. Single-Product Plus Isolation & Teach Capabilities (SubscriptionSer
       const resolved = SubscriptionService.resolveEntitlements(input);
       assert.equal(resolved.planKey, "basic");
       assert.equal(resolved.monthlyAiTurns, 40);
-      assert.equal(resolved.monthlyVoiceMinutes, 15);
+      assert.equal(resolved.monthlyVoiceMinutes, 25);
       assert.equal(resolved.capabilities.includes("offline_learning"), false);
       assert.equal(resolved.capabilities.includes("premium_voice"), false);
       assert.deepEqual(resolved.capabilities, ["curriculum_access"]);
@@ -1362,5 +1384,328 @@ describe("5. Human-Overrides-AI & Teacher-Only AI Thinking Bubbles", () => {
     for (const allowedRole of ["teacher", "educator", "admin", "superadmin", "super_admin", "owner", "TEACHER"]) {
       assert.equal(isAuthoritativeTeacherRole(allowedRole), true, `Expected role '${allowedRole}' to be accepted`);
     }
+  });
+});
+
+describe("Step 1A — Server DR Bank Invoices, Card Waitlist, Edge REST+R2 TTS & Gemini Live Soft-Gate", () => {
+  it("prefers server-only LUREXA_* bank env vars and strips placeholder account numbers in getServerDrBankTransferInstructions", () => {
+    const unconfigured = getServerDrBankTransferInstructions({});
+    assert.equal(unconfigured.accountsConfigured, false);
+    assert.deepEqual(unconfigured.accounts, []);
+    assert.equal(/PENDIENTE-CONFIGURAR/i.test(JSON.stringify(unconfigured)), false);
+
+    const placeholderOnly = getServerDrBankTransferInstructions({
+      LUREXA_DR_BANK_ACCOUNTS_JSON: JSON.stringify([
+        {
+          bankName: "Banreservas",
+          accountType: "Cuenta Corriente",
+          accountNumber: "PENDIENTE-CONFIGURAR-123",
+          accountHolder: "Lurexa SRL",
+          currency: "DOP",
+        },
+      ]),
+    });
+    assert.equal(placeholderOnly.accountsConfigured, false);
+    assert.deepEqual(placeholderOnly.accounts, []);
+
+    const serverWins = getServerDrBankTransferInstructions({
+      LUREXA_WHATSAPP_NUMBER: "+1 (809) 555-9999",
+      NEXT_PUBLIC_LUREXA_WHATSAPP_NUMBER: "+1 (809) 555-0000",
+      LUREXA_DR_BANK_ACCOUNTS_JSON: JSON.stringify([
+        {
+          bankName: "Banco Popular",
+          accountType: "Cuenta Ahorros",
+          accountNumber: "7788990011",
+          accountHolder: "Lurexa SRL",
+          currency: "DOP",
+        },
+      ]),
+      NEXT_PUBLIC_LUREXA_DR_BANK_ACCOUNTS_JSON: JSON.stringify([
+        {
+          bankName: "Legacy Bank",
+          accountType: "Cuenta Corriente",
+          accountNumber: "1111111111",
+          accountHolder: "Old",
+          currency: "DOP",
+        },
+      ]),
+    });
+    assert.equal(serverWins.whatsappConfigured, true);
+    assert.equal(serverWins.whatsappNumber, "18095559999");
+    assert.equal(serverWins.accountsConfigured, true);
+    assert.equal(serverWins.accounts.length, 1);
+    assert.equal(serverWins.accounts[0]?.bankName, "Banco Popular");
+    assert.equal(/PENDIENTE-CONFIGURAR/i.test(JSON.stringify(serverWins)), false);
+  });
+
+  it("includes Guided DR bank transfer plans with authoritative DOP pricing", () => {
+    assert.equal(DR_BANK_TRANSFER_PLANS.guided_pod_monthly.amountDop, 2400);
+    assert.equal(DR_BANK_TRANSFER_PLANS.guided_1on1_tactical_monthly.amountDop, 4200);
+    assert.equal(DR_BANK_TRANSFER_PLANS.guided_1on1_intensive_monthly.amountDop, 7800);
+  });
+
+  it("creates idempotent pending_verification invoices and marks them paid upon manual entitlement grant", async () => {
+    const { db, store } = createInMemoryFirestore();
+    const billingDb = db as unknown as BillingDbLike;
+    const fixedNow = new Date("2026-12-20T12:00:00.000Z");
+
+    const first = await createPendingDrBankInvoice({
+      userId: "dr_learner_1",
+      userEmail: "learner@lurexa.example",
+      planId: "teach_pro_monthly",
+      amountDopOverride: 415,
+      env: {},
+      now: fixedNow,
+      databaseOverride: billingDb,
+    });
+    assert.equal(first.invoice.status, "pending_verification");
+    assert.equal(first.invoice.amountDop, 415);
+    assert.equal(first.bankConfig.accountsConfigured, false);
+    assert.equal(/PENDIENTE-CONFIGURAR/i.test(JSON.stringify(first)), false);
+
+    const second = await createPendingDrBankInvoice({
+      userId: "dr_learner_1",
+      userEmail: "learner@lurexa.example",
+      planId: "teach_pro_monthly",
+      amountDopOverride: 415,
+      env: {},
+      now: new Date("2026-12-21T12:00:00.000Z"),
+      databaseOverride: billingDb,
+    });
+    assert.equal(second.invoice.id, first.invoice.id);
+    assert.equal(store.get("billing_invoices")?.size, 1);
+
+    await grantManualEntitlement({
+      userId: "dr_learner_1",
+      planKey: "teach_pro",
+      source: "manual_bank_transfer",
+      durationDays: 30,
+      referenceCode: first.referenceCode,
+      amountPaid: 415,
+      currency: "DOP",
+      adminActorId: "superadmin_1",
+      now: new Date("2026-12-21T13:00:00.000Z"),
+      databaseOverride: db,
+    });
+
+    const updatedInvoice = store.get("billing_invoices")?.get(first.invoice.id);
+    assert.equal(updatedInvoice?.status, "paid");
+    assert.equal(typeof updatedInvoice?.paidAt, "string");
+  });
+
+  it("deduplicates card checkout waitlist signups case-insensitively", async () => {
+    const { db, store } = createInMemoryFirestore();
+    const billingDb = db as unknown as BillingDbLike;
+
+    const first = await registerBillingCardWaitlist({
+      email: "Learner@Example.COM",
+      planKey: "ultra",
+      market: "us",
+      billingCycle: "monthly",
+      product: "LEARN",
+      sourceSurface: "learn-billing",
+      databaseOverride: billingDb,
+    });
+    assert.equal(first.alreadyRegistered, false);
+    assert.equal(first.email, "learner@example.com");
+
+    const duplicate = await registerBillingCardWaitlist({
+      email: "learner@example.com",
+      planKey: "ULTRA",
+      market: "us",
+      billingCycle: "annual",
+      product: "LEARN",
+      sourceSurface: "learn-billing",
+      databaseOverride: billingDb,
+    });
+    assert.equal(duplicate.alreadyRegistered, true);
+    assert.equal(duplicate.waitlistId, first.waitlistId);
+    assert.equal(store.get("billing_card_waitlist")?.size, 1);
+  });
+
+  it("builds media.lurexa.org URLs, deterministic TTS cache keys, and executes REST+R2 TTS with retry/no-retry semantics", async () => {
+    assert.equal(
+      buildZeroEgressMediaUrl("tts-cache/v1/test.mp3", undefined),
+      "https://media.lurexa.org/tts-cache/v1/test.mp3",
+    );
+
+    const keyA = buildTtsCacheKey({
+      provider: "google_neural2",
+      voiceName: "en-US-Neural2-F",
+      languageCode: "en-US",
+      speakingRate: 1,
+      textOrSsml: "Hello world",
+    });
+    const keyB = buildTtsCacheKey({
+      provider: "google_neural2",
+      voiceName: "en-US-Neural2-F",
+      languageCode: "en-US",
+      speakingRate: 1,
+      textOrSsml: "Hello world",
+    });
+    assert.equal(keyA, keyB);
+    assert.equal(keyA.startsWith("tts-cache/v1/google_neural2/en-us-neural2-f/"), true);
+    assert.equal(estimateTtsCostUsd("google_neural2", 100, true), 0);
+    assert.equal(estimateTtsCostUsd("google_neural2", 100, false) > 0, true);
+    assert.equal(estimateTtsCostUsd("google_chirp3_hd", 100, false) > estimateTtsCostUsd("google_neural2", 100, false), true);
+
+    // 1. Missing service account fails closed with exact message
+    await assert.rejects(
+      () =>
+        synthesizeGoogleTtsRestWithCache({
+          provider: "google_neural2",
+          languageCode: "en-US",
+          voiceName: "en-US-Neural2-F",
+          synthesisInput: { text: "Hello" },
+          speakingRate: 1,
+          cachePolicy: "none",
+          rawServiceAccountJson: "",
+        }),
+      /Google Cloud TTS provider is not configured for this runtime\./,
+    );
+
+    // 2. Cache HIT returns cached bytes with 0 fetch calls and $0 cost
+    let hitFetchCalls = 0;
+    const cachedMp3 = new Uint8Array([1, 2, 3, 4]);
+    const hitResult = await synthesizeGoogleTtsRestWithCache({
+      provider: "google_neural2",
+      languageCode: "en-US",
+      voiceName: "en-US-Neural2-F",
+      synthesisInput: { text: "Hello world" },
+      speakingRate: 1,
+      cachePolicy: "shared_curriculum",
+      getCached: async () => ({ bytes: cachedMp3, contentType: "audio/mpeg" }),
+      fetchImpl: async () => {
+        hitFetchCalls += 1;
+        throw new Error("fetch should not be called on cache HIT");
+      },
+    });
+    assert.equal(hitResult.cacheHit, true);
+    assert.equal(hitResult.estimatedCostUsd, 0);
+    assert.equal(hitFetchCalls, 0);
+    assert.deepEqual(new Uint8Array(hitResult.bytes), cachedMp3);
+
+    // Ephemeral RSA keypair for deterministic RS256 JWT signing tests
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const saJson = JSON.stringify({
+      project_id: "lurexa-test-project",
+      client_email: "tts@lurexa-test-project.iam.gserviceaccount.com",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    });
+    const synthesizedBytes = Buffer.from("fake-mp3-audio");
+
+    // 3. Cache MISS exchanges JWT for OAuth token, calls REST TTS with x-goog-user-project, writes R2 cache
+    let storedKey = "";
+    let sawUserProjectHeader = "";
+    const missResult = await synthesizeGoogleTtsRestWithCache({
+      provider: "google_neural2",
+      languageCode: "en-US",
+      voiceName: "en-US-Neural2-F",
+      synthesisInput: { text: "Cache miss phrase" },
+      speakingRate: 1,
+      cachePolicy: "shared_curriculum",
+      rawServiceAccountJson: saJson,
+      getCached: async () => null,
+      putCached: async (key) => {
+        storedKey = key;
+        return true;
+      },
+      fetchImpl: async (url, init) => {
+        const target = String(url);
+        if (target.includes("oauth2.googleapis.com/token")) {
+          return new Response(JSON.stringify({ access_token: "tok-test", expires_in: 3600 }), { status: 200 });
+        }
+        assert.equal(target, "https://texttospeech.googleapis.com/v1/text:synthesize");
+        const headers = new Headers(init?.headers);
+        sawUserProjectHeader = headers.get("x-goog-user-project") ?? "";
+        return new Response(JSON.stringify({ audioContent: synthesizedBytes.toString("base64") }), { status: 200 });
+      },
+    });
+    assert.equal(missResult.cacheHit, false);
+    assert.equal(missResult.estimatedCostUsd > 0, true);
+    assert.equal(sawUserProjectHeader, "lurexa-test-project");
+    assert.equal(storedKey, missResult.cacheKey);
+    assert.deepEqual(Buffer.from(missResult.bytes), synthesizedBytes);
+
+    // 4. HTTP 503 retries once and succeeds
+    let retryTtsCalls = 0;
+    const retryResult = await synthesizeGoogleTtsRestWithCache({
+      provider: "google_neural2",
+      languageCode: "en-US",
+      voiceName: "en-US-Neural2-F",
+      synthesisInput: { text: "Retry phrase" },
+      speakingRate: 1,
+      cachePolicy: "none",
+      rawServiceAccountJson: saJson,
+      sleepImpl: async () => undefined,
+      fetchImpl: async (url) => {
+        if (String(url).includes("oauth2.googleapis.com/token")) {
+          return new Response(JSON.stringify({ access_token: "tok-test", expires_in: 3600 }), { status: 200 });
+        }
+        retryTtsCalls += 1;
+        if (retryTtsCalls === 1) {
+          return new Response("upstream unavailable", { status: 503 });
+        }
+        return new Response(JSON.stringify({ audioContent: synthesizedBytes.toString("base64") }), { status: 200 });
+      },
+    });
+    assert.equal(retryTtsCalls, 2);
+    assert.deepEqual(Buffer.from(retryResult.bytes), synthesizedBytes);
+
+    // 5. HTTP 403 does NOT retry and throws
+    let forbiddenTtsCalls = 0;
+    await assert.rejects(
+      () =>
+        synthesizeGoogleTtsRestWithCache({
+          provider: "google_neural2",
+          languageCode: "en-US",
+          voiceName: "en-US-Neural2-F",
+          synthesisInput: { text: "Forbidden phrase" },
+          speakingRate: 1,
+          cachePolicy: "none",
+          rawServiceAccountJson: saJson,
+          sleepImpl: async () => undefined,
+          fetchImpl: async (url) => {
+            if (String(url).includes("oauth2.googleapis.com/token")) {
+              return new Response(JSON.stringify({ access_token: "tok-test", expires_in: 3600 }), { status: 200 });
+            }
+            forbiddenTtsCalls += 1;
+            return new Response("forbidden", { status: 403 });
+          },
+        }),
+      /Google Cloud TTS request failed \(403\)/,
+    );
+    assert.equal(forbiddenTtsCalls, 1);
+  });
+
+  it("soft-gates Gemini Live by default and checks capability & business authorization before soft-gate return", () => {
+    assert.equal(isGeminiLiveEnabled({}), false);
+    assert.equal(isGeminiLiveEnabled({ LUREXA_ENABLE_GEMINI_LIVE: "false" }), false);
+    assert.equal(isGeminiLiveEnabled({ LUREXA_ENABLE_GEMINI_LIVE: "true" }), true);
+    assert.equal(isGeminiLiveEnabled({ LUREXA_ENABLE_GEMINI_LIVE: "TRUE" }), true);
+
+    assert.equal(resolveGeminiLiveModel({}), DEFAULT_GEMINI_LIVE_MODEL);
+    assert.equal(
+      resolveGeminiLiveModel({ LUREXA_GEMINI_LIVE_MODEL: "models/gemini-live-custom" }),
+      "gemini-live-custom",
+    );
+
+    const coachSource = readFileSync(
+      path.join(process.cwd(), "packages/backend/src/coach-platform.server.ts"),
+      "utf8",
+    );
+    const fnStart = coachSource.indexOf("async createStreamingToken(");
+    assert.ok(fnStart > 0, "createStreamingToken must exist");
+    const fnBody = coachSource.slice(fnStart);
+    const idxAuthCapability = fnBody.indexOf("authorizeCommercialCapability(");
+    const idxBusinessCap = fnBody.indexOf('businessContract.capabilities.includes("live_streaming")');
+    const idxSoftGate = fnBody.indexOf("if (!isGeminiLiveEnabled())");
+    const idxQuotaConsume = fnBody.indexOf("assertAndConsumeQuota(");
+    const idxAuthTokens = fnBody.indexOf("generativelanguage.googleapis.com/v1beta/auth_tokens");
+
+    assert.ok(idxAuthCapability > 0 && idxAuthCapability < idxSoftGate);
+    assert.ok(idxBusinessCap > 0 && idxBusinessCap < idxSoftGate);
+    assert.ok(idxSoftGate > 0 && idxSoftGate < idxQuotaConsume);
+    assert.ok(idxSoftGate < idxAuthTokens);
   });
 });

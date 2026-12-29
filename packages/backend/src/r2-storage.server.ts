@@ -18,7 +18,7 @@ export function getR2Config(): R2Config | null {
   const accountId = process.env.R2_ACCOUNT_ID || process.env.CLOUDFLARE_R2_ACCOUNT_ID;
   const accessKeyId = process.env.R2_ACCESS_KEY_ID || process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY || process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;
-  const bucketName = process.env.R2_BUCKET_NAME || process.env.CLOUDFLARE_R2_BUCKET_NAME || "lurexa-media";
+  const bucketName = process.env.R2_BUCKET_NAME || process.env.CLOUDFLARE_R2_BUCKET_NAME || "lurexa-media-prod";
   const publicDomain = process.env.R2_PUBLIC_DOMAIN || process.env.CLOUDFLARE_R2_PUBLIC_DOMAIN;
 
   if (!accountId || !accessKeyId || !secretAccessKey) {
@@ -166,4 +166,127 @@ export async function uploadBufferToR2(
 
   await client.send(command);
   return { key, byteLength: bytes.length };
+}
+
+export interface CloudflareR2ObjectResult {
+  arrayBuffer(): Promise<ArrayBuffer>;
+  httpMetadata?: {
+    contentType?: string;
+    cacheControl?: string;
+  };
+}
+
+export interface CloudflareR2BucketBinding {
+  get(key: string): Promise<CloudflareR2ObjectResult | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | Uint8Array,
+    options?: {
+      httpMetadata?: {
+        contentType?: string;
+        cacheControl?: string;
+      };
+      customMetadata?: Record<string, string>;
+    },
+  ): Promise<unknown>;
+}
+
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
+
+function resolveMediaR2Binding(explicit?: CloudflareR2BucketBinding): CloudflareR2BucketBinding | null {
+  if (explicit) return explicit;
+  const ctx = (globalThis as Record<symbol, { env?: Record<string, unknown> } | undefined>)[
+    CLOUDFLARE_CONTEXT_SYMBOL
+  ];
+  const candidate = ctx?.env?.LUREXA_MEDIA_R2_BUCKET;
+  if (
+    candidate
+    && typeof (candidate as CloudflareR2BucketBinding).get === "function"
+    && typeof (candidate as CloudflareR2BucketBinding).put === "function"
+  ) {
+    return candidate as CloudflareR2BucketBinding;
+  }
+  return null;
+}
+
+export async function getCachedObjectFromR2(
+  key: string,
+  options?: { r2Bucket?: CloudflareR2BucketBinding },
+): Promise<{ bytes: Uint8Array; contentType?: string } | null> {
+  const bucket = resolveMediaR2Binding(options?.r2Bucket);
+  if (bucket) {
+    try {
+      const obj = await bucket.get(key);
+      if (!obj) return null;
+      const buf = await obj.arrayBuffer();
+      return { bytes: new Uint8Array(buf), contentType: obj.httpMetadata?.contentType };
+    } catch {
+      return null;
+    }
+  }
+
+  const config = getR2Config();
+  if (!config) return null;
+
+  try {
+    const client = getR2Client();
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket: config.bucketName,
+        Key: key,
+      }),
+    );
+    if (!res.Body) return null;
+    const bytes = await res.Body.transformToByteArray();
+    return { bytes, contentType: res.ContentType };
+  } catch {
+    return null;
+  }
+}
+
+export async function putCachedObjectToR2(
+  key: string,
+  bytes: Uint8Array,
+  contentType: string,
+  options?: {
+    cacheControl?: string;
+    metadata?: Record<string, string>;
+    r2Bucket?: CloudflareR2BucketBinding;
+  },
+): Promise<boolean> {
+  const bucket = resolveMediaR2Binding(options?.r2Bucket);
+  if (bucket) {
+    try {
+      await bucket.put(key, bytes, {
+        httpMetadata: {
+          contentType,
+          ...(options?.cacheControl ? { cacheControl: options.cacheControl } : {}),
+        },
+        ...(options?.metadata ? { customMetadata: options.metadata } : {}),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const config = getR2Config();
+  if (!config) return false;
+
+  try {
+    const client = getR2Client();
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.bucketName,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType,
+        ...(options?.cacheControl ? { CacheControl: options.cacheControl } : {}),
+        ...(options?.metadata ? { Metadata: options.metadata } : {}),
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }

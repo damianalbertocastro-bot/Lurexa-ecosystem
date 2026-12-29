@@ -7,6 +7,7 @@ import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
 import { ThemeToggle } from "@lurexa/ui/ThemeToggle";
 import { EcosystemDropdown } from "@lurexa/ui/EcosystemDropdown";
 import { useI18n, useTranslation } from "@lurexa/i18n";
+import { V2_PPP_PRICING_CATALOG } from "@lurexa/types";
 import styles from "../page.module.css";
 
 interface PricingPageClientProps {
@@ -184,10 +185,10 @@ export function PricingPageClient({ learnUrl, teachUrl, pricingCards, legalFoote
               </span>
               <h3>
                 {isEs
-                  ? "Lurexa Teach Pro — $8.99/mes RD · $16.99/mes EE. UU."
+                  ? `Lurexa Teach Pro — RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mes RD · $${(V2_PPP_PRICING_CATALOG.teach_pro.usMonthlyUsd ?? 14.99).toFixed(2)}/mes EE. UU.`
                   : isFr
-                    ? "Lurexa Teach Pro — $8.99/mois RD · $16.99/mois US"
-                    : "Lurexa Teach Pro — $8.99/mo DR · $16.99/mo US"}
+                    ? `Lurexa Teach Pro — RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mois RD · $${(V2_PPP_PRICING_CATALOG.teach_pro.usMonthlyUsd ?? 14.99).toFixed(2)}/mois US`
+                    : `Lurexa Teach Pro — RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mo DR · $${(V2_PPP_PRICING_CATALOG.teach_pro.usMonthlyUsd ?? 14.99).toFixed(2)}/mo US`}
               </h3>
               <p className={styles.planDescription}>
                 {isEs

@@ -14,6 +14,7 @@ import {
   type LurexaProductId,
 } from "@lurexa/config/product-registry";
 import { getEcosystemUrl } from "@lurexa/config/domains";
+import { V2_PPP_PRICING_CATALOG } from "@lurexa/types";
 import { ProductShowcase } from "./ProductShowcase";
 import { DemoModal } from "./DemoModal";
 import { PricingCards, type PricingMarket } from "./PricingCards";
@@ -679,16 +680,18 @@ export function HomeClient() {
                   <span className={styles.planBadgeHighlight}>{isEs ? "Formación Docente Completa" : isFr ? "Formation continue complète" : "Full Educator PD"}</span>
                   <h3>Lurexa Teach Pro</h3>
                   <p className={styles.planPrice}>
-                    {pricingMarket === "dr" ? "$8.99" : "$16.99"}
+                    {pricingMarket === "dr"
+                      ? `RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}`
+                      : `$${(V2_PPP_PRICING_CATALOG.teach_pro.usMonthlyUsd ?? 14.99).toFixed(2)}`}
                     <span>{isEs ? "/mes" : isFr ? "/mois" : "/mo"}</span>
                   </p>
                   <p className="-mt-1 mb-3.5 text-xs font-bold text-[var(--lx-primary)]">
                     {pricingMarket === "dr"
                       ? isEs
-                        ? "~RD$550/mes · PPP RD / LATAM"
+                        ? `~RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mes · PPP RD / LATAM`
                         : isFr
-                          ? "~RD$550/mois · PPP RD / LATAM"
-                          : "~RD$550/mo · DR / LATAM PPP"
+                          ? `~RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mois · PPP RD / LATAM`
+                          : `~RD$${V2_PPP_PRICING_CATALOG.teach_pro.drMonthlyDop ?? 550}/mo · DR / LATAM PPP`
                       : isEs
                         ? "Facturación mensual en USD"
                         : isFr
@@ -697,15 +700,15 @@ export function HomeClient() {
                   </p>
                   <p className={styles.planDescription}>
                     {isEs
-                      ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulación de práctica en aula con voz comercial Google Cloud TTS, reflexión y portafolios que otorgan certificados privados de PD de Lurexa (sin acreditación gubernamental o de terceros)."
+                      ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva), simulación de práctica en aula con voz guiada de alta claridad, reflexión y portafolios que otorgan certificados privados de PD de Lurexa (sin acreditación gubernamental o de terceros)."
                       : isFr
-                        ? "Les 6 cours propriétaires (T1–T5 + phonologie contrastive), simulations de classe avec voix commerciale Google Cloud TTS, réflexion et portfolios délivrant des certificats privés Lurexa (sans accréditation gouvernementale ni tierce)."
-                        : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), classroom practice simulations using commercial Google Cloud TTS, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation)."}
+                        ? "Les 6 cours propriétaires (T1–T5 + phonologie contrastive), simulations de classe avec voix guidée haute clarté, réflexion et portfolios délivrant des certificats privés Lurexa (sans accréditation gouvernementale ni tierce)."
+                        : "All 6 proprietary PD courses (T1–T5 + Contrastive Phonology), classroom practice simulations with natural guided voice playback, reflection, and portfolios awarding private Lurexa PD certificates (not government or third-party accreditation)."}
                   </p>
                   <ul className={styles.planFeatures}>
                     <li>✓ {isEs ? "Los 6 cursos propietarios (T1–T5 + Fonología Contrastiva)" : isFr ? "Les 6 cours propriétaires (T1–T5 + phonologie contrastive)" : "All 6 proprietary courses (T1–T5 + Contrastive Phonology)"}</li>
                     <li>✓ {isEs ? "1,000 turnos de Simulación de Aula guiada/mes" : isFr ? "1 000 tours de simulation de classe guidée/mois" : "1,000 structured Classroom Simulation turns/mo"}</li>
-                    <li>✓ {isEs ? "60 min de voz comercial Google Cloud TTS/mes (Neural2)" : isFr ? "60 min de voix commerciale Google Cloud TTS/mois (Neural2)" : "60 commercial Google Cloud TTS voice mins/mo (Neural2)"}</li>
+                    <li>✓ {isEs ? "60 min de voz guiada/mes para prácticas de aula" : isFr ? "60 min de voix guidée/mois pour les pratiques de classe" : "60 guided voice mins/mo for classroom simulations"}</li>
                     <li>✓ {isEs ? "Certificados privados de desarrollo profesional de Lurexa y portafolio de evidencias" : isFr ? "Certificats privés de formation Lurexa et portfolio de preuves" : "Verifiable private Lurexa PD certificates & evidence portfolio"}</li>
                     <li>✓ {isEs ? "25% de descuento adicional para usuarios Ultra B1+/B2+" : isFr ? "25 % de réduction supplémentaire pour les membres Ultra B1+/B2+" : "25% add-on discount for B1+/B2+ Ultra learners"}</li>
                   </ul>

@@ -662,9 +662,6 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1121.0
         version: 3.1121.0
-      '@google-cloud/text-to-speech':
-        specifier: 6.0.0
-        version: 6.0.0
       '@lurexa/types':
         specifier: workspace:*
         version: link:../types
@@ -2841,10 +2838,6 @@ packages:
   '@google-cloud/storage@7.21.0':
     resolution: {integrity: sha512-l+IFTkd+6Y5LoAuXyYCKNAKtw/Ci+rAMqgdTB1jv4iZiLhw0rtq+0qjIRbBizXkNzEFmXiXUW0H7sZQQvk1ffA==}
     engines: {node: '>=14'}
-
-  '@google-cloud/text-to-speech@6.0.0':
-    resolution: {integrity: sha512-0O0q6IJTk7WFhTW6Oo2Byial6rrlU8nL2c4M3Ox04E3NhLrdLczxjyxVWhR/t0ZZTWJ3Bfo8iF6FywHafniT6A==}
-    engines: {node: '>=18'}
 
   '@googleapis/sqladmin@37.0.0':
     resolution: {integrity: sha512-LBxSb3V+avoqsTHY/KsSR4/3FGnRfUw8yhGjx6ihTE5w7Y6l1EZkcx62aCCfCNkaigCQDvgiJG2Pq2jxN1sfag==}
@@ -12289,12 +12282,6 @@ snapshots:
       - encoding
       - supports-color
     optional: true
-
-  '@google-cloud/text-to-speech@6.0.0':
-    dependencies:
-      google-gax: 5.0.8
-    transitivePeerDependencies:
-      - supports-color
 
   '@googleapis/sqladmin@37.0.0':
     dependencies:

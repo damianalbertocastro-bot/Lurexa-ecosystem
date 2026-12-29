@@ -62,9 +62,12 @@ export function PricingCards({
   const learnPlusCatalog = V2_PPP_PRICING_CATALOG.learn_plus;
   const coachPlusCatalog = V2_PPP_PRICING_CATALOG.coach_plus;
   const ultraCatalog = V2_PPP_PRICING_CATALOG.ultra;
+  const guidedPodCatalog = V2_PPP_PRICING_CATALOG.guided_pod;
   const schoolUpgradeCatalog = V2_PPP_PRICING_CATALOG.school_student_upgrade;
 
   const perMonth = isEs ? "/mes" : isFr ? "/mois" : "/mo";
+  const guidedDrDopLabel = `RD$${(guidedPodCatalog.drMonthlyDop ?? 2400).toLocaleString("en-US")}${perMonth}`;
+  const guidedUsUsdLabel = `$${guidedPodCatalog.usMonthlyUsd ?? 59}${perMonth}`;
 
   const learnerPlans: LearnerPlanCard[] = [
     {
@@ -82,20 +85,20 @@ export function PricingCards({
       features: isEs
         ? [
             "40 turnos de retroalimentación curricular guiada/mes",
-            "15 min de voz/mes (Google Cloud TTS Neural2 comercial)",
+            "25 min de voz/mes (audio guiado de alta claridad)",
             "Módulos introductorios de Inglés A1",
             "Diagnóstico adaptativo de nivel MCER",
           ]
         : isFr
           ? [
               "40 tours de rétroaction pédagogique guidée/mois",
-              "15 min de voix/mois (Google Cloud TTS Neural2 commercial)",
+              "25 min de voix/mois (audio guidé haute clarté)",
               "Modules d'introduction Anglais A1",
               "Diagnostic adaptatif de niveau CECRL",
             ]
           : [
               "40 guided curriculum feedback turns/mo",
-              "15 voice mins/mo (commercial Google Cloud TTS Neural2)",
+              "25 voice mins/mo (natural guided voice playback)",
               "English A1 Foundation preview modules",
               "Adaptive CEFR placement diagnostic",
             ],
@@ -118,20 +121,20 @@ export function PricingCards({
         ? [
             "144 lecciones estructuradas MCER A1–C2",
             "1,000 turnos de retroalimentación curricular guiada/mes",
-            "60 min de voz Google Cloud TTS Neural2/mes",
+            "60 min de voz guiada/mes",
             "1 descarga de módulo sin conexión",
           ]
         : isFr
           ? [
               "144 leçons structurées CECRL A1–C2",
               "1 000 tours de rétroaction pédagogique guidée/mois",
-              "60 min de voix Google Cloud TTS Neural2/mois",
+              "60 min de voix guidée/mois",
               "1 téléchargement de module hors ligne",
             ]
           : [
               "144 human-authored CEFR A1–C2 lessons",
               "1,000 guided curriculum feedback turns/mo",
-              "60 commercial Google Neural2 voice mins/mo",
+              "60 guided voice mins/mo",
               "1 offline module download",
             ],
       highlighted: false,
@@ -151,20 +154,20 @@ export function PricingCards({
           : "Guided pronunciation & workplace speaking simulations with automated speech & intelligibility feedback.",
       features: isEs
         ? [
-            "180 min de voz/mes (Google Cloud TTS Chirp 3: HD + Neural2)",
+            "180 min de voz/mes (reproducción guiada de calidad estudio)",
             "48 escenarios preestructurados MCER A1–C2",
             "Simulaciones laborales de BPO y Hospitalidad",
             "Fonología contrastiva dominicana y multi-L1",
           ]
         : isFr
           ? [
-              "180 min de voix/mois (Google Cloud TTS Chirp 3: HD + Neural2)",
+              "180 min de voix/mois (audio guidé qualité studio)",
               "48 scénarios structurés CECRL A1–C2",
               "Simulations orales BPO & Hôtellerie",
               "Phonologie contrastive dominicaine et multi-L1",
             ]
           : [
-              "180 voice mins/mo (commercial Google Cloud TTS Chirp 3: HD + Neural2)",
+              "180 voice mins/mo (studio-quality guided spoken playback)",
               "48 pre-scripted CEFR A1–C2 speaking scenarios",
               "BPO & Hospitality workplace speaking simulations",
               "Dominican & multi-L1 contrastive phonology",
@@ -188,7 +191,7 @@ export function PricingCards({
         ? [
             "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera",
             "Sincronización Mind entre productos (Coach ↔ Learn)",
-            "360 min de voz/mes (Google Cloud TTS + 60 min audio en vivo)",
+            "360 min de voz/mes (reproducción de alta claridad + hasta 60 min audio en vivo)",
             "2,500 turnos de retroalimentación guiada/mes y modo sin conexión",
             "Evaluación Capstone B1/B2",
           ]
@@ -196,14 +199,14 @@ export function PricingCards({
           ? [
               "Learn (144 leçons) + Coach (48 scénarios) + 6 parcours métiers",
               "Synchronisation Mind entre produits (Coach ↔ Learn)",
-              "360 min de voix/mois (Google Cloud TTS + 60 min audio en direct)",
+              "360 min de voix/mois (audio haute clarté + jusqu'à 60 min audio en direct)",
               "2 500 tours de rétroaction guidée/mois & mode hors ligne illimité",
               "Évaluation Capstone B1/B2",
             ]
           : [
               "Full Learn (144 lessons) + Coach (48 scenarios) + All 6 Career Tracks",
               "Cross-Product Mind Sync (Coach ↔ Learn)",
-              "360 voice mins/mo (Google Cloud TTS + 60 mins live speaking audio)",
+              "360 voice mins/mo (studio-quality playback + up to 60 mins live speaking audio)",
               "2,500 guided feedback turns/mo & unlimited offline modules",
               "B1/B2 Capstone evaluation",
             ],
@@ -358,22 +361,22 @@ export function PricingCards({
               Lurexa Guided —{" "}
               {isEs
                 ? market === "dr"
-                  ? "desde $34.99/mes RD"
-                  : "desde $69/mes EE. UU."
+                  ? `desde ${guidedDrDopLabel} RD`
+                  : `desde ${guidedUsUsdLabel} EE. UU.`
                 : isFr
                   ? market === "dr"
-                    ? "dès $34.99/mois RD"
-                    : "dès $69/mois US"
+                    ? `dès ${guidedDrDopLabel} RD`
+                    : `dès ${guidedUsUsdLabel} US`
                   : market === "dr"
-                    ? "from $34.99/mo DR"
-                    : "from $69/mo US"}
+                    ? `from ${guidedDrDopLabel} DR`
+                    : `from ${guidedUsUsdLabel} US`}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs
-                ? `Acceso completo al ecosistema de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también disponibles como Paquete de Coaching en Vivo y Paquete de Revisión Docente; ${market === "dr" ? "$69/mes EE. UU." : "desde $34.99/mes RD"}).`
+                ? `Acceso completo al ecosistema de software Lurexa Ultra + talleres programados con instructores y revisiones por rúbrica (también disponibles como Paquete de Coaching en Vivo y Paquete de Revisión Docente; ${market === "dr" ? `${guidedUsUsdLabel} EE. UU.` : `desde ${guidedDrDopLabel} RD`}).`
                 : isFr
-                  ? `Accès complet à Lurexa Ultra + ateliers planifiés avec des instructeurs et révisions sur grille (également disponibles en forfait Coaching en direct et Révision enseignante ; ${market === "dr" ? "69 $/mois US" : "dès 34,99 $/mois RD"}).`
-                  : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? "also $69/mo US" : "from $34.99/mo DR"}).`}
+                  ? `Accès complet à Lurexa Ultra + ateliers planifiés avec des instructeurs et révisions sur grille (également disponibles en forfait Coaching en direct et Révision enseignante ; ${market === "dr" ? `${guidedUsUsdLabel} US` : `dès ${guidedDrDopLabel} RD`}).`
+                  : `Full Lurexa Ultra software ecosystem access + scheduled instructor workshops & rubric reviews (standalone Prepaid Live Coaching Pack and Async Teacher Review Pack options also available; ${market === "dr" ? `also ${guidedUsUsdLabel} US` : `from ${guidedDrDopLabel} DR`}).`}
             </p>
           </div>
           <a
@@ -402,10 +405,10 @@ export function PricingCards({
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--lx-muted)]">
               {isEs
-                ? "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera + 150 min de voz Google Cloud TTS Neural2/mes para estudiantes con matrícula activa en colegios aliados de RD."
+                ? "Learn (144 lecciones) + Coach (48 escenarios) + 6 Rutas de Carrera + 150 min de voz guiada/mes para estudiantes con matrícula activa en colegios aliados de RD."
                 : isFr
-                  ? "Learn (144 leçons) + Coach (48 scénarios) + 6 parcours métiers + 150 min de voix Google Cloud TTS Neural2/mois et accès hors ligne pour les élèves inscrits en écoles partenaires."
-                  : "Learn (144 lessons) + Coach (48 scenarios) + all 6 Career Tracks + 150 commercial Google Cloud TTS Neural2 mins/mo & unlimited offline access for enrolled DR school students."}
+                  ? "Learn (144 leçons) + Coach (48 scénarios) + 6 parcours métiers + 150 min de voix guidée/mois et accès hors ligne pour les élèves inscrits en écoles partenaires."
+                  : "Learn (144 lessons) + Coach (48 scenarios) + all 6 Career Tracks + 150 guided voice mins/mo & unlimited offline access for enrolled DR school students."}
             </p>
           </div>
           <a

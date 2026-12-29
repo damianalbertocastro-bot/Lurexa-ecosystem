@@ -80,23 +80,23 @@ const CEFR_B1_OR_HIGHER: ReadonlySet<string> = new Set(["B1", "B2", "C1", "C2"])
 export function calculateTeachProPricing(ultraBridgeDiscountEligible: boolean): TeachProPricing {
   if (ultraBridgeDiscountEligible) {
     return {
-      drMonthlyUsd: 6.74,
+      drMonthlyUsd: 6.71,
       drMonthlyDop: 415,
       drQuarterlyUsd: 18.74,
       drAnnualUsd: 59.25,
-      usMonthlyUsd: 12.74,
-      usAnnualUsd: 104.25,
+      usMonthlyUsd: 11.24,
+      usAnnualUsd: 112.41,
       capstoneReviewUsdRange: "$19–$39",
     };
   }
 
   return {
-    drMonthlyUsd: 8.99,
+    drMonthlyUsd: 8.95,
     drMonthlyDop: 550,
     drQuarterlyUsd: 24.99,
     drAnnualUsd: 79,
-    usMonthlyUsd: 16.99,
-    usAnnualUsd: 139,
+    usMonthlyUsd: 14.99,
+    usAnnualUsd: 149.88,
     capstoneReviewUsdRange: "$19–$39",
   };
 }

@@ -28,7 +28,7 @@ export type BillingStatus =
   | "incomplete"
   | "unpaid";
 
-export type InvoiceStatus = "draft" | "open" | "paid" | "void" | "uncollectible";
+export type InvoiceStatus = "draft" | "open" | "pending_verification" | "paid" | "void" | "uncollectible";
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded" | "partially_refunded";
 
 export interface BillingCustomer {

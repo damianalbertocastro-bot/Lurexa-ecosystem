@@ -32,7 +32,6 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1121.0",
     "@aws-sdk/s3-request-presigner": "^3.1121.0",
-    "@google-cloud/text-to-speech": "6.0.0",
     "@lurexa/types": "workspace:*",
     "dexie": "^4.4.4",
     "firebase": "^10.12.0",
