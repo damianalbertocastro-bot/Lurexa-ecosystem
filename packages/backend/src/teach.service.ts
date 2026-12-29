@@ -1,6 +1,5 @@
 import {
   addDoc,
-  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -40,7 +39,20 @@ export const TeachService = {
     }
   },
   async upsertEducatorProfile(profile: EducatorProfile): Promise<void> {
-    await setDoc(doc(db, "educatorProfiles", profile.userId), { ...profile, updatedAt: now() }, { merge: true });
+    const patch: Record<string, unknown> = {
+      userId: profile.userId,
+      displayName: profile.displayName,
+      interests: Array.isArray(profile.interests) ? profile.interests.slice(0, 30) : [],
+      goals: Array.isArray(profile.goals) ? profile.goals.slice(0, 20) : [],
+      competencies: Array.isArray(profile.competencies) ? profile.competencies.slice(0, 50) : [],
+      updatedAt: now(),
+    };
+    if (profile.headline !== undefined) patch.headline = profile.headline;
+    if (profile.targetCefrLevel !== undefined) patch.targetCefrLevel = profile.targetCefrLevel;
+    if (typeof profile.teachingExperienceYears === "number" && Number.isFinite(profile.teachingExperienceYears)) {
+      patch.teachingExperienceYears = Math.trunc(profile.teachingExperienceYears);
+    }
+    await setDoc(doc(db, "educatorProfiles", profile.userId), patch, { merge: true });
   },
   async listPublishedCourses(): Promise<TeachCourse[]> {
     try {
@@ -93,19 +105,50 @@ export const TeachService = {
     await setDoc(deterministicRef, payload, { merge: true });
     return payload;
   },
+  /** @deprecated Direct browser enrollment progress writes are disabled. Use /api/teach/course-progress. */
   async updateEnrollmentProgress(enrollmentId: string, completedModuleIds: string[], totalModules: number): Promise<void> {
-    const progressPercent = totalModules <= 0 ? 0 : Math.min(100, Math.round((completedModuleIds.length / totalModules) * 100));
-    const timestamp = now();
-    await updateDoc(doc(db, "teachEnrollments", enrollmentId), { completedModuleIds, progressPercent, status: progressPercent === 100 ? "completed" : "active", updatedAt: timestamp, ...(progressPercent === 100 ? { completedAt: timestamp } : {}) });
+    void enrollmentId;
+    void completedModuleIds;
+    void totalModules;
+    throw new Error("Direct browser enrollment progress writes are disabled. Use /api/teach/course-progress.");
   },
   async listCommunityPosts(circleId?: string): Promise<TeachCommunityPost[]> {
     const base = collection(db, "teachCommunityPosts");
     const snap = await getDocs(circleId ? query(base, where("circleId", "==", circleId), orderBy("createdAt", "desc")) : query(base, orderBy("createdAt", "desc")));
-    return snap.docs.map((item) => ({ id: item.id, ...item.data() } as TeachCommunityPost));
+    const posts = snap.docs.map((item) => ({ id: item.id, ...item.data() } as TeachCommunityPost));
+    return Promise.all(
+      posts.map(async (post) => {
+        try {
+          const repliesSnap = await getDocs(
+            query(collection(db, "teachCommunityPosts", post.id, "replies"), orderBy("createdAt", "asc")),
+          );
+          const subReplies = repliesSnap.docs.map((replyDoc) => ({
+            id: replyDoc.id,
+            ...replyDoc.data(),
+          } as TeachCommunityReply));
+          if (subReplies.length === 0) return post;
+          const legacyReplies = Array.isArray(post.replies) ? post.replies : [];
+          const seen = new Set(subReplies.map((r) => r.id));
+          const merged = [...legacyReplies.filter((r) => !seen.has(r.id)), ...subReplies];
+          return { ...post, replies: merged };
+        } catch {
+          return post;
+        }
+      }),
+    );
   },
   async createCommunityPost(input: Omit<TeachCommunityPost, "id" | "createdAt" | "updatedAt">): Promise<TeachCommunityPost> {
     const timestamp = now();
-    const payload = { ...input, createdAt: timestamp, updatedAt: timestamp };
+    const payload: Omit<TeachCommunityPost, "id"> = {
+      userId: input.userId,
+      authorName: input.authorName,
+      title: input.title,
+      body: input.body,
+      tags: input.tags,
+      ...(input.circleId !== undefined ? { circleId: input.circleId } : {}),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
     const ref = await addDoc(collection(db, "teachCommunityPosts"), payload);
     return { id: ref.id, ...payload };
   },
@@ -127,10 +170,7 @@ export const TeachService = {
       nextMove: input.nextMove,
       createdAt: timestamp,
     };
-    await updateDoc(doc(db, "teachCommunityPosts", postId), {
-      replies: arrayUnion(reply),
-      updatedAt: timestamp,
-    });
+    await setDoc(doc(db, "teachCommunityPosts", postId, "replies", replyId), reply);
     return reply;
   },
   async listEvidence(userId: string): Promise<TeachEvidenceSubmission[]> {

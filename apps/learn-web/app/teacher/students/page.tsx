@@ -56,7 +56,12 @@ export default function TeacherStudentsPage() {
           .find((item) => ["owner", "admin", "teacher"].includes(item.role));
         const [nextRoster, nextInvitations] = await Promise.all([
           authenticatedJson<LearnTeacherInstructionalRosterV1>(currentUser, "/api/teacher/roster"),
-          membership ? OrganizationService.getInvitationsForOrganization(membership.orgId) : Promise.resolve([]),
+          membership
+            ? OrganizationService.getInvitationsForOrganization(
+                membership.orgId,
+                membership.role === "teacher" ? { role: "student" } : undefined,
+              )
+            : Promise.resolve([]),
         ]);
         const firstLearner = nextRoster.courses.flatMap((course) => course.learners)[0] ?? null;
         setOrgId(membership?.orgId ?? null);

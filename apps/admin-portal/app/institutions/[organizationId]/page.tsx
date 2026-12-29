@@ -1,0 +1,304 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { AuthService } from "@lurexa/backend";
+import { Modal } from "@lurexa/ui/Modal";
+import { authenticatedFetch } from "../../../lib/authenticated-fetch";
+
+type Member = { userId: string; role: string; status: string; joinedAt: string };
+type Invitation = { id: string; email: string; role: "student" | "teacher"; expiresAt: string; usedAt: string | null };
+type Cohort = {
+  id: string; name: string; description: string; status: "active" | "archived";
+  createdAt: string; members: Array<{ userId: string; joinedAt: string }>;
+};
+type Snapshot = {
+  organization: { id: string; name: string; slug: string; status: string };
+  actorRole: "owner" | "admin";
+  members: Member[];
+  invitations: Invitation[];
+  cohorts: Cohort[];
+};
+type AuditEvent = { id: string; eventType: string; actorId: string; targetId: string; occurredAt: string; source: string; metadata: Record<string, unknown> };
+type AuditPage = { events: AuditEvent[]; hasMore: boolean; nextCursor: string | null };
+type ApiResponse<T> = { data?: T; error?: string };
+
+function errorMessage(payload: unknown, fallback: string): string {
+  if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
+    return payload.error;
+  }
+  return fallback;
+}
+
+export default function InstitutionalManagementPage() {
+  const params = useParams<{ organizationId: string }>();
+  const organizationId = params.organizationId;
+  const router = useRouter();
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"student" | "teacher">("student");
+  const [cohortName, setCohortName] = useState("");
+  const [cohortDescription, setCohortDescription] = useState("");
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [learnerDrafts, setLearnerDrafts] = useState<Record<string, string>>({});
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [pendingOwnerTransfer, setPendingOwnerTransfer] = useState<Member | null>(null);
+
+  const loadAuditEvents = useCallback(async (cursor?: string, append = false) => {
+    if (!organizationId) return;
+    setAuditLoading(true);
+    setAuditError(null);
+    try {
+      const query = new URLSearchParams({ organizationId, limit: "25" });
+      if (cursor) query.set("cursor", cursor);
+      const response = await authenticatedFetch(`/api/core/institutional/audit?${query.toString()}`, { cache: "no-store" });
+      const payload = await response.json() as ApiResponse<AuditPage>;
+      if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load the audit timeline."));
+      setAuditEvents((current) => append ? [...current, ...payload.data!.events] : payload.data!.events);
+      setAuditCursor(payload.data.nextCursor);
+      setAuditHasMore(payload.data.hasMore);
+    } catch (caught) {
+      setAuditError(caught instanceof Error ? caught.message : "Unable to load the audit timeline.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [organizationId]);
+
+  const loadSnapshot = useCallback(async () => {
+    if (!organizationId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await authenticatedFetch(
+        `/api/core/institutional?organizationId=${encodeURIComponent(organizationId)}`,
+        { cache: "no-store" },
+      );
+      const payload = await response.json() as ApiResponse<Snapshot>;
+      if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution management."));
+      setSnapshot(payload.data);
+      setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
+      await loadAuditEvents();
+    } catch (caught) {
+      setSnapshot(null);
+      setError(caught instanceof Error ? caught.message : "Unable to load institution management.");
+    } finally {
+      setLoading(false);
+    }
+  }, [loadAuditEvents, organizationId]);
+
+  useEffect(() => AuthService.onUserChanged((user) => {
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    void loadSnapshot();
+  }), [loadSnapshot, router]);
+
+  async function mutate(action: string, fields: Record<string, unknown>): Promise<void> {
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await authenticatedFetch("/api/core/institutional", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, organizationId, ...fields }),
+      });
+      const payload = await response.json() as ApiResponse<unknown>;
+      if (!response.ok) throw new Error(errorMessage(payload, "The institutional operation failed."));
+      setNotice("Changes saved through Lurexa Core.");
+      await loadSnapshot();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The institutional operation failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitInvitation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await mutate("create_invitation", { email: inviteEmail, role: inviteRole });
+    setInviteEmail("");
+  }
+
+  async function submitCohort(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await mutate("create_organization_cohort", { name: cohortName, description: cohortDescription });
+    setCohortName("");
+    setCohortDescription("");
+  }
+
+  if (loading) {
+    return <main className="grid min-h-screen place-items-center bg-[var(--lx-canvas)] p-6 text-sm font-semibold text-[var(--lx-muted)]">Loading Core-authorized institution data…</main>;
+  }
+
+  if (!snapshot) {
+    return (
+      <main className="mx-auto min-h-screen max-w-3xl bg-[var(--lx-canvas)] px-5 py-12 text-[var(--lx-ink)]">
+        <Link href="/institutions" className="text-sm font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
+        <section className="mt-8 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+          <h1 className="text-xl font-black">Institution access unavailable</h1>
+          <p role="alert" className="mt-3 text-sm text-[var(--lx-warning)]">{error ?? "You do not have permission to manage this institution."}</p>
+          <button type="button" onClick={() => void loadSnapshot()} className="mt-5 rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white">Try again</button>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[var(--lx-canvas)] px-5 py-8 text-[var(--lx-ink)] sm:px-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Link href="/institutions" className="text-xs font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
+            <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-[var(--lx-secondary)]">Lurexa Admin · Institution administration</p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight">{snapshot.organization.name}</h1>
+            <p className="mt-2 text-sm text-[var(--lx-muted)]">Organization ID: <code>{snapshot.organization.id}</code> · Your role: <strong>{snapshot.actorRole}</strong></p>
+          </div>
+          <span className="rounded-full border border-[var(--lx-border)] px-3 py-1.5 text-xs font-bold capitalize">{snapshot.organization.status}</span>
+        </header>
+
+        {error ? <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{error}</div> : null}
+        {notice ? <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div> : null}
+
+        <section className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Members</p><p className="mt-2 text-3xl font-black">{snapshot.members.length}</p></div>
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Invitations</p><p className="mt-2 text-3xl font-black">{snapshot.invitations.filter((item) => !item.usedAt).length}</p></div>
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Organization cohorts</p><p className="mt-2 text-3xl font-black">{snapshot.cohorts.filter((item) => item.status === "active").length}</p></div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+          <h2 className="text-lg font-black">People and membership roles</h2>
+          <p className="mt-1 text-sm text-[var(--lx-muted)]">Role changes are executed by Core. Only the current owner can grant administrator access or transfer ownership to an active administrator.</p>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead><tr className="border-b border-[var(--lx-border)] text-xs uppercase text-[var(--lx-muted)]"><th className="py-3">Member ID</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
+              <tbody>
+                {snapshot.members.map((member) => (
+                  <tr key={member.userId} className="border-b border-[var(--lx-border)]/70">
+                    <td className="py-3 font-mono text-xs">{member.userId}</td>
+                    <td>
+                      <select aria-label={`Role for ${member.userId}`} value={roleDrafts[member.userId] ?? member.role} disabled={member.role === "owner" || saving} onChange={(event) => setRoleDrafts((current) => ({ ...current, [member.userId]: event.target.value }))} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-2">
+                        <option value="student">Student</option><option value="teacher">Teacher</option><option value="admin" disabled={snapshot.actorRole !== "owner"}>Admin (owner only)</option>
+                      </select>
+                    </td>
+                    <td className="capitalize">{member.status}</td>
+                    <td>{member.joinedAt ? new Date(member.joinedAt).toLocaleDateString() : "—"}</td>
+                    <td>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button>
+                        {snapshot.actorRole === "owner" && member.role === "admin" ? (
+                          <button type="button" disabled={saving} onClick={() => setPendingOwnerTransfer(member)} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+            <h2 className="text-lg font-black">Invite a member</h2>
+            <p className="mt-1 text-sm text-[var(--lx-muted)]">Invitations expire after seven days and can only be redeemed by the matching verified email address.</p>
+            <form onSubmit={submitInvitation} className="mt-5 space-y-3">
+              <label className="block text-xs font-bold">Email address<input required type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm" /></label>
+              <label className="block text-xs font-bold">Role<select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "student" | "teacher")} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm"><option value="student">Student</option><option value="teacher">Teacher</option></select></label>
+              <button disabled={saving} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Create invitation</button>
+            </form>
+            <div className="mt-6 space-y-3">
+              {snapshot.invitations.map((invitation) => (
+                <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--lx-border)] p-3">
+                  <div><p className="text-sm font-bold">{invitation.email}</p><p className="text-xs text-[var(--lx-muted)]">{invitation.role} · expires {new Date(invitation.expiresAt).toLocaleDateString()} · {invitation.usedAt ? "Redeemed" : "Pending"}</p></div>
+                  {!invitation.usedAt ? <button type="button" disabled={saving} onClick={() => void mutate("revoke_invitation", { invitationId: invitation.id })} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Revoke</button> : null}
+                </div>
+              ))}
+              {snapshot.invitations.length === 0 ? <p className="text-sm text-[var(--lx-muted)]">No invitations yet.</p> : null}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+            <h2 className="text-lg font-black">Organization cohorts</h2>
+            <p className="mt-1 text-sm text-[var(--lx-muted)]">These are institution-level groups owned by Core/Admin, not Learn instructional classes.</p>
+            <form onSubmit={submitCohort} className="mt-5 space-y-3">
+              <label className="block text-xs font-bold">Cohort name<input required value={cohortName} onChange={(event) => setCohortName(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm" /></label>
+              <label className="block text-xs font-bold">Description (optional)<textarea value={cohortDescription} onChange={(event) => setCohortDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm" /></label>
+              <button disabled={saving} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Create cohort</button>
+            </form>
+            <div className="mt-6 space-y-4">
+              {snapshot.cohorts.map((cohort) => (
+                <div key={cohort.id} className="rounded-xl border border-[var(--lx-border)] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className="font-bold">{cohort.name}</h3><p className="text-xs text-[var(--lx-muted)]">{cohort.description || "No description"} · {cohort.members.length} members · {cohort.status}</p></div>
+                    <button type="button" disabled={saving} onClick={() => void mutate("update_organization_cohort", { cohortId: cohort.id, status: cohort.status === "active" ? "archived" : "active" })} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">{cohort.status === "active" ? "Archive" : "Reactivate"}</button>
+                  </div>
+                  {cohort.status === "active" ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <input aria-label={`Learner ID for ${cohort.name}`} value={learnerDrafts[cohort.id] ?? ""} onChange={(event) => setLearnerDrafts((current) => ({ ...current, [cohort.id]: event.target.value }))} placeholder="Student member ID" className="min-w-0 flex-1 rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs" />
+                      <button type="button" disabled={saving || !learnerDrafts[cohort.id]?.trim()} onClick={() => void mutate("add_learner_to_organization_cohort", { cohortId: cohort.id, userId: learnerDrafts[cohort.id].trim() })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Add learner</button>
+                    </div>
+                  ) : null}
+                  {cohort.members.map((member) => <div key={member.userId} className="mt-2 flex items-center justify-between gap-2 text-xs"><code>{member.userId}</code><button type="button" disabled={saving} onClick={() => void mutate("remove_learner_from_organization_cohort", { cohortId: cohort.id, userId: member.userId })} className="font-bold text-rose-700 disabled:opacity-40">Remove</button></div>)}
+                </div>
+              ))}
+              {snapshot.cohorts.length === 0 ? <p className="text-sm text-[var(--lx-muted)]">No organization cohorts created yet.</p> : null}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black">Institutional audit timeline</h2>
+              <p className="mt-1 text-sm text-[var(--lx-muted)]">Core records administrative events for this institution. Access is limited to owners and administrators.</p>
+            </div>
+            <button type="button" disabled={auditLoading} onClick={() => void loadAuditEvents()} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Refresh</button>
+          </div>
+          {auditError ? <p role="alert" className="mt-4 text-sm text-rose-700">{auditError}</p> : null}
+          <ol className="mt-5 space-y-3">
+            {auditEvents.map((event) => (
+              <li key={event.id} className="rounded-xl border border-[var(--lx-border)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="text-sm font-bold">{event.eventType.replaceAll(".", " ")}</p>
+                  <time className="text-xs text-[var(--lx-muted)]" dateTime={event.occurredAt}>{event.occurredAt ? new Date(event.occurredAt).toLocaleString() : "Time unavailable"}</time>
+                </div>
+                <p className="mt-2 text-xs text-[var(--lx-muted)]">Actor: <code>{event.actorId || "Unknown"}</code> · Target: <code>{event.targetId || "—"}</code> · Source: {event.source || "—"}</p>
+                {Object.keys(event.metadata).length ? <pre className="mt-2 overflow-x-auto rounded-lg bg-[var(--lx-canvas)] p-2 text-[11px]">{JSON.stringify(event.metadata, null, 2)}</pre> : null}
+              </li>
+            ))}
+          </ol>
+          {!auditEvents.length && !auditLoading && !auditError ? <p className="mt-4 text-sm text-[var(--lx-muted)]">No institutional audit events have been recorded yet.</p> : null}
+          {auditHasMore ? <button type="button" disabled={auditLoading || !auditCursor} onClick={() => void loadAuditEvents(auditCursor ?? undefined, true)} className="mt-4 rounded-lg bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{auditLoading ? "Loading…" : "Load older events"}</button> : null}
+        </section>
+        <Modal isOpen={Boolean(pendingOwnerTransfer)} onClose={() => setPendingOwnerTransfer(null)} title="Transfer institution ownership?">
+          {pendingOwnerTransfer ? (
+            <>
+              <p className="text-sm text-[var(--lx-muted)]">
+                Transfer ownership of {snapshot.organization.name} to this administrator ({pendingOwnerTransfer.userId})? You will become an administrator and retain institution access. This action is recorded in the Core audit timeline.
+              </p>
+              <div className="mt-6 flex justify-end gap-3">
+                <button type="button" onClick={() => setPendingOwnerTransfer(null)} className="rounded-xl border border-[var(--lx-border)] px-4 py-2 text-sm font-bold">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => {
+                  const targetUserId = pendingOwnerTransfer.userId;
+                  setPendingOwnerTransfer(null);
+                  void mutate("transfer_organization_ownership", { userId: targetUserId });
+                }} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Confirm transfer</button>
+              </div>
+            </>
+          ) : null}
+        </Modal>
+      </div>
+    </main>
+  );
+}

@@ -56,6 +56,80 @@ export type PreferredAccentDialect = "general_american" | "dominican" | "british
 
 export type SupportedLocale = "en" | "es" | "fr";
 
+export type AgeTier =
+  | "blocked_under_10"
+  | "minor_10_15"
+  | "minor_16_17"
+  | "adult_18_plus";
+
+export type GuardianConsentStatus =
+  | "not_required"
+  | "pending"
+  | "verified"
+  | "revoked"
+  | "blocked";
+
+export type ConsentVerificationMethod =
+  | "guardian_written_form"
+  | "guardian_whatsapp_verified"
+  | "guardian_email_verified"
+  | "school_dpa"
+  | "admin_manual_review";
+
+export interface GuardianConsentRecord {
+  id: string;
+  learnerId: string;
+  guardianName: string;
+  guardianEmail: string;
+  guardianRelationship?: string;
+  guardianConfirmed18Plus: boolean;
+  scope: "free_only" | "paid_and_free";
+  status: "pending" | "verified" | "revoked";
+  verificationMethod: ConsentVerificationMethod;
+  evidenceRef?: string;
+  organizationId?: string;
+  verifiedByAdminId?: string;
+  verifiedAt?: string;
+  revokedAt?: string;
+  revocationReason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SchoolDpaRecord {
+  id: string;
+  organizationId: string;
+  schoolName: string;
+  signatoryName: string;
+  signatoryEmail: string;
+  signatoryRole?: string;
+  documentRef: string;
+  minAgeYears: number;
+  maxAgeYears: number;
+  allowsPaidTiers: boolean;
+  status: "active" | "revoked" | "expired";
+  signedAt: string;
+  expiresAt: string;
+  recordedByAdminId?: string;
+  revokedAt?: string;
+  revocationReason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgeEligibilityEvaluation {
+  ageYears: number;
+  ageTier: AgeTier;
+  isMinor: boolean;
+  minorSafetyMode: boolean;
+  canActivateFree: boolean;
+  canPurchasePaid: boolean;
+  consentStatus: GuardianConsentStatus;
+  matchedGuardianConsentId?: string;
+  matchedSchoolDpaId?: string;
+  reason?: string;
+}
+
 export interface UserProfileDetails {
   id: string;
   email: string;
@@ -76,6 +150,11 @@ export interface UserProfileDetails {
   subscriptionTier?: SubscriptionTier;
   organizationId?: string;
   status?: string;
+  ageTier?: AgeTier;
+  isMinor?: boolean;
+  guardianConsentStatus?: GuardianConsentStatus;
+  minorSafetyMode?: boolean;
+  paidCheckoutEligible?: boolean;
   unlockedModules?: string[];
   trialUsageLimits?: {
     maxAiTurns: number;
@@ -84,4 +163,3 @@ export interface UserProfileDetails {
   createdAt: string;
   updatedAt: string;
 }
-

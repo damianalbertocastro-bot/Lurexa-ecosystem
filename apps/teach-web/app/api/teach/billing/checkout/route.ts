@@ -3,6 +3,10 @@ import {
   paddleBillingProvider,
   resolvePaddlePriceId,
 } from "@lurexa/backend/billing/paddle.adapter";
+import {
+  assertPaidCheckoutEligibility,
+  MinorGovernanceError,
+} from "@lurexa/backend/core/minor-governance.server";
 import { parseJsonBodyWithSchema, z } from "@lurexa/backend/core/request-validation.server";
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
@@ -35,6 +39,7 @@ const ULTRA25_PRICE_KEYS: ReadonlySet<(typeof TEACH_PADDLE_PRICE_KEYS)[number]> 
 const teachCheckoutRequestSchema = z.object({
   priceKey: z.enum(TEACH_PADDLE_PRICE_KEYS),
   returnUrl: z.string().trim().url().max(2048).optional(),
+  dateOfBirth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 function buildAllowedOrigins(): Set<string> {
@@ -142,7 +147,25 @@ export async function POST(request: Request): Promise<Response> {
     return parsed.response;
   }
 
-  const { priceKey, returnUrl } = parsed.data;
+  const { priceKey, returnUrl, dateOfBirth } = parsed.data;
+
+  try {
+    await assertPaidCheckoutEligibility({
+      userId: actor.uid,
+      dateOfBirth,
+    });
+  } catch (error) {
+    if (error instanceof MinorGovernanceError) {
+      return Response.json(
+        { error: error.message, code: error.code },
+        { status: error.statusCode, headers: privateNoStoreHeaders },
+      );
+    }
+    return Response.json(
+      { error: "Unable to verify age and guardian consent eligibility right now." },
+      { status: 503, headers: privateNoStoreHeaders },
+    );
+  }
 
   const safeReturnUrl = resolveSafeReturnUrl(request, returnUrl);
   if (!safeReturnUrl) {

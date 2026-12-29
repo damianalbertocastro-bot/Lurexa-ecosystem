@@ -188,6 +188,20 @@ export async function resolveCanonicalCommercialEntitlements(
         subscriptionTier: "basic",
       };
 
+  const INACTIVE_ACCOUNT_STATUSES = new Set([
+    "suspended",
+    "revoked",
+    "inactive",
+    "removed",
+    "disabled",
+    "deleted",
+    "pending_guardian_consent",
+  ]);
+  const userStatus = typeof user.status === "string" ? user.status.trim().toLowerCase() : "active";
+  if (userSnapshot.exists && INACTIVE_ACCOUNT_STATUSES.has(userStatus) && input.enforceOrgMembership !== false) {
+    throw new Error("Forbidden: account is suspended or inactive.");
+  }
+
   const requestedOrganizationId = (input.organizationId ?? "").trim();
   const userOrganizationId =
     typeof user.organizationId === "string" && user.organizationId.trim()
@@ -205,24 +219,26 @@ export async function resolveCanonicalCommercialEntitlements(
       throw new Error("Learner is not authorized for the requested organization.");
     }
 
-    if (userOrganizationId === requestedOrganizationId) {
-      effectiveOrgId = requestedOrganizationId;
-    } else {
-      const orgDocRef = database.collection("organizations").doc(requestedOrganizationId);
-      const memberSnap = orgDocRef.collection
-        ? await orgDocRef.collection("members").doc(input.learnerId).get()
-        : { exists: false, data: () => undefined };
+    const orgDocRef = database.collection("organizations").doc(requestedOrganizationId);
+    if (orgDocRef.collection) {
+      const memberSnap = await orgDocRef.collection("members").doc(input.learnerId).get();
       const memberStatus = typeof memberSnap.data()?.status === "string"
         ? String(memberSnap.data()?.status).trim().toLowerCase()
         : "";
       const memberIsActive =
         memberSnap.exists
-        && !["suspended", "revoked", "inactive", "removed", "disabled"].includes(memberStatus);
+        && !INACTIVE_ACCOUNT_STATUSES.has(memberStatus);
       if (memberIsActive) {
         effectiveOrgId = requestedOrganizationId;
       } else if (input.enforceOrgMembership !== false) {
         throw new Error("Learner is not authorized for the requested organization.");
+      } else {
+        effectiveOrgId = undefined;
       }
+    } else if (userOrganizationId === requestedOrganizationId) {
+      effectiveOrgId = requestedOrganizationId;
+    } else if (input.enforceOrgMembership !== false) {
+      throw new Error("Learner is not authorized for the requested organization.");
     }
   }
 
@@ -235,7 +251,7 @@ export async function resolveCanonicalCommercialEntitlements(
         const effectiveMemberStatus = typeof effectiveMemberSnap.data()?.status === "string"
           ? String(effectiveMemberSnap.data()?.status).trim().toLowerCase()
           : "";
-        if (["suspended", "revoked", "inactive", "removed", "disabled"].includes(effectiveMemberStatus)) {
+        if (INACTIVE_ACCOUNT_STATUSES.has(effectiveMemberStatus)) {
           memberExplicitlyInactive = true;
         }
       }
@@ -249,13 +265,17 @@ export async function resolveCanonicalCommercialEntitlements(
     } else {
       const organizationSnapshot = await orgDocRef.get();
       const organization = organizationSnapshot.exists ? organizationSnapshot.data() : undefined;
+      const orgStatus = typeof organization?.status === "string"
+        ? organization.status.trim().toLowerCase()
+        : "active";
+      const orgIsActive = !INACTIVE_ACCOUNT_STATUSES.has(orgStatus);
       const rawBillingStatus =
         typeof (organization?.billing as { status?: unknown } | undefined)?.status === "string"
           ? String((organization?.billing as { status: string }).status).trim().toLowerCase()
           : undefined;
       const orgBillingIsActive =
         !rawBillingStatus || rawBillingStatus === "active" || rawBillingStatus === "trialing";
-      businessContract = orgBillingIsActive
+      businessContract = orgIsActive && orgBillingIsActive
         ? (organization?.businessContract as BusinessContract | undefined)
         : undefined;
     }

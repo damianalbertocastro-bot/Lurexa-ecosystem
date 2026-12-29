@@ -59,7 +59,6 @@ export default function CommunityPage() {
         title: title.trim(),
         body: body.trim(),
         tags: [],
-        evidenceEligible: true,
       });
       setPosts((current) => [post, ...current]);
       setTitle("");

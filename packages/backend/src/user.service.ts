@@ -109,26 +109,45 @@ export const UserService = {
     const existing = await this.getUserProfile(userId);
     const now = new Date().toISOString();
 
+    // Only merge non-privileged mutable fields locally so unpersisted privilege overrides never leak into cache
+    const cleanInterests = Array.isArray(updates.interests)
+      ? updates.interests
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 64))
+          .slice(0, 30)
+      : undefined;
+    const isHttpsUrl = (val: unknown): val is string =>
+      typeof val === "string" && val.startsWith("https://") && val.length <= 2048;
+    const safeString = (val: unknown): string | undefined =>
+      typeof val === "string" ? val : undefined;
+
     const merged: UserProfileDetails = {
       id: userId,
-      email: updates.email || existing?.email || auth.currentUser?.email || "",
+      email: existing?.email || auth.currentUser?.email || "",
       displayName: updates.displayName || existing?.displayName || [updates.firstName, updates.lastName].filter(Boolean).join(" ") || "Learner",
       firstName: updates.firstName !== undefined ? updates.firstName : existing?.firstName,
       lastName: updates.lastName !== undefined ? updates.lastName : existing?.lastName,
       phone: updates.phone !== undefined ? updates.phone : existing?.phone,
-      avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : existing?.avatarUrl,
+      avatarUrl:
+        updates.avatarUrl === ""
+          ? undefined
+          : updates.avatarUrl !== undefined
+            ? (isHttpsUrl(updates.avatarUrl) ? updates.avatarUrl : existing?.avatarUrl)
+            : existing?.avatarUrl,
+      headline: updates.headline !== undefined ? updates.headline : existing?.headline,
       targetCefrLevel: updates.targetCefrLevel !== undefined ? updates.targetCefrLevel : existing?.targetCefrLevel,
       primaryGoal: updates.primaryGoal !== undefined ? updates.primaryGoal : existing?.primaryGoal,
       preferredAccent: updates.preferredAccent !== undefined ? updates.preferredAccent : existing?.preferredAccent,
-      interests: updates.interests !== undefined ? updates.interests : existing?.interests,
+      interests: cleanInterests !== undefined ? cleanInterests : existing?.interests,
       nativeLanguage: updates.nativeLanguage !== undefined ? updates.nativeLanguage : existing?.nativeLanguage,
+      preferredLocale: updates.preferredLocale !== undefined ? updates.preferredLocale : existing?.preferredLocale,
       dailyTargetMinutes: updates.dailyTargetMinutes !== undefined ? updates.dailyTargetMinutes : existing?.dailyTargetMinutes,
-      role: updates.role !== undefined ? updates.role : existing?.role,
-      subscriptionTier: updates.subscriptionTier !== undefined ? updates.subscriptionTier : existing?.subscriptionTier,
-      organizationId: updates.organizationId !== undefined ? updates.organizationId : existing?.organizationId,
-      status: updates.status !== undefined ? updates.status : existing?.status,
-      unlockedModules: updates.unlockedModules !== undefined ? updates.unlockedModules : existing?.unlockedModules,
-      trialUsageLimits: updates.trialUsageLimits !== undefined ? updates.trialUsageLimits : existing?.trialUsageLimits,
+      role: existing?.role,
+      subscriptionTier: existing?.subscriptionTier,
+      organizationId: existing?.organizationId,
+      status: existing?.status,
+      unlockedModules: existing?.unlockedModules,
+      trialUsageLimits: existing?.trialUsageLimits,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
     };
@@ -142,14 +161,47 @@ export const UserService = {
       }
     }
 
-    // 2. Persist to Firestore
-    try {
-      await setDoc(doc(db, "users", userId), merged, { merge: true });
-    } catch {
-      // offline fallback
+    // 2. Persist only explicitly defined, non-privileged mutable fields to Firestore
+    const firestorePatch: Record<string, unknown> = { updatedAt: now };
+
+    const patchCandidates: Record<string, unknown> = {
+      displayName: updates.displayName !== undefined ? safeString(updates.displayName) : undefined,
+      firstName: updates.firstName !== undefined ? safeString(updates.firstName) : undefined,
+      lastName: updates.lastName !== undefined ? safeString(updates.lastName) : undefined,
+      phone: updates.phone !== undefined ? safeString(updates.phone) : undefined,
+      avatarUrl:
+        updates.avatarUrl === ""
+          ? null
+          : updates.avatarUrl !== undefined && isHttpsUrl(updates.avatarUrl)
+            ? updates.avatarUrl
+            : undefined,
+      headline: updates.headline !== undefined ? safeString(updates.headline) : undefined,
+      targetCefrLevel: updates.targetCefrLevel !== undefined ? safeString(updates.targetCefrLevel) : undefined,
+      primaryGoal: updates.primaryGoal !== undefined ? safeString(updates.primaryGoal) : undefined,
+      preferredAccent: updates.preferredAccent !== undefined ? safeString(updates.preferredAccent) : undefined,
+      interests: cleanInterests,
+      nativeLanguage: updates.nativeLanguage !== undefined ? safeString(updates.nativeLanguage) : undefined,
+      preferredLocale: updates.preferredLocale !== undefined ? safeString(updates.preferredLocale) : undefined,
+      dailyTargetMinutes:
+        typeof updates.dailyTargetMinutes === "number" && Number.isFinite(updates.dailyTargetMinutes)
+          ? updates.dailyTargetMinutes
+          : undefined,
+    };
+
+    for (const [key, value] of Object.entries(patchCandidates)) {
+      if (value !== undefined) {
+        firestorePatch[key] = value;
+      }
     }
 
-    // 3. Cache locally
+    try {
+      await setDoc(doc(db, "users", userId), firestorePatch, { merge: true });
+    } catch (writeError) {
+      console.warn("UserService.updateUserProfile Firestore write failed:", writeError);
+      throw writeError;
+    }
+
+    // 3. Cache locally only after Firestore write succeeds
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(getStorageKey(userId), JSON.stringify(merged));
@@ -188,20 +240,37 @@ export const UserService = {
     const firstName = names[0] || undefined;
     const lastName = names.slice(1).join(" ") || undefined;
     const now = new Date().toISOString();
+    const safePhotoUrl =
+      typeof user.photoURL === "string" && user.photoURL.startsWith("https://") && user.photoURL.length <= 2048
+        ? user.photoURL
+        : undefined;
+    const safeEmail = typeof user.email === "string" && user.email.trim() ? user.email.trim() : undefined;
 
     const newProfile: UserProfileDetails = {
       id: user.uid,
-      email: user.email || "",
+      email: safeEmail ?? "",
       displayName: user.displayName || [firstName, lastName].filter(Boolean).join(" ") || "Learner",
       ...(firstName ? { firstName } : {}),
       ...(lastName ? { lastName } : {}),
-      ...(user.photoURL ? { avatarUrl: user.photoURL } : {}),
+      ...(safePhotoUrl ? { avatarUrl: safePhotoUrl } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // Omit empty email field so Firestore rules never see an invalid "" email string
+    const docPayload: Record<string, unknown> = {
+      id: newProfile.id,
+      displayName: newProfile.displayName,
+      ...(safeEmail ? { email: safeEmail } : {}),
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(safePhotoUrl ? { avatarUrl: safePhotoUrl } : {}),
       createdAt: now,
       updatedAt: now,
     };
 
     try {
-      await setDoc(userRef, newProfile);
+      await setDoc(userRef, docPayload);
     } catch (saveError) {
       console.warn("Non-fatal: offline unable to write Firestore document on first Google login", saveError);
     }
