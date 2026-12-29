@@ -233,7 +233,26 @@ async function main() {
     "between 1 and 100",
     "audit pagination enforces a bounded page size",
   );
-  check(snapshot.members.length === 6, "authorized management snapshot includes all tenant members with their status values, including verified bootstrap signups");
+  const firstMemberPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 2 });
+  check(firstMemberPage.members.length === 2 && firstMemberPage.hasMore && Boolean(firstMemberPage.nextCursor),
+    "institution member directory returns bounded pages and a continuation cursor");
+  const secondMemberPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 2, cursor: firstMemberPage.nextCursor ?? undefined });
+  check(secondMemberPage.members.length === 2 && secondMemberPage.members.every((member) => !firstMemberPage.members.some((first) => first.userId === member.userId)),
+    "institution member cursor advances without duplicating the prior page");
+  const learnerSearchPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 10, role: "student", status: "active", search: learner.uid.slice(0, 6) });
+  check(learnerSearchPage.members.length === 1 && learnerSearchPage.members[0]?.userId === learner.uid
+    && learnerSearchPage.members[0]?.email === learner.email,
+    "member directory applies role, status and ID-prefix filters and enriches trusted profile identity");
+  await expectFailure(
+    () => CoreInstitutionalManagementService.getOrganizationMembersPage(outsider, organization.id, { limit: 25 }),
+    "active member",
+    "non-member cannot read the institution member directory",
+  );
+  await expectFailure(
+    () => CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 101 }),
+    "between 1 and 100",
+    "member directory enforces a bounded page size",
+  );
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
   check(snapshot.cohorts.some((item) => item.id === cohort.id && item.members.some((member) => member.userId === learner.uid)), "organization cohort membership is persisted and readable through Core");
 
@@ -300,7 +319,8 @@ async function main() {
   check(transferredOrganization.data()?.ownerId === teacher.uid
     && transferredOwnerSnapshot.actorRole === "owner",
     "ownership transfer atomically updates canonical ownerId and authoritative membership");
-  check(transferredOwnerSnapshot.members.some((member) => member.userId === owner.uid && member.role === "admin"),
+  const transferredMemberPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(teacher, organization.id, { limit: 100, role: "admin" });
+  check(transferredMemberPage.members.some((member) => member.userId === owner.uid && member.role === "admin"),
     "previous owner retains administrator access after controlled ownership transfer");
   const transferAuditPage = await CoreInstitutionalManagementService.getOrganizationAuditEvents(teacher, organization.id, { limit: 100 });
   check(transferAuditPage.events.some((event) => event.eventType === "organization.owner_transferred"
