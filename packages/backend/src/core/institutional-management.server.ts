@@ -678,7 +678,6 @@ export class CoreInstitutionalManagementService {
       const cursorId = requiredString(input.cursor, "member cursor", 128);
       cursorSnapshot = await membersRef.doc(cursorId).get();
       if (!cursorSnapshot.exists) throw new Error("Member cursor is invalid or expired.");
-      query = query.startAfter(cursorSnapshot);
     }
 
     const matchingDocuments: FirebaseFirestore.QueryDocumentSnapshot[] = [];
