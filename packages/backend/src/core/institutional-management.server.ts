@@ -710,8 +710,9 @@ export class CoreInstitutionalManagementService {
     const membership = await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
     const database = getServerFirestore();
     const organizationRef = database.collection("organizations").doc(organizationId);
-    const [organizationSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
+    const [organizationSnapshot, membersSnapshot, invitationsSnapshot, cohortsSnapshot] = await Promise.all([
       organizationRef.get(),
+      organizationRef.collection("members").get(),
       database.collection("invitations").where("orgId", "==", organizationId).get(),
       organizationRef.collection("cohorts").get(),
     ]);
@@ -740,7 +741,15 @@ export class CoreInstitutionalManagementService {
         status: String(organizationData.status ?? "active"),
       },
       actorRole: membership.data.role,
-      members: [],
+      members: membersSnapshot.docs.map((memberDocument) => {
+        const data = memberDocument.data();
+        return {
+          userId: memberDocument.id,
+          role: String(data.role ?? "student"),
+          status: String(data.status ?? "active"),
+          joinedAt: String(data.joinedAt ?? ""),
+        };
+      }),
       invitations: invitationsSnapshot.docs.map((invitationDocument) => {
         const data = invitationDocument.data() as Invitation;
         return {
