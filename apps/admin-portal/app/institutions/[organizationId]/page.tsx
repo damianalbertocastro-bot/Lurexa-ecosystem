@@ -46,6 +46,7 @@ function MemberDirectory(props: {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
   const [history, setHistory] = useState<Array<string | null>>([]);
+  const [pageStartCursor, setPageStartCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -118,8 +119,8 @@ function MemberDirectory(props: {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--lx-muted)]">Showing up to 25 members per page. Search matches member ID prefixes.</p>
         <div className="flex gap-2">
-          <button type="button" disabled={loading || history.length === 0} onClick={() => { const previous = history[history.length - 1] ?? null; setHistory((items) => items.slice(0, -1)); void load(previous); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
-          <button type="button" disabled={loading || !hasMore || !cursor} onClick={() => { setHistory((items) => [...items, items.length ? items[items.length - 1] : null]); void load(cursor); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+          <button type="button" disabled={loading || history.length === 0} onClick={() => { const previous = history[history.length - 1] ?? null; setHistory((items) => items.slice(0, -1)); setPageStartCursor(previous); void load(previous); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+          <button type="button" disabled={loading || !hasMore || !cursor} onClick={() => { setHistory((items) => [...items, pageStartCursor]); setPageStartCursor(cursor); void load(cursor); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
         </div>
       </div>
     </section>
