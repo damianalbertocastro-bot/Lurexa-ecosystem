@@ -672,17 +672,44 @@ export class CoreInstitutionalManagementService {
     const membersRef = database.collection("organizations").doc(organizationId).collection("members");
     let query: FirebaseFirestore.Query = membersRef.orderBy("userId", "asc");
     if (role) query = query.where("role", "==", role);
-    if (status) query = query.where("status", "==", status);
-    if (search) query = query.where("userId", ">=", search).where("userId", "<=", search + "\uf8ff");
+    if (search) query = query.where("userId", ">=", search).where("userId", "<=", search + "\\uf8ff");
+    let cursorSnapshot: FirebaseFirestore.DocumentSnapshot | undefined;
     if (input.cursor) {
       const cursorId = requiredString(input.cursor, "member cursor", 128);
-      const cursorSnapshot = await membersRef.doc(cursorId).get();
+      cursorSnapshot = await membersRef.doc(cursorId).get();
       if (!cursorSnapshot.exists) throw new Error("Member cursor is invalid or expired.");
       query = query.startAfter(cursorSnapshot);
     }
-    const pageSnapshot = await query.limit(requestedLimit + 1).get();
-    const hasMore = pageSnapshot.docs.length > requestedLimit;
-    const page = pageSnapshot.docs.slice(0, requestedLimit);
+
+    const matchingDocuments: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    let scanCursor = cursorSnapshot;
+    let scannedCount = 0;
+    let lastBatchSize = 0;
+    const scanBatchSize = 100;
+    const scanLimit = 500;
+    while (matchingDocuments.length <= requestedLimit && scannedCount < scanLimit) {
+      let scanQuery = query;
+      if (scanCursor) scanQuery = scanQuery.startAfter(scanCursor);
+      const batch = await scanQuery.limit(scanBatchSize).get();
+      lastBatchSize = batch.docs.length;
+      if (batch.empty) break;
+      for (const document of batch.docs) {
+        const membershipStatus = String(document.data().status ?? "active").trim().toLowerCase();
+        if (!status || membershipStatus === status) matchingDocuments.push(document);
+        if (matchingDocuments.length > requestedLimit) break;
+      }
+      scanCursor = batch.docs[batch.docs.length - 1];
+      scannedCount += batch.docs.length;
+      if (batch.docs.length < scanBatchSize || matchingDocuments.length > requestedLimit) break;
+    }
+
+    const hasExtraMatch = matchingDocuments.length > requestedLimit;
+    const page = matchingDocuments.slice(0, requestedLimit);
+    const scanLimitReached = scannedCount >= scanLimit && lastBatchSize === scanBatchSize && !hasExtraMatch;
+    const hasMore = hasExtraMatch || scanLimitReached;
+    const nextCursor = hasExtraMatch
+      ? page[page.length - 1]?.id ?? null
+      : scanLimitReached ? scanCursor?.id ?? null : null;
     const userRefs = page.map((document) => database.collection("users").doc(document.id));
     const userSnapshots = userRefs.length ? await database.getAll(...userRefs) : [];
     const profiles = new Map(userSnapshots.map((snapshot) => [snapshot.id, snapshot.data() ?? {}]));
@@ -702,7 +729,7 @@ export class CoreInstitutionalManagementService {
         };
       }),
       hasMore,
-      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+      nextCursor,
     };
   }
 
