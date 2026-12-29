@@ -666,7 +666,7 @@ export class CoreInstitutionalManagementService {
     const role = input.role?.trim() ?? "";
     const status = input.status?.trim() ?? "";
     if (role && !["owner", "admin", "teacher", "student"].includes(role)) throw new Error("Invalid member role filter.");
-    if (status && !["active", "suspended", "inactive", "removed"].includes(status)) throw new Error("Invalid member status filter.");
+    if (status && !["active", "suspended", "inactive", "removed", "disabled", "deleted", "revoked"].includes(status)) throw new Error("Invalid member status filter.");
     const search = input.search?.trim() ?? "";
     if (search.length > 128 || search.includes("/")) throw new Error("Invalid member search.");
     const membersRef = database.collection("organizations").doc(organizationId).collection("members");
