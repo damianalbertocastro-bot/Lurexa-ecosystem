@@ -239,9 +239,11 @@ async function main() {
   const secondMemberPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 2, cursor: firstMemberPage.nextCursor ?? undefined });
   check(secondMemberPage.members.length === 2 && secondMemberPage.members.every((member) => !firstMemberPage.members.some((first) => first.userId === member.userId)),
     "institution member cursor advances without duplicating the prior page");
+  await database.collection("users").doc(learner.uid).update({ firstName: "Learner", lastName: "Example" });
   const learnerSearchPage = await CoreInstitutionalManagementService.getOrganizationMembersPage(owner, organization.id, { limit: 10, role: "student", status: "active", search: learner.uid.slice(0, 6) });
   check(learnerSearchPage.members.length === 1 && learnerSearchPage.members[0]?.userId === learner.uid
-    && learnerSearchPage.members[0]?.email === learner.email,
+    && learnerSearchPage.members[0]?.email === learner.email
+    && learnerSearchPage.members[0]?.displayName === "Learner Example",
     "member directory applies role, status and ID-prefix filters and enriches trusted profile identity");
   await expectFailure(
     () => CoreInstitutionalManagementService.getOrganizationMembersPage(outsider, organization.id, { limit: 25 }),
