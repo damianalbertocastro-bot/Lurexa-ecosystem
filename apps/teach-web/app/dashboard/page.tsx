@@ -8,6 +8,7 @@ import { TeachPrivate } from "../components/TeachPrivate";
 import { useTeachAuth } from "../components/TeachAuthProvider";
 import { Button } from "@lurexa/ui/button";
 import { WelcomeTourModal, type WelcomeTourStep } from "@lurexa/ui/WelcomeTourModal";
+import { MicIcon } from "@lurexa/ui/LurexaIcons";
 
 const TEACH_TOUR_STEPS: WelcomeTourStep[] = [
   {
@@ -126,9 +127,10 @@ export default function DashboardPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/assessment/diagnostic"
-                className="inline-flex min-h-12 items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 text-sm font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 text-sm font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)]"
               >
-                🎙️ Oral Diagnostic (T-PDA)
+                <MicIcon className="h-4 w-4 text-[var(--lx-primary-text)]" />
+                <span>Oral Diagnostic (T-PDA)</span>
               </Link>
               <Link
                 href="/courses"
@@ -141,22 +143,22 @@ export default function DashboardPage() {
 
           {/* Diagnostic Placement Card for Unassessed Educators */}
           {!profile?.cefrLevel && !profile?.verifiedCefrLevel && !loading && (
-            <section className="rounded-[30px] bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-7 text-white shadow-xl sm:p-9 border border-indigo-500/30">
+            <section className="rounded-[30px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-9">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="rounded-full bg-cyan-400/20 border border-cyan-400/40 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-300">
-                    ⚡ Initial Assessment Recommended
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary-text)]">
+                    Initial Assessment Recommended
                   </span>
-                  <h2 className="mt-3 text-2xl font-black text-white sm:text-3xl">
+                  <h2 className="mt-3 text-2xl font-extrabold text-[var(--lx-ink)] sm:text-3xl">
                     Establish Your Professional English &amp; Teaching Benchmark
                   </h2>
-                  <p className="mt-2 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
+                  <p className="mt-2 max-w-2xl text-xs sm:text-sm leading-relaxed text-[var(--lx-muted)]">
                     Take the 5-task Diagnostic Assessment to test instructional staging, formative error recasting, Dominican L1 transfer pedagogy, and AI literacy. Courses will be automatically assigned to your level.
                   </p>
                 </div>
                 <Link
                   href="/assessment/diagnostic"
-                  className="inline-flex min-h-12 items-center rounded-2xl bg-cyan-400 px-6 text-sm font-black text-slate-950 shadow-md transition hover:bg-cyan-300 active:scale-95"
+                  className="inline-flex min-h-12 items-center rounded-2xl bg-[var(--lx-primary)] px-6 text-sm font-extrabold text-white shadow-md transition hover:opacity-95 active:scale-95"
                 >
                   Start Educator Placement Test →
                 </Link>
@@ -169,7 +171,7 @@ export default function DashboardPage() {
               { label: "English level", value: englishLabel, detail: target, badge: englishBadge },
               { label: "Active learning", value: activeEnrollment ? `${activeEnrollment.progressPercent}%` : "Not enrolled", detail: activeEnrollment ? "Current course progress" : "Choose a professional course", badge: null },
               { label: "Evidence", value: String(evidence.length), detail: `${verifiedEvidence} verified · ${submittedEvidence} awaiting review`, badge: null },
-              { label: "Community", value: String(profile?.communityContributionScore ?? 0), detail: "Contribution score", badge: null },
+              { label: "Community", value: String(profile?.communityContributionScore ?? 0), detail: "Community reflections", badge: null },
             ].map((card) => (
               <article
                 key={card.label}
@@ -181,8 +183,8 @@ export default function DashboardPage() {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                         card.badge === "Verified"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
+                          ? "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
+                          : "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)]"
                       }`}
                     >
                       {card.badge}
@@ -197,7 +199,7 @@ export default function DashboardPage() {
 
           <section className="grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
             <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7">
-              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">CURRENT PATH</p>
+              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">CURRENT PATH</p>
               <h2 className="mt-3 text-2xl font-black tracking-[-.04em]">
                 {activeEnrollment ? "Your current professional learning path" : "Start a professional learning path"}
               </h2>
@@ -216,23 +218,22 @@ export default function DashboardPage() {
               </div>
             </article>
 
-            <article className="rounded-[28px] bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-secondary)] p-7 text-white shadow-xl">
-              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-accent)]">LUREXA MIND · NEXT BEST STEP</p>
-              <h2 className="mt-3 text-2xl font-black tracking-[-.04em]">
+            <article className="rounded-[28px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)]">
+              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">LUREXA MIND · NEXT BEST STEP</p>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-[-0.025em] text-[var(--lx-ink)]">
                 {mind?.title ?? "Build enough evidence for a personalized next step."}
               </h2>
-              <p className="mt-4 text-sm leading-6 text-indigo-100">
+              <p className="mt-4 text-sm leading-6 text-[var(--lx-muted)]">
                 {mind?.rationale ?? "As you complete learning, submit evidence, and set goals, Lurexa Mind can recommend the next highest-value action."}
               </p>
               <a
                 href={mind?.actionHref ?? "/growth"}
-                className="mt-7 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-black !text-black shadow-md transition hover:bg-slate-100"
-                style={{ color: "#000000" }}
+                className="mt-7 inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white shadow-md transition hover:opacity-95"
               >
                 {mind?.actionLabel ?? "Update growth profile"} →
               </a>
               {recommendations.length === 0 && mind && (
-                <p className="mt-3 text-[11px] font-bold text-indigo-200">
+                <p className="mt-3 text-[11px] font-bold text-[var(--lx-muted)]">
                   MVP recommendation generated from current authorized Teach state.
                 </p>
               )}

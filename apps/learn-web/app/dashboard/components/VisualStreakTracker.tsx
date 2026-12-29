@@ -176,7 +176,7 @@ export const VisualStreakTracker: React.FC<VisualStreakTrackerProps> = ({
           /* Honest zero-day state for new learners */
           <div className="space-y-4">
             <div className="rounded-2xl border border-dashed border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-center space-y-2">
-              <p className="text-2xl font-black text-[var(--color-brand-navy)]">
+              <p className="text-2xl font-black text-[var(--lx-ink)]">
                 0 Days
               </p>
               <p className="text-sm font-bold text-[var(--lx-ink)]">

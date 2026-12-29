@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getEcosystemUrl } from "@lurexa/config/domains";
+import { ShieldCheckIcon } from "@lurexa/ui/LurexaIcons";
 import { useTeachAuth } from "./TeachAuthProvider";
 
 const learnUrl = getEcosystemUrl("learn");
@@ -31,11 +32,17 @@ export function TeachPrivate({ children }: { children: React.ReactNode }) {
     return (
       <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[75vh] max-w-[700px] flex-col items-center justify-center px-5 py-12 text-center">
         <div className="w-full rounded-[32px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-xl sm:p-12">
-          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-amber-500/10 text-3xl">
-            {isRejected ? "🚫" : "🛡️"}
+          <div
+            className={`mx-auto grid size-16 place-items-center rounded-2xl ${
+              isRejected
+                ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive-text)]"
+                : "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)]"
+            }`}
+          >
+            <ShieldCheckIcon className="h-8 w-8" />
           </div>
 
-          <h2 className="mt-6 text-2xl font-black text-[var(--color-brand-navy)] sm:text-3xl">
+          <h2 className="mt-6 text-2xl font-black text-[var(--lx-ink)] sm:text-3xl">
             {isRejected
               ? "Educator Access Not Approved"
               : isPendingApproval
@@ -64,7 +71,7 @@ export function TeachPrivate({ children }: { children: React.ReactNode }) {
 
             <a
               href={learnUrl}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-6 text-sm font-bold text-[var(--color-brand-navy)] hover:bg-[var(--lx-surface)] transition"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-6 text-sm font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)] transition"
             >
               Return to Lurexa Learn →
             </a>

@@ -17,6 +17,7 @@
     "./LanguageSelector": "./src/LanguageSelector.tsx",
     "./GoogleSignInButton": "./src/GoogleSignInButton.tsx",
     "./audio-codec": "./src/audio-codec.ts",
+    "./theme-preference": "./src/theme-preference.ts",
     "./brand-mark-size": "./src/brand-mark-size.ts",
     "./useConfetti": "./src/useConfetti.ts",
     "./usePresignedAudioRecorder": "./src/usePresignedAudioRecorder.ts",

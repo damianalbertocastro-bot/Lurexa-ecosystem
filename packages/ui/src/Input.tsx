@@ -22,7 +22,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({ label, er
         aria-describedby={describedBy}
         className={`min-h-11 w-full rounded-xl border bg-[var(--lx-surface)] px-3.5 py-2.5 text-[var(--lx-ink)] shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[var(--lx-secondary)] focus:ring-4 focus:ring-[var(--lx-secondary)]/15 focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] motion-reduce:transition-none ${error ? "border-[var(--lx-destructive)] focus:border-[var(--lx-destructive)] focus:ring-[var(--lx-destructive)]/15" : "border-[var(--lx-border)]"} ${className}`}
       />
-      {error && <span id={errorId} role="alert" className="text-xs font-semibold text-[var(--lx-destructive)]">{error}</span>}
+      {error && <span id={errorId} role="alert" className="text-xs font-semibold text-[var(--lx-destructive-text)]">{error}</span>}
     </div>
   );
 });

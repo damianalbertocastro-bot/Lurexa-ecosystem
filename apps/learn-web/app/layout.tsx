@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LUREXA_THEME_INIT_SCRIPT } from "@lurexa/ui/theme-preference";
 import React from "react";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
@@ -21,8 +22,8 @@ const inter = Inter({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f9ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#070e1f" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -56,11 +57,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-clip w-full max-w-full`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} overflow-x-clip w-full max-w-full`} suppressHydrationWarning data-product="learn">
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+            __html: LUREXA_THEME_INIT_SCRIPT,
           }}
         />
       </head>

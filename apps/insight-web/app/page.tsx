@@ -75,12 +75,12 @@ export default function InsightOverviewPage() {
     <InsightShell active="Overview">
       <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 space-y-8">
         {/* Executive Header */}
-        <section className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section className="relative overflow-hidden rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 sm:p-8 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:border-indigo-800/80 dark:text-indigo-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--lx-primary)]" />
                   {isEs
                     ? "Inteligencia institucional"
                     : isFr
@@ -88,7 +88,7 @@ export default function InsightOverviewPage() {
                       : "Institutional Intelligence"}
                 </span>
                 {analytics?.organizationName ? (
-                  <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
+                  <span className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] px-3 py-0.5 text-xs font-semibold text-[var(--lx-ink)]">
                     {analytics.organizationName}
                   </span>
                 ) : null}
@@ -97,14 +97,14 @@ export default function InsightOverviewPage() {
                 </Badge>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--lx-ink)]">
                 {isEs
                   ? "Radar ejecutivo de velocidad MCER y transferencia fonémica"
                   : isFr
                     ? "Radar exécutif de vélocité CECRL et transfert phonémique"
                     : "Executive CEFR Velocity & Phonemic Transfer Radar"}
               </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-500 font-normal dark:text-slate-400">
+              <p className="max-w-2xl text-sm leading-relaxed text-[var(--lx-muted)] font-normal">
                 {isEs
                   ? "Distribución MCER por cohorte y radar de transferencia fonémica del español dominicano agregados bajo umbrales de privacidad de Lurexa Core."
                   : isFr
@@ -116,7 +116,7 @@ export default function InsightOverviewPage() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/cohorts"
-                className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                className="inline-flex items-center justify-center rounded-xl bg-[var(--lx-primary)] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95"
               >
                 {isEs
                   ? "Mapas fonémicos →"
@@ -126,7 +126,7 @@ export default function InsightOverviewPage() {
               </Link>
               <Link
                 href="/interventions"
-                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-2.5 text-xs font-semibold text-[var(--lx-ink)] shadow-2xs transition hover:bg-[var(--lx-surface-elevated)]"
               >
                 {isEs
                   ? "Intervenciones activas"
@@ -140,7 +140,7 @@ export default function InsightOverviewPage() {
 
         {loading ? (
           <Card className="p-8 text-center">
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-sm font-semibold text-[var(--lx-muted)]">
               {isEs
                 ? "Cargando analítica institucional gobernada por Core…"
                 : isFr
@@ -150,14 +150,14 @@ export default function InsightOverviewPage() {
           </Card>
         ) : authRequired ? (
           <Card className="p-8 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold text-[var(--lx-ink)]">
               {isEs
                 ? "Inicia sesión con una cuenta institucional"
                 : isFr
                   ? "Connectez-vous avec un compte institutionnel"
                   : "Sign in with an Institutional Account"}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-[var(--lx-muted)]">
               {isEs
                 ? "Lurexa Insight nunca muestra métricas de cohorte no autenticadas ni inventadas. Inicia sesión con una cuenta autorizada para consultar datos en vivo."
                 : isFr
@@ -166,7 +166,7 @@ export default function InsightOverviewPage() {
             </p>
             <Link
               href="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] focus-visible:ring-offset-2"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] focus-visible:ring-offset-2"
             >
               {isEs
                 ? "Iniciar sesión en Lurexa Insight →"
@@ -176,42 +176,42 @@ export default function InsightOverviewPage() {
             </Link>
           </Card>
         ) : error ? (
-          <Card className="p-8 space-y-3 border-amber-200 dark:border-amber-800">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <Card className="p-8 space-y-3 border-[var(--lx-warning)]/40">
+            <h2 className="text-lg font-bold text-[var(--lx-ink)]">
               {isEs
                 ? "Acceso institucional requerido"
                 : isFr
                   ? "Accès institutionnel requis"
                   : "Institutional Access Required"}
             </h2>
-            <p className="text-sm text-amber-800 dark:text-amber-300" role="alert">
+            <p className="text-sm text-[var(--lx-warning-text)]" role="alert">
               {error}
             </p>
           </Card>
         ) : analytics ? (
           <>
             {analytics.notice ? (
-              <Card className="p-5 border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              <Card className="p-5 border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-warning-text)]">
                   {isEs
                     ? `Umbral de privacidad activo (k-anonimato ≥ ${analytics.minimumCohortSize} aprendices)`
                     : isFr
                       ? `Seuil de confidentialité actif (k-anonymat ≥ ${analytics.minimumCohortSize} apprenants)`
                       : `Privacy Threshold Active (k-Anonymity ≥ ${analytics.minimumCohortSize} learners)`}
                 </p>
-                <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{analytics.notice}</p>
+                <p className="mt-1 text-sm text-[var(--lx-ink)]">{analytics.notice}</p>
               </Card>
             ) : null}
 
             <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                <span className="text-xs font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+              <Card className="p-6 bg-[var(--lx-surface)] border border-[var(--lx-border)]">
+                <span className="text-xs font-semibold tracking-wider uppercase text-[var(--lx-muted)]">
                   {isEs ? "Estudiantes activos" : isFr ? "Apprenants actifs" : "Active Cohort Learners"}
                 </span>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight my-2">
+                <p className="text-3xl font-bold text-[var(--lx-ink)] tracking-tight my-2">
                   {analytics.activeLearnersCount.toLocaleString()}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--lx-muted)]">
                   {isEs
                     ? `Miembros inscritos en ${analytics.organizationName}`
                     : isFr
@@ -220,14 +220,14 @@ export default function InsightOverviewPage() {
                 </p>
               </Card>
 
-              <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                <span className="text-xs font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+              <Card className="p-6 bg-[var(--lx-surface)] border border-[var(--lx-border)]">
+                <span className="text-xs font-semibold tracking-wider uppercase text-[var(--lx-muted)]">
                   {isEs ? "Cursos publicados" : isFr ? "Cours publiés" : "Published Courses"}
                 </span>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight my-2">
+                <p className="text-3xl font-bold text-[var(--lx-ink)] tracking-tight my-2">
                   {analytics.publishedCoursesCount.toLocaleString()}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--lx-muted)]">
                   {isEs
                     ? "Cursos activos gobernados en esta organización"
                     : isFr
@@ -236,11 +236,11 @@ export default function InsightOverviewPage() {
                 </p>
               </Card>
 
-              <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                <span className="text-xs font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+              <Card className="p-6 bg-[var(--lx-surface)] border border-[var(--lx-border)]">
+                <span className="text-xs font-semibold tracking-wider uppercase text-[var(--lx-muted)]">
                   {isEs ? "Registros de evidencia" : isFr ? "Preuves gouvernées" : "Governed Evidence Records"}
                 </span>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight my-2">
+                <p className="text-3xl font-bold text-[var(--lx-ink)] tracking-tight my-2">
                   {analytics.privacyThresholdMet
                     ? analytics.evidenceRecordsCount.toLocaleString()
                     : isEs
@@ -249,7 +249,7 @@ export default function InsightOverviewPage() {
                         ? "Masqué"
                         : "Withheld"}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--lx-muted)]">
                   {analytics.privacyThresholdMet
                     ? isEs
                       ? "Registros verificados en Core incluidos en agregados"
@@ -266,12 +266,12 @@ export default function InsightOverviewPage() {
             </section>
 
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              <Card className="p-6 bg-[var(--lx-surface)] border border-[var(--lx-border)] space-y-4">
+                <h2 className="text-lg font-bold text-[var(--lx-ink)]">
                   {isEs ? "Distribución MCER por cohorte" : isFr ? "Distribution CECRL par cohorte" : "Cohort CEFR Distribution"}
                 </h2>
                 {cefrEntries.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-sm text-[var(--lx-muted)]">
                     {isEs
                       ? "Aún no hay observaciones MCER elegibles por privacidad."
                       : isFr
@@ -281,8 +281,8 @@ export default function InsightOverviewPage() {
                 ) : (
                   <div className="space-y-3">
                     {cefrEntries.map(([level, count]) => (
-                      <div key={level} className="flex items-center justify-between rounded-xl border border-slate-200/70 dark:border-slate-800 p-3">
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                      <div key={level} className="flex items-center justify-between rounded-xl border border-[var(--lx-border)] p-3">
+                        <span className="font-semibold text-sm text-[var(--lx-ink)]">
                           {isEs ? `MCER ${level}` : isFr ? `CECRL ${level}` : `CEFR ${level}`}
                         </span>
                         <Badge variant="info">
@@ -294,8 +294,8 @@ export default function InsightOverviewPage() {
                 )}
               </Card>
 
-              <Card className="p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              <Card className="p-6 bg-[var(--lx-surface)] border border-[var(--lx-border)] space-y-4">
+                <h2 className="text-lg font-bold text-[var(--lx-ink)]">
                   {isEs
                     ? "Radar de transferencia fonológica observada"
                     : isFr
@@ -303,7 +303,7 @@ export default function InsightOverviewPage() {
                       : "Observed Phonological Transfer Radar"}
                 </h2>
                 {analytics.topTransferPatterns.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-sm text-[var(--lx-muted)]">
                     {isEs
                       ? "Aún no se observan patrones de transferencia elegibles por privacidad."
                       : isFr
@@ -313,8 +313,8 @@ export default function InsightOverviewPage() {
                 ) : (
                   <div className="space-y-3">
                     {analytics.topTransferPatterns.map((item) => (
-                      <div key={item.pattern} className="flex items-center justify-between rounded-xl border border-slate-200/70 dark:border-slate-800 p-3">
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                      <div key={item.pattern} className="flex items-center justify-between rounded-xl border border-[var(--lx-border)] p-3">
+                        <span className="font-semibold text-sm text-[var(--lx-ink)]">
                           {item.pattern.replace(/_/g, " ")}
                         </span>
                         <Badge variant="default">{item.occurrences} events</Badge>

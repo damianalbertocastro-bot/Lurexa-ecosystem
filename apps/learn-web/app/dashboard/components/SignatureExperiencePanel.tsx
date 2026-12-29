@@ -100,8 +100,8 @@ export function SignatureExperiencePanel({ enabled, compact = false }: Signature
 
   if (loading && !state.pulse) {
     return (
-      <section aria-label="Loading Lurexa learning intelligence" aria-live="polite" className="rounded-[28px] border border-indigo-100 bg-[var(--lx-surface)] p-6 shadow-sm">
-        <div className="h-3 w-28 animate-pulse rounded bg-indigo-100 motion-reduce:animate-none" />
+      <section aria-label="Loading Lurexa learning intelligence" aria-live="polite" className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm">
+        <div className="h-3 w-28 animate-pulse rounded bg-[var(--lx-surface-elevated)] motion-reduce:animate-none" />
         <div className="mt-3 h-7 w-64 max-w-full animate-pulse rounded bg-[var(--lx-canvas)] motion-reduce:animate-none" />
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-[var(--lx-canvas)] motion-reduce:animate-none" />)}
@@ -124,11 +124,11 @@ export function SignatureExperiencePanel({ enabled, compact = false }: Signature
     <section aria-labelledby="signature-learning-heading" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Your Lurexa learning model</p>
-          <h2 id="signature-learning-heading" className="mt-1 text-2xl font-black tracking-[-.04em] text-[var(--lx-ink)]">One learning history, adapting with you</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--lx-primary-text)]">Your Lurexa learning model</p>
+          <h2 id="signature-learning-heading" className="mt-1 text-2xl font-extrabold tracking-[-.03em] text-[var(--lx-ink)]">One learning history, adapting with you</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--lx-muted)]">See what Lurexa currently understands, what it recommends next, and the evidence-aware story behind that guidance.</p>
         </div>
-        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-200">Signature experience · v1</span>
+        <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3 py-1.5 text-xs font-bold text-[var(--lx-primary-text)]">Signature experience · v1</span>
       </div>
 
       {state.pulse && <LearnerPulse pulse={state.pulse} />}
@@ -140,7 +140,7 @@ export function SignatureExperiencePanel({ enabled, compact = false }: Signature
 
       {state.thread && <MemoryThread thread={state.thread} />}
 
-      {error && <p role="status" aria-live="polite" className="text-xs text-amber-700">{error} Available projections are still shown.</p>}
+      {error && <p role="status" aria-live="polite" className="text-xs text-[var(--lx-warning-text)]">{error} Available projections are still shown.</p>}
     </section>
   );
 }

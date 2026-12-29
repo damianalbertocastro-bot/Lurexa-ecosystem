@@ -599,16 +599,16 @@ export default function OnboardingPage() {
         ) : null}
 
         {/* Action Panel */}
-        <div className="mt-10 rounded-3xl border border-white/10 bg-slate-950 bg-gradient-to-br from-slate-950 via-[var(--lx-primary-deep,var(--lx-primary))] to-[var(--lx-primary)] p-7 text-white shadow-xl sm:p-8">
+        <div className="mt-10 rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
             <div>
-              <p className="text-xs font-black uppercase tracking-wider text-cyan-300">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
                 {startingPoint === "placement"
-                  ? isEs ? "🎯 Prueba de nivel" : isFr ? "🎯 Test de niveau" : "🎯 Level Check"
-                  : isEs ? "🌱 Inicio desde bases" : isFr ? "🌱 Point de départ A1" : "🌱 Foundations Start"}{" "}
+                  ? isEs ? "Prueba de nivel" : isFr ? "Test de niveau" : "Level Check"
+                  : isEs ? "Inicio desde bases" : isFr ? "Point de départ A1" : "Foundations Start"}{" "}
                 · {dailyTimeBudgetMinutes} min/{isEs ? "día" : isFr ? "jour" : "day"}
               </p>
-              <h3 className="mt-1 text-xl font-black">
+              <h3 className="mt-1 text-xl font-extrabold text-[var(--lx-ink)]">
                 {startingPoint === "placement"
                   ? isEs
                     ? "Comenzar prueba de nivel"
@@ -621,7 +621,7 @@ export default function OnboardingPage() {
                       ? "Commencer la leçon 1 : Se présenter"
                       : "Begin Lesson 1: Introduce Yourself"}
               </h3>
-              <p className="mt-1 text-xs text-indigo-100 max-w-lg leading-relaxed">
+              <p className="mt-1 max-w-lg text-xs leading-relaxed text-[var(--lx-muted)]">
                 {startingPoint === "placement"
                   ? isEs
                     ? "Guardamos tu meta, variante y horario y calibramos tu punto de partida entre A1 y C2."
@@ -641,7 +641,7 @@ export default function OnboardingPage() {
               variant="primary"
               onClick={handleStart}
               disabled={submitting}
-              className="whitespace-nowrap rounded-2xl px-7 py-4 text-sm font-black shadow-lg transition hover:brightness-110"
+              className="whitespace-nowrap rounded-2xl px-7 py-4 text-sm font-bold shadow-md transition hover:brightness-110"
             >
               {submitting
                 ? isEs ? "Guardando…" : isFr ? "Enregistrement…" : "Saving & Launching…"

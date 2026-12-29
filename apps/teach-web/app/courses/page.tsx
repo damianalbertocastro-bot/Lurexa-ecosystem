@@ -221,17 +221,16 @@ export default function CoursesPage() {
           </section>
 
           {!visible.length && <div className="mt-8 rounded-[28px] border border-dashed border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center text-sm text-[var(--lx-muted)]">No courses match this filter yet.</div>}
-          <section className="mt-12 rounded-[30px] bg-[#0a1931] p-7 text-white shadow-xl sm:p-10">
+          <section className="mt-12 rounded-[30px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
             <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
               <div>
-                <p className="text-[10px] font-black tracking-[.18em] text-[#50e3c2]">PERSONALIZED PATHWAYS</p>
-                <h2 className="mt-3 text-3xl font-black tracking-[-.045em] text-white">Your profile should decide what comes next.</h2>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-indigo-100">English level, goals, completed learning, verified evidence, and professional interests become inputs for Lurexa Mind recommendations.</p>
+                <p className="text-[10px] font-black tracking-[.18em] text-[var(--lx-primary-text)]">PERSONALIZED PATHWAYS</p>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)]">Your profile should decide what comes next.</h2>
+                <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--lx-muted)]">English level, goals, completed learning, verified evidence, and professional interests become inputs for Lurexa Mind recommendations.</p>
               </div>
               <Link
                 href="/growth"
-                className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 text-sm font-extrabold text-black !text-black shadow-md transition hover:bg-slate-100"
-                style={{ color: "#000000" }}
+                className="inline-flex min-h-12 items-center rounded-xl bg-[var(--lx-primary)] px-6 text-sm font-extrabold text-white shadow-md transition hover:opacity-95"
               >
                 View my growth map →
               </Link>

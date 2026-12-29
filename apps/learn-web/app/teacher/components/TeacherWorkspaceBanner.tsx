@@ -111,7 +111,7 @@ export function TeacherWorkspaceBanner({
             >
               {greetingText}
             </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-[var(--color-brand-navy)] sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-[var(--lx-ink)] sm:text-3xl">
               {title}
             </h1>
             {subtitle && (

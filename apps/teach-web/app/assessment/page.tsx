@@ -70,34 +70,33 @@ export default function AssessmentPage() {
     <TeachShell active="Assessment">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
-          <section className="grid gap-6 rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white lg:grid-cols-[1fr_.55fr] lg:items-end sm:p-10">
+          <section className="grid gap-6 rounded-[34px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] lg:grid-cols-[1fr_.55fr] lg:items-end sm:p-10">
             <div>
-              <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">
+              <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">
                 TRUSTED PROFESSIONAL ASSESSMENT
               </p>
-              <h1 className="mt-3 text-4xl font-black tracking-[-.055em] sm:text-5xl">
+              <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)] sm:text-5xl">
                 Turn professional growth into verified capability.
               </h1>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-indigo-100">
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--lx-muted)]">
                 Self-reported growth helps personalization. Credentials use independently verified CEFR and competency outcomes recorded through our interactive diagnostic or trusted assessor review.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <Link
                   href="/assessment/diagnostic"
-                  className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 text-sm font-extrabold text-black !text-black shadow-md hover:bg-slate-100 transition"
-                  style={{ color: "#000000" }}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--lx-primary)] px-5 text-sm font-extrabold text-white shadow-md hover:opacity-95 transition"
                 >
-                  🎙️ Take Spoken Diagnostic (B1–C2) →
+                  Take Spoken Diagnostic (B1–C2) →
                 </Link>
-                <span className="text-xs font-semibold text-indigo-100">
-                  Instant AI acoustic calibration
+                <span className="text-xs font-semibold text-[var(--lx-muted)]">
+                  Instant acoustic calibration
                 </span>
               </div>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-5">
-              <p className="text-xs font-extrabold text-[var(--lx-accent)]">CURRENT VERIFIED STATE</p>
-              <b className="mt-2 block text-2xl">CEFR {profile?.verifiedCefrLevel ?? "Not verified"}</b>
-              <p className="mt-2 text-sm text-indigo-100">
+            <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-xs">
+              <p className="text-xs font-extrabold text-[var(--lx-primary-text)]">CURRENT VERIFIED STATE</p>
+              <b className="mt-2 block text-2xl text-[var(--lx-ink)]">CEFR {profile?.verifiedCefrLevel ?? "Not verified"}</b>
+              <p className="mt-2 text-sm text-[var(--lx-muted)]">
                 {profile?.verifiedCompetencies?.length ?? 0} verified competencies
               </p>
             </div>
@@ -106,7 +105,7 @@ export default function AssessmentPage() {
           {error && (
             <p
               role="alert"
-              className="mt-6 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm font-extrabold text-slate-950 dark:border-rose-800 dark:bg-rose-950/40 dark:text-white shadow-xs"
+              className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-extrabold text-[var(--lx-destructive-text)] shadow-xs"
             >
               {error}
             </p>
@@ -190,10 +189,10 @@ export default function AssessmentPage() {
                         <span
                           className={`rounded-full px-3 py-1.5 text-xs font-extrabold capitalize ${
                             assessment.status === "completed"
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
                               : assessment.status === "rejected"
-                                ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
-                                : "bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
+                                ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive-text)]"
+                                : "bg-[var(--lx-canvas)] text-[var(--lx-primary-text)]"
                           }`}
                         >
                           {assessment.status.replaceAll("_", " ")}
@@ -201,28 +200,28 @@ export default function AssessmentPage() {
                       </div>
 
                       {assessment.status === "completed" && outcome && (
-                        <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
+                        <div className="mt-3 rounded-2xl border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] p-4 text-xs text-[var(--lx-success-text)]">
                           <div className="flex flex-wrap items-center gap-2 font-bold">
                             {outcome.verifiedCefrLevel && (
-                              <span className="rounded-md bg-white px-2 py-0.5 border border-emerald-300">
+                              <span className="rounded-md border border-[var(--lx-success)]/30 bg-[var(--lx-surface)] px-2 py-0.5 text-[var(--lx-success-text)]">
                                 Verified CEFR {outcome.verifiedCefrLevel}
                               </span>
                             )}
                             {outcome.verifiedCompetencies.map((comp) => (
                               <span
                                 key={comp.id}
-                                className="rounded-md bg-white px-2 py-0.5 border border-emerald-300"
+                                className="rounded-md border border-[var(--lx-success)]/30 bg-[var(--lx-surface)] px-2 py-0.5 text-[var(--lx-success-text)]"
                               >
                                 {comp.name} (L{comp.level})
                               </span>
                             ))}
                           </div>
                           {outcome.summary && (
-                            <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+                            <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[var(--lx-ink)]">
                               {outcome.summary}
                             </p>
                           )}
-                          <p className="mt-2 text-[11px] text-emerald-800">
+                          <p className="mt-2 text-[11px] text-[var(--lx-muted)]">
                             Completed {new Date(outcome.completedAt).toLocaleDateString()}
                           </p>
                         </div>

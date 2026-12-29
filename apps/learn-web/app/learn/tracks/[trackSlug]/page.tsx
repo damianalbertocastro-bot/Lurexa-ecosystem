@@ -356,7 +356,7 @@ export default function TrackDetailPage() {
             <span className="text-[var(--lx-primary)]">{track.title}</span>
           </nav>
 
-          <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white shadow-xl sm:p-10">
+          <section className="relative overflow-hidden rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
             <div className="relative z-10 max-w-4xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="info">{track.targetIndustry}</Badge>
@@ -369,22 +369,22 @@ export default function TrackDetailPage() {
                   </Badge>
                 ) : null}
               </div>
-              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h1 className="text-3xl font-extrabold tracking-tight text-[var(--lx-ink)] sm:text-4xl">
                 {track.title}
               </h1>
-              <p className="text-xs font-semibold text-[var(--lx-accent)]">
+              <p className="text-xs font-semibold text-[var(--lx-primary-text)]">
                 {track.titleEs}
               </p>
-              <p className="text-sm leading-relaxed text-indigo-100">
+              <p className="text-sm leading-relaxed text-[var(--lx-muted)]">
                 {track.description}
               </p>
-              <p className="text-xs text-indigo-200/90">
-                <strong className="text-white">Career outcome:</strong> {track.careerOutcome}
+              <p className="text-xs text-[var(--lx-muted)]">
+                <strong className="text-[var(--lx-ink)]">Career outcome:</strong> {track.careerOutcome}
               </p>
 
               {/* Regional Spanish L1 Profile Switcher (Persisted to Core) */}
               <div className="pt-2 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">
                   L1 Phonetics Profile:
                 </span>
                 {L1_CONTRASTIVE_PROFILES.map((profile) => (
@@ -393,17 +393,17 @@ export default function TrackDetailPage() {
                     type="button"
                     onClick={() => void handleDialectChange(profile.l1Code)}
                     aria-pressed={selectedL1Code === profile.l1Code}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] ${
+                    className={`rounded-full border px-3 py-1 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                       selectedL1Code === profile.l1Code
-                        ? "bg-white text-[var(--color-brand-navy)] shadow-sm"
-                        : "bg-white/10 text-indigo-100 hover:bg-white/20"
+                        ? "border-[var(--lx-primary)] bg-[var(--lx-primary)] text-white shadow-sm"
+                        : "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)]"
                     }`}
                   >
                     {profile.l1Name} ({profile.l1Code})
                   </button>
                 ))}
                 {dialectSavedNote ? (
-                  <span className="text-[11px] font-semibold text-emerald-200">{dialectSavedNote}</span>
+                  <span className="text-[11px] font-semibold text-[var(--lx-success-text)]">{dialectSavedNote}</span>
                 ) : null}
               </div>
             </div>

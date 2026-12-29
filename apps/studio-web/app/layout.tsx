@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LUREXA_THEME_INIT_SCRIPT } from "@lurexa/ui/theme-preference";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import { ToastProvider } from "@lurexa/ui/Toast";
@@ -19,8 +20,8 @@ const STUDIO_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_STUDIO_URL ?? "https://stud
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
-    { media: "(prefers-color-scheme: dark)", color: "#110b29" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c081a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -60,11 +61,11 @@ export default async function RootLayout({
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} antialiased`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} antialiased`} suppressHydrationWarning data-product="studio">
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+            __html: LUREXA_THEME_INIT_SCRIPT,
           }}
         />
       </head>

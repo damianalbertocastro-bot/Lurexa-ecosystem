@@ -185,7 +185,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
               variant="secondary"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Open search palette"
-              className="hidden items-center gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-xs transition hover:border-[var(--lx-primary)] 2xl:inline-flex"
+              className="hidden items-center gap-2 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--lx-ink)] shadow-xs transition hover:border-[var(--lx-primary)] 2xl:inline-flex"
             >
               <span>{t("nav.search")}</span>
               <kbd className="rounded bg-[var(--lx-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--lx-muted)] border border-[var(--lx-border)]">
@@ -197,7 +197,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
             <div className="hidden md:flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1 shadow-2xs">
               <LanguageSelector variant="segmented" compact />
               <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
-              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface)]" />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
               <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
               <EcosystemDropdown currentApp="teach" compact className="border-0 bg-transparent shadow-none" />
             </div>
@@ -207,7 +207,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
                 <Link
                   href="/profile"
                   aria-label="My profile"
-                  className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 text-xs font-extrabold text-slate-950 dark:text-white hover:border-[var(--lx-primary)] transition"
+                  className="inline-flex min-h-9 shrink-0 whitespace-nowrap items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 text-xs font-extrabold text-[var(--lx-ink)] hover:border-[var(--lx-primary)] transition"
                 >
                   <span className="sm:hidden" aria-hidden="true">◉</span>
                   <span className="hidden sm:inline">{profile?.displayName || t("nav.profile")}</span>
@@ -217,7 +217,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
                   variant="secondary"
                   onClick={signOut}
                   aria-label="Sign out"
-                  className="min-h-9 shrink-0 whitespace-nowrap rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 text-xs font-extrabold text-slate-950 dark:text-white hover:bg-[var(--lx-canvas)] transition"
+                  className="min-h-9 shrink-0 whitespace-nowrap rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 text-xs font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] transition"
                 >
                   {t("nav.signOut")}
                 </Button>
@@ -274,7 +274,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
                 variant="ghost"
                 aria-label="Close navigation drawer"
                 onClick={() => setSidebarOpen(false)}
-                className="h-9 w-9 rounded-lg p-0 text-xs text-slate-900 dark:text-white"
+                className="h-9 w-9 rounded-lg p-0 text-xs text-[var(--lx-ink)]"
               >
                 <span aria-hidden="true">✕</span>
               </Button>
@@ -289,7 +289,7 @@ export function TeachShell({ active, children }: { active: string; children: Rea
                   className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
                     active === label
                       ? "bg-[var(--lx-primary)] text-white"
-                      : "text-slate-900 dark:text-slate-100 hover:bg-[var(--lx-canvas)]"
+                      : "text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)]"
                   }`}
                 >
                   {getNavLabel(label)}

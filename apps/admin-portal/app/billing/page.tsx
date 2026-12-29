@@ -923,37 +923,37 @@ export default function AdminBillingPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
-      <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
+      <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
             <Link href="/" className="rounded-xl">
-              <ProductMark product="admin" inverse />
+              <ProductMark product="admin" />
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Overview
               </Link>
               <Link
                 href="/billing"
-                className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-black text-white"
+                className="rounded-xl bg-[var(--lx-primary)] px-3 py-1.5 text-xs font-black text-white"
               >
                 Billing &amp; Licenses
               </Link>
-              <ThemeToggle />
-              <EcosystemDropdown currentApp="admin" inverse />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+              <EcosystemDropdown currentApp="admin" />
             </div>
           </header>
           <div className="mt-10 max-w-3xl pb-6">
-            <p className="text-[10px] font-extrabold tracking-[.2em] text-[var(--lx-accent)]">
+            <p className="text-[10px] font-extrabold tracking-[.2em] text-[var(--lx-primary-text)]">
               CORE COMMERCIAL BILLING
             </p>
-            <h1 className="mt-2 text-4xl font-extrabold tracking-[-.05em] sm:text-5xl">
+            <h1 className="mt-2 text-4xl font-extrabold tracking-[-0.035em] text-[var(--lx-ink)] sm:text-5xl">
               Canonical Billing &amp; Entitlements
             </h1>
-            <p className="mt-3 text-sm leading-6 text-indigo-100">
+            <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">
               Manage Core-owned commercial records, Paddle Billing v2 reconciliation, DR bank transfer manual grants &amp; WhatsApp renewal ops, and Teacher Calendar Bridge monthly payroll settlement.
             </p>
           </div>

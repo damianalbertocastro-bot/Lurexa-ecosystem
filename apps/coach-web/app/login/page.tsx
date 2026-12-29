@@ -203,13 +203,13 @@ function CoachLoginForm() {
         </p>
 
         {placementPending && (
-          <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/90 p-3.5 text-xs font-semibold text-indigo-950 text-left shadow-xs">
-            <span className="font-black text-indigo-700 block mb-0.5">
+          <div className="mt-4 rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-3.5 text-xs font-semibold text-[var(--lx-ink)] text-left shadow-xs">
+            <span className="font-bold text-[var(--lx-primary-text)] block mb-0.5">
               {isEs
-                ? "🎙️ ¡Diagnóstico oral completado!"
+                ? "Diagnóstico oral completado"
                 : isFr
-                  ? "🎙️ Diagnostic oral terminé !"
-                  : "🎙️ Spoken Placement Completed!"}
+                  ? "Diagnostic oral terminé"
+                  : "Spoken Placement Completed"}
             </span>
             {isEs
               ? "Inicia sesión o crea tu cuenta Lurexa para ver, guardar y sincronizar tus resultados oficiales."
@@ -220,13 +220,13 @@ function CoachLoginForm() {
         )}
 
         {guestUpgrade && (
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs font-semibold text-amber-950 text-left shadow-xs">
-            <span className="font-black text-amber-700 block mb-0.5">
+          <div className="mt-4 rounded-2xl border border-[var(--lx-warning-text)]/25 bg-[var(--lx-warning-surface)] p-3.5 text-xs font-semibold text-[var(--lx-ink)] text-left shadow-xs">
+            <span className="font-bold text-[var(--lx-warning-text)] block mb-0.5">
               {isEs
-                ? "🚀 Lección de demostración completada"
+                ? "Lección de demostración completada"
                 : isFr
-                  ? "🚀 Leçon de démonstration terminée"
-                  : "🚀 Free Demo Lesson Completed"}
+                  ? "Leçon de démonstration terminée"
+                  : "Free Demo Lesson Completed"}
             </span>
             {isEs
               ? "Crea tu cuenta completa de Lurexa para desbloquear packs continuos, minutos de voz y planes disponibles."
@@ -238,7 +238,7 @@ function CoachLoginForm() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="rounded-3xl border border-[var(--lx-border)] bg-white p-7 sm:p-9 shadow-[0_24px_70px_rgba(31,50,120,0.1)]">
+        <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 sm:p-9 shadow-[var(--lx-card-shadow)]">
           <div className="mb-5 space-y-3">
             <GoogleSignInButton
               onClick={handleGoogleLogin}
@@ -259,14 +259,14 @@ function CoachLoginForm() {
             {error && (
               <div
                 role="alert"
-                className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 font-semibold"
+                className="rounded-2xl border border-[var(--lx-destructive-text)]/25 bg-[var(--lx-destructive-surface)] p-3.5 text-xs font-semibold text-[var(--lx-destructive-text)]"
               >
                 {error}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label className="block text-xs font-bold text-[var(--lx-ink)] mb-1.5">
                 {isEs ? "Correo electrónico" : isFr ? "Adresse e-mail" : "Email address"}
               </label>
               <Input
@@ -276,12 +276,12 @@ function CoachLoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={isEs ? "tu@ejemplo.com" : isFr ? "vous@exemple.com" : "you@example.com"}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] outline-none transition focus:border-[var(--lx-primary)] focus:bg-[var(--lx-surface)] focus:ring-4 focus:ring-[var(--lx-primary)]/15"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <label className="block text-xs font-bold text-[var(--lx-ink)] mb-1.5">
                 {isEs ? "Contraseña" : isFr ? "Mot de passe" : "Password"}
               </label>
               <Input
@@ -292,7 +292,7 @@ function CoachLoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 outline-none transition focus:border-[var(--lx-primary)] focus:bg-white focus:ring-4 focus:ring-[var(--lx-primary)]/10"
+                className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] outline-none transition focus:border-[var(--lx-primary)] focus:bg-[var(--lx-surface)] focus:ring-4 focus:ring-[var(--lx-primary)]/15"
               />
             </div>
 
@@ -309,7 +309,7 @@ function CoachLoginForm() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-md shadow-purple-500/20 transition hover:opacity-95 active:scale-[0.98] disabled:opacity-50"
+              className="w-full rounded-xl bg-[var(--lx-primary)] py-3 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
             >
               {loading
                 ? isEs
@@ -339,7 +339,7 @@ function CoachLoginForm() {
                 setError(null);
                 setMode(mode === "login" ? "register" : "login");
               }}
-              className="text-xs font-bold text-[var(--lx-secondary)] hover:underline"
+              className="text-xs font-bold text-[var(--lx-primary-text)] hover:underline"
             >
               {mode === "login"
                 ? isEs
@@ -355,22 +355,22 @@ function CoachLoginForm() {
             </Button>
           </div>
 
-          <div className="mt-6 border-t border-slate-100 pt-6">
+          <div className="mt-6 border-t border-[var(--lx-border)] pt-6">
             <Button
               type="button"
               onClick={handleDemoAccess}
               disabled={loading}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98]"
+              className="w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] py-2.5 text-xs font-bold text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)] active:scale-[0.98]"
             >
               {isEs
-                ? "🚀 Acceso rápido de prueba (Invitado)"
+                ? "Acceso rápido de prueba (Invitado)"
                 : isFr
-                  ? "🚀 Accès démo rapide (Invité)"
-                  : "🚀 Quick Demo Access (Guest Learner)"}
+                  ? "Accès démo rapide (Invité)"
+                  : "Quick Demo Access (Guest Learner)"}
             </Button>
           </div>
 
-          <div className="mt-6 text-center text-xs text-slate-500">
+          <div className="mt-6 text-center text-xs text-[var(--lx-muted)]">
             <span>
               {isEs
                 ? "¿Quieres probar tu nivel oral primero? "

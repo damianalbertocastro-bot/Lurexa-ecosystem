@@ -95,20 +95,20 @@ export default function DocumentationHome() {
           </div>
         </section>
 
-        <section className="border-y border-[var(--lx-border)] bg-[var(--color-brand-navy)] text-white">
+        <section className="border-y border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
           <div className="mx-auto max-w-[1480px] px-5 py-14 sm:px-8 sm:py-16">
             <div className="grid gap-8 lg:grid-cols-[.65fr_1.35fr] lg:items-start">
               <div>
-                <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">THE LUREXA MODEL</p>
-                <h2 className="mt-3 text-3xl font-black tracking-[-.05em] sm:text-4xl">One ecosystem.<br />Clear ownership.</h2>
-                <p className="mt-4 max-w-md text-sm font-medium leading-7 text-indigo-100">Documentation should make responsibility obvious before implementation starts.</p>
+                <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">THE LUREXA MODEL</p>
+                <h2 className="mt-3 text-3xl font-black tracking-[-.05em] text-[var(--lx-ink)] sm:text-4xl">One ecosystem.<br />Clear ownership.</h2>
+                <p className="mt-4 max-w-md text-sm font-medium leading-7 text-[var(--lx-muted)]">Documentation should make responsibility obvious before implementation starts.</p>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
                 {principles.map(([n, title, copy]) => (
-                  <article key={n} className="rounded-[24px] border border-white/12 bg-white/8 p-6">
-                    <span className="text-xs font-black text-[var(--lx-accent)]">{n}</span>
-                    <h3 className="mt-5 text-xl font-black">{title}</h3>
-                    <p className="mt-3 text-sm font-medium leading-6 text-indigo-100">{copy}</p>
+                  <article key={n} className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-xs">
+                    <span className="text-xs font-black text-[var(--lx-primary-text)]">{n}</span>
+                    <h3 className="mt-5 text-xl font-black text-[var(--lx-ink)]">{title}</h3>
+                    <p className="mt-3 text-sm font-medium leading-6 text-[var(--lx-muted)]">{copy}</p>
                   </article>
                 ))}
               </div>

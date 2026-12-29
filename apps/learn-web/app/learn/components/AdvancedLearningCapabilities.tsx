@@ -199,19 +199,19 @@ export function ModelListeningActivity({
   }
 
   return (
-    <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8">
+    <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-sky-700">
+          <span className="rounded-full bg-[var(--lx-info-surface)] border border-[var(--lx-info-text)]/25 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-info-text)]">
             🎧 Multi-Pass Micro-Listening
           </span>
-          <h2 className="mt-3 text-xl font-bold text-slate-950">{capability.title}</h2>
+          <h2 className="mt-3 text-xl font-bold text-[var(--lx-ink)]">{capability.title}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
             CEFR {resolvedCefr} Audio Model
           </span>
-          <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-sky-800">
+          <span className="rounded-full bg-[var(--lx-info-surface)] border border-[var(--lx-info-text)]/25 px-2.5 py-1 text-[11px] font-bold text-[var(--lx-info-text)]">
             🌍 {accentBadge}
           </span>
         </div>
@@ -658,13 +658,13 @@ export function RecordedSpeakingActivity({
           void startRecording();
         }}
       />
-      <section className="rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8">
+      <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-700">
             {capability.shadowingMode ? "🔁 A/B Shadowing & Phonetics" : "🗣️ Spoken Practice & Phonetics"}
           </span>
-          <h2 className="mt-3 text-xl font-bold text-slate-950">{capability.title}</h2>
+          <h2 className="mt-3 text-xl font-bold text-[var(--lx-ink)]">{capability.title}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 text-xs font-semibold text-[var(--lx-muted)]">
@@ -780,7 +780,7 @@ export function RecordedSpeakingActivity({
               playAchievement();
               void saveRecording();
             }}
-            className="rounded-2xl bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-sm hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40 transition active:scale-95"
+            className="rounded-2xl bg-[var(--lx-success)] px-6 py-3 text-sm font-bold text-white shadow-sm hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 transition active:scale-95"
           >
             {status === "uploading" ? "Evaluating Spoken Audio…" : status === "saved" ? "Evaluated & Saved ✓" : "Evaluate Spoken Attempt"}
           </Button>
@@ -801,27 +801,27 @@ export function RecordedSpeakingActivity({
 
       {/* Real Acoustic & Phonetic Evaluation Results */}
       {evaluation ? (
-        <div className="mt-5 rounded-2xl bg-gradient-to-br from-indigo-900 to-slate-950 p-5 text-white shadow-lg space-y-3 animate-in fade-in duration-300">
+        <div className="mt-5 rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-5 text-[var(--lx-ink)] shadow-sm space-y-3 animate-in fade-in duration-300">
           <div className="flex items-center justify-between gap-3">
-            <span className="rounded-full bg-emerald-400/20 px-3 py-0.5 text-xs font-black uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+            <span className="rounded-full bg-[var(--lx-success-surface)] border border-[var(--lx-success-text)]/25 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[var(--lx-success-text)]">
               {evaluation.passed ? "✓ Passed Target Benchmark" : "Practice Iteration Saved"}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-indigo-200">Score:</span>
-              <span className="text-lg font-black text-white">{evaluation.score}%</span>
+              <span className="text-xs font-bold text-[var(--lx-muted)]">Score:</span>
+              <span className="text-lg font-extrabold text-[var(--lx-ink)]">{evaluation.score}%</span>
             </div>
           </div>
 
-          <div className="rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-slate-200">
-            <strong className="text-teal-300 block mb-1">Acoustic &amp; Phonetic Feedback:</strong>
+          <div className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs leading-relaxed text-[var(--lx-ink)]">
+            <strong className="text-[var(--lx-accent)] block mb-1">Speaking Clarity Feedback:</strong>
             {evaluation.feedback}
           </div>
 
           {evaluation.detectedPatterns.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] font-bold text-slate-400">Noticed Patterns:</span>
+              <span className="text-[11px] font-bold text-[var(--lx-muted)]">Noticed Patterns:</span>
               {evaluation.detectedPatterns.map((pat, i) => (
-                <span key={i} className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
+                <span key={i} className="rounded-md border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--lx-primary-text)]">
                   {pat}
                 </span>
               ))}
@@ -839,7 +839,7 @@ export function RecordedSpeakingActivity({
       {message && !evaluation ? (
         <div
           className={`mt-4 rounded-2xl p-4 text-sm ${
-            status === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" : "bg-emerald-50 text-emerald-900 border border-emerald-200"
+            status === "error" ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive-text)] border border-[var(--lx-destructive-text)]/25" : "bg-[var(--lx-success-surface)] text-[var(--lx-ink)] border border-[var(--lx-success-text)]/25"
           }`}
           role={status === "error" ? "alert" : "status"}
         >
@@ -1273,10 +1273,10 @@ export function AIRoleplayActivity({
   const showScaffoldingChips = scaffoldMode !== "independent_transfer" && quickScaffoldingChips.length > 0;
 
   return (
-    <section className="rounded-3xl bg-slate-950 p-6 text-white shadow-xl sm:p-8">
+    <section className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="rounded-full bg-teal-400/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-300 ring-1 ring-teal-400/30">
+          <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
             💬 Bidirectional Voice AI Roleplay · CEFR {capability.cefr}
           </span>
           <h2 className="mt-3 text-xl font-bold">{capability.title}</h2>
@@ -1287,8 +1287,8 @@ export function AIRoleplayActivity({
             onClick={() => setPartnerVoiceEnabled((prev) => !prev)}
             className={`rounded-full px-3 py-1 text-xs font-bold border transition ${
               partnerVoiceEnabled
-                ? "border-teal-400/40 bg-teal-400/15 text-teal-200"
-                : "border-white/20 bg-white/5 text-slate-300"
+                ? "border-[var(--lx-accent)]/40 bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]"
+                : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-muted)]"
             }`}
           >
             {partnerVoiceEnabled ? "🔊 Partner Voice: ON" : "🔇 Partner Voice: OFF"}
@@ -1298,8 +1298,8 @@ export function AIRoleplayActivity({
             onClick={() => setListeningChallengeMode((prev) => !prev)}
             className={`rounded-full px-3 py-1 text-xs font-bold border transition ${
               listeningChallengeMode
-                ? "border-indigo-400/50 bg-indigo-400/20 text-indigo-200"
-                : "border-white/20 bg-white/5 text-slate-300"
+                ? "border-[var(--lx-primary)]/40 bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)]"
+                : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-muted)]"
             }`}
           >
             {listeningChallengeMode ? "👂 Listening Mode (Text Hidden)" : "👁️ Show Partner Text"}
@@ -1308,10 +1308,10 @@ export function AIRoleplayActivity({
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold ${
                 provider === "gemini"
-                  ? "bg-teal-400/20 text-teal-200 ring-1 ring-teal-400/30"
+                  ? "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)] border border-[var(--lx-info-text)]/25"
                   : provider === "openrouter"
-                    ? "bg-purple-400/20 text-purple-200 ring-1 ring-purple-400/30"
-                    : "bg-amber-400/20 text-amber-200"
+                    ? "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)] border border-[var(--lx-surface-tint-border)]"
+                    : "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)]"
               }`}
             >
               {provider === "gemini"
@@ -1324,23 +1324,23 @@ export function AIRoleplayActivity({
         </div>
       </div>
 
-      <p className="mt-3 text-sm leading-6 text-slate-300">{capability.instructions}</p>
+      <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">{capability.instructions}</p>
 
       {/* Scenario Context & Goal Criteria Card */}
-      <div className="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4 text-xs text-slate-300 space-y-2">
+      <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-xs text-[var(--lx-muted)] space-y-2">
         <div className="flex flex-wrap gap-4">
           <span>
-            <strong className="text-teal-300">Partner Role:</strong> {capability.scenario.role}
+            <strong className="text-[var(--lx-ink)]">Partner Role:</strong> {capability.scenario.role}
           </span>
           <span>
-            <strong className="text-teal-300">Your Communicative Goal:</strong> {capability.scenario.learnerGoal}
+            <strong className="text-[var(--lx-ink)]">Your Communicative Goal:</strong> {capability.scenario.learnerGoal}
           </span>
         </div>
         {capability.scenario.goalCriteria && capability.scenario.goalCriteria.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Success Criteria:</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">Success Criteria:</span>
             {capability.scenario.goalCriteria.map((criterion) => (
-              <span key={criterion} className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-slate-200">
+              <span key={criterion} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] text-[var(--lx-ink)]">
                 • {criterion}
               </span>
             ))}
@@ -1350,15 +1350,15 @@ export function AIRoleplayActivity({
 
       {/* Fallback Notice Banner only if explicit network/provider error occurred */}
       {fallbackMode && error ? (
-        <div className="mt-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3.5 text-xs text-amber-200 flex items-center justify-between gap-3">
+        <div className="mt-4 rounded-2xl bg-[var(--lx-warning-surface)] border border-[var(--lx-warning-text)]/25 p-3.5 text-xs text-[var(--lx-ink)] flex items-center justify-between gap-3">
           <span>⚠️ Offline practice mode active. Your conversational turns continue saving to your Learner Model.</span>
         </div>
       ) : null}
 
       {/* Chat Transcript Window */}
-      <div ref={scrollRef} className="mt-5 max-h-96 space-y-3 overflow-y-auto rounded-2xl bg-black/40 border border-white/10 p-4">
+      <div ref={scrollRef} className="mt-5 max-h-96 space-y-3 overflow-y-auto rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
         {initialLoading ? (
-          <div className="flex items-center gap-3 p-4 text-xs text-teal-200 animate-pulse">
+          <div className="flex items-center gap-3 p-4 text-xs text-[var(--lx-muted)] animate-pulse">
             <div className="h-2.5 w-2.5 rounded-full bg-teal-400 animate-ping" />
             <span>Connecting to live conversational partner…</span>
           </div>
@@ -1368,8 +1368,8 @@ export function AIRoleplayActivity({
               key={`${turn.timestamp}-${index}`}
               className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 turn.sender === "learner"
-                  ? "ml-auto bg-indigo-600 text-white font-medium"
-                  : "bg-white/10 text-slate-100 ring-1 ring-white/10"
+                  ? "ml-auto bg-[var(--lx-primary)] text-white font-medium"
+                  : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)]"
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -1381,28 +1381,28 @@ export function AIRoleplayActivity({
                     <button
                       type="button"
                       onClick={() => void speakPartnerText(turn.text, index)}
-                      className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-bold text-teal-200 hover:bg-white/25 transition"
+                      className="rounded-md border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-primary-text)] hover:bg-[var(--lx-surface-tint)] transition"
                     >
                       {speakingTurnIndex === index ? "🔊 Playing…" : "🔊 Listen"}
                     </button>
                   ) : null}
                   {turn.isAudio ? (
-                    <span className="text-[10px] bg-white/20 text-white/90 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
+                    <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
                       🎙️ Spoken
                     </span>
                   ) : null}
                 </div>
               </div>
               {turn.sender === "tutor" && listeningChallengeMode ? (
-                <p className="italic text-xs text-slate-300">
+                <p className="italic text-xs text-[var(--lx-muted)]">
                   [Listening Challenge active — tap 🔊 Listen above or toggle &ldquo;Show Partner Text&rdquo; to reveal.]
                 </p>
               ) : (
                 <p>{turn.text}</p>
               )}
               {turn.audioFeedback?.feedback ? (
-                <div className="mt-2 text-[11px] rounded-lg bg-black/30 p-2 text-teal-200 border border-teal-400/20">
-                  <span className="font-semibold text-teal-300">Speaking note: </span>
+                <div className="mt-2 text-[11px] rounded-lg border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-2 text-[var(--lx-ink)]">
+                  <span className="font-semibold text-[var(--lx-primary-text)]">Speaking note: </span>
                   {turn.audioFeedback.feedback}
                 </div>
               ) : null}
@@ -1410,7 +1410,7 @@ export function AIRoleplayActivity({
           ))
         )}
         {sending ? (
-          <div className="bg-white/10 text-slate-300 rounded-2xl px-4 py-3 max-w-[50%] text-xs italic animate-pulse">
+          <div className="border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-muted)] rounded-2xl px-4 py-3 max-w-[50%] text-xs italic animate-pulse">
             Partner is thinking &amp; replying…
           </div>
         ) : null}
@@ -1418,8 +1418,8 @@ export function AIRoleplayActivity({
 
       {/* Natural Communicative Recast Tip */}
       {communicativeRecast ? (
-        <div className="mt-3 rounded-xl bg-teal-500/15 border border-teal-400/30 px-3.5 py-2.5 text-xs text-teal-100">
-          <strong className="text-teal-300">✨ Natural Phrasing Tip:</strong> {communicativeRecast}
+        <div className="mt-3 rounded-xl border border-[var(--lx-info-text)]/25 bg-[var(--lx-info-surface)] px-3.5 py-2.5 text-xs text-[var(--lx-ink)]">
+          <strong className="text-[var(--lx-info-text)]">Natural Phrasing Tip:</strong> {communicativeRecast}
         </div>
       ) : null}
 
@@ -1465,14 +1465,14 @@ export function AIRoleplayActivity({
             <Button
               type="button"
               onClick={cancelVoiceRecording}
-              className="rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-white/10 transition"
+              className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] transition"
             >
               Cancel
             </Button>
             <Button
               type="button"
               onClick={() => void stopVoiceRecordingAndSend()}
-              className="rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 shadow-md hover:bg-emerald-300 transition"
+              className="rounded-xl bg-[var(--lx-success)] px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110 transition"
             >
               ✓ Send Spoken Turn
             </Button>
@@ -1488,14 +1488,14 @@ export function AIRoleplayActivity({
             }}
             disabled={initialLoading || sending}
             placeholder="Speak with mic or type your English response…"
-            className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-slate-400 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 disabled:opacity-50"
+            className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-3 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] outline-none focus:border-[var(--lx-primary)] focus:ring-1 focus:ring-[var(--lx-primary)] disabled:opacity-50"
           />
           <Button
             type="button"
             title="Speak your answer with microphone"
             disabled={sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
             onClick={() => void startVoiceRecording()}
-            className="rounded-2xl border border-teal-400/40 bg-teal-400/10 px-4 py-3 text-sm font-bold text-teal-300 hover:bg-teal-400/20 transition disabled:opacity-40 flex items-center gap-1.5"
+            className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-4 py-3 text-sm font-bold text-[var(--lx-primary-text)] hover:brightness-95 transition disabled:opacity-40 flex items-center gap-1.5"
           >
             <span>🎙️</span>
             <span className="hidden sm:inline">Speak</span>
@@ -1504,7 +1504,7 @@ export function AIRoleplayActivity({
             type="button"
             disabled={!learnerMessage.trim() || sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
             onClick={() => void sendTurn()}
-            className="rounded-2xl bg-teal-400 px-6 py-3 text-sm font-bold text-slate-950 shadow-sm hover:bg-teal-300 disabled:opacity-40 transition"
+            className="rounded-2xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-40 transition"
           >
             {sending ? "…" : "Send"}
           </Button>
@@ -1512,7 +1512,7 @@ export function AIRoleplayActivity({
       )}
 
       {/* Goal Progress & Guidance */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--lx-muted)]">
         <span>
           Turns: <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
         </span>

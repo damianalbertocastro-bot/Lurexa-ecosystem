@@ -942,23 +942,23 @@ function SpeakingStudioInner() {
 
           <footer className="sticky bottom-0 z-10 border-t border-[var(--lx-border)] bg-[var(--lx-surface)]/95 backdrop-blur-md p-3.5 sm:p-5 space-y-3">
             {isRecording ? (
-              <div className="rounded-2xl border-2 border-rose-400 bg-rose-50 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl border-2 border-[var(--lx-accent)] bg-[var(--lx-surface-tint)] p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="h-3 w-3 rounded-full bg-rose-600 animate-ping motion-reduce:animate-none" />
+                  <span className="h-3 w-3 rounded-full bg-[var(--lx-accent)] animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                   <div>
-                    <p className="text-xs font-black text-rose-800 dark:text-rose-200">
-                      Recording your voice…
+                    <p className="text-xs font-bold text-[var(--lx-ink)]">
+                      Listening to your voice…
                     </p>
                     <AudioWaveform active={true} variant="recording" barCount={18} />
                   </div>
                 </div>
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="primary"
                   size="sm"
                   onClick={stopVoiceRecording}
                 >
-                  ⏹ Stop &amp; Send
+                  Stop &amp; Send
                 </Button>
               </div>
             ) : null}
@@ -969,14 +969,14 @@ function SpeakingStudioInner() {
                 variant="unstyled"
                 disabled={busy || ending}
                 onClick={() => (isRecording ? stopVoiceRecording() : void startVoiceRecording())}
-                className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring,#1d5add)] ${
+                className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] ${
                   isRecording
-                    ? "bg-rose-600 text-white animate-pulse motion-reduce:animate-none"
-                    : "bg-[var(--lx-primary)] text-white hover:opacity-95"
+                    ? "bg-[var(--lx-accent)] text-slate-950 ring-2 ring-[var(--lx-accent)]/40"
+                    : "bg-[var(--lx-primary)] text-white hover:brightness-110"
                 }`}
                 aria-label={isRecording ? "Stop and send voice recording" : "Push to talk"}
               >
-                <span aria-hidden="true">{isRecording ? "⏹" : "🎙️"}</span>
+                <span aria-hidden="true">{isRecording ? "■" : "●"}</span>
                 <span className="hidden sm:inline">{isRecording ? "Stop" : "Speak"}</span>
               </Button>
               <Input

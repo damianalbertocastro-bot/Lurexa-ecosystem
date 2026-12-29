@@ -11,6 +11,7 @@ import { Button } from "@lurexa/ui/button";
 import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
 import { AuthService } from "@lurexa/backend";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
+import { MicIcon } from "@lurexa/ui/LurexaIcons";
 
 interface DiagnosticPrompt {
   level: CefrLevel;
@@ -622,7 +623,7 @@ export default function CoachPlacementPage() {
                   disabled={analyzing}
                   className="min-h-11 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider flex items-center gap-2"
                 >
-                  <span>🎙️</span>
+                  <MicIcon className="h-4 w-4" />
                   <span>{recordedBlobs[currentStep] ? "Record Again" : "Start Speaking"}</span>
                 </Button>
               ) : (
@@ -630,7 +631,7 @@ export default function CoachPlacementPage() {
                   type="button"
                   variant="unstyled"
                   onClick={stopRecording}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-rose-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--lx-accent)] bg-[var(--lx-surface-tint)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--lx-primary-text)] shadow-sm transition hover:bg-[var(--lx-surface-elevated)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                 >
                   <span>⏹</span>
                   <span>Stop Recording</span>
@@ -643,7 +644,7 @@ export default function CoachPlacementPage() {
                   variant="unstyled"
                   onClick={handleNextStep}
                   disabled={analyzing}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-accent)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--color-brand-navy)] shadow-sm transition hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] disabled:opacity-50"
                 >
                   {analyzing
                     ? "Evaluating Spoken Audio…"
@@ -656,18 +657,17 @@ export default function CoachPlacementPage() {
           </div>
         ) : (
           <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm text-center animate-fade-slide-up">
-            <span className="text-4xl">🎉</span>
-            <h2 className="mt-4 text-2xl font-extrabold">Oral Diagnostic Complete!</h2>
+            <h2 className="mt-2 text-2xl font-extrabold text-[var(--lx-ink)]">Oral Diagnostic Complete!</h2>
             <p className="mt-1 text-xs text-[var(--lx-muted)]">
               Your spoken performance has been evaluated and synced with your universal Learner Model.
             </p>
 
-            <div className="my-6 inline-flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-primary)] p-6 text-white shadow-lg">
-              <span className="text-xs font-black uppercase tracking-widest text-[var(--lx-accent)]">
+            <div className="my-6 inline-flex flex-col items-center justify-center rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)]">
+              <span className="text-xs font-black uppercase tracking-widest text-[var(--lx-primary-text)]">
                 ASSESSED CEFR BENCHMARK
               </span>
-              <span className="mt-2 text-5xl font-black">{result.estimatedLevel}</span>
-              <span className="mt-1 text-xs text-indigo-200">
+              <span className="mt-2 text-5xl font-black text-[var(--lx-ink)]">{result.estimatedLevel}</span>
+              <span className="mt-1 text-xs text-[var(--lx-muted)]">
                 Intelligibility Score: {result.overallIntelligibilityScore}%
               </span>
             </div>
@@ -675,14 +675,14 @@ export default function CoachPlacementPage() {
             {/* Diagnostic Breakdown */}
             <div className="space-y-3 text-left">
               <div className="rounded-2xl bg-[var(--lx-canvas)] p-5 text-xs leading-6 text-[var(--lx-ink)] border border-[var(--lx-border)]">
-                <p className="font-bold text-[var(--lx-primary)] mb-1">Acoustic &amp; Fluency Analysis:</p>
+                <p className="font-bold text-[var(--lx-primary-text)] mb-1">Acoustic &amp; Fluency Analysis:</p>
                 <p>{result.feedback}</p>
               </div>
 
               {result.priorityTargets.length > 0 ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-700/50 dark:bg-amber-950/30">
-                  <p className="font-bold text-amber-900 dark:text-amber-200 mb-1">🎯 Priority Practice Targets:</p>
-                  <ul className="list-disc list-inside space-y-1 text-amber-950 dark:text-amber-100 font-medium">
+                <div className="rounded-2xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-4 text-xs">
+                  <p className="font-bold text-[var(--lx-warning-text)] mb-1">Priority Practice Targets:</p>
+                  <ul className="list-disc list-inside space-y-1 text-[var(--lx-ink)] font-medium">
                     {result.priorityTargets.map((target, i) => (
                       <li key={i}>{target}</li>
                     ))}
@@ -691,13 +691,13 @@ export default function CoachPlacementPage() {
               ) : null}
 
               {result.detectedTransferPatterns.length > 0 ? (
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-xs dark:border-sky-700/50 dark:bg-sky-950/30">
-                  <p className="font-bold text-sky-900 dark:text-sky-200 mb-1">🔍 Identified Linguistic Transfer Highlights:</p>
+                <div className="rounded-2xl border border-[var(--lx-info)]/40 bg-[var(--lx-info-surface)] p-4 text-xs">
+                  <p className="font-bold text-[var(--lx-info-text)] mb-1">Identified Linguistic Transfer Highlights:</p>
                   <div className="flex flex-wrap gap-1.5 mt-1">
                     {result.detectedTransferPatterns.map((pattern, i) => (
                       <span
                         key={i}
-                        className="rounded-md border border-sky-300 bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] font-bold text-sky-800 dark:border-sky-700 dark:text-sky-200"
+                        className="rounded-md border border-[var(--lx-info)]/30 bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--lx-info-text)]"
                       >
                         {pattern}
                       </span>
@@ -720,9 +720,10 @@ export default function CoachPlacementPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => router.push("/practice")}
-                className="min-h-11 rounded-2xl px-6 py-3.5 text-xs font-black uppercase tracking-wider"
+                className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-6 py-3.5 text-xs font-black uppercase tracking-wider"
               >
-                Start Speaking Practice 🎙️
+                <MicIcon className="h-4 w-4" />
+                <span>Start Speaking Practice</span>
               </Button>
             </div>
           </div>

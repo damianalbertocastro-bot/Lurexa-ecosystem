@@ -139,7 +139,7 @@ export default function PronunciationPage() {
 
             <div className="space-y-2">
               <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
-                2. Model English Accent
+                2. Partner Listening Accent
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {ACCENT_OPTIONS.map((acc) => (

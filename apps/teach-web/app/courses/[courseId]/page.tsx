@@ -468,29 +468,29 @@ export function InteractiveTeachCoursePlayer({ forcedCourseId }: { forcedCourseI
             </div>
           ) : (
             <>
-              <section className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-7 text-white sm:p-10">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-accent)]">
+              <section className="rounded-[34px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
                   <span>{course.track.replaceAll("-", " ")}</span>
                   {course.epgDomain ? <span>· {course.epgDomain}</span> : null}
                   {course.pathway ? <span>· {course.pathway} pathway</span> : null}
                 </div>
-                <h1 className="mt-3 max-w-4xl text-3xl font-black tracking-[-.045em] sm:text-5xl">
+                <h1 className="mt-3 max-w-4xl text-3xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)] sm:text-5xl">
                   {course.title}
                 </h1>
-                <p className="mt-4 max-w-3xl text-sm leading-7 text-indigo-100">{course.description}</p>
+                <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--lx-muted)]">{course.description}</p>
                 <div className="mt-6">
-                  <div className="h-3 overflow-hidden rounded-full bg-white/15">
+                  <div className="h-3 overflow-hidden rounded-full bg-[var(--lx-border)]">
                     <div
-                      className="h-full rounded-full bg-[var(--lx-accent)] transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] transition-all"
                       style={{ width: `${enrollment?.progressPercent ?? 0}%` }}
                     />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-indigo-100">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[var(--lx-muted)]">
                     <span>{enrollment?.progressPercent ?? 0}% complete (Server-Governed Core Enrollment)</span>
                     {course.id === "t1-the-first-coherent-lesson" ? (
                       <Link
                         href="/courses/t1-the-first-coherent-lesson/capstone"
-                        className="rounded-xl bg-white px-4 py-1.5 text-xs font-black text-[var(--color-brand-navy)]"
+                        className="rounded-xl bg-[var(--lx-primary)] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95"
                       >
                         Open T1 Capstone Defense →
                       </Link>

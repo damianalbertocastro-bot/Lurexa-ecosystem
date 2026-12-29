@@ -128,88 +128,88 @@ export default function AdminDashboardPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
-      <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
+      <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
             <Link href="/" className="rounded-xl" aria-label="Lurexa Admin landing page">
-              <ProductMark product="admin" inverse />
+              <ProductMark product="admin" />
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="info">Superadmin</Badge>
               <Link
                 href="/dashboard"
-                className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-black text-white"
+                className="rounded-xl bg-[var(--lx-primary)] px-3 py-1.5 text-xs font-black text-white"
               >
                 Overview
               </Link>
               <Link
                 href="/users"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Users &amp; Profiles
               </Link>
               <Link
                 href="/educators"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Educators
               </Link>
               <Link
                 href="/educators/review"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Educator Review
               </Link>
               <Link
                 href="/tools"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Ecosystem Tools
               </Link>
               <Link
                 href="/data-management"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-rose-200 transition hover:bg-rose-500/20 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-destructive-text)] transition hover:bg-[var(--lx-destructive-surface)]"
               >
-                Master Deletion 🗑️
+                Master Deletion
               </Link>
               <Link
                 href="/billing"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Billing &amp; Licenses
               </Link>
               <Link
                 href="/profile"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Profile
               </Link>
-              <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1 shadow-2xs">
-                <LanguageSelector variant="segmented" compact inverse />
-                <div className="h-4 w-px bg-white/15" aria-hidden="true" />
-                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-white/10" />
-                <div className="h-4 w-px bg-white/15" aria-hidden="true" />
-                <EcosystemDropdown currentApp="admin" compact inverse className="border-0 bg-transparent shadow-none" />
+              <div className="flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1 shadow-2xs">
+                <LanguageSelector variant="segmented" compact />
+                <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
+                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+                <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
+                <EcosystemDropdown currentApp="admin" compact className="border-0 bg-transparent shadow-none" />
               </div>
               <Button
                 type="button"
                 onClick={() => void signOut()}
-                className="min-h-10 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)]"
+                className="min-h-10 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)]"
               >
                 Sign out
               </Button>
             </div>
           </header>
           <div className="mt-12 max-w-2xl pb-6">
-            <p className="text-[10px] font-extrabold tracking-[.2em] text-[var(--lx-accent)]">
+            <p className="text-[10px] font-extrabold tracking-[.2em] text-[var(--lx-primary-text)]">
               PLATFORM OPERATIONS
             </p>
-            <h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em] sm:text-5xl">
+            <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.04em] text-[var(--lx-ink)] sm:text-5xl">
               A trusted foundation
               <br />
               for every learner.
             </h1>
-            <p className="mt-4 text-sm leading-6 text-indigo-100">
+            <p className="mt-4 text-sm leading-6 text-[var(--lx-muted)]">
               Measured operational data from Lurexa Core. Uninstrumented metrics stay explicitly
               unavailable instead of being estimated.
             </p>

@@ -387,29 +387,29 @@ function TeachBillingContent() {
       ) : null}
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
         {/* Hero & Market Switcher */}
-        <section className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-7 text-white shadow-xl sm:p-10">
+        <section className="rounded-[34px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">
-              <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-accent)]">
+              <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
                 LUREXA TEACH · PLANS &amp; BILLING
               </p>
-              <h1 className="mt-3 text-3xl font-black tracking-[-.045em] text-white sm:text-5xl">
+              <h1 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)] sm:text-5xl">
                 Professional educator credentials, backed by real practice.
               </h1>
-              <p className="mt-4 max-w-2xl text-sm leading-7 text-indigo-100">
+              <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--lx-muted)]">
                 Lurexa Teach is the independent educator development platform for English proficiency,
                 classroom methodology, AI micro-teaching simulation, and verifiable LTX credentials.
               </p>
             </div>
 
             <div className="flex flex-col items-start gap-2 sm:items-end">
-              <span className="text-[10px] font-extrabold uppercase tracking-[.16em] text-indigo-200">
+              <span className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[var(--lx-muted)]">
                 Billing Region &amp; Currency
               </span>
               <div
                 role="group"
                 aria-label="Select billing market"
-                className="inline-flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xs"
+                className="inline-flex rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-1 shadow-xs"
               >
                 <button
                   type="button"
@@ -417,8 +417,8 @@ function TeachBillingContent() {
                   onClick={() => setMarket("dr")}
                   className={`min-h-10 rounded-xl px-4 text-xs font-extrabold transition ${
                     market === "dr"
-                      ? "bg-white text-[var(--color-brand-navy)] shadow-sm"
-                      : "text-indigo-100 hover:bg-white/10"
+                      ? "bg-[var(--lx-primary)] text-white shadow-sm"
+                      : "text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] hover:text-[var(--lx-ink)]"
                   }`}
                 >
                   Dominican Republic / LATAM (RD$ DOP)
@@ -429,14 +429,14 @@ function TeachBillingContent() {
                   onClick={() => setMarket("us")}
                   className={`min-h-10 rounded-xl px-4 text-xs font-extrabold transition ${
                     market === "us"
-                      ? "bg-white text-[var(--color-brand-navy)] shadow-sm"
-                      : "text-indigo-100 hover:bg-white/10"
+                      ? "bg-[var(--lx-primary)] text-white shadow-sm"
+                      : "text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] hover:text-[var(--lx-ink)]"
                   }`}
                 >
                   US / Global (USD)
                 </button>
               </div>
-              <p className="text-[11px] text-indigo-200">
+              <p className="text-[11px] text-[var(--lx-muted)]">
                 {market === "dr"
                   ? `PPP Anchor: 1 USD = RD$${FX_DOP_PER_USD.toFixed(2)} · 0%-fee DR Bank Transfer or Quarterly/Annual Paddle`
                   : "Instant card, Apple Pay & PayPal checkout via Paddle Billing v2"}
