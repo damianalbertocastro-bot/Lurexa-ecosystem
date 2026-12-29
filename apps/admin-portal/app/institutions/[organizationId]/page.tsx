@@ -7,7 +7,7 @@ import { AuthService } from "@lurexa/backend";
 import { Modal } from "@lurexa/ui/Modal";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
 
-type Member = { userId: string; role: string; status: string; joinedAt: string };
+type Member = { userId: string; displayName: string; email: string; role: string; status: string; joinedAt: string };
 type Invitation = { id: string; email: string; role: "student" | "teacher"; expiresAt: string; usedAt: string | null };
 type Cohort = {
   id: string; name: string; description: string; status: "active" | "archived";
@@ -29,6 +29,101 @@ function errorMessage(payload: unknown, fallback: string): string {
     return payload.error;
   }
   return fallback;
+}
+
+function MemberDirectory(props: {
+  organizationId: string;
+  actorRole: "owner" | "admin";
+  saving: boolean;
+  mutate: (action: string, fields: Record<string, unknown>) => Promise<void>;
+  onTransfer: (member: Member) => void;
+}) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [history, setHistory] = useState<Array<string | null>>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = useCallback(async (nextCursor: string | null, resetHistory = false) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const query = new URLSearchParams({ organizationId: props.organizationId, resource: "members", limit: "25" });
+      if (nextCursor) query.set("cursor", nextCursor);
+      if (roleFilter) query.set("role", roleFilter);
+      if (statusFilter) query.set("status", statusFilter);
+      if (appliedSearch) query.set("search", appliedSearch);
+      const response = await authenticatedFetch("/api/core/institutional?" + query.toString(), { cache: "no-store" });
+      const payload = await response.json() as ApiResponse<{ members: Member[]; hasMore: boolean; nextCursor: string | null }>;
+      if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution members."));
+      setMembers(payload.data.members);
+      setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
+      setCursor(payload.data.nextCursor);
+      setHasMore(payload.data.hasMore);
+      if (resetHistory) setHistory([]);
+    } catch (caught) {
+      setLoadError(caught instanceof Error ? caught.message : "Unable to load institution members.");
+    } finally {
+      setLoading(false);
+    }
+  }, [appliedSearch, props.organizationId, roleFilter, statusFilter]);
+
+  useEffect(() => { void load(null, true); }, [load]);
+
+  function applyFilters(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAppliedSearch(search.trim());
+    setHistory([]);
+  }
+
+  return (
+    <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+      <h2 className="text-lg font-black">People and membership roles</h2>
+      <p className="mt-1 text-sm text-[var(--lx-muted)]">Core owns membership records and authorizes every role change. Only the current owner can grant administrator access or transfer ownership.</p>
+      <form onSubmit={applyFilters} className="mt-5 grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_180px_auto]">
+        <label className="text-xs font-bold">Search member ID<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Enter an ID prefix" className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm font-normal" /></label>
+        <label className="text-xs font-bold">Role<select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm"><option value="">All roles</option><option value="owner">Owner</option><option value="admin">Admin</option><option value="teacher">Teacher</option><option value="student">Student</option></select></label>
+        <label className="text-xs font-bold">Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 text-sm"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="inactive">Inactive</option><option value="removed">Removed</option></select></label>
+        <button type="submit" disabled={loading} className="self-end rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Apply filters</button>
+      </form>
+      {loadError ? <p role="alert" className="mt-3 text-sm text-rose-700">{loadError}</p> : null}
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full min-w-[820px] text-left text-sm">
+          <thead><tr className="border-b border-[var(--lx-border)] text-xs uppercase text-[var(--lx-muted)]"><th className="py-3">Member</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
+          <tbody>
+            {members.map((member) => (
+              <tr key={member.userId} className="border-b border-[var(--lx-border)]/70">
+                <td className="py-3"><p className="font-semibold">{member.displayName || "Name not provided"}</p><code className="text-xs text-[var(--lx-muted)]">{member.userId}</code></td>
+                <td className="text-xs">{member.email || "Email unavailable"}</td>
+                <td><select aria-label={"Role for " + member.userId} value={roleDrafts[member.userId] ?? member.role} disabled={member.role === "owner" || props.saving} onChange={(event) => setRoleDrafts((current) => ({ ...current, [member.userId]: event.target.value }))} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-2"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin" disabled={props.actorRole !== "owner"}>Admin (owner only)</option></select></td>
+                <td className="capitalize">{member.status}</td>
+                <td>{member.joinedAt ? new Date(member.joinedAt).toLocaleDateString() : "—"}</td>
+                <td><div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={props.saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void props.mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button>
+                  {props.actorRole === "owner" && member.role === "admin" ? <button type="button" disabled={props.saving} onClick={() => props.onTransfer(member)} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button> : null}
+                </div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {loading ? <p role="status" className="mt-3 text-xs text-[var(--lx-muted)]">Loading members…</p> : null}
+      {!loading && members.length === 0 ? <p className="mt-4 text-sm text-[var(--lx-muted)]">No members match these filters.</p> : null}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-[var(--lx-muted)]">Showing up to 25 members per page. Search matches member ID prefixes.</p>
+        <div className="flex gap-2">
+          <button type="button" disabled={loading || history.length === 0} onClick={() => { const previous = history[history.length - 1] ?? null; setHistory((items) => items.slice(0, -1)); void load(previous); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+          <button type="button" disabled={loading || !hasMore || !cursor} onClick={() => { setHistory((items) => [...items, items.length ? items[items.length - 1] : null]); void load(cursor); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export default function InstitutionalManagementPage() {
@@ -145,68 +240,7 @@ export default function InstitutionalManagementPage() {
     return (
       <main className="mx-auto min-h-screen max-w-3xl bg-[var(--lx-canvas)] px-5 py-12 text-[var(--lx-ink)]">
         <Link href="/institutions" className="text-sm font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
-        <section className="mt-8 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
-          <h1 className="text-xl font-black">Institution access unavailable</h1>
-          <p role="alert" className="mt-3 text-sm text-[var(--lx-warning)]">{error ?? "You do not have permission to manage this institution."}</p>
-          <button type="button" onClick={() => void loadSnapshot()} className="mt-5 rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white">Try again</button>
-        </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="min-h-screen bg-[var(--lx-canvas)] px-5 py-8 text-[var(--lx-ink)] sm:px-8">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Link href="/institutions" className="text-xs font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-[var(--lx-secondary)]">Lurexa Admin · Institution administration</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight">{snapshot.organization.name}</h1>
-            <p className="mt-2 text-sm text-[var(--lx-muted)]">Organization ID: <code>{snapshot.organization.id}</code> · Your role: <strong>{snapshot.actorRole}</strong></p>
-          </div>
-          <span className="rounded-full border border-[var(--lx-border)] px-3 py-1.5 text-xs font-bold capitalize">{snapshot.organization.status}</span>
-        </header>
-
-        {error ? <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{error}</div> : null}
-        {notice ? <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div> : null}
-
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Members</p><p className="mt-2 text-3xl font-black">{snapshot.members.length}</p></div>
-          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Invitations</p><p className="mt-2 text-3xl font-black">{snapshot.invitations.filter((item) => !item.usedAt).length}</p></div>
-          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Organization cohorts</p><p className="mt-2 text-3xl font-black">{snapshot.cohorts.filter((item) => item.status === "active").length}</p></div>
-        </section>
-
-        <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
-          <h2 className="text-lg font-black">People and membership roles</h2>
-          <p className="mt-1 text-sm text-[var(--lx-muted)]">Role changes are executed by Core. Only the current owner can grant administrator access or transfer ownership to an active administrator.</p>
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead><tr className="border-b border-[var(--lx-border)] text-xs uppercase text-[var(--lx-muted)]"><th className="py-3">Member ID</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
-              <tbody>
-                {snapshot.members.map((member) => (
-                  <tr key={member.userId} className="border-b border-[var(--lx-border)]/70">
-                    <td className="py-3 font-mono text-xs">{member.userId}</td>
-                    <td>
-                      <select aria-label={`Role for ${member.userId}`} value={roleDrafts[member.userId] ?? member.role} disabled={member.role === "owner" || saving} onChange={(event) => setRoleDrafts((current) => ({ ...current, [member.userId]: event.target.value }))} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-2 py-2">
-                        <option value="student">Student</option><option value="teacher">Teacher</option><option value="admin" disabled={snapshot.actorRole !== "owner"}>Admin (owner only)</option>
-                      </select>
-                    </td>
-                    <td className="capitalize">{member.status}</td>
-                    <td>{member.joinedAt ? new Date(member.joinedAt).toLocaleDateString() : "—"}</td>
-                    <td>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={saving || member.role === "owner" || roleDrafts[member.userId] === member.role} onClick={() => void mutate("change_member_role", { userId: member.userId, role: roleDrafts[member.userId] })} className="rounded-lg bg-[var(--lx-primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Save role</button>
-                        {snapshot.actorRole === "owner" && member.role === "admin" ? (
-                          <button type="button" disabled={saving} onClick={() => setPendingOwnerTransfer(member)} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Transfer ownership</button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <MemberDirectory organizationId={organizationId} actorRole={snapshot.actorRole} saving={saving} mutate={mutate} onTransfer={setPendingOwnerTransfer} />
 
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
