@@ -372,16 +372,16 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
         aria-labelledby="institutional-closing-heading"
       >
         <div style={{ maxWidth: "700px", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <p className={styles.kicker} style={{ color: "#50e3c2", marginBottom: "8px" }}>
+          <p className={styles.kicker} style={{ color: "var(--lx-primary-text)", marginBottom: "8px" }}>
             {t("landing.products.instCtaKicker")}
           </p>
           <h3
             id="institutional-closing-heading"
-            style={{ fontSize: "clamp(26px, 3.5vw, 44px)", fontWeight: 900, letterSpacing: "-0.04em", margin: "0 0 14px", color: "#ffffff", lineHeight: 1.12 }}
+            style={{ fontSize: "clamp(26px, 3.5vw, 44px)", fontWeight: 900, letterSpacing: "-0.04em", margin: "0 0 14px", color: "var(--lx-ink)", lineHeight: 1.12 }}
           >
             {t("landing.products.instCtaHeading")}
           </h3>
-          <p style={{ margin: "0 auto 32px", color: "#c0cef5", fontSize: "1.0625rem", lineHeight: 1.65, maxWidth: "600px" }}>
+          <p style={{ margin: "0 auto 32px", color: "var(--lx-muted)", fontSize: "1.0625rem", lineHeight: 1.65, maxWidth: "600px" }}>
             {t("landing.products.instCtaDesc")}
           </p>
 
@@ -396,11 +396,11 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
               }}
               className={styles.primaryCta}
               style={{
-                background: "#ffffff",
-                color: "#0a1931",
+                background: "var(--lx-primary)",
+                color: "#ffffff",
                 padding: "14px 28px",
                 fontSize: "0.875rem",
-                boxShadow: "0 10px 24px rgba(0, 0, 0, 0.15)",
+                boxShadow: "0 10px 24px rgba(71, 65, 190, 0.22)",
                 cursor: "pointer",
               }}
             >
@@ -412,9 +412,9 @@ export function ProductShowcase({ onOpenDemoModal }: ProductShowcaseProps) {
               rel="noopener noreferrer"
               className={styles.ecosystemPillButton}
               style={{
-                background: "rgba(255, 255, 255, 0.1)",
-                color: "#ffffff",
-                borderColor: "rgba(255, 255, 255, 0.25)",
+                background: "var(--lx-surface)",
+                color: "var(--lx-ink)",
+                borderColor: "var(--lx-border)",
                 padding: "14px 28px",
                 fontSize: "0.875rem",
                 backdropFilter: "blur(10px)",

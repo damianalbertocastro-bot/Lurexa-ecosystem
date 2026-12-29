@@ -86,9 +86,9 @@ export function InsightShell({
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col justify-between bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       {/* SaaS Editorial Header Bar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sticky top-0 z-40 border-b border-[var(--lx-border)] bg-[var(--lx-surface)]/95 backdrop-blur-md shadow-xs">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           {/* Mobile menu toggle */}
           <button
@@ -96,7 +96,7 @@ export function InsightShell({
             onClick={() => setSidebarOpen((prev) => !prev)}
             aria-label="Toggle navigation drawer"
             aria-expanded={sidebarOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 lg:hidden dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] text-[var(--lx-ink)] hover:bg-[var(--lx-surface-tint)] lg:hidden"
           >
             ☰
           </button>
@@ -105,16 +105,16 @@ export function InsightShell({
           <Link
             href="/"
             aria-label="Lurexa Insight home"
-            className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-sm shadow-indigo-500/20 text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] shadow-sm text-white">
               <ProductMark product="insight" compact size="sm" />
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              <span className="text-lg font-bold tracking-tight text-[var(--lx-ink)]">
                 Lurexa
               </span>
-              <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold tracking-wider uppercase text-indigo-600 border border-indigo-100 dark:bg-indigo-950/60 dark:border-indigo-800/60 dark:text-indigo-300">
+              <span className="rounded-md border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-2 py-0.5 text-[11px] font-bold tracking-wider uppercase text-[var(--lx-primary-text)]">
                 INSIGHT
               </span>
             </div>
@@ -134,8 +134,8 @@ export function InsightShell({
                   aria-current={isActive ? "page" : undefined}
                   className={`rounded-lg px-3.5 py-1.5 text-sm transition-colors ${
                     isActive
-                      ? "bg-slate-100 text-slate-950 font-semibold dark:bg-slate-800 dark:text-white"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800"
+                      ? "bg-[var(--lx-surface-tint)] text-[var(--lx-ink)] font-semibold"
+                      : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)] font-medium"
                   }`}
                 >
                   {getNavLabel(label)}
@@ -150,31 +150,31 @@ export function InsightShell({
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Open search palette"
-              className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs text-slate-500 shadow-2xs transition hover:border-slate-300 hover:text-slate-800 sm:inline-flex dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              className="hidden items-center gap-2 rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] px-3 py-1.5 text-xs text-[var(--lx-muted)] shadow-2xs transition hover:border-[var(--lx-primary)] hover:text-[var(--lx-ink)] sm:inline-flex"
             >
               <span>{t("nav.search")}</span>
-              <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 shadow-2xs dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300">
+              <kbd className="rounded border border-[var(--lx-border)] bg-[var(--lx-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--lx-muted)] shadow-2xs">
                 {t("nav.searchShortcut")}
               </kbd>
             </button>
 
             {/* Unified Utility Capsule (Proposal 1 Approved) */}
-            <div className="hidden md:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800 p-1 shadow-2xs">
+            <div className="hidden md:flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1 shadow-2xs">
               <LanguageSelector variant="segmented" compact />
-              <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
-              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-slate-200 dark:hover:bg-slate-700" />
-              <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+              <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+              <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
               <EcosystemDropdown currentApp="insight" compact className="border-0 bg-transparent shadow-none" />
             </div>
 
             {user ? (
-              <span className="hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs sm:inline-flex">
+              <span className="hidden rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-bold text-[var(--lx-ink)] shadow-2xs sm:inline-flex">
                 {user.displayName || user.email || "Institutional Lead"}
               </span>
             ) : (
               <Link
                 href="/login"
-                className="rounded-xl border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950/70 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-2xs transition hover:bg-indigo-100 dark:hover:bg-indigo-900"
+                className="rounded-xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3 py-1.5 text-xs font-bold text-[var(--lx-primary-text)] shadow-2xs transition hover:bg-[var(--lx-surface-elevated)]"
               >
                 {t("nav.signIn", "Sign in")}
               </Link>
@@ -184,7 +184,7 @@ export function InsightShell({
 
         {/* Mobile secondary tab bar */}
         <nav
-          className="flex items-center gap-1 overflow-x-auto scrollbar-none border-t border-slate-200/80 px-4 py-2 lg:hidden dark:border-slate-800"
+          className="flex items-center gap-1 overflow-x-auto scrollbar-none border-t border-[var(--lx-border)] px-4 py-2 lg:hidden"
           aria-label="Mobile navigation"
         >
           {nav.map(([label, href]) => (
@@ -194,8 +194,8 @@ export function InsightShell({
               aria-current={active === label ? "page" : undefined}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 active === label
-                  ? "bg-slate-200/80 text-slate-950 dark:bg-slate-800 dark:text-white"
-                  : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
+                  ? "bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]"
+                  : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
               }`}
             >
               {getNavLabel(label)}
@@ -214,21 +214,21 @@ export function InsightShell({
             role="dialog"
             aria-modal="true"
             aria-label={locale === "es" ? "Menú de navegación" : locale === "fr" ? "Menu de navigation" : "Navigation menu"}
-            className="flex h-[100dvh] w-72 max-w-[85vw] flex-col overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900"
+            className="flex h-[100dvh] w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-[var(--lx-border)] pb-4">
               <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--lx-primary)] text-white">
                   <ProductMark product="insight" inverse compact size="sm" />
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">Insight</span>
+                <span className="font-bold text-[var(--lx-ink)]">Insight</span>
               </div>
               <button
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setSidebarOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] hover:text-[var(--lx-ink)]"
               >
                 <span aria-hidden="true">✕</span>
               </button>
@@ -242,42 +242,42 @@ export function InsightShell({
                   onClick={() => setSidebarOpen(false)}
                   className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                     active === label
-                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                      : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                      ? "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)]"
+                      : "text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)]"
                   }`}
                 >
                   {getNavLabel(label)}
                 </Link>
               ))}
             </nav>
-            <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="mt-auto flex flex-col gap-3 border-t border-[var(--lx-border)] pt-4">
               <button
                 type="button"
                 onClick={() => {
                   setSidebarOpen(false);
                   setCommandPaletteOpen(true);
                 }}
-                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                className="flex w-full items-center justify-between rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--lx-ink)]"
               >
                 <span>{t("nav.search")}</span>
-                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300">
+                <kbd className="rounded border border-[var(--lx-border)] bg-[var(--lx-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--lx-muted)]">
                   {t("nav.searchShortcut")}
                 </kbd>
               </button>
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
                   {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
                 </span>
                 <LanguageSelector variant="segmented" compact />
               </div>
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
                   {locale === "es" ? "Tema" : locale === "fr" ? "Thème" : "Theme"}
                 </span>
-                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-slate-100 shadow-none dark:bg-slate-800" />
+                <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-[var(--lx-surface-elevated)] shadow-none hover:bg-[var(--lx-surface-tint)]" />
               </div>
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-bold text-[var(--lx-muted)]">
                   {locale === "es" ? "Ecosistema" : locale === "fr" ? "Écosystème" : "Ecosystem"}
                 </span>
                 <EcosystemDropdown currentApp="insight" compact className="border-0 bg-transparent shadow-none" />
@@ -293,17 +293,17 @@ export function InsightShell({
 
       <InsightRelatedExperiences />
 
-      <footer className="mt-auto border-t border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <footer className="mt-auto border-t border-[var(--lx-border)] bg-[var(--lx-surface)]">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 py-10 sm:px-8">
           <div className="grid gap-7 md:grid-cols-[1fr_auto]">
             <div>
               <div className="flex items-center gap-2">
-                <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-600 text-white">
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--lx-primary)] text-white">
                   <ProductMark product="insight" compact size="sm" />
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">Lurexa Insight</span>
+                <span className="font-bold text-[var(--lx-ink)]">Lurexa Insight</span>
               </div>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--lx-muted)]">
                 {locale === "es"
                   ? "Analítica longitudinal entre productos, radar de velocidad MCER, diagnóstico lingüístico de español dominicano y calibración docente."
                   : locale === "fr"
@@ -311,19 +311,19 @@ export function InsightShell({
                     : "Cross-product longitudinal analytics, CEFR velocity radar, Dominican Spanish linguistic diagnostics, and educator grade calibration."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-slate-600 dark:text-slate-400">
-              <Link href="/" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Overview")}</Link>
-              <Link href="/cohorts" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Phonemic Heatmaps")}</Link>
-              <Link href="/interventions" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Intervention Routing")}</Link>
-              <Link href="/reports" className="hover:text-slate-900 dark:hover:text-white">{getNavLabel("Milestone Reports")}</Link>
-              <a href={getEcosystemUrl("learn")} className="hover:text-indigo-600">Lurexa Learn ↗</a>
-              <a href={getEcosystemUrl("teach")} className="hover:text-indigo-600">Lurexa Teach ↗</a>
-              <a href={getEcosystemUrl("root")} className="hover:text-indigo-600">
+            <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-[var(--lx-muted)]">
+              <Link href="/" className="hover:text-[var(--lx-ink)]">{getNavLabel("Overview")}</Link>
+              <Link href="/cohorts" className="hover:text-[var(--lx-ink)]">{getNavLabel("Phonemic Heatmaps")}</Link>
+              <Link href="/interventions" className="hover:text-[var(--lx-ink)]">{getNavLabel("Intervention Routing")}</Link>
+              <Link href="/reports" className="hover:text-[var(--lx-ink)]">{getNavLabel("Milestone Reports")}</Link>
+              <a href={getEcosystemUrl("learn")} className="hover:text-[var(--lx-primary-text)]">Lurexa Learn ↗</a>
+              <a href={getEcosystemUrl("teach")} className="hover:text-[var(--lx-primary-text)]">Lurexa Teach ↗</a>
+              <a href={getEcosystemUrl("root")} className="hover:text-[var(--lx-primary-text)]">
                 {locale === "es" ? "Ecosistema ↗" : locale === "fr" ? "Écosystème ↗" : "Ecosystem ↗"}
               </a>
             </div>
           </div>
-          <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-4 pr-14 sm:pr-16 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-3 border-t border-[var(--lx-border)] pt-4 pr-14 sm:pr-16 text-xs text-[var(--lx-muted)] sm:flex-row sm:items-center">
             <span className="font-semibold">© {new Date().getFullYear()} Lurexa Learning Technologies.</span>
             <LegalFooter variant="inline" />
           </div>

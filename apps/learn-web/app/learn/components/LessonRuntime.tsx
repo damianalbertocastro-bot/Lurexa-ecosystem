@@ -119,17 +119,17 @@ function readCapability(data: Record<string, unknown>): LearningCapability | nul
 function getStageBadge(stage?: string): { label: string; color: string; icon: string } {
   switch (stage) {
     case "CONTEXTUAL_INPUT":
-      return { label: "Contextual Input", color: "bg-[var(--lx-info-surface)] text-[var(--lx-info)] border-[var(--lx-info)]/30", icon: "🎧" };
+      return { label: "Contextual Input", color: "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)] border-[var(--lx-info-text)]/25", icon: "🎧" };
     case "COMPREHENSION":
-      return { label: "Comprehension Check", color: "bg-[var(--lx-canvas)] text-[var(--lx-primary)] border-[var(--lx-primary)]/30", icon: "🎯" };
+      return { label: "Comprehension Check", color: "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)] border-[var(--lx-surface-tint-border)]", icon: "🎯" };
     case "GUIDED_PRACTICE":
-      return { label: "Guided Practice", color: "bg-[var(--lx-canvas)] text-[var(--lx-secondary)] border-[var(--lx-secondary)]/30", icon: "🧩" };
+      return { label: "Guided Practice", color: "bg-[var(--lx-surface-elevated)] text-[var(--lx-secondary)] border-[var(--lx-border)]", icon: "🧩" };
     case "PHONETICS_FOCUS":
-      return { label: "Phonetics & Pronunciation", color: "bg-[var(--lx-warning-surface)] text-[var(--lx-warning)] border-[var(--lx-warning)]/30", icon: "🗣️" };
+      return { label: "Phonetics & Pronunciation", color: "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)] border-[var(--lx-warning-text)]/25", icon: "🗣️" };
     case "CONVERSATION":
-      return { label: "AI Conversation", color: "bg-[var(--lx-canvas)] text-[var(--lx-accent)] border-[var(--lx-accent)]/30", icon: "💬" };
+      return { label: "AI Conversation", color: "bg-[var(--lx-surface-tint)] text-[var(--lx-accent)] border-[var(--lx-accent)]/30", icon: "💬" };
     case "CREATE_APPLY":
-      return { label: "Create & Apply", color: "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)] border-[var(--lx-destructive)]/30", icon: "✍️" };
+      return { label: "Create & Apply", color: "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)] border-[var(--lx-success-text)]/25", icon: "✍️" };
     default:
       return { label: "Interactive Practice", color: "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]", icon: "⚡" };
   }
@@ -832,12 +832,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-[var(--lx-canvas)] px-3 py-1 font-bold uppercase tracking-wider text-[var(--lx-primary)]">
+              <span className="rounded-full bg-[var(--lx-surface-tint)] px-3 py-1 font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
                 Adaptive Mode:{" "}
                 {activeScaffoldMode === "high_support"
-                  ? "High Support (Scaffolds Active)"
+                  ? "Extra Support Active"
                   : activeScaffoldMode === "independent_transfer"
-                    ? "Independent Transfer (Scaffolds Faded)"
+                    ? "Independent Mode"
                     : "Guided Practice"}
               </span>
               {adaptation?.cefrLevel ? (
@@ -866,15 +866,15 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 )
               }
             >
-              {activeScaffoldMode === "high_support" ? "Fade Hints" : "Show L1 & ZPD Hints"}
+              {activeScaffoldMode === "high_support" ? "Hide Hints" : "Show helpful hints"}
             </Button>
           </div>
           {activeScaffoldMode === "high_support" ? (
-            <div className="mt-3 rounded-2xl border border-[var(--lx-warning)]/30 bg-[var(--lx-warning-surface)] p-3.5 text-xs leading-relaxed text-[var(--lx-ink)]">
+            <div className="mt-3 rounded-2xl border border-[var(--lx-warning-text)]/25 bg-[var(--lx-warning-surface)] p-3.5 text-xs leading-relaxed text-[var(--lx-ink)]">
               <p className="font-bold">
                 {isDominicanContext
-                  ? "Dominican Spanish (es-DO) Intelligibility & Sentence Frame Scaffold:"
-                  : "Guided ZPD Support:"}
+                  ? "Dominican Spanish → English clarity tips & sentence starters:"
+                  : "Helpful practice tips:"}
               </p>
               <p className="mt-1">
                 {adaptation?.adaptationMessage ??
@@ -1058,7 +1058,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 className={`rounded-3xl bg-[var(--lx-surface)] p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8 ${blockWrapperClass}`}
               >
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-bold text-indigo-700">
+                  <span className="rounded-full bg-[var(--lx-surface-tint)] border border-[var(--lx-surface-tint-border)] px-3 py-1 text-xs font-bold text-[var(--lx-primary-text)]">
                     🎯 Quick Comprehension Check
                   </span>
                 </div>
@@ -1068,12 +1068,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     const isSelected = selected.includes(option);
                     let optionStyle = "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-indigo-300 hover:bg-[var(--lx-canvas)]";
                     if (isSelected) {
-                      optionStyle = "border-indigo-600 bg-indigo-50/90 text-indigo-950 font-bold ring-2 ring-indigo-500/20";
+                      optionStyle = "border-[var(--lx-primary)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-primary)]/20";
                     }
                     if (isSubmitted && isSelected) {
                       optionStyle = blockFeedback.passed
-                        ? "border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/20"
-                        : "border-amber-600 bg-amber-50 text-amber-950 font-bold ring-2 ring-amber-500/20";
+                        ? "border-[var(--lx-success-text)] bg-[var(--lx-success-surface)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-success-text)]/20"
+                        : "border-[var(--lx-warning-text)] bg-[var(--lx-warning-surface)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-warning-text)]/20";
                     }
 
                     return (
@@ -1104,7 +1104,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 {blockFeedback ? (
                   <div
                     className={`mt-4 rounded-2xl p-4 text-sm leading-relaxed ${
-                      blockFeedback.passed ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200"
+                      blockFeedback.passed ? "bg-[var(--lx-success-surface)] text-[var(--lx-ink)] border border-[var(--lx-success-text)]/25" : "bg-[var(--lx-warning-surface)] text-[var(--lx-ink)] border border-[var(--lx-warning-text)]/25"
                     }`}
                     role={blockFeedback.kind === "error" ? "alert" : "status"}
                   >
@@ -1260,7 +1260,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 {activity.type === "sentence_builder" ? (
                   <div className="mt-5 space-y-4">
                     {/* Active Assembly Slot */}
-                    <div className="min-h-16 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 p-4">
+                    <div className="min-h-16 rounded-2xl border-2 border-dashed border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)]/60 p-4">
                       <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2">
                         Your Built Sentence (Tap a word to remove):
                       </p>
@@ -1294,7 +1294,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                             type="button"
                             variant="unstyled"
                             onClick={() => addSentenceToken(block.id, token)}
-                            className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--lx-ink)] shadow-sm hover:border-indigo-500 hover:bg-indigo-50 transition"
+                            className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--lx-ink)] shadow-sm hover:border-[var(--lx-primary)] hover:bg-[var(--lx-surface-tint)] transition"
                           >
                             + {token}
                           </Button>
@@ -1331,12 +1331,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                         const isSelected = selected.includes(option);
                         let optionStyle = "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-indigo-300 hover:bg-[var(--lx-canvas)]";
                         if (isSelected) {
-                          optionStyle = "border-indigo-600 bg-indigo-50 text-indigo-950 font-bold ring-2 ring-indigo-500/20";
+                          optionStyle = "border-[var(--lx-primary)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-primary)]/20";
                         }
                         if (isSubmitted && isSelected) {
                           optionStyle = blockFeedback.passed
-                            ? "border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/20"
-                            : "border-amber-600 bg-amber-50 text-amber-950 font-bold ring-2 ring-amber-500/20";
+                            ? "border-[var(--lx-success-text)] bg-[var(--lx-success-surface)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-success-text)]/20"
+                            : "border-[var(--lx-warning-text)] bg-[var(--lx-warning-surface)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-warning-text)]/20";
                         }
 
                         return (
@@ -1374,8 +1374,8 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   <div
                     className={`mt-4 rounded-2xl p-4 text-sm leading-relaxed ${
                       blockFeedback.passed
-                        ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
-                        : "bg-amber-50 text-amber-900 border border-amber-200"
+                        ? "bg-[var(--lx-success-surface)] text-[var(--lx-ink)] border border-[var(--lx-success-text)]/25"
+                        : "bg-[var(--lx-warning-surface)] text-[var(--lx-ink)] border border-[var(--lx-warning-text)]/25"
                     }`}
                     role={blockFeedback.kind === "error" ? "alert" : "status"}
                   >
@@ -1391,26 +1391,26 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
         })}
 
         {/* Finish & Progression Section */}
-        <section className="rounded-3xl bg-slate-950 p-6 text-white shadow-xl sm:p-8">
+        <section className="rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-400">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-success-text)]">
                 {inRetrievalMode ? "Finish Retrieval Review" : "Lesson Milestone"}
               </p>
-              <h2 className="mt-2 text-2xl font-black sm:text-3xl">
-                {isLessonCompleted ? "🎉 Lesson Completed!" : "Ready to Save Your Progress?"}
+              <h2 className="mt-2 text-2xl font-extrabold text-[var(--lx-ink)] sm:text-3xl">
+                {isLessonCompleted ? "Lesson Completed!" : "Ready to Save Your Progress?"}
               </h2>
             </div>
             {isLessonCompleted ? (
-              <span className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+              <span className="rounded-full border border-[var(--lx-success-text)]/25 bg-[var(--lx-success-surface)] px-4 py-1.5 text-xs font-bold text-[var(--lx-success-text)]">
                 +25 XP Earned
               </span>
             ) : null}
           </div>
 
-          <p className="mt-3 text-sm leading-relaxed text-slate-300">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)]">
             {isLessonCompleted
-              ? "Your learning evidence is safely recorded in your Learner Model. Continue your journey below!"
+              ? "Your learning evidence is safely recorded in your Learner Model. Continue your journey below."
               : inRetrievalMode
               ? "Retrieval completion requires fresh evidence from this review session."
               : "Completing this lesson records authentic progress across listening, speaking, grammar, and applied communication."}
@@ -1424,7 +1424,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   variant="unstyled"
                   disabled={completing}
                   onClick={() => void finish()}
-                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-surface)] px-6 py-3 font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-canvas)] disabled:opacity-50 transition"
+                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 font-bold text-white hover:brightness-110 disabled:opacity-50 transition"
                 >
                   {completing ? "Saving Evidence…" : "Complete Retrieval Check"}
                 </Button>
@@ -1434,7 +1434,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 variant="unstyled"
                 disabled={completing}
                 onClick={() => void finish()}
-                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-emerald-500 px-6 py-3 font-bold text-slate-950 shadow-md hover:bg-emerald-400 disabled:opacity-50 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-success)] px-6 py-3 font-bold text-white shadow-md hover:brightness-110 disabled:opacity-50 transition"
               >
                 {completing ? "Saving Progress…" : "Complete Lesson & Save Progress"}
               </Button>
@@ -1450,7 +1450,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     router.push("/dashboard");
                   }
                 }}
-                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-indigo-500 px-7 py-3.5 font-black text-white shadow-lg shadow-indigo-500/25 hover:bg-indigo-400 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[var(--lx-primary)] px-7 py-3.5 font-bold text-white shadow-md hover:brightness-110 transition"
               >
                 <span>{nextLesson ? "Continue to Next Lesson" : "Continue Learning Journey"}</span>
                 <span>→</span>
@@ -1460,9 +1460,9 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             {isLessonCompleted ? (
               <Link
                 href="/coach"
-                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-3 text-sm font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)] transition"
               >
-                Practice Spoken English in Coach 🗣️
+                Practice Spoken English in Coach →
               </Link>
             ) : null}
 
@@ -1470,7 +1470,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               <Button
                 variant="unstyled"
                 onClick={() => router.push("/dashboard")}
-                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold text-slate-300 hover:text-white hover:border-slate-500 transition"
+                className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-[var(--lx-border)] bg-transparent px-5 py-3 text-sm font-bold text-[var(--lx-muted)] hover:text-[var(--lx-ink)] hover:bg-[var(--lx-surface)] transition"
               >
                 Return to Dashboard
               </Button>
@@ -1482,16 +1482,15 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             <div
               className={`mt-5 rounded-2xl p-5 border transition-all ${
                 feedback.completion.passed
-                  ? "bg-emerald-950/80 text-emerald-100 border-emerald-800"
-                  : "bg-amber-950/90 text-amber-100 border-amber-800 shadow-lg"
+                  ? "bg-[var(--lx-success-surface)] text-[var(--lx-ink)] border-[var(--lx-success-text)]/30"
+                  : "bg-[var(--lx-warning-surface)] text-[var(--lx-ink)] border-[var(--lx-warning-text)]/30 shadow-sm"
               }`}
               role={feedback.completion.kind === "error" ? "alert" : "status"}
             >
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex-1">
                   {!feedback.completion.passed ? (
-                    <p className="font-bold text-amber-200 flex items-center gap-2 mb-1">
-                      <span>⚠️</span>
+                    <p className="font-bold text-[var(--lx-warning-text)] flex items-center gap-2 mb-1">
                       <span>Required Learning Step Incomplete</span>
                     </p>
                   ) : null}
@@ -1502,7 +1501,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     type="button"
                     variant="unstyled"
                     onClick={() => scrollToBlock(incompleteTargetBlockId)}
-                    className="shrink-0 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-md hover:bg-amber-300 transition flex items-center gap-1.5"
+                    className="shrink-0 rounded-xl bg-[var(--lx-warning)] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:brightness-110 transition flex items-center gap-1.5"
                   >
                     <span>Jump to {incompleteTargetTitle ?? "Activity"}</span>
                     <span>↑</span>

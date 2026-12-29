@@ -41,7 +41,7 @@ export function Navbar({
 
   const containerClasses = inverse
     ? "border-white/10 bg-[var(--color-brand-navy)]/90 text-white"
-    : "border-[var(--lx-border)]/90 bg-white/90 text-[var(--color-brand-navy)]";
+    : "border-[var(--lx-border)]/90 bg-[var(--lx-surface)]/92 text-[var(--lx-ink)]";
 
   return (
     <header className={`sticky top-0 z-40 border-b backdrop-blur-xl ${containerClasses} ${className}`}>
@@ -49,7 +49,7 @@ export function Navbar({
         <div className="flex items-center gap-4">
           <a
             href={resolvedBrandHref}
-            className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-secondary)] focus-visible:ring-offset-2"
+            className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] focus-visible:ring-offset-2"
             aria-label={`${brandTitle} home`}
           >
             {brandMark ?? <MasterMark compact size="md" inverse={inverse} />}
@@ -75,10 +75,10 @@ export function Navbar({
                   link.active
                     ? inverse
                       ? "bg-white/20 text-white"
-                      : "bg-[#eef2ff] text-[var(--lx-secondary)]"
+                      : "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)]"
                     : inverse
                     ? "text-indigo-100 hover:bg-white/10 hover:text-white"
-                    : "text-[#5d6f9d] hover:bg-[#f3f6ff] hover:text-[var(--color-brand-navy)]"
+                    : "text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] hover:text-[var(--lx-ink)]"
                 }`}
               >
                 {link.label}
@@ -90,10 +90,10 @@ export function Navbar({
         {/* Desktop Controls (>= sm) */}
         <div className="hidden sm:flex items-center gap-2 sm:gap-2.5">
           <div className={`flex items-center gap-1 rounded-xl border p-1 shadow-2xs ${
-            inverse ? "border-white/15 bg-white/10" : "border-slate-200/90 bg-white/95"
+            inverse ? "border-white/15 bg-white/10" : "border-[var(--lx-border)] bg-[var(--lx-surface)]/95"
           }`}>
             <LanguageSelector variant="segmented" compact inverse={inverse} />
-            <div className={`h-4 w-px ${inverse ? "bg-white/15" : "bg-slate-200"}`} aria-hidden="true" />
+            <div className={`h-4 w-px ${inverse ? "bg-white/15" : "bg-[var(--lx-border)]"}`} aria-hidden="true" />
             <EcosystemDropdown currentApp={currentApp} compact inverse={inverse} className="border-0 bg-transparent shadow-none" />
           </div>
           {rightSlot}
@@ -110,7 +110,7 @@ export function Navbar({
             className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border text-sm transition ${
               inverse
                 ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
-                : "border-slate-200 bg-white text-slate-900 hover:bg-slate-50"
+                : "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)]"
             }`}
           >
             {mobileMenuOpen ? "✕" : "☰"}
@@ -121,25 +121,31 @@ export function Navbar({
       {/* Mobile Menu Drawer (< sm) */}
       {mobileMenuOpen && (
         <div className={`sm:hidden border-t px-4 py-4 shadow-xl backdrop-blur-xl ${
-          inverse ? "border-white/10 bg-[var(--color-brand-navy)]/98 text-white" : "border-slate-200 bg-white/98 text-slate-900"
+          inverse ? "border-white/10 bg-[var(--color-brand-navy)]/98 text-white" : "border-[var(--lx-border)] bg-[var(--lx-surface)]/98 text-[var(--lx-ink)]"
         }`}>
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/50 bg-slate-50/50 dark:bg-slate-800/50">
+            <div className={`flex items-center justify-between gap-2 p-2 rounded-xl border ${
+              inverse ? "border-white/15 bg-white/10" : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
+            }`}>
               <span className="text-xs font-bold opacity-75">Language</span>
               <LanguageSelector variant="segmented" compact inverse={inverse} />
             </div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200/50 bg-slate-50/50 dark:bg-slate-800/50">
+            <div className={`flex items-center justify-between gap-2 p-2 rounded-xl border ${
+              inverse ? "border-white/15 bg-white/10" : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
+            }`}>
               <span className="text-xs font-bold opacity-75">Ecosystem</span>
               <EcosystemDropdown currentApp={currentApp} compact inverse={inverse} className="border-0 bg-transparent shadow-none" />
             </div>
             {navLinks.length > 0 && (
-              <div className="flex flex-col gap-1 pt-2 border-t border-slate-200/50">
+              <div className={`flex flex-col gap-1 pt-2 border-t ${inverse ? "border-white/15" : "border-[var(--lx-border)]"}`}>
                 {navLinks.map((link) => (
                   <a
                     key={link.label}
                     href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg px-3 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
+                      inverse ? "hover:bg-white/10" : "hover:bg-[var(--lx-surface-elevated)]"
+                    }`}
                   >
                     {link.label}
                   </a>

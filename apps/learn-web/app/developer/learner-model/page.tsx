@@ -98,32 +98,32 @@ export default function LearnerModelInspectorPage() {
       {/* Main Body */}
       <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
         {/* Banner Section */}
-        <section className="mb-10 rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] p-8 text-white shadow-xl sm:p-12">
+        <section className="mb-10 rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-[var(--lx-accent)] backdrop-blur-md">
-                ✨ REAL-TIME LEARNER STATE VISUALIZATION
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--lx-primary-text)]">
+                REAL-TIME LEARNER STATE VISUALIZATION
               </div>
-              <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">
+              <h2 className="mt-4 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
                 One Evolving Model. Zero Data Duplication.
               </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-indigo-100">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--lx-muted)]">
                 Lurexa Core owns trusted identity, records, and evidence persistence. Lurexa Mind
                 interprets learning state and computes real-time recommendations.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-lg">
-              <span className="text-xs font-bold uppercase text-[var(--lx-accent)]">Active Learner Record</span>
-              <p className="mt-1 font-mono text-sm font-black text-white">{activeLearnerId}</p>
-              <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/15 pt-3 text-xs">
+            <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 shadow-xs">
+              <span className="text-xs font-bold uppercase text-[var(--lx-primary-text)]">Active Learner Record</span>
+              <p className="mt-1 font-mono text-sm font-black text-[var(--lx-ink)]">{activeLearnerId}</p>
+              <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--lx-border)] pt-3 text-xs">
                 <div>
-                  <span className="text-indigo-200">L1 Profile:</span>
-                  <p className="font-bold text-white">{l1Profile}</p>
+                  <span className="text-[var(--lx-muted)]">L1 Profile:</span>
+                  <p className="font-bold text-[var(--lx-ink)]">{l1Profile}</p>
                 </div>
                 <div>
-                  <span className="text-indigo-200">Estimated Level:</span>
-                  <p className="font-bold text-white">{overallCefr}</p>
+                  <span className="text-[var(--lx-muted)]">Estimated Level:</span>
+                  <p className="font-bold text-[var(--lx-ink)]">{overallCefr}</p>
                 </div>
               </div>
             </div>

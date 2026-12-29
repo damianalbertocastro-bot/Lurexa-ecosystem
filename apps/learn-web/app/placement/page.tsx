@@ -81,13 +81,13 @@ interface BrowserSpeechRecognition {
 }
 
 const skillConfig: Record<PlacementSkill, { label: string; shortLabel: string; icon: string; badgeColor: string }> = {
-  listening: { label: "Listening Comprehension", shortLabel: "Listening", icon: "🎧", badgeColor: "bg-sky-50 text-sky-800 border-sky-200" },
-  speaking: { label: "Spoken Interaction & Fluency", shortLabel: "Speaking", icon: "🎙️", badgeColor: "bg-teal-50 text-teal-800 border-teal-200" },
-  grammar: { label: "Grammar & Structure", shortLabel: "Grammar", icon: "🧩", badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-  vocabulary: { label: "Vocabulary in Context", shortLabel: "Vocabulary", icon: "📚", badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  listening: { label: "Listening Comprehension", shortLabel: "Listening", icon: "🎧", badgeColor: "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/60" },
+  speaking: { label: "Spoken Interaction & Fluency", shortLabel: "Speaking", icon: "🎙️", badgeColor: "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:border-teal-800/60" },
+  grammar: { label: "Grammar & Structure", shortLabel: "Grammar", icon: "🧩", badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-200 dark:border-indigo-800/60" },
+  vocabulary: { label: "Vocabulary in Context", shortLabel: "Vocabulary", icon: "📚", badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60" },
   reading: { label: "Reading & Discourse", shortLabel: "Reading", icon: "📖", badgeColor: "bg-violet-50 text-violet-800 border-violet-200" },
-  writing: { label: "Written Communication", shortLabel: "Writing", icon: "✍️", badgeColor: "bg-rose-50 text-rose-800 border-rose-200" },
-  phonetics: { label: "Phonetics & Pronunciation", shortLabel: "Phonetics", icon: "🗣️", badgeColor: "bg-amber-50 text-amber-800 border-amber-200" },
+  writing: { label: "Written Communication", shortLabel: "Writing", icon: "✍️", badgeColor: "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800/60" },
+  phonetics: { label: "Phonetics & Pronunciation", shortLabel: "Phonetics", icon: "🗣️", badgeColor: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/60" },
 };
 
 function getSpeechRecognitionConstructor(): (new () => BrowserSpeechRecognition) | null {
@@ -469,7 +469,7 @@ function PlacementContent() {
             <span>←</span>
             <span>Dashboard</span>
           </Link>
-          <span className="rounded-full bg-indigo-50 border border-indigo-200 px-3.5 py-1 text-xs font-bold text-indigo-700">
+          <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3.5 py-1 text-xs font-bold text-[var(--lx-primary-text)]">
             Lurexa Diagnostic Engine (A1–C2)
           </span>
         </div>
@@ -477,8 +477,8 @@ function PlacementContent() {
         {/* STAGE 1: INTRO */}
         {stage === "intro" ? (
           <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-10">
-            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
-              🎯 Adaptive Placement
+            <span className="rounded-full border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-success-text)]">
+              Adaptive Placement
             </span>
             <h1 className="mt-4 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
               Find Your Optimal Starting Level
@@ -505,7 +505,7 @@ function PlacementContent() {
                     onClick={() => setGoal(item.id)}
                     className={`flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition ${
                       goal === item.id
-                        ? "border-indigo-600 bg-indigo-50/80 text-indigo-950 font-bold ring-2 ring-indigo-500/20"
+                        ? "border-[var(--lx-primary)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)] font-bold ring-2 ring-[var(--lx-primary)]/20"
                         : "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-muted)] hover:border-[var(--lx-border)]"
                     }`}
                   >
@@ -536,7 +536,7 @@ function PlacementContent() {
             </div>
 
             {error ? (
-              <div className="mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800" role="alert">
+              <div className="mt-6 rounded-2xl bg-[var(--lx-destructive-surface)] border border-[var(--lx-destructive-text)]/25 p-4 text-sm text-[var(--lx-destructive-text)]" role="alert">
                 {error}
               </div>
             ) : null}
@@ -613,10 +613,10 @@ function PlacementContent() {
 
               {/* Audio Prompt for Listening */}
               {currentItem.audioPrompt ? (
-                <div className="mt-4 rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-3">
+                <div className="mt-4 rounded-2xl bg-[var(--lx-info-surface)] border border-[var(--lx-info-text)]/25 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold text-sky-900">🎧 Audio Comprehension Sample</p>
+                      <p className="text-xs font-bold text-[var(--lx-info-text)]">Audio Comprehension Sample</p>
                       <p className="text-xs text-sky-700">Listen carefully to the spoken dialogue:</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -627,7 +627,7 @@ function PlacementContent() {
                           setPlaybackRate(nextRate);
                           if (audioPlaying) playAudioPrompt(currentItem.audioPrompt!, nextRate);
                         }}
-                        className="rounded-xl border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+                        className="rounded-xl border border-[var(--lx-info)]/40 bg-[var(--lx-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--lx-info-text)] hover:bg-[var(--lx-surface-elevated)]"
                       >
                         Speed: {playbackRate === 0.9 ? "1.0x" : "0.75x"}
                       </Button>
@@ -637,14 +637,14 @@ function PlacementContent() {
                           playClick();
                           playAudioPrompt(currentItem.audioPrompt!);
                         }}
-                        className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-500 transition flex items-center gap-1.5"
+                        className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition flex items-center gap-1.5"
                       >
-                        <span>{audioPlaying ? "🔊 Playing…" : "▶ Play Audio"}</span>
+                        <span>{audioPlaying ? "Playing…" : "▶ Play Audio"}</span>
                       </Button>
                     </div>
                   </div>
                   {audioPlaying && (
-                    <div className="rounded-xl bg-white/80 p-3 border border-sky-200 shadow-xs">
+                    <div className="rounded-xl border border-[var(--lx-info)]/30 bg-[var(--lx-surface)] p-3 shadow-xs">
                       <AudioWaveform active={true} variant="playback" />
                     </div>
                   )}
@@ -653,11 +653,11 @@ function PlacementContent() {
 
               {/* Live Microphone Voice Input for Speaking / Phonetics Probes */}
               {(currentItem.skill === "speaking" || currentItem.skill === "phonetics") && (
-                <div className="mt-4 rounded-2xl bg-teal-50 border border-teal-200 p-4 space-y-3">
+                <div className="mt-4 rounded-2xl bg-[var(--lx-surface-tint)] border border-[var(--lx-surface-tint-border)] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold text-teal-950">🎙️ Spoken Interaction &amp; Phonetic Check</p>
-                      <p className="text-xs text-teal-800">You can answer by speaking into your microphone or selecting an option below:</p>
+                      <p className="text-xs font-bold text-[var(--lx-primary-text)]">Spoken Interaction &amp; Phonetic Check</p>
+                      <p className="text-xs text-[var(--lx-muted)]">You can answer by speaking into your microphone or selecting an option below:</p>
                     </div>
                     <Button
                       type="button"
@@ -666,18 +666,20 @@ function PlacementContent() {
                         startVoiceRecording();
                       }}
                       disabled={isVoiceRecording}
-                      className={`rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm transition flex items-center gap-1.5 ${
-                        isVoiceRecording ? "bg-rose-600 animate-pulse" : "bg-teal-700 hover:bg-teal-600"
+                      className={`rounded-xl px-4 py-2 text-xs font-bold shadow-sm transition flex items-center gap-1.5 ${
+                        isVoiceRecording
+                          ? "border border-[var(--lx-accent)] bg-[var(--lx-surface)] text-[var(--lx-primary-text)] animate-pulse"
+                          : "bg-[var(--lx-primary)] text-white hover:opacity-95"
                       }`}
                     >
-                      <span>{isVoiceRecording ? "🎙️ Listening…" : "🎙️ Speak Your Answer"}</span>
+                      <span>{isVoiceRecording ? "Listening…" : "Speak Your Answer"}</span>
                     </Button>
                   </div>
 
                   {isVoiceRecording && (
-                    <div className="rounded-xl bg-white/90 p-3 border border-teal-300 shadow-xs">
+                    <div className="rounded-xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] p-3 shadow-xs">
                       <AudioWaveform active={true} variant="recording" />
-                      <p className="mt-2 text-center text-xs font-semibold text-teal-900 animate-pulse">
+                      <p className="mt-2 text-center text-xs font-semibold text-[var(--lx-primary-text)] animate-pulse">
                         Speak clearly into your microphone now…
                       </p>
                     </div>
@@ -693,7 +695,7 @@ function PlacementContent() {
               )}
 
               {/* Question Prompt */}
-              <div className="mt-5 rounded-2xl bg-indigo-50/50 border border-indigo-100 p-4">
+              <div className="mt-5 rounded-2xl bg-[var(--lx-surface-tint)] border border-[var(--lx-surface-tint-border)] p-4">
                 <p className="text-base font-bold text-[var(--lx-ink)]">{currentItem.prompt}</p>
               </div>
 
@@ -710,7 +712,7 @@ function PlacementContent() {
                       onClick={() => setSelectedOption(option)}
                       className={`flex items-center justify-between rounded-2xl border px-5 py-4 text-left text-sm font-semibold transition ${
                         isSelected
-                          ? "border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-500/20"
+                          ? "border-[var(--lx-primary)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)] ring-2 ring-[var(--lx-primary)]/20"
                           : "border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-indigo-300 hover:bg-[var(--lx-canvas)]"
                       }`}
                     >
@@ -745,8 +747,8 @@ function PlacementContent() {
         {stage === "micro_probe" && microProbeConfig ? (
           <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-8 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full bg-teal-50 border border-teal-200 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-teal-800">
-                🎙️ Optional 30-Second Micro-Probe
+              <span className="rounded-full border border-[var(--lx-info)]/40 bg-[var(--lx-info-surface)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-info-text)]">
+                Optional 30-Second Micro-Probe
               </span>
               <span className="text-xs font-semibold text-[var(--lx-muted)]">
                 Captures real Speaking &amp; Writing evidence
@@ -763,19 +765,19 @@ function PlacementContent() {
             </div>
 
             {error ? (
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800" role="alert">
+              <div className="rounded-2xl bg-[var(--lx-destructive-surface)] border border-[var(--lx-destructive-text)]/25 p-4 text-sm text-[var(--lx-destructive-text)]" role="alert">
                 {error}
               </div>
             ) : null}
 
             {/* 1. Speaking 30-second Micro-Probe */}
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-5 space-y-3">
+            <div className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-teal-950">
+                  <h3 className="text-sm font-bold text-[var(--lx-ink)]">
                     1. 30-Second Speaking Self-Introduction
                   </h3>
-                  <p className="mt-1 text-xs text-teal-800 leading-relaxed">
+                  <p className="mt-1 text-xs text-[var(--lx-muted)] leading-relaxed">
                     {microProbeConfig.speakingPrompt}
                   </p>
                 </div>
@@ -816,22 +818,22 @@ function PlacementContent() {
               ) : null}
 
               {microSpeechUnsupported ? (
-                <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                <p className="rounded-xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-3 text-xs font-semibold text-[var(--lx-warning-text)]">
                   Browser speech recognition is unavailable on this device. You can skip the speaking check and calibrate Speaking later in Lurexa Coach.
                 </p>
               ) : null}
 
               {microSpokenTranscript ? (
-                <div className="rounded-xl bg-[var(--lx-surface)] p-3 border border-teal-200 text-xs space-y-2">
+                <div className="rounded-xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] p-3 text-xs space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-teal-950">Captured Speaking Transcript:</span>
+                    <span className="font-bold text-[var(--lx-ink)]">Captured Speaking Transcript:</span>
                     <button
                       type="button"
                       onClick={() => {
                         setMicroSpokenTranscript("");
                         setMicroSpokenSeconds(0);
                       }}
-                      className="text-[11px] font-bold text-rose-700 hover:underline"
+                      className="text-[11px] font-bold text-[var(--lx-destructive-text)] hover:underline"
                     >
                       Clear
                     </button>
@@ -859,18 +861,18 @@ function PlacementContent() {
                 value={microWrittenResponse}
                 onChange={(event) => setMicroWrittenResponse(event.target.value)}
                 placeholder="Example: Every weekday I work with international clients, so I want to express technical ideas more naturally in English..."
-                className="w-full rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3.5 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)]/70 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3.5 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)]/70 focus:border-[var(--lx-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--lx-focus-ring)]/20"
               />
             </div>
 
             {/* 3. Listening Comprehension Micro-Check */}
-            <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5 space-y-3">
+            <div className="rounded-2xl border border-[var(--lx-info)]/40 bg-[var(--lx-info-surface)] p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-sky-950">
+                  <h3 className="text-sm font-bold text-[var(--lx-ink)]">
                     3. Quick Listening Comprehension Check
                   </h3>
-                  <p className="text-xs text-sky-800">{microProbeConfig.listeningQuestion}</p>
+                  <p className="text-xs text-[var(--lx-info-text)]">{microProbeConfig.listeningQuestion}</p>
                 </div>
                 <Button
                   type="button"
@@ -878,9 +880,9 @@ function PlacementContent() {
                     playClick();
                     playAudioPrompt(microProbeConfig.listeningAudioPrompt);
                   }}
-                  className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-500 transition"
+                  className="rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition"
                 >
-                  {audioPlaying ? "🔊 Playing…" : "▶ Play Listening Clip"}
+                  {audioPlaying ? "Playing…" : "▶ Play Listening Clip"}
                 </Button>
               </div>
               <div className="grid gap-2" role="radiogroup" aria-label={microProbeConfig.listeningQuestion}>
@@ -944,12 +946,12 @@ function PlacementContent() {
         {stage === "results" && result ? (
           <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-10 animate-in fade-in duration-300">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
+              <span className="rounded-full border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-success-text)]">
                 ✓ Diagnostic Placement Complete
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {result.isProvisional ? (
-                  <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
+                  <span className="rounded-full border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] px-3 py-1 text-xs font-bold text-[var(--lx-warning-text)]">
                     Provisional Estimate
                   </span>
                 ) : null}
@@ -960,21 +962,21 @@ function PlacementContent() {
             </div>
 
             {/* CEFR Level Hero Badge */}
-            <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 rounded-3xl bg-gradient-to-br from-slate-950 to-indigo-950 p-6 sm:p-8 text-white shadow-xl">
+            <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 sm:p-8 text-[var(--lx-ink)] shadow-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[.18em] text-teal-300">
+                <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
                   Estimated Proficiency
                 </p>
                 <div className="mt-2 flex items-baseline gap-3">
-                  <span className="text-5xl font-black sm:text-6xl text-white">{result.estimatedLevel}</span>
-                  <span className="text-lg font-bold text-slate-300">({result.overallScorePercent}% Accuracy)</span>
+                  <span className="text-5xl font-extrabold sm:text-6xl text-[var(--lx-ink)]">{result.estimatedLevel}</span>
+                  <span className="text-lg font-bold text-[var(--lx-muted)]">({result.overallScorePercent}% Accuracy)</span>
                 </div>
-                <p className="mt-3 max-w-md text-xs leading-relaxed text-slate-300">{result.rationale}</p>
+                <p className="mt-3 max-w-md text-xs leading-relaxed text-[var(--lx-muted)]">{result.rationale}</p>
               </div>
 
-              <div className="shrink-0 rounded-2xl bg-white/10 border border-white/10 p-4 text-center sm:text-right">
-                <p className="text-[10px] uppercase font-bold text-teal-300 tracking-wider">Recommended Entry:</p>
-                <p className="mt-1 text-sm font-bold text-white max-w-xs">{result.recommendedStartingPoint}</p>
+              <div className="shrink-0 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-center sm:text-right">
+                <p className="text-[10px] uppercase font-bold text-[var(--lx-primary-text)] tracking-wider">Recommended Entry:</p>
+                <p className="mt-1 text-sm font-bold text-[var(--lx-ink)] max-w-xs">{result.recommendedStartingPoint}</p>
               </div>
             </div>
 
@@ -1066,15 +1068,15 @@ function PlacementContent() {
 
             {/* Priority Focus Areas */}
             {result.priorityReinforcements.length > 0 ? (
-              <div className="mt-8 rounded-2xl bg-amber-50/70 border border-amber-200 p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">
-                  🎯 Priority Reinforcement Focus Areas:
+              <div className="mt-8 rounded-2xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-warning-text)] mb-2">
+                  Priority Reinforcement Focus Areas:
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {result.priorityReinforcements.map((focus) => (
                     <span
                       key={focus}
-                      className="rounded-xl bg-[var(--lx-surface)] border border-amber-300 px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm"
+                      className="rounded-xl border border-[var(--lx-warning)]/30 bg-[var(--lx-surface)] px-3 py-1 text-xs font-semibold text-[var(--lx-warning-text)] shadow-sm"
                     >
                       • {focus}
                     </span>
@@ -1085,25 +1087,24 @@ function PlacementContent() {
 
             {/* Dominican Spanish Linguistic Transfer Highlights */}
             {result.transferHighlights && result.transferHighlights.length > 0 ? (
-              <div className="mt-8 rounded-3xl bg-teal-950 p-6 text-white border border-teal-500/30 shadow-lg">
+              <div className="mt-8 rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)]">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-lg">🇩🇴 ➡️ 🇺🇸</span>
-                  <p className="text-xs font-black uppercase tracking-widest text-teal-300">
+                  <p className="text-xs font-black uppercase tracking-widest text-[var(--lx-primary-text)]">
                     Linguistic Transfer Intelligence (Lurexa Mind)
                   </p>
                 </div>
-                <h4 className="text-base font-bold text-white mb-3">Dominican Spanish to English Focus Patterns</h4>
+                <h4 className="text-base font-bold text-[var(--lx-ink)] mb-3">Dominican Spanish to English Focus Patterns</h4>
                 <div className="space-y-3">
                   {result.transferHighlights.map((highlight, idx) => (
-                    <div key={idx} className="rounded-2xl bg-white/10 p-4 border border-white/10 text-xs">
-                      <div className="flex items-center justify-between text-teal-200 font-bold mb-1">
+                    <div key={idx} className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--lx-primary-text)] font-bold mb-1">
                         <span>{highlight.detectedPattern}</span>
-                        <span className="rounded-md bg-teal-400/20 px-2 py-0.5 text-[10px] text-teal-300">
+                        <span className="rounded-md bg-[var(--lx-surface-tint)] px-2 py-0.5 text-[10px] text-[var(--lx-primary-text)]">
                           Focus: {highlight.suggestedFocusModule}
                         </span>
                       </div>
-                      <p className="text-slate-300 leading-relaxed">{highlight.pedagogicalNote}</p>
-                      <p className="mt-2 text-teal-100 font-semibold">Target pattern: {highlight.expectedPattern}</p>
+                      <p className="text-[var(--lx-muted)] leading-relaxed">{highlight.pedagogicalNote}</p>
+                      <p className="mt-2 text-[var(--lx-ink)] font-semibold">Target pattern: {highlight.expectedPattern}</p>
                     </div>
                   ))}
                 </div>
@@ -1126,56 +1127,56 @@ function PlacementContent() {
               return (
                 <div className="mt-8 space-y-6">
                   {/* Ecosystem Multi-Tool Synergy Card */}
-                  <div className="rounded-3xl bg-gradient-to-br from-slate-900 to-indigo-950 p-6 text-white border border-indigo-500/30 shadow-lg">
+                  <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 text-[var(--lx-ink)] shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                      <span className="rounded-full bg-cyan-400/20 border border-cyan-400/50 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                      <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
                         ⚡ Lurexa Mind Tool Synergy Plan: {ecosystemPlan.recommendedTier}
                       </span>
-                      <span className="text-xs font-bold text-slate-400">Universal Learner Model Calibrated</span>
+                      <span className="text-xs font-bold text-[var(--lx-muted)]">Universal Learner Model Calibrated</span>
                     </div>
 
-                    <h4 className="mt-3 text-lg font-black text-white">Your Tailored Multi-Product Learning Roadmap</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-300">{ecosystemPlan.tierSynergyReason}</p>
+                    <h4 className="mt-3 text-lg font-extrabold text-[var(--lx-ink)]">Your Tailored Multi-Product Learning Roadmap</h4>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--lx-muted)]">{ecosystemPlan.tierSynergyReason}</p>
 
                     {/* 3 Pillars: Learn, Coach, Tracks */}
                     <div className="mt-5 grid gap-4 md:grid-cols-3">
                       {/* Learn Pillar */}
-                      <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-                        <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs mb-2">
+                      <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                        <div className="flex items-center gap-2 text-[var(--lx-success-text)] font-bold text-xs mb-2">
                           <span>📚</span>
                           <span>Lurexa Learn</span>
                         </div>
-                        <h5 className="font-bold text-sm text-white">{ecosystemPlan.primaryCourse.title}</h5>
-                        <p className="mt-1 text-[11px] text-slate-300 line-clamp-2">{ecosystemPlan.primaryCourse.description}</p>
-                        <p className="mt-3 text-[10px] font-semibold text-emerald-300">First Step: {ecosystemPlan.primaryCourse.firstLessonTitle}</p>
+                        <h5 className="font-bold text-sm text-[var(--lx-ink)]">{ecosystemPlan.primaryCourse.title}</h5>
+                        <p className="mt-1 text-[11px] text-[var(--lx-muted)] line-clamp-2">{ecosystemPlan.primaryCourse.description}</p>
+                        <p className="mt-3 text-[10px] font-semibold text-[var(--lx-success-text)]">First Step: {ecosystemPlan.primaryCourse.firstLessonTitle}</p>
                       </div>
 
                       {/* Coach Pillar */}
-                      <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-                        <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs mb-2">
+                      <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                        <div className="flex items-center gap-2 text-[var(--lx-info-text)] font-bold text-xs mb-2">
                           <span>🗣️</span>
                           <span>Lurexa Coach</span>
                         </div>
-                        <h5 className="font-bold text-sm text-white">{ecosystemPlan.coachDrills[0]?.title ?? "Targeted Voice Practice"}</h5>
-                        <p className="mt-1 text-[11px] text-slate-300 line-clamp-2">{ecosystemPlan.coachDrills[0]?.reason ?? "Work on conversational fluency and phonetics."}</p>
+                        <h5 className="font-bold text-sm text-[var(--lx-ink)]">{ecosystemPlan.coachDrills[0]?.title ?? "Targeted Voice Practice"}</h5>
+                        <p className="mt-1 text-[11px] text-[var(--lx-muted)] line-clamp-2">{ecosystemPlan.coachDrills[0]?.reason ?? "Work on conversational fluency and phonetics."}</p>
                         <Link
                           href={ecosystemPlan.coachDrills[0]?.actionHref ?? "/coach"}
-                          className="mt-3 inline-block text-[10px] font-bold text-cyan-300 hover:underline"
+                          className="mt-3 inline-block text-[10px] font-bold text-[var(--lx-primary-text)] hover:underline"
                         >
                           Launch Coach Voice Session →
                         </Link>
                       </div>
 
                       {/* Career Tracks Pillar */}
-                      <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
-                        <div className="flex items-center gap-2 text-amber-400 font-bold text-xs mb-2">
+                      <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                        <div className="flex items-center gap-2 text-[var(--lx-warning-text)] font-bold text-xs mb-2">
                           <span>💼</span>
                           <span>Career Tracks</span>
                         </div>
                         <div className="space-y-1.5">
                           {ecosystemPlan.recommendedCareerTracks.map((trk) => (
                             <div key={trk.slug} className="flex items-center justify-between text-[11px]">
-                              <span className="text-slate-200 truncate">{trk.title}</span>
+                              <span className="text-[var(--lx-ink)] truncate">{trk.title}</span>
                               <span className={`text-[10px] font-bold ${trk.status === "unlocked" ? "text-emerald-400" : "text-slate-500"}`}>
                                 {trk.status === "unlocked" ? "✓ Ready" : `🔒 ${trk.minimumLevel}+`}
                               </span>
@@ -1207,7 +1208,7 @@ function PlacementContent() {
               <Button
                 type="button"
                 onClick={() => router.push(`/learn/${result.recommendedCourseId}/${result.recommendedLessonId}`)}
-                className="rounded-2xl bg-emerald-500 px-8 py-4 text-base font-bold text-slate-950 shadow-md hover:bg-emerald-400 transition"
+                className="rounded-2xl bg-[var(--lx-success)] px-8 py-4 text-base font-bold text-white shadow-md hover:brightness-110 transition"
               >
                 Start Your Recommended Path →
               </Button>

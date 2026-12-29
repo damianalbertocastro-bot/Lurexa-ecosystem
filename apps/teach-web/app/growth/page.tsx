@@ -310,14 +310,14 @@ function GrowthContent() {
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-black text-[var(--color-brand-navy)]">{track.name}</h3>
+                      <h3 className="text-lg font-black text-[var(--lx-ink)]">{track.name}</h3>
                       <p className="mt-2 text-xs leading-5 text-[var(--lx-muted)]">{track.description}</p>
 
                       {/* Level Step Bar */}
                       <div className="mt-5">
                         <div className="flex items-center justify-between text-[11px] font-bold text-[var(--lx-muted)] mb-1.5">
                           <span>Stage: <strong>{currentInfo.code}</strong></span>
-                          <span>Target: <strong className="text-[var(--lx-primary)]">{targetInfo.code}</strong></span>
+                          <span>Target: <strong className="text-[var(--lx-primary-text)]">{targetInfo.code}</strong></span>
                         </div>
                         <div className="flex gap-1.5 h-2">
                           {[1, 2, 3, 4, 5].map((step) => (
@@ -327,7 +327,7 @@ function GrowthContent() {
                                 step <= track.currentLevel
                                   ? "bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)]"
                                   : step <= track.targetLevel
-                                  ? "bg-indigo-100"
+                                  ? "bg-[var(--lx-surface-tint-border)]"
                                   : "bg-[var(--lx-canvas)]"
                               }`}
                             />
@@ -336,9 +336,9 @@ function GrowthContent() {
                       </div>
 
                       {/* Next Milestone Box */}
-                      <div className="mt-5 rounded-2xl bg-[var(--lx-surface)] border border-[var(--lx-border)] p-3.5">
+                      <div className="mt-5 rounded-2xl bg-[var(--lx-surface-elevated)] border border-[var(--lx-border)] p-3.5">
                         <p className="text-[10px] font-black uppercase tracking-wider text-[var(--lx-muted)]">Next Action:</p>
-                        <p className="mt-1 text-xs font-semibold text-[var(--color-brand-navy)] leading-relaxed">
+                        <p className="mt-1 text-xs font-semibold text-[var(--lx-ink)] leading-relaxed">
                           {track.nextMilestone}
                         </p>
                       </div>
@@ -360,7 +360,7 @@ function GrowthContent() {
                           setTargetTLevel(`T${track.currentLevel + 1}`);
                           setShowForm(true);
                         }}
-                        className="rounded-xl bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-bold text-[var(--lx-primary)] hover:bg-[var(--lx-surface)] transition"
+                        className="rounded-xl bg-[var(--lx-surface-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--lx-primary-text)] hover:bg-[var(--lx-surface-tint)] transition"
                       >
                         + Submit Evidence
                       </Button>
@@ -375,8 +375,8 @@ function GrowthContent() {
           <section className="mt-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">EVIDENCE PORTFOLIO</p>
-                <h2 className="mt-1 text-2xl font-black text-[var(--color-brand-navy)]">Proof of Growth, Not Just Claims</h2>
+                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">EVIDENCE PORTFOLIO</p>
+                <h2 className="mt-1 text-2xl font-black text-[var(--lx-ink)]">Proof of Growth, Not Just Claims</h2>
               </div>
               <Button
                 type="button"
@@ -388,7 +388,7 @@ function GrowthContent() {
             </div>
 
             {successMessage ? (
-              <p role="status" className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-bold text-emerald-900">
+              <p role="status" className="mt-4 rounded-2xl border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] p-4 text-sm font-bold text-[var(--lx-success-text)]">
                 ✓ {successMessage}
               </p>
             ) : null}
@@ -399,7 +399,7 @@ function GrowthContent() {
                   <label className="text-sm font-extrabold text-[var(--lx-muted)]">
                     <div className="flex items-center justify-between">
                       <span>Evidence Title</span>
-                      <span className={`text-[10px] font-bold ${title.trim().length >= 5 ? "text-[var(--lx-success)]" : "text-[var(--lx-muted)]"}`}>
+                      <span className={`text-[10px] font-bold ${title.trim().length >= 5 ? "text-[var(--lx-success-text)]" : "text-[var(--lx-muted)]"}`}>
                         {title.trim().length >= 5 ? "✓ Ready" : `${Math.max(0, 5 - title.trim().length)} more chars`}
                       </span>
                     </div>
@@ -417,7 +417,7 @@ function GrowthContent() {
                     <select
                       value={selectedCompetency}
                       onChange={(e) => setSelectedCompetency(e.target.value)}
-                      className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 text-sm text-[var(--color-brand-navy)]"
+                      className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 text-sm text-[var(--lx-ink)]"
                     >
                       <option value="lesson-planning">T1: Lesson Planning &amp; Staging</option>
                       <option value="pronunciation-pedagogy">T2: Pronunciation Pedagogy</option>
@@ -439,7 +439,7 @@ function GrowthContent() {
                     <select
                       value={type}
                       onChange={(e) => setType(e.target.value as TeachEvidenceSubmission["type"])}
-                      className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 text-sm text-[var(--color-brand-navy)]"
+                      className="mt-2 min-h-12 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 text-sm text-[var(--lx-ink)]"
                     >
                       <option value="reflection">Pedagogical Reflection</option>
                       <option value="artifact">Lesson Artifact / Rubric</option>
@@ -451,8 +451,8 @@ function GrowthContent() {
                 </div>
 
                 {/* Contextual Guidance Banner */}
-                <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-200">
-                  <span className="font-extrabold text-[var(--lx-primary)]">💡 Quality Guidance: </span>
+                <div className="mt-4 rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-3.5 text-xs text-[var(--lx-ink)]">
+                  <span className="font-extrabold text-[var(--lx-primary-text)]">Quality Guidance: </span>
                   {selectedCompetency === "lesson-planning" && "Document your 5-stage communicative arc, measurable CEFR Can-Do objective, ICQ/CCQ checks, and TTT ≤ 35% pacing."}
                   {selectedCompetency === "pronunciation-pedagogy" && "Highlight L1-transfer diagnostic identification (e.g. Dominican Spanish vowel shifts, consonant cluster epenthesis) and corrective recast feedback."}
                   {selectedCompetency === "contrastive-phonology" && "Compare phonological transfer across es-DO, es-PR, es-MX, or es-CO cohorts using intelligibility-first minimal pairs."}
@@ -470,7 +470,7 @@ function GrowthContent() {
                 <label className="mt-4 block text-sm font-extrabold text-[var(--lx-muted)]">
                   <div className="flex items-center justify-between">
                     <span>Pedagogical Context &amp; Reflection</span>
-                    <span className={`text-[10px] font-bold ${description.trim().length >= 20 ? "text-[var(--lx-success)]" : "text-[var(--lx-muted)]"}`}>
+                    <span className={`text-[10px] font-bold ${description.trim().length >= 20 ? "text-[var(--lx-success-text)]" : "text-[var(--lx-muted)]"}`}>
                       {description.trim().length}/20 min chars {description.trim().length >= 20 ? "✓" : ""}
                     </span>
                   </div>
@@ -478,7 +478,7 @@ function GrowthContent() {
                     required
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="mt-2 min-h-32 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm text-[var(--color-brand-navy)] placeholder:text-[var(--lx-muted)]"
+                    className="mt-2 min-h-32 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)]"
                     placeholder="Describe the instructional setting, what pedagogical decision you made, and what verified capability this demonstrates."
                   />
                 </label>
@@ -509,14 +509,14 @@ function GrowthContent() {
             )}
 
             {error && (
-              <p role="alert" className="mt-5 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm font-bold text-black dark:border-rose-800 dark:bg-rose-950/40 dark:text-white">
+              <p role="alert" className="mt-5 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive-text)]">
                 {error}
               </p>
             )}
 
             <section className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_.7fr]">
               <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 shadow-sm">
-                <h3 className="text-base font-extrabold text-[var(--color-brand-navy)] mb-4">Submitted Evidence Records</h3>
+                <h3 className="text-base font-extrabold text-[var(--lx-ink)] mb-4">Submitted Evidence Records</h3>
                 {evidence.length ? (
                   evidence.map((item) => (
                     <div
@@ -525,7 +525,7 @@ function GrowthContent() {
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
-                          <b className="text-sm font-bold text-[var(--color-brand-navy)]">{item.title}</b>
+                          <b className="text-sm font-bold text-[var(--lx-ink)]">{item.title}</b>
                           <p className="mt-1 text-xs leading-5 text-[var(--lx-muted)] whitespace-pre-wrap">
                             {item.description}
                           </p>
@@ -536,10 +536,10 @@ function GrowthContent() {
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-extrabold capitalize ${
                             item.status === "verified"
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
                               : item.status === "rejected"
-                              ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
-                              : "bg-[var(--lx-canvas)] text-[var(--lx-primary)]"
+                              ? "bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive-text)]"
+                              : "bg-[var(--lx-canvas)] text-[var(--lx-primary-text)]"
                           }`}
                         >
                           {item.status === "rejected" ? "Revision requested" : item.status}
@@ -550,8 +550,8 @@ function GrowthContent() {
                         <div
                           className={`mt-3 rounded-2xl border p-3.5 text-xs ${
                             item.status === "verified"
-                              ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                              : "border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive)]"
+                              ? "border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
+                              : "border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] text-[var(--lx-destructive-text)]"
                           }`}
                         >
                           <p className="text-[10px] font-extrabold uppercase tracking-[.12em]">
@@ -567,7 +567,7 @@ function GrowthContent() {
                           <Button
                             type="button"
                             onClick={() => startResubmission(item)}
-                            className="min-h-9 rounded-xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-4 text-xs font-extrabold text-[var(--lx-primary)] hover:bg-[var(--lx-canvas)]"
+                            className="min-h-9 rounded-xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-4 text-xs font-extrabold text-[var(--lx-primary-text)] hover:bg-[var(--lx-surface-elevated)]"
                           >
                             Revise &amp; Resubmit
                           </Button>
@@ -583,12 +583,12 @@ function GrowthContent() {
               </article>
 
               <aside className="rounded-[28px] bg-[var(--lx-surface)] border border-[var(--lx-border)] p-7 shadow-sm">
-                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)] uppercase">PROFESSIONAL GOALS</p>
-                <h3 className="mt-2 text-xl font-black text-[var(--color-brand-navy)]">What matters next?</h3>
+                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)] uppercase">PROFESSIONAL GOALS</p>
+                <h3 className="mt-2 text-xl font-black text-[var(--lx-ink)]">What matters next?</h3>
                 {profile?.goals.length ? (
                   profile.goals.map((goal) => (
                     <div key={goal} className="mt-4 border-t border-[var(--lx-border)] pt-4">
-                      <b className="text-sm font-bold text-[var(--color-brand-navy)]">{goal}</b>
+                      <b className="text-sm font-bold text-[var(--lx-ink)]">{goal}</b>
                     </div>
                   ))
                 ) : (

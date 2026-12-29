@@ -115,10 +115,10 @@ export default function CertificationsPage() {
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
           <section className="grid gap-7 lg:grid-cols-[1fr_.75fr] lg:items-end">
             <div>
-              <p className="text-[11px] font-extrabold tracking-[.18em] text-[var(--lx-primary)]">
+              <p className="text-[11px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">
                 CREDENTIALS &amp; PROFESSIONAL EVIDENCE
               </p>
-              <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-6xl text-[var(--color-brand-navy)]">
+              <h1 className="mt-3 max-w-3xl text-4xl font-extrabold tracking-[-0.03em] sm:text-6xl text-[var(--lx-ink)]">
                 Credentials should represent demonstrated capability.
               </h1>
             </div>
@@ -144,7 +144,7 @@ export default function CertificationsPage() {
                   <strong className="text-[var(--lx-ink)]">Lurexa Teach Pro</strong>,{" "}
                   <strong className="text-[var(--lx-ink)]">Teach for Schools</strong>, or a{" "}
                   <strong className="text-[var(--lx-ink)]">Verified Educator Grant</strong> to mint public{" "}
-                  <code className="font-mono font-bold text-[var(--lx-primary)]">LTX-...</code> verification codes and LinkedIn certificates.
+                  <code className="font-mono font-bold text-[var(--lx-primary-text)]">LTX-...</code> verification codes and LinkedIn certificates.
                 </p>
               </div>
               <Link
@@ -157,7 +157,7 @@ export default function CertificationsPage() {
           ) : null}
 
           {error && (
-            <p role="alert" className="mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-bold text-rose-800">
+            <p role="alert" className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive-text)]">
               {error}
             </p>
           )}
@@ -185,19 +185,19 @@ export default function CertificationsPage() {
                             ? "bg-gradient-to-br from-[var(--lx-primary)] to-[var(--lx-secondary)] text-white shadow-sm"
                             : i % 2
                             ? "bg-[var(--lx-canvas)] text-[var(--lx-secondary)] border border-[var(--lx-border)]"
-                            : "bg-[var(--lx-canvas)] text-[var(--lx-primary)] border border-[var(--lx-border)]"
+                            : "bg-[var(--lx-canvas)] text-[var(--lx-primary-text)] border border-[var(--lx-border)]"
                         }`}
                       >
-                        {awarded ? "🎖️" : "✦"}
+                        {awarded ? "✓" : "✦"}
                       </span>
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <Badge variant={cefrPill.variant}>{cefrPill.label}</Badge>
                         <span
                           className={`rounded-full px-3 py-1.5 text-xs font-extrabold border ${
                             awarded
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                              ? "border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
                               : result.eligible
-                              ? "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
+                              ? "border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)]"
                               : "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]"
                           }`}
                         >
@@ -206,7 +206,7 @@ export default function CertificationsPage() {
                       </div>
                     </div>
 
-                    <h2 className="mt-6 text-2xl font-black tracking-[-.04em] text-[var(--color-brand-navy)]">
+                    <h2 className="mt-6 text-2xl font-black tracking-[-.04em] text-[var(--lx-ink)]">
                       {credential.name}
                     </h2>
                     <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">
@@ -240,13 +240,13 @@ export default function CertificationsPage() {
                               <span
                                 className={`grid h-7 w-7 place-items-center rounded-lg text-xs font-black ${
                                   state
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
+                                    ? "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)]"
                                     : "bg-[var(--lx-surface)] text-[var(--lx-muted)] border border-[var(--lx-border)]"
                                 }`}
                               >
                                 {state ? "✓" : "·"}
                               </span>
-                              <span className="text-sm font-bold capitalize text-[var(--color-brand-navy)]">
+                              <span className="text-sm font-bold capitalize text-[var(--lx-ink)]">
                                 {label}
                               </span>
                             </div>
@@ -256,7 +256,7 @@ export default function CertificationsPage() {
 
                       {result.eligible && !awarded && (
                         isStarter ? (
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-[var(--lx-warning-surface)] p-4 text-xs font-bold text-[var(--lx-ink)]">
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-4 text-xs font-bold text-[var(--lx-ink)]">
                             <span>
                               All requirements are satisfied! Upgrade to Lurexa Teach Pro to mint your verified LTX credential code.
                             </span>
@@ -268,7 +268,7 @@ export default function CertificationsPage() {
                             </Link>
                           </div>
                         ) : (
-                          <p className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-bold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800">
+                          <p className="mt-4 rounded-2xl border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] p-4 text-sm font-bold text-[var(--lx-success-text)]">
                             All requirements are satisfied. The credential is queued for trusted administrative issuance.
                           </p>
                         )
@@ -281,7 +281,7 @@ export default function CertificationsPage() {
                     <div className="mt-6 border-t border-[var(--lx-border)] pt-5 space-y-3">
                       <div className="flex items-center justify-between text-xs text-[var(--lx-muted)]">
                         <span>Verification code:</span>
-                        <code className="font-mono font-bold text-[var(--lx-primary)] bg-[var(--lx-canvas)] px-2 py-0.5 rounded border border-[var(--lx-border)]">
+                        <code className="font-mono font-bold text-[var(--lx-primary-text)] bg-[var(--lx-canvas)] px-2 py-0.5 rounded border border-[var(--lx-border)]">
                           {verificationCode}
                         </code>
                       </div>
@@ -293,23 +293,23 @@ export default function CertificationsPage() {
                           onClick={() => copyShareLink(verificationCode)}
                           className="flex-1 text-xs font-extrabold"
                         >
-                          {copiedCode === verificationCode ? "✓ Link Copied!" : "📋 Copy Verification Link"}
+                          {copiedCode === verificationCode ? "✓ Link Copied!" : "Copy Verification Link"}
                         </Button>
 
                         <a
                           href={getLinkedInCertUrl(credential.name, verificationCode)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-xs font-extrabold text-[var(--color-brand-navy)] hover:bg-[var(--lx-surface)] transition shadow-sm"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3.5 py-2.5 text-xs font-extrabold text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)] transition shadow-sm"
                         >
-                          <span className="text-sky-600 font-black">in</span> Add to LinkedIn
+                          <span className="text-sky-600 dark:text-sky-400 font-black">in</span> Add to LinkedIn
                         </a>
 
                         <Link
                           href={`/verify/${verificationCode}`}
                           className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[var(--lx-primary)] to-[var(--lx-secondary)] px-3.5 py-2.5 text-xs font-extrabold text-white hover:opacity-90 transition shadow-sm"
                         >
-                          👁️ View Certificate
+                          View Certificate
                         </Link>
                       </div>
                     </div>
@@ -326,19 +326,19 @@ export default function CertificationsPage() {
           )}
 
           <section className="mt-8 grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
-            <article className="rounded-[28px] bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-secondary)] p-7 text-white shadow-md">
-              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-accent)]">VERIFIED CREDENTIALS</p>
-              <h2 className="mt-3 text-3xl font-black tracking-[-.045em]">
+            <article className="rounded-[28px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)]">
+              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">VERIFIED CREDENTIALS</p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)]">
                 {awards.length} verified credential{awards.length === 1 ? "" : "s"}
               </h2>
-              <p className="mt-3 text-sm leading-6 text-indigo-100">
+              <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">
                 Credential awards are persistent trusted records connected to your educator profile.
               </p>
             </article>
 
             <article className="rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 shadow-sm">
-              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary)]">TRUST MODEL</p>
-              <h2 className="mt-3 text-2xl font-black text-[var(--color-brand-navy)]">
+              <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">TRUST MODEL</p>
+              <h2 className="mt-3 text-2xl font-black text-[var(--lx-ink)]">
                 Eligibility can be transparent without making awards self-service.
               </h2>
               <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -348,8 +348,8 @@ export default function CertificationsPage() {
                   ["3", "Trusted award"],
                 ].map(([n, t]) => (
                   <div key={n} className="rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-5">
-                    <b className="text-lg text-[var(--lx-primary)]">{n}</b>
-                    <p className="mt-2 text-sm font-extrabold text-[var(--color-brand-navy)]">{t}</p>
+                    <b className="text-lg text-[var(--lx-primary-text)]">{n}</b>
+                    <p className="mt-2 text-sm font-extrabold text-[var(--lx-ink)]">{t}</p>
                   </div>
                 ))}
               </div>

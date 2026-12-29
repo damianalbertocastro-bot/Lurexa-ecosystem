@@ -34,7 +34,7 @@ export const Card: React.FC<CardProps> = ({
           <div>
             {title && (
               <h3
-                className={`text-lg font-bold tracking-[-.03em] text-black dark:text-white dark:!text-white ${titleClassName}`}
+                className={`text-lg font-bold tracking-[-.03em] text-[var(--lx-ink)] ${titleClassName}`}
               >
                 {title}
               </h3>

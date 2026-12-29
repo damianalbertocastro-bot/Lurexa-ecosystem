@@ -121,21 +121,21 @@ export default function TeachReviewPage() {
     <TeachShell active="Review">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
-          <section className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white sm:p-10">
-            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">
+          <section className="rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
+            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">
               TRUSTED CORE WORKFLOW
             </p>
-            <h1 className="mt-3 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-5xl">
+            <h1 className="mt-3 max-w-3xl text-4xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)] sm:text-5xl">
               Professional evidence review
             </h1>
-            <p className="mt-4 max-w-3xl text-sm leading-6 text-indigo-100">
+            <p className="mt-4 max-w-3xl text-sm leading-6 text-[var(--lx-muted)]">
               Verify demonstrated capability, reject evidence that needs another iteration, and let the trusted pipeline reconcile credential awards and the educator&apos;s next Lurexa Mind recommendation.
             </p>
           </section>
 
           {!authLoading && !canReviewEvidence ? (
             <section className="mt-8 rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center">
-              <h2 className="text-2xl font-black text-[var(--color-brand-navy)]">
+              <h2 className="text-2xl font-black text-[var(--lx-ink)]">
                 Reviewer access required
               </h2>
               <p className="mt-3 text-sm text-[var(--lx-muted)]">
@@ -151,17 +151,17 @@ export default function TeachReviewPage() {
           ) : (
             <>
               {error && (
-                <p role="alert" className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive)]">
+                <p role="alert" className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive-text)]">
                   {error}
                 </p>
               )}
               {message && (
-                <p role="status" className="mt-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm font-bold text-[var(--lx-success)]">
+                <p role="status" className="mt-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm font-bold text-[var(--lx-success-text)]">
                   {message}
                 </p>
               )}
               {commercialGateNote && (
-                <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-4 text-sm text-[var(--lx-warning-text)]">
                   <p className="font-semibold">{commercialGateNote}</p>
                   <Link
                     href="/billing"

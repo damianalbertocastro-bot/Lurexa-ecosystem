@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getEcosystemUrl } from "@lurexa/config/domains";
+import { persistTheme } from "./theme-preference";
 
 export interface CommandItem {
   id: string;
@@ -125,8 +126,7 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
         action: () => {
           const current = document.documentElement.getAttribute("data-theme") || "light";
           const next = current === "light" ? "dark" : "light";
-          document.documentElement.setAttribute("data-theme", next);
-          localStorage.setItem("lurexa-theme", next);
+          persistTheme(next);
         },
       },
     ],

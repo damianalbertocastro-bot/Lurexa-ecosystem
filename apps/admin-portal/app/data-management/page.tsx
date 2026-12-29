@@ -90,31 +90,31 @@ export default function MasterDataManagementPage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       {/* Top Header */}
-      <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
+      <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
             <a href={ecosystemUrl} rel="noreferrer" className="rounded-xl">
-              <ProductMark product="admin" inverse />
+              <ProductMark product="admin" />
             </a>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="info">Superadmin</Badge>
-              <Link href="/dashboard" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/dashboard" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Overview
               </Link>
-              <Link href="/users" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/users" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Users &amp; Profiles
               </Link>
-              <Link href="/tools" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/tools" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Ecosystem Tools
               </Link>
-              <Link href="/data-management" className="rounded-xl bg-rose-600/30 border border-rose-400/50 px-3 py-1.5 text-xs font-black text-white">
-                Master Deletion 🗑️
+              <Link href="/data-management" className="rounded-xl border border-[var(--lx-destructive)]/40 bg-[var(--lx-destructive-surface)] px-3 py-1.5 text-xs font-black text-[var(--lx-destructive-text)]">
+                Master Deletion
               </Link>
-              <Link href="/profile" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/profile" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Profile
               </Link>
-              <ThemeToggle />
-              <EcosystemDropdown currentApp="admin" inverse />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+              <EcosystemDropdown currentApp="admin" />
               <Button
                 type="button"
                 variant="unstyled"
@@ -122,7 +122,7 @@ export default function MasterDataManagementPage() {
                   await AuthService.logout();
                   router.replace("/login");
                 }}
-                className="inline-flex min-h-10 items-center rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
               >
                 Sign out
               </Button>
@@ -130,13 +130,13 @@ export default function MasterDataManagementPage() {
           </header>
 
           <div className="mt-8">
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-rose-300">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-destructive-text)]">
               Platform Master Operations
             </p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl text-white">
+            <h1 className="mt-2 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
               Master Data &amp; File Deletion
             </h1>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-rose-100">
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--lx-muted)]">
               Permanently delete or reset any test modification, learner attempt, diagnostic baseline, evidence submission, or created file across the entire ecosystem.
             </p>
           </div>

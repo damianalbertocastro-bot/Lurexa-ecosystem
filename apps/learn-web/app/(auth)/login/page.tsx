@@ -139,39 +139,35 @@ function LoginForm() {
   return (
     <main id="main-content" tabIndex={-1} className="relative grid min-h-screen lg:grid-cols-2 bg-[var(--lx-canvas)]">
       {/* Top Utility Controls */}
-      <div className="fixed right-6 top-6 z-30 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs">
+      <div className="fixed right-4 top-4 z-30 flex items-center gap-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)]/90 backdrop-blur-md p-1 shadow-2xs sm:right-6 sm:top-6">
         <LanguageSelector variant="segmented" compact />
         <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
-        <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-canvas)]" />
+        <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
       </div>
 
       {/* Left Brand Panel — hidden on mobile */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:flex">
-        {/* Ambient Glows */}
-        <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-20 h-96 w-96 rounded-full bg-violet-600/30 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute bottom-10 right-10 h-80 w-80 rounded-full bg-cyan-500/20 blur-3xl" />
-
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--lx-border)] bg-[var(--lx-surface-tint)] p-12 text-[var(--lx-ink)] lg:flex">
         <div className="relative z-10">
-          <LurexaLearnLogo inverse />
+          <LurexaLearnLogo />
         </div>
 
         <div className="relative z-10 max-w-lg space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1 text-xs font-bold text-sky-300 backdrop-blur-md">
-            <span>✨</span>{" "}
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3.5 py-1 text-xs font-bold text-[var(--lx-primary-text)] shadow-2xs">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--lx-accent)]" />
             {isEs
               ? "Un Aprendiz. Un Modelo Evolutivo."
               : isFr
                 ? "Un apprenant. Un modèle évolutif."
                 : "One Learner. One Evolving Model."}
           </div>
-          <h2 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl">
+          <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-[var(--lx-ink)] sm:text-4xl">
             {isEs
               ? "Retoma tu aprendizaje justo donde lo dejaste."
               : isFr
                 ? "Reprenez votre apprentissage exactement là où vous l'avez laissé."
                 : "Pick up your learning right where you left off."}
           </h2>
-          <p className="text-sm leading-relaxed text-slate-300">
+          <p className="text-sm leading-relaxed text-[var(--lx-muted)]">
             {isEs
               ? "Cada práctica, conversación y evaluación fortalece tu ruta personal en todo el ecosistema Lurexa."
               : isFr
@@ -179,16 +175,16 @@ function LoginForm() {
                 : "Every practice turn, conversational session, and assessment strengthens your personal path across the Lurexa ecosystem."}
           </p>
 
-          <div className="flex items-center gap-4 pt-4 border-t border-white/10 text-xs text-slate-300">
+          <div className="flex items-center gap-4 border-t border-[var(--lx-surface-tint-border)] pt-4 text-xs text-[var(--lx-muted)]">
             <div>
-              <p className="font-bold text-white">
+              <p className="font-bold text-[var(--lx-ink)]">
                 {isEs ? "Alineado al MCER" : isFr ? "Aligné CECRL" : "CEFR Aligned"}
               </p>
               <p>{isEs ? "Niveles A1 a C2" : isFr ? "Niveaux A1 à C2" : "Levels A1 through C2"}</p>
             </div>
-            <div className="h-8 w-px bg-white/10" />
+            <div className="h-8 w-px bg-[var(--lx-surface-tint-border)]" />
             <div>
-              <p className="font-bold text-white">
+              <p className="font-bold text-[var(--lx-ink)]">
                 {isEs ? "Retroalimentación inmediata" : isFr ? "Retour instantané" : "Instant Feedback"}
               </p>
               <p>{isEs ? "Claridad oral y fonética" : isFr ? "Clarté orale et phonétique" : "Speech & phonetic clarity"}</p>
@@ -196,13 +192,13 @@ function LoginForm() {
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-slate-300">
+        <div className="relative z-10 text-xs text-[var(--lx-muted)]">
           © {new Date().getFullYear()} Lurexa Learning Technologies
         </div>
       </div>
 
       {/* Right Form Panel */}
-      <div className="flex flex-col items-center justify-center p-6 sm:p-12">
+      <div className="flex flex-col items-center justify-center px-6 pb-8 pt-20 sm:px-12 sm:pb-12 sm:pt-20 lg:p-12">
         <div className="w-full max-w-md space-y-8">
           <div className="lg:hidden flex justify-center mb-6">
             <LurexaLearnLogo />

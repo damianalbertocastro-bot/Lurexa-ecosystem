@@ -88,15 +88,15 @@ export default async function LocalizedDocumentationSectionPage({
         </section>
 
         <section className="mt-12 grid gap-5 lg:grid-cols-[.72fr_1.28fr]">
-          <aside className="h-fit rounded-[28px] bg-gradient-to-br from-[#0a1931] via-[#15274f] to-[var(--lx-primary)] p-7 text-white shadow-xl lg:sticky lg:top-28">
-            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">PUBLIC DOCUMENTATION</p>
-            <h2 className="mt-3 text-2xl font-black tracking-[-.04em] text-white">Curated guides approved for public access.</h2>
-            <p className="mt-4 text-sm leading-7 text-indigo-100">
+          <aside className="h-fit rounded-[28px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] lg:sticky lg:top-28">
+            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">PUBLIC DOCUMENTATION</p>
+            <h2 className="mt-3 text-2xl font-black tracking-[-.04em] text-[var(--lx-ink)]">Curated guides approved for public access.</h2>
+            <p className="mt-4 text-sm leading-7 text-[var(--lx-muted)]">
               This portal publishes selected architecture overviews, product boundaries, pedagogy, design standards, and legal policies. Operational runbooks, security internals, and internal commercial specs remain private.
             </p>
             <Link
               href={localizePathname(locale, "/search")}
-              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)] shadow-md transition hover:bg-slate-100"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white shadow-md transition hover:opacity-95"
             >
               Search public Docs →
             </Link>

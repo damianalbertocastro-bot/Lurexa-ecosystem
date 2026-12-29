@@ -473,35 +473,35 @@ export default function TeachDiagnosticPage() {
                 Your AI-assisted provisional English proficiency estimate and instructional discourse profile have been saved to guide course recommendations. Request formal assessor verification to record an official CEFR benchmark.
               </p>
 
-              <div className="my-6 inline-flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-primary)] p-6 text-white shadow-lg">
-                <span className="text-xs font-black uppercase tracking-widest text-[var(--lx-accent)]">
+              <div className="my-6 inline-flex flex-col items-center justify-center rounded-3xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)]">
+                <span className="text-xs font-black uppercase tracking-widest text-[var(--lx-primary-text)]">
                   PROVISIONAL CEFR ESTIMATE (UNVERIFIED)
                 </span>
-                <span className="mt-2 text-5xl font-black">{result.estimatedLevel}</span>
-                <span className="mt-1 text-xs text-indigo-200">
+                <span className="mt-2 text-5xl font-black text-[var(--lx-ink)]">{result.estimatedLevel}</span>
+                <span className="mt-1 text-xs text-[var(--lx-muted)]">
                   Instructional Intelligibility: {result.overallIntelligibilityScore}%
                 </span>
               </div>
 
               <div className="space-y-4 text-left">
                 <div className="rounded-2xl bg-[var(--lx-canvas)] p-5 text-xs leading-6 text-[var(--lx-ink)] border border-[var(--lx-border)]">
-                  <p className="font-bold text-[var(--lx-primary)] mb-1">Pedagogical Analysis:</p>
+                  <p className="font-bold text-[var(--lx-primary-text)] mb-1">Pedagogical Analysis:</p>
                   <p>{result.feedback}</p>
                 </div>
 
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs dark:border-indigo-800/60 dark:bg-indigo-950/30">
-                  <p className="font-bold text-[var(--lx-ink)] mb-1">🎯 Recommended Pathway Focus:</p>
-                  <p className="font-medium text-indigo-950">{result.recommendedGrowthFocus}</p>
+                <div className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-4 text-xs">
+                  <p className="font-bold text-[var(--lx-ink)] mb-1">Recommended Pathway Focus:</p>
+                  <p className="font-medium text-[var(--lx-muted)]">{result.recommendedGrowthFocus}</p>
                 </div>
 
                 {/* Level-Gated Assigned Professional Courses */}
                 {result.assignedCourses && result.assignedCourses.length > 0 ? (
-                  <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 p-5 text-white border border-indigo-500/30">
+                  <div className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-5 text-[var(--lx-ink)]">
                     <div className="flex items-center justify-between mb-3">
-                      <p className="text-xs font-black uppercase tracking-wider text-cyan-300">
-                        📚 Level-Assigned Professional Courses (Auto-Enrolled):
+                      <p className="text-xs font-black uppercase tracking-wider text-[var(--lx-primary-text)]">
+                        Level-Assigned Professional Courses (Auto-Enrolled):
                       </p>
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                      <span className="rounded-full bg-[var(--lx-success-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--lx-success-text)]">
                         {result.estimatedLevel} Calibrated
                       </span>
                     </div>
@@ -509,18 +509,18 @@ export default function TeachDiagnosticPage() {
                       {result.assignedCourses.map((course) => (
                         <div
                           key={course.id}
-                          className="rounded-xl bg-white/10 p-3 border border-white/10 flex flex-col justify-between"
+                          className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 flex flex-col justify-between"
                         >
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
                               {course.track.replace("-", " ")}
                             </span>
-                            <h4 className="mt-1 text-xs font-bold text-white line-clamp-1">{course.title}</h4>
-                            <p className="mt-1 text-[11px] text-slate-300 line-clamp-2">{course.description}</p>
+                            <h4 className="mt-1 text-xs font-bold text-[var(--lx-ink)] line-clamp-1">{course.title}</h4>
+                            <p className="mt-1 text-[11px] text-[var(--lx-muted)] line-clamp-2">{course.description}</p>
                           </div>
                           <Link
                             href={`/courses/${course.id}`}
-                            className="mt-3 inline-flex items-center text-[11px] font-bold text-cyan-300 hover:underline"
+                            className="mt-3 inline-flex items-center text-[11px] font-bold text-[var(--lx-primary-text)] hover:underline"
                           >
                             Open Course Modules →
                           </Link>
@@ -531,13 +531,13 @@ export default function TeachDiagnosticPage() {
                 ) : null}
 
                 {result.pedagogicalStrengths.length > 0 ? (
-                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 text-xs">
-                    <p className="font-bold text-emerald-900 mb-1">Observed Teaching Strengths (Provisional)</p>
+                  <div className="rounded-2xl border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] p-4 text-xs">
+                    <p className="font-bold text-[var(--lx-success-text)] mb-1">Observed Teaching Strengths (Provisional)</p>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {result.pedagogicalStrengths.map((strength, i) => (
                         <span
                           key={i}
-                          className="rounded-md bg-white border border-emerald-300 px-2 py-0.5 text-[11px] font-bold text-emerald-800"
+                          className="rounded-md border border-[var(--lx-success)]/30 bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--lx-success-text)]"
                         >
                           {strength}
                         </span>
@@ -551,7 +551,7 @@ export default function TeachDiagnosticPage() {
                 <Button
                   type="button"
                   onClick={() => router.push("/assessment")}
-                  className="rounded-2xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-6 py-3.5 text-xs font-black uppercase tracking-wider text-[var(--lx-primary)] hover:bg-[var(--lx-canvas)] transition"
+                  className="rounded-2xl border border-[var(--lx-primary)] bg-[var(--lx-surface)] px-6 py-3.5 text-xs font-black uppercase tracking-wider text-[var(--lx-primary-text)] hover:bg-[var(--lx-surface-elevated)] transition"
                 >
                   Request Formal Assessor Verification →
                 </Button>
@@ -559,7 +559,7 @@ export default function TeachDiagnosticPage() {
                   <Button
                     type="button"
                     onClick={() => router.push(`/courses/${result.assignedCourses![0]!.id}`)}
-                    className="rounded-2xl bg-emerald-500 px-8 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-md transition hover:bg-emerald-400 active:scale-95"
+                    className="rounded-2xl bg-[var(--lx-primary)] px-8 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:opacity-95 active:scale-95"
                   >
                     Start First Assigned Course →
                   </Button>

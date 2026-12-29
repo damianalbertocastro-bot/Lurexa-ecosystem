@@ -110,34 +110,34 @@ export default function AdminToolsPage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)]">
       {/* Top Header */}
-      <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
+      <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
             <a href={ecosystemUrl} rel="noreferrer" className="rounded-xl">
-              <ProductMark product="admin" inverse />
+              <ProductMark product="admin" />
             </a>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="info">Superadmin</Badge>
-              <Link href="/dashboard" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/dashboard" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Overview
               </Link>
-              <Link href="/users" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/users" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Users &amp; Profiles
               </Link>
-              <Link href="/educators" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/educators" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Educators
               </Link>
-              <Link href="/tools" className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-black text-white">
+              <Link href="/tools" className="rounded-xl bg-[var(--lx-primary)] px-3 py-1.5 text-xs font-black text-white">
                 Ecosystem Tools
               </Link>
-              <Link href="/data-management" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-rose-200 hover:bg-rose-500/20 hover:text-white">
+              <Link href="/data-management" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-destructive-text)] hover:bg-[var(--lx-destructive-surface)]">
                 Master Deletion
               </Link>
-              <Link href="/profile" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 hover:bg-white/10 hover:text-white">
+              <Link href="/profile" className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]">
                 Profile
               </Link>
-              <ThemeToggle />
-              <EcosystemDropdown currentApp="admin" inverse />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+              <EcosystemDropdown currentApp="admin" />
               <Button
                 type="button"
                 variant="unstyled"
@@ -145,7 +145,7 @@ export default function AdminToolsPage() {
                   await AuthService.logout();
                   router.replace("/login");
                 }}
-                className="inline-flex min-h-10 items-center rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white hover:text-[var(--color-brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
               >
                 Sign out
               </Button>
@@ -153,13 +153,13 @@ export default function AdminToolsPage() {
           </header>
 
           <div className="mt-8">
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-teal-300">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
               Platform Master Launchpad
             </p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
               Ecosystem Tools &amp; Products
             </h1>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-indigo-100">
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--lx-muted)]">
               As Superadmin, your authenticated session carries sovereign root authority across all products and Teach review queues in the Lurexa ecosystem.
             </p>
           </div>

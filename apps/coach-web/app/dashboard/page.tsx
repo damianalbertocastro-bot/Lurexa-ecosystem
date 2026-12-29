@@ -221,40 +221,40 @@ export default function CoachDashboardPage() {
         )}
 
         {/* Hero Banner */}
-        <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--lx-primary)] to-[var(--color-brand-navy)] p-7 text-white shadow-xl sm:p-9">
+        <section className="relative overflow-hidden rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-9">
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-cyan-200 backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--lx-accent)]" aria-hidden="true" />
                 Adaptive Speaking &amp; Pronunciation Studio
               </span>
-              <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
-                Master English Spoken Fluency.
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--lx-ink)]">
+                Speak English with calm confidence.
               </h1>
-              <p className="text-xs sm:text-sm text-indigo-100 font-medium leading-relaxed">
-                48 CEFR A1–C2 speaking packs, multi-L1 Spanish contrastive feedback, and dual-mode voice coaching grounded in intelligibility.
+              <p className="text-xs sm:text-sm text-[var(--lx-muted)] font-medium leading-relaxed">
+                48 CEFR A1–C2 speaking scenarios, Spanish-to-English clarity tips, and real-time voice practice focused on being clearly understood.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/10 p-4 backdrop-blur-xl border border-white/15">
+            <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 shadow-xs">
               <div className="text-center px-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">SESSIONS</p>
-                <p className="text-xl sm:text-2xl font-black text-white">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">SESSIONS</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[var(--lx-ink)]">
                   {summary?.totalCompletedSessions ?? 0}
                 </p>
               </div>
-              <div className="h-8 w-px bg-white/20" />
+              <div className="h-8 w-px bg-[var(--lx-border)]" />
               <div className="text-center px-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">CEFR LEVEL</p>
-                <p className="text-xl sm:text-2xl font-black text-white">{learnerCefr}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">CEFR LEVEL</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[var(--lx-ink)]">{learnerCefr}</p>
               </div>
-              <div className="h-8 w-px bg-white/20" />
+              <div className="h-8 w-px bg-[var(--lx-border)]" />
               <div className="text-center px-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">INTELLIGIBILITY</p>
-                <p className="text-xl sm:text-2xl font-black text-emerald-300">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">CLARITY</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[var(--lx-success-text)]">
                   {summary?.averageIntelligibility !== null && summary?.averageIntelligibility !== undefined
                     ? `${summary.averageIntelligibility}%`
-                    : "Unmeasured"}
+                    : "Ready"}
                 </p>
               </div>
             </div>
@@ -263,17 +263,17 @@ export default function CoachDashboardPage() {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           <section className="space-y-8 lg:col-span-2">
-            {/* Real Core-Backed Daily Spaced-Repetition Queue */}
+            {/* Real Core-Backed Daily Speaking Practice Queue */}
             <Card
               className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-md"
-              title="Today's Recommended Speaking Review"
-              subtitle="Governed Spaced-Repetition Queue from Core Evidence"
+              title="Today's Clarity Focus"
+              subtitle="Personal Practice Queue built from your speaking sessions"
               action={<Badge variant="info">{recommendations.length > 0 ? `${recommendations.length} Targets` : "Ready"}</Badge>}
             >
               <div className="space-y-4 pt-2">
                 {loadingOverview ? (
                   <p className="text-xs text-[var(--lx-muted)] animate-pulse">
-                    Loading your governed Core speaking evidence…
+                    Loading your personal speaking targets…
                   </p>
                 ) : recommendations.length > 0 ? (
                   recommendations.map((rec) => (
@@ -281,17 +281,17 @@ export default function CoachDashboardPage() {
                       key={`${rec.phoneme}-${rec.targetPattern}`}
                       className={`rounded-2xl border p-4 ${
                         rec.priority === "urgent"
-                          ? "border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/40"
+                          ? "border-[var(--lx-warning-text)]/30 bg-[var(--lx-warning-surface)]"
                           : rec.priority === "high"
-                            ? "border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/40"
+                            ? "border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)]"
                             : "border-[var(--lx-border)] bg-[var(--lx-canvas)]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black uppercase tracking-wider text-[var(--lx-ink)]">
-                          {rec.priority === "urgent" ? "🔴 Priority Remediation" : rec.priority === "high" ? "🟡 Consolidation" : "🟢 Maintenance"} · {rec.estimatedMinutes} min
+                        <span className="text-xs font-bold uppercase tracking-wider text-[var(--lx-ink)]">
+                          {rec.priority === "urgent" ? "Focus Next" : rec.priority === "high" ? "Keep Practicing" : "Stay Sharp"} · {rec.estimatedMinutes} min
                         </span>
-                        <span className="text-xs font-mono font-bold text-[var(--lx-primary)]">
+                        <span className="text-xs font-mono font-bold text-[var(--lx-primary-text)]">
                           {rec.ipa}
                         </span>
                       </div>
@@ -311,10 +311,10 @@ export default function CoachDashboardPage() {
                 ) : (
                   <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-5 text-xs leading-6 text-[var(--lx-muted)]">
                     <p className="font-bold text-[var(--lx-ink)]">
-                      No speaking evidence recorded yet — no fabricated scores shown.
+                      Record one short turn to unlock personalized tips.
                     </p>
                     <p className="mt-1">
-                      Complete your first Speaking Studio turn or take the A1–C2 Oral Diagnostic to populate your personalized spaced-repetition queue from real Core evidence.
+                      Complete a quick Speaking Studio turn or take the A1–C2 Oral Check-In to build your personal Sound Clarity Progress queue.
                     </p>
                   </div>
                 )}
@@ -323,9 +323,9 @@ export default function CoachDashboardPage() {
                   <Button
                     variant="primary"
                     onClick={() => handleStartSession("/practice")}
-                    className="bg-[var(--lx-primary)] hover:bg-[var(--lx-primary)]"
+                    className="bg-[var(--lx-primary)] hover:brightness-110"
                   >
-                    Open Speaking Studio 🎙️
+                    Open Speaking Studio
                   </Button>
                   <Button
                     variant="secondary"
@@ -509,7 +509,7 @@ export default function CoachDashboardPage() {
           <aside className="space-y-6 lg:col-span-1">
             <Card
               className="border border-[var(--lx-border)] bg-[var(--lx-surface)] shadow-sm"
-              title="Phoneme Health & Retention"
+              title="Sound Clarity Progress"
               subtitle="Live Core Evidence Distribution"
             >
               <div className="space-y-4 pt-2">

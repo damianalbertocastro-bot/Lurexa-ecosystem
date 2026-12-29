@@ -236,7 +236,7 @@ export default function TeacherDashboard() {
               </Button>
             </div>
           </Card>
-          <Card className="border border-[var(--lx-primary)]/25 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Live Schedule & Variable Payouts" subtitle="Zero-OAuth calendar bridge, live pods & monthly ledger">
+          <Card className="border border-[var(--lx-primary)]/25 bg-[var(--lx-surface)] shadow-lg shadow-slate-200/60 dark:shadow-none" title="Live Sessions & Schedule" subtitle="Live sessions, class schedule, and educator payouts">
             <div className="flex items-center justify-between gap-2 pt-2">
               <Badge variant="success">Live Ops</Badge>
               <Button variant="primary" size="sm" onClick={() => router.push("/teacher/schedule")}>
@@ -254,7 +254,7 @@ export default function TeacherDashboard() {
           </Card>
         </div>
 
-        <Card className="border-0 shadow-lg shadow-slate-200/60" title="Courses & lessons" subtitle="Recent activity across your teaching workspace">
+        <Card className="border-0 shadow-lg shadow-slate-200/60 dark:shadow-none" title="Courses & lessons" subtitle="Recent activity across your teaching workspace">
           {isLoadingCourses ? (
             <p className="py-3 text-sm text-[var(--lx-muted)]">Loading courses...</p>
           ) : courses.length === 0 ? (

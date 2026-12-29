@@ -130,11 +130,11 @@ export default function A1CapstonePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <div className="rounded-[2rem] bg-slate-950 px-6 py-8 text-white shadow-xl sm:px-10 sm:py-12">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">A1 integrated capstone</p>
-        <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">{definition.title}</h1>
-        <p className="mt-4 max-w-3xl text-base leading-7 text-slate-300">This project checks what you can do across A1. It combines evidence from listening, speaking, reading, writing, interaction, mediation, pronunciation and transfer. Finishing lessons alone does not decide your level.</p>
-        <div className="mt-7 inline-flex rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white ring-1 ring-white/15">
+      <div className="rounded-[2rem] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-6 py-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:px-10 sm:py-12">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--lx-primary-text)]">A1 integrated capstone</p>
+        <h1 className="mt-3 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-5xl">{definition.title}</h1>
+        <p className="mt-4 max-w-3xl text-base leading-7 text-[var(--lx-muted)]">This project checks what you can do across A1. It combines evidence from listening, speaking, reading, writing, interaction, mediation, pronunciation and transfer. Finishing lessons alone does not decide your level.</p>
+        <div className="mt-7 inline-flex rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-3 text-sm font-bold text-[var(--lx-ink)] shadow-xs">
           Current decision: {decisionLabel(result.decision)}
         </div>
       </div>

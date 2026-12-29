@@ -190,27 +190,27 @@ export default function SpecializedTracksPage() {
     <div className="min-h-screen bg-[var(--lx-canvas)] px-4 py-10 sm:px-8 text-[var(--lx-ink)]">
       <div className="mx-auto max-w-7xl space-y-8">
         {/* Header Banner */}
-        <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white shadow-xl sm:p-12">
+        <section className="relative overflow-hidden rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-12">
           <div className="relative z-10 max-w-3xl space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black uppercase tracking-wider text-[var(--lx-accent)] backdrop-blur-md">
-              ⚡ Career &amp; Industry Tracks · Rutas Profesionales
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1 text-xs font-black uppercase tracking-wider text-[var(--lx-primary-text)]">
+              Career &amp; Industry Tracks · Rutas Profesionales
             </span>
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[var(--lx-ink)] sm:text-5xl">
               Workplace English built for Dominican &amp; LATAM careers.
             </h1>
-            <p className="text-sm leading-relaxed text-indigo-100 sm:text-base">
+            <p className="text-sm leading-relaxed text-[var(--lx-muted)] sm:text-base">
               Playable workplace simulations across BPO &amp; Tech Support, Luxury Hospitality, Nearshore Software Engineering, Remote Operations &amp; B2B Sales, Bilingual Healthcare &amp; Medical Tourism, and Global Logistics &amp; Free-Zone Trade—with SpeechGateway audio, L1 intelligibility drills, written ticket replies, and Lurexa Coach voice role-plays.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 href="/dashboard"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] focus-visible:ring-offset-2"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2 text-xs font-bold text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] focus-visible:ring-offset-2"
               >
                 ← Back to Dashboard
               </Link>
               <Link
                 href="/billing?recommendedTier=ULTRA"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-accent)] focus-visible:ring-offset-2"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)] focus-visible:ring-offset-2"
               >
                 Manage Subscription &amp; Plans →
               </Link>

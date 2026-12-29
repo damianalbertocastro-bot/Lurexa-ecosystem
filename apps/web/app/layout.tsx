@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LUREXA_THEME_INIT_SCRIPT } from "@lurexa/ui/theme-preference";
 import localFont from "next/font/local";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
@@ -15,7 +16,7 @@ const WEB_ORIGIN = process.env.NEXT_PUBLIC_LUREXA_ECOSYSTEM_URL ?? "https://lure
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f6f8ff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1128" },
+    { media: "(prefers-color-scheme: dark)", color: "#060d21" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -114,11 +115,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang={DEFAULT_LOCALE} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang={DEFAULT_LOCALE} dir="ltr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning data-product="master">
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+            __html: LUREXA_THEME_INIT_SCRIPT,
           }}
         />
       </head>

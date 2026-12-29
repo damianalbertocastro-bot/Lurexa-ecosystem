@@ -11,6 +11,7 @@ import {
 } from "@lurexa/backend";
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { Button } from "@lurexa/ui/button";
+import { GlobeIcon, SparklesIcon, TargetIcon } from "@lurexa/ui/LurexaIcons";
 import { useLocale, useTranslation } from "@lurexa/i18n";
 
 /** Career Tracks whose Coach speaking packs are included in Coach Plus (Owner Decision A1). */
@@ -40,19 +41,19 @@ export default function CoachHomePage() {
 
   const corePillars = [
     {
-      icon: "🎯",
+      Icon: TargetIcon,
       tag: isEs ? "Inteligibilidad primero" : isFr ? "Intelligibilité d'abord" : "Intelligibility First",
       title: t("coach.pillar1Title"),
       description: t("coach.pillar1Desc"),
     },
     {
-      icon: "⚡",
+      Icon: SparklesIcon,
       tag: isEs ? "Memoria adaptativa" : isFr ? "Mémoire adaptative" : "Adaptive Memory",
       title: t("coach.pillar2Title"),
       description: t("coach.pillar2Desc"),
     },
     {
-      icon: "🇩🇴",
+      Icon: GlobeIcon,
       tag: isEs ? "Inteligencia de transferencia L1" : isFr ? "Intelligence de transfert L1" : "L1 Transfer Intelligence",
       title: t("coach.pillar3Title"),
       description: t("coach.pillar3Desc"),
@@ -69,128 +70,110 @@ export default function CoachHomePage() {
       : CAREER_TRACK_COACH_PACKS.filter((p: CoachPracticePack) => p.trackId === selectedCareerTrack);
 
   return (
-    <CoachShell active="Home" inverse>
+    <CoachShell active="Home">
       <main id="main-content" tabIndex={-1} className="text-[var(--lx-ink)]">
         {/* Hero Section */}
-        <section className="relative overflow-hidden bg-slate-950 text-white">
-          {/* Ambient Lighting Spheres */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-32 top-0 h-[500px] w-[500px] rounded-full bg-violet-600/20 blur-[130px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-32 top-10 h-[500px] w-[500px] rounded-full bg-cyan-500/20 blur-[140px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-indigo-500/15 blur-[100px]"
-          />
-
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.15fr_.85fr] lg:pb-32 lg:pt-20">
+        <section className="relative overflow-hidden border-b border-[var(--lx-border)] bg-gradient-to-b from-[var(--lx-surface-tint)] via-[var(--lx-canvas)] to-[var(--lx-canvas)] text-[var(--lx-ink)]">
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[1.15fr_.85fr] lg:pb-24 lg:pt-18">
             {/* Left Column: Heading & Value Prop */}
             <div className="animate-fade-slide-up">
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1 text-xs font-extrabold tracking-wide text-cyan-300 backdrop-blur-md">
-                <span className="h-2 w-2 animate-ping rounded-full bg-cyan-400" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--lx-primary-text)] shadow-2xs">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--lx-accent)]" />
                 {t("coach.eyebrow")}
               </div>
 
-              <h1 className="mt-6 text-4xl font-black leading-[1.04] tracking-tight sm:text-6xl lg:text-7xl">
+              <h1 className="mt-6 text-4xl font-extrabold leading-[1.06] tracking-[-0.04em] text-[var(--lx-ink)] sm:text-6xl lg:text-[4.25rem]">
                 {t("coach.titleBefore")}
                 <br />
-                <span className="bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300 bg-clip-text text-transparent">
+                <span className="text-[var(--lx-primary-text)]">
                   {t("coach.titleHighlight")}
                 </span>
               </h1>
 
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--lx-muted)] sm:text-lg">
                 {t("coach.subtitle")}
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href="/placement"
-                  className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 px-7 py-3.5 text-center font-black text-slate-950 shadow-xl shadow-cyan-500/25 transition hover:-translate-y-0.5 hover:shadow-cyan-400/35 active:scale-95"
+                  className="rounded-xl bg-[var(--lx-primary)] px-7 py-3.5 text-center text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:brightness-110 active:scale-95"
                 >
                   {t("coach.startFree")}
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-center font-bold text-slate-100 backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white/10"
+                  className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-6 py-3.5 text-center text-sm font-bold text-[var(--lx-ink)] transition hover:-translate-y-0.5 hover:bg-[var(--lx-surface-elevated)]"
                 >
                   {t("coach.explorePacks")}
                 </Link>
               </div>
 
-              <p className="mt-4 text-xs font-medium text-slate-400">
+              <p className="mt-4 text-xs font-medium text-[var(--lx-muted)]">
                 {isEs
                   ? "✓ Diagnóstico oral gratuito · ✓ Niveles MCER A1 a C2 · ✓ 6 Rutas de Carrera · ✓ Una Identidad Lurexa"
                   : isFr
                     ? "✓ Diagnostic oral gratuit · ✓ Niveaux CECRL A1 à C2 · ✓ 6 Parcours métiers · ✓ Une identité Lurexa"
-                    : "✓ Free oral diagnostic · ✓ CEFR Levels A1 to C2 · ✓ 6 Career Tracks · ✓ One Lurexa Identity"}
+                    : "✓ Free oral check-in · ✓ CEFR Levels A1 to C2 · ✓ 6 Career Tracks · ✓ One Lurexa Identity"}
               </p>
             </div>
 
-            {/* Right Column: Live Interactive Coach Studio Simulation Card */}
-            <div className="animate-scale-in relative rounded-[2.2rem] border border-white/10 bg-gradient-to-br from-white/15 to-white/5 p-3 shadow-[0_24px_60px_rgba(0,0,0,.45)] backdrop-blur-2xl">
-              <div className="rounded-[1.6rem] bg-slate-900/90 p-6 text-white sm:p-8 space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-[.18em] text-cyan-300">
-                      {isEs ? "TURNO DE PRÁCTICA EN VIVO" : isFr ? "TOUR DE COACHING EN DIRECT" : "LIVE COACHING TURN"}
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-bold text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {isEs ? "Inteligibilidad 94%" : isFr ? "Intelligibilité 94 %" : "Intelligibility 94%"}
+            {/* Right Column: Theme-Aware Live Coaching Studio Preview Card */}
+            <div className="animate-scale-in rounded-[2rem] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-8 space-y-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-[.16em] text-[var(--lx-primary-text)]">
+                  {isEs ? "TURNO DE PRÁCTICA EN VIVO" : isFr ? "TOUR DE COACHING EN DIRECT" : "LIVE COACHING TURN"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-success-text)]/25 bg-[var(--lx-success-surface)] px-3 py-1 text-xs font-bold text-[var(--lx-success-text)]">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--lx-success-text)]" />
+                  {isEs ? "Claro y natural" : isFr ? "Clair et naturel" : "Clear & natural"}
+                </span>
+              </div>
+
+              {/* Simulated Audio Waveform */}
+              <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--lx-muted)] mb-2">
+                  {isEs ? "Tu turno oral:" : isFr ? "Votre tour oral :" : "Your Spoken Turn:"}
+                </p>
+                <p className="text-sm font-semibold text-[var(--lx-ink)] leading-snug">
+                  “I am going to the <span className="text-[var(--lx-primary-text)] font-bold underline decoration-[var(--lx-accent)]">student</span> center to study for the test.”
+                </p>
+
+                <div className="mt-4 flex items-center justify-center gap-1 h-8" aria-hidden="true">
+                  {[40, 65, 30, 85, 95, 70, 45, 80, 60, 90, 50, 35, 75, 90, 65, 40].map((h, i) => (
+                    <span
+                      key={i}
+                      className="w-1 rounded-full bg-gradient-to-t from-[var(--lx-primary)] to-[var(--lx-accent)] transition-all duration-300"
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Phoneme Clarity & Transfer Feedback */}
+              <div className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[var(--lx-primary-text)]">
+                    {isEs
+                      ? "CONSEJO DE CLARIDAD · Español → Inglés"
+                      : isFr
+                        ? "CONSEIL DE CLARTÉ · Espagnol → Anglais"
+                        : "SPEAKING CLARITY TIP · Dominican Spanish → English"}
+                  </p>
+                  <span className="rounded-full border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--lx-success-text)]">
+                    {isEs ? "Excelente /st-/" : isFr ? "Très clair /st-/" : "Clear /st-/"}
                   </span>
                 </div>
-
-                {/* Simulated Audio Waveform */}
-                <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
-                  <p className="text-[11px] font-mono text-slate-400 mb-2">
-                    {isEs ? "Entrada oral del aprendiz:" : isFr ? "Entrée orale de l'apprenant :" : "Learner Spoken Input:"}
-                  </p>
-                  <p className="text-sm font-semibold text-slate-100 leading-snug">
-                    “I am going to the <span className="text-cyan-300 font-bold underline decoration-cyan-400">student</span> center to study for the test.”
-                  </p>
-
-                  <div className="mt-4 flex items-center justify-center gap-1 h-8">
-                    {[40, 65, 30, 85, 95, 70, 45, 80, 60, 90, 50, 35, 75, 90, 65, 40].map((h, i) => (
-                      <span
-                        key={i}
-                        className="w-1 rounded-full bg-gradient-to-t from-cyan-500 to-indigo-400 transition-all duration-300"
-                        style={{ height: `${h}%` }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Phoneme Clarity & Transfer Feedback */}
-                <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-950/80 to-violet-950/70 p-5 text-white">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black uppercase tracking-[.18em] text-cyan-200">
-                      {isEs
-                        ? "OBSERVACIÓN FONÉTICA · es-DO"
-                        : isFr
-                          ? "OBSERVATION PHONÉTIQUE · es-DO"
-                          : "PHONETIC OBSERVATION · es-DO"}
-                    </p>
-                    <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
-                      {isEs ? "Dominado /st-/" : isFr ? "Maîtrisé /st-/" : "Mastered /st-/"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm font-bold text-white">
-                    {isEs
-                      ? "Inicio continuo limpio en [s] sin añadir vocal inicial [e]."
-                      : isFr
-                        ? "Attaque continue nette en [s] sans voyelle épenthétique [e]."
-                        : "Clean continuous [s] onset without vowel prefix [e]!"}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <PhoneticChip ipa="/st-/" example="student" category="cluster" />
-                    <PhoneticChip ipa="/-t/" example="test" category="consonant" />
-                  </div>
+                <p className="mt-2 text-sm font-bold text-[var(--lx-ink)]">
+                  {isEs
+                    ? "Inicio continuo limpio en [s] sin añadir vocal inicial [e]."
+                    : isFr
+                      ? "Attaque continue nette en [s] sans voyelle épenthétique [e]."
+                      : "Clean continuous [s] onset without adding an extra [e] sound."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <PhoneticChip ipa="/st-/" example="student" category="cluster" />
+                  <PhoneticChip ipa="/-t/" example="test" category="consonant" />
                 </div>
               </div>
             </div>
@@ -200,10 +183,10 @@ export default function CoachHomePage() {
         {/* Pillars Section */}
         <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
           <div className="text-center max-w-3xl mx-auto">
-            <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
               {isEs ? "EXCELENCIA PEDAGÓGICA" : isFr ? "EXCELLENCE PÉDAGOGIQUE" : "PEDAGOGICAL EXCELLENCE"}
             </p>
-            <h2 className="mt-3 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)] sm:text-4xl">
               {isEs
                 ? "Simulaciones Guiadas de Pronunciación y Habla con Base Pedagógica Real"
                 : isFr
@@ -212,28 +195,33 @@ export default function CoachHomePage() {
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)]">
               {isEs
-                ? "Cada turno preestructurado se diseña sobre competencias MCER comprobadas, fonética contrastiva, modelos comerciales de Google Cloud TTS e inteligibilidad comunicativa."
+                ? "Cada turno preestructurado se diseña sobre competencias MCER comprobadas, fonética contrastiva, audio de voz de estudio de alta claridad e inteligibilidad comunicativa."
                 : isFr
-                  ? "Chaque tour est structuré autour des compétences CECRL, de la phonétique contrastive, de Google Cloud TTS commercial et de l'intelligibilité communicative."
-                  : "Every pre-scripted speaking turn is structured around proven CEFR competencies, contrastive phonetics, commercial Google Cloud TTS audio models, and communicative intelligibility."}
+                  ? "Chaque tour est structuré autour des compétences CECRL, de la phonétique contrastive, de l'audio vocal haute clarté et de l'intelligibilité communicative."
+                  : "Every pre-scripted speaking turn is structured around proven CEFR competencies, contrastive phonetics, high-clarity studio voice audio, and communicative intelligibility."}
             </p>
           </div>
 
           <div className="mt-12 grid gap-6 sm:grid-cols-3">
-            {corePillars.map((pillar, idx) => (
-              <article
-                key={pillar.title}
-                className="animate-fade-slide-up rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 shadow-[var(--lx-card-shadow)] transition duration-200 hover:-translate-y-1 hover:shadow-[var(--lx-card-hover-shadow)]"
-                style={{ animationDelay: `${idx * 100}ms` }}
-              >
-                <span className="text-3xl">{pillar.icon}</span>
-                <p className="mt-4 text-[10px] font-black uppercase tracking-wider text-[var(--lx-primary)]">
-                  {pillar.tag}
-                </p>
-                <h3 className="mt-1 text-lg font-bold text-[var(--lx-ink)]">{pillar.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--lx-muted)]">{pillar.description}</p>
-              </article>
-            ))}
+            {corePillars.map((pillar, idx) => {
+              const Icon = pillar.Icon;
+              return (
+                <article
+                  key={pillar.title}
+                  className="animate-fade-slide-up rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-7 shadow-[var(--lx-card-shadow)] transition duration-200 hover:-translate-y-1 hover:shadow-[var(--lx-card-hover-shadow)]"
+                  style={{ animationDelay: `${idx * 100}ms` }}
+                >
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)]">
+                    <Icon size={20} />
+                  </span>
+                  <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
+                    {pillar.tag}
+                  </p>
+                  <h3 className="mt-1 text-lg font-bold text-[var(--lx-ink)]">{pillar.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--lx-muted)]">{pillar.description}</p>
+                </article>
+              );
+            })}
           </div>
         </section>
 
@@ -242,7 +230,7 @@ export default function CoachHomePage() {
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
+                <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
                   {isEs ? "CATÁLOGO DE ESCENARIOS" : isFr ? "CATALOGUE DE SCÉNARIOS" : "SCENARIO CATALOG"}
                 </p>
                 <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--lx-ink)]">
@@ -254,17 +242,20 @@ export default function CoachHomePage() {
                 </h2>
               </div>
 
-              {/* Level Filter Tabs */}
-              <div className="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--lx-canvas)] p-1.5 border border-[var(--lx-border)]">
+              {/* Level Filter Tabs — only active level is solid filled */}
+              <div className="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--lx-canvas)] p-1.5 border border-[var(--lx-border)]" role="tablist" aria-label="CEFR level filter">
                 {(["A1", "A2", "B1", "B2", "C1", "C2"] as const).map((lvl) => (
                   <Button
                     key={lvl}
                     type="button"
+                    variant="unstyled"
+                    role="tab"
+                    aria-selected={activeTab === lvl}
                     onClick={() => setActiveTab(lvl)}
-                    className={`rounded-xl px-3.5 py-1.5 text-xs font-black transition ${
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                       activeTab === lvl
                         ? "bg-[var(--lx-primary)] text-white shadow-sm"
-                        : "text-[var(--lx-muted)] hover:text-[var(--lx-ink)]"
+                        : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]/50"
                     }`}
                   >
                     {lvl}
@@ -282,7 +273,7 @@ export default function CoachHomePage() {
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-black text-[var(--lx-primary)] uppercase">
+                      <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--lx-primary-text)] uppercase">
                         {pack.cefrLevel} •{" "}
                         {pack.mode === "guided_conversation"
                           ? isEs ? "conversación guiada" : isFr ? "conversation guidée" : "guided conversation"
@@ -298,17 +289,17 @@ export default function CoachHomePage() {
                     </div>
 
                     <h3 className="mt-4 text-base font-bold text-[var(--lx-ink)]">{pack.title}</h3>
-                    <p className="text-xs font-semibold text-[var(--lx-primary)] mt-0.5">{pack.subtitle}</p>
-                    <p className="mt-2 text-xs leading-5 text-black dark:text-white line-clamp-3 font-medium">
+                    <p className="text-xs font-semibold text-[var(--lx-primary-text)] mt-0.5">{pack.subtitle}</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--lx-muted)] line-clamp-3 font-medium">
                       {pack.description}
                     </p>
 
-                    <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-black dark:text-white flex items-center justify-between">
+                    <div className="mt-4 pt-3 border-t border-[var(--lx-border)] text-[11px] text-[var(--lx-muted)] flex items-center justify-between">
                       <span>
                         {isEs ? "Escenario: " : isFr ? "Scénario : " : "Scenario: "}
-                        <strong className="text-black dark:text-white">{pack.scenarioRole}</strong>
+                        <strong className="text-[var(--lx-ink)]">{pack.scenarioRole}</strong>
                       </span>
-                      <span className="font-semibold text-emerald-600">
+                      <span className="font-semibold text-[var(--lx-success-text)]">
                         {isEs ? "Feedback guiado" : isFr ? "Retour guidé" : "Guided Feedback"}
                       </span>
                     </div>
@@ -316,13 +307,13 @@ export default function CoachHomePage() {
 
                   <Link
                     href={`/packs/${pack.id}`}
-                    className="mt-6 block text-center rounded-xl bg-white border border-[var(--lx-border)] py-2.5 text-xs font-extrabold text-[var(--color-brand-navy)] hover:bg-[var(--lx-primary)] hover:text-white transition active:scale-95 shadow-sm"
+                    className="mt-6 block text-center rounded-xl bg-[var(--lx-surface)] border border-[var(--lx-border)] py-2.5 text-xs font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-primary)] hover:border-[var(--lx-primary)] hover:text-white transition active:scale-95 shadow-sm"
                   >
                     {isEs
-                      ? "Abrir escenario oral 🎙️"
+                      ? "Abrir escenario oral →"
                       : isFr
-                        ? "Lancer le scénario oral 🎙️"
-                        : "Launch Speaking Scenario 🎙️"}
+                        ? "Lancer le scénario oral →"
+                        : "Launch Speaking Scenario →"}
                   </Link>
                 </article>
               ))}
@@ -335,7 +326,7 @@ export default function CoachHomePage() {
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
               <div className="max-w-2xl">
-                <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary)]">
+                <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
                   {isEs
                     ? "SIMULACIONES ORALES LABORALES Y DE CARRERA"
                     : isFr
@@ -373,7 +364,7 @@ export default function CoachHomePage() {
               </div>
               <Link
                 href="/dashboard#career-packs"
-                className="inline-flex items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-extrabold text-[var(--lx-primary)] hover:border-[var(--lx-primary)] transition shrink-0"
+                className="inline-flex items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-2.5 text-xs font-bold text-[var(--lx-primary-text)] hover:border-[var(--lx-primary)] transition shrink-0"
               >
                 {isEs
                   ? `Ver los ${CAREER_TRACK_COACH_PACKS.length} packs laborales →`
@@ -390,10 +381,10 @@ export default function CoachHomePage() {
                   key={filter.id}
                   type="button"
                   onClick={() => setSelectedCareerTrack(filter.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-black transition ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     selectedCareerTrack === filter.id
                       ? "bg-[var(--lx-primary)] text-white shadow-sm"
-                      : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]"
+                      : "border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-ink)] hover:border-[var(--lx-primary)]/50"
                   }`}
                 >
                   {filter.label}
@@ -414,14 +405,14 @@ export default function CoachHomePage() {
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-full bg-[var(--lx-primary)]/10 px-2.5 py-0.5 text-[10px] font-black text-[var(--lx-primary)] uppercase">
+                        <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--lx-primary-text)] uppercase">
                           {pack.cefrLevel} · {pack.industry ?? "Career"}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                             isCoachPlusIncluded
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
-                              : "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25"
+                              ? "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)] border border-[var(--lx-success-text)]/25"
+                              : "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)] border border-[var(--lx-info-text)]/25"
                           }`}
                         >
                           {isCoachPlusIncluded ? "Coach Plus & Ultra" : "Lurexa Ultra"}
@@ -429,7 +420,7 @@ export default function CoachHomePage() {
                       </div>
 
                       <h3 className="mt-4 text-base font-bold text-[var(--lx-ink)]">{pack.title}</h3>
-                      <p className="text-xs font-semibold text-[var(--lx-primary)] mt-0.5">{pack.subtitle}</p>
+                      <p className="text-xs font-semibold text-[var(--lx-primary-text)] mt-0.5">{pack.subtitle}</p>
                       <p className="mt-2 text-xs leading-5 text-[var(--lx-muted)] line-clamp-3">
                         {pack.description}
                       </p>
@@ -447,13 +438,13 @@ export default function CoachHomePage() {
 
                     <Link
                       href={`/packs/${pack.id}`}
-                      className="mt-6 block text-center rounded-xl bg-[var(--lx-primary)] py-2.5 text-xs font-extrabold text-white hover:opacity-95 transition active:scale-95 shadow-sm"
+                      className="mt-6 block text-center rounded-xl bg-[var(--lx-primary)] py-2.5 text-xs font-bold text-white hover:brightness-110 transition active:scale-95 shadow-sm"
                     >
                       {isEs
-                        ? "Abrir simulación laboral 🎙️"
+                        ? "Abrir simulación laboral →"
                         : isFr
-                          ? "Lancer la simulation métier 🎙️"
-                          : "Launch Career Simulation 🎙️"}
+                          ? "Lancer la simulation métier →"
+                          : "Launch Career Simulation →"}
                     </Link>
                   </article>
                 );
@@ -464,21 +455,20 @@ export default function CoachHomePage() {
 
         {/* Connected Ecosystem Banner */}
         <section className="mx-auto my-16 max-w-7xl px-5 sm:px-8">
-          <div className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white sm:p-12 shadow-2xl">
+          <div className="rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] sm:p-12 shadow-[var(--lx-card-shadow)]">
             <div className="grid gap-8 lg:grid-cols-[1.1fr_auto] lg:items-center">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/20 border border-cyan-400/30 px-3 py-1 text-xs font-black uppercase tracking-wider text-cyan-300">
-                  <span>✨</span>{" "}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
                   {isEs ? "Plataforma Lurexa Unificada" : isFr ? "Plateforme Lurexa unifiée" : "Unified Lurexa Platform"}
                 </span>
-                <h3 className="mt-4 text-2xl font-black sm:text-4xl tracking-tight text-white">
+                <h3 className="mt-4 text-2xl font-extrabold sm:text-4xl tracking-tight text-[var(--lx-ink)]">
                   {isEs
                     ? "Conectado sin fricción con Learn y Teach."
                     : isFr
                       ? "Connecté en toute fluidité à Learn et Teach."
                       : "Seamlessly connected with Learn & Teach."}
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-indigo-100 max-w-2xl">
+                <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)] max-w-2xl">
                   {isEs
                     ? "Inicia sesión con tu cuenta Lurexa existente. Practica expresión oral en Coach y regresa a tus lecciones en Learn o formación en Teach con evidencia persistente."
                     : isFr
@@ -490,13 +480,13 @@ export default function CoachHomePage() {
               <div className="flex flex-col sm:flex-row gap-3">
                 <Link
                   href="/placement"
-                  className="inline-flex items-center justify-center rounded-2xl bg-cyan-400 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:bg-cyan-300 active:scale-95"
+                  className="inline-flex items-center justify-center rounded-2xl bg-[var(--lx-primary)] px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:brightness-110 active:scale-95"
                 >
                   {isEs ? "Empezar a hablar →" : isFr ? "Commencer à parler →" : "Start Speaking Now →"}
                 </Link>
                 <a
                   href={urls.learn}
-                  className="inline-flex items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-white/20"
+                  className="inline-flex items-center justify-center rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--lx-ink)] transition hover:bg-[var(--lx-surface-elevated)]"
                 >
                   {isEs ? "Visitar Learn" : isFr ? "Visiter Learn" : "Visit Learn"}
                 </a>

@@ -202,21 +202,21 @@ export default function AssessmentReviewPage() {
     <TeachShell active="Assessors">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8">
-          <section className="rounded-[32px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy)] to-[var(--lx-primary)] p-8 text-white sm:p-10">
-            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-accent)]">
+          <section className="rounded-[32px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
+            <p className="text-[10px] font-extrabold tracking-[.18em] text-[var(--lx-primary-text)]">
               TRUSTED ASSESSOR WORKSPACE
             </p>
-            <h1 className="mt-3 text-4xl font-black tracking-[-.055em] sm:text-5xl">
+            <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] text-[var(--lx-ink)] sm:text-5xl">
               Verify CEFR and professional competency.
             </h1>
-            <p className="mt-4 max-w-3xl text-sm leading-7 text-indigo-100">
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--lx-muted)]">
               Assessment outcomes update trusted educator state, then automatically trigger credential reconciliation and persisted Lurexa Mind recommendations.
             </p>
           </section>
 
           {!authLoading && !canAssessEducators ? (
             <section className="mt-8 rounded-[28px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 text-center">
-              <h2 className="text-2xl font-black text-[var(--color-brand-navy)]">
+              <h2 className="text-2xl font-black text-[var(--lx-ink)]">
                 Assessor access required
               </h2>
               <p className="mt-3 text-sm text-[var(--lx-muted)]">
@@ -232,17 +232,17 @@ export default function AssessmentReviewPage() {
           ) : (
             <>
               {error && (
-                <p role="alert" className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive)]">
+                <p role="alert" className="mt-6 rounded-2xl border border-[var(--lx-destructive)] bg-[var(--lx-destructive-surface)] p-4 text-sm font-bold text-[var(--lx-destructive-text)]">
                   {error}
                 </p>
               )}
               {message && (
-                <p role="status" className="mt-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm font-bold text-[var(--lx-success)]">
+                <p role="status" className="mt-6 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-4 text-sm font-bold text-[var(--lx-success-text)]">
                   {message}
                 </p>
               )}
               {commercialGateNote && (
-                <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--lx-warning)]/40 bg-[var(--lx-warning-surface)] p-4 text-sm text-[var(--lx-warning-text)]">
                   <p className="font-semibold">{commercialGateNote}</p>
                   <Link
                     href="/billing"

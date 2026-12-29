@@ -16,6 +16,7 @@ import {
 import { resolveLurexaPublicUrls } from "@lurexa/config/product-urls";
 import { AuthService, type AuthenticatedUser } from "@lurexa/backend";
 import { useLocale, useTranslation } from "@lurexa/i18n";
+import { MicIcon } from "@lurexa/ui/LurexaIcons";
 
 const navItems = [
   { label: "Home", href: "/" },
@@ -229,16 +230,16 @@ export function CoachShell({
             }`}>
               <LanguageSelector variant="segmented" compact inverse={inverse} />
               <div className={`h-4 w-px ${inverse ? "bg-white/15" : "bg-[var(--lx-border)]"}`} aria-hidden="true" />
-              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface)]" />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
               <div className={`h-4 w-px ${inverse ? "bg-white/15" : "bg-[var(--lx-border)]"}`} aria-hidden="true" />
               <EcosystemDropdown currentApp="coach" compact inverse={inverse} className="border-0 bg-transparent shadow-none" />
             </div>
 
             <Link
               href="/practice"
-              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--lx-accent)] to-[var(--lx-accent)] px-3 py-2 text-xs font-black text-slate-900 shadow-xs transition hover:brightness-105 active:scale-95"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[var(--lx-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:brightness-110 active:scale-95"
             >
-              <span>🎙️</span>
+              <MicIcon className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("nav.quickPractice")}</span>
               <span className="sm:hidden">
                 {locale === "es" ? "Práctica" : locale === "fr" ? "Pratique" : "Practice"}

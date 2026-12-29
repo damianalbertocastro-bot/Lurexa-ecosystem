@@ -44,14 +44,14 @@ export default function CampusWorkspacePage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] px-5 py-10 text-[var(--lx-ink)] sm:px-10">
       <section className="mx-auto max-w-6xl">
-        <div className="rounded-[34px] bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] p-8 text-white shadow-xl sm:p-12">
-          <span className="inline-flex rounded-full bg-white/10 px-3 py-1.5 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-accent)]">
+        <div className="rounded-[34px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-8 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-12">
+          <span className="inline-flex rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3 py-1.5 text-xs font-black uppercase tracking-[.14em] text-[var(--lx-primary-text)]">
             Representative institutional shell prototype
           </span>
-          <h1 className="mt-5 max-w-4xl text-4xl font-black tracking-[-.055em] sm:text-6xl">
+          <h1 className="mt-5 max-w-4xl text-4xl font-extrabold tracking-[-0.035em] text-[var(--lx-ink)] sm:text-6xl">
             Campus will orchestrate Lurexa for an institution without becoming a seventh sibling product.
           </h1>
-          <p className="mt-5 max-w-3xl text-sm leading-7 text-indigo-100 sm:text-base">
+          <p className="mt-5 max-w-3xl text-sm leading-7 text-[var(--lx-muted)] sm:text-base">
             This page demonstrates the intended information architecture only. It is not connected to a real institution, tenant, accreditation record, single sign-on provider, entitlement set, enrollment count, faculty roster, or institutional analytics projection.
           </p>
         </div>

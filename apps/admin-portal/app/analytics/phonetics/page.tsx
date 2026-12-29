@@ -41,44 +41,44 @@ export default function AdminPhoneticsAnalyticsPage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--lx-canvas)] text-[var(--lx-ink)] pb-16">
       {/* Header */}
-      <section className="border-b border-white/10 bg-gradient-to-br from-[var(--color-brand-navy)] via-[var(--color-brand-navy-light)] to-[var(--lx-secondary)] text-white">
+      <section className="border-b border-[var(--lx-border)] bg-[var(--lx-surface-tint)] text-[var(--lx-ink)]">
         <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
           <header className="flex flex-wrap items-center justify-between gap-5">
             <Link href="/" className="rounded-xl">
-              <ProductMark product="admin" inverse />
+              <ProductMark product="admin" />
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Overview
               </Link>
               <Link
                 href="/billing"
-                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-indigo-100 transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >
                 Billing &amp; Licenses
               </Link>
               <Link
                 href="/analytics/phonetics"
-                className="rounded-xl bg-white/20 px-3 py-1.5 text-xs font-black text-white"
+                className="rounded-xl bg-[var(--lx-primary)] px-3 py-1.5 text-xs font-black text-white"
               >
                 Phonetics &amp; Speaking
               </Link>
-              <ThemeToggle />
-              <EcosystemDropdown currentApp="admin" inverse />
+              <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface-elevated)]" />
+              <EcosystemDropdown currentApp="admin" />
             </div>
           </header>
 
           <div className="mt-10 max-w-3xl pb-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lx-accent)]/40 bg-[var(--lx-accent)]/10 px-3.5 py-1 text-xs font-black uppercase tracking-[.18em] text-[var(--lx-accent)]">
-              <span>📊 Institutional Phonological Intelligence</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3.5 py-1 text-xs font-black uppercase tracking-[.18em] text-[var(--lx-primary-text)]">
+              <span>Institutional Phonological Intelligence</span>
             </div>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-[-.05em] sm:text-5xl">
+            <h1 className="mt-4 text-3xl font-extrabold tracking-[-0.035em] text-[var(--lx-ink)] sm:text-5xl">
               Phonological Struggle Matrix
             </h1>
-            <p className="mt-3 text-sm leading-6 text-indigo-100">
+            <p className="mt-3 text-sm leading-6 text-[var(--lx-muted)]">
               Aggregated articulatory and L1 Spanish interference telemetry across active learner cohorts for {data.organizationName}.
             </p>
           </div>

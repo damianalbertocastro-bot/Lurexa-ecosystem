@@ -55,7 +55,7 @@ export function CoachRealtimeAudio({
   const [isCapturingCascadedTurn, setIsCapturingCascadedTurn] = useState(false);
   const [isSendingCascadedTurn, setIsSendingCascadedTurn] = useState(false);
   const [statusMessage, setStatusMessage] = useState(
-    "Dual-mode voice ready: Gemini Live streaming when configured, or automatic Cascaded Voice Fallback.",
+    "Voice Coach ready — tap to speak whenever you're ready.",
   );
 
   const audioCtxRef = useRef<AudioContext | null>(null);

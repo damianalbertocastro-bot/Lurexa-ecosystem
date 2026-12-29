@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LUREXA_THEME_INIT_SCRIPT } from "@lurexa/ui/theme-preference";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import { ToastProvider } from "@lurexa/ui/Toast";
@@ -54,11 +55,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const locale = resolveServerLocale(cookieStore);
 
   return (
-    <html lang={locale} dir="ltr" className={`${inter.className} ${inter.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={locale} dir="ltr" className={`${inter.className} ${inter.variable} h-full antialiased`} suppressHydrationWarning data-product="admin">
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("lurexa-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+            __html: LUREXA_THEME_INIT_SCRIPT,
           }}
         />
       </head>

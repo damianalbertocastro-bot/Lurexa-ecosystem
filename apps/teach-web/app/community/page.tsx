@@ -108,23 +108,23 @@ export default function CommunityPage() {
     <TeachShell active="Community">
       <TeachPrivate>
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 py-10 sm:px-8">
-          <section className="rounded-[34px] bg-[#0a1c55] bg-gradient-to-br from-[#0a1c55] via-[#122868] to-[var(--lx-primary)] p-7 sm:p-10 text-white shadow-xl">
+          <section className="rounded-[34px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)] shadow-[var(--lx-card-shadow)] sm:p-10">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
               <div className="max-w-3xl">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3.5 py-1 text-xs font-black tracking-wider uppercase text-amber-300 ring-1 ring-amber-400/30">
-                  ✦ Lurexa Teach Community · Structured Peer Review
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface)] px-3.5 py-1 text-xs font-extrabold tracking-wider uppercase text-[var(--lx-primary-text)]">
+                  Lurexa Teach Community · Structured Peer Review
                 </span>
-                <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-white">
+                <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] leading-tight text-[var(--lx-ink)]">
                   Professional growth should have people in it.
                 </h1>
-                <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-indigo-100/90">
+                <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-[var(--lx-muted)]">
                   Exchange Glow / Grow / Next Move classroom feedback with fellow educators and promote substantive contributions into your Evidence Portfolio for mentor verification.
                 </p>
               </div>
               <Button
                 variant="unstyled"
                 onClick={() => setShowComposer((value) => !value)}
-                className="inline-flex min-h-12 shrink-0 self-start lg:self-center items-center rounded-2xl bg-amber-400 px-7 text-sm font-black text-slate-950 shadow-md hover:bg-amber-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-12 shrink-0 self-start lg:self-center items-center rounded-2xl bg-[var(--lx-primary)] px-7 text-sm font-extrabold text-white shadow-md hover:opacity-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
               >
                 {showComposer ? "Close composer" : "Create a post"}
               </Button>
@@ -366,17 +366,17 @@ export default function CommunityPage() {
             </article>
 
             <aside className="space-y-5">
-              <article className="rounded-[28px] bg-gradient-to-br from-[var(--color-brand-navy)] to-[var(--lx-secondary)] p-7 text-white">
-                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-accent)]">
+              <article className="rounded-[28px] border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-7 text-[var(--lx-ink)]">
+                <p className="text-[10px] font-extrabold tracking-[.17em] text-[var(--lx-primary-text)]">
                   WEEKLY CHALLENGE
                 </p>
-                <h2 className="mt-3 text-2xl font-black">
+                <h2 className="mt-3 text-2xl font-extrabold text-[var(--lx-ink)]">
                   Share one classroom move that increased student talk time.
                 </h2>
                 <Button
                   variant="unstyled"
                   onClick={() => setShowComposer(true)}
-                  className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-extrabold text-[var(--color-brand-navy)] shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[var(--lx-primary)] px-4 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lx-focus-ring)]"
                 >
                   Contribute →
                 </Button>
