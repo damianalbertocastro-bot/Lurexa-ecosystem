@@ -38,6 +38,21 @@ export async function GET(request: Request): Promise<Response> {
     if (!organizationId || organizationId.length > 128 || organizationId.includes("/") || organizationId.includes("..")) {
       return Response.json({ error: "A valid organization identifier is required." }, { status: 400 });
     }
+    const params = new URL(request.url).searchParams;
+    if (params.get("resource") === "members") {
+      const limitValue = params.get("limit");
+      const limit = limitValue ? Number(limitValue) : 25;
+      const data = await CoreInstitutionalManagementService.getOrganizationMembersPage(actor, organizationId, {
+        limit,
+        cursor: params.get("cursor") ?? undefined,
+        role: params.get("role") ?? undefined,
+        status: params.get("status") ?? undefined,
+        search: params.get("search") ?? undefined,
+      });
+      return Response.json({ data }, {
+        headers: { "Cache-Control": "private, no-store, max-age=0" },
+      });
+    }
     const data = await CoreInstitutionalManagementService.getOrganizationManagementSnapshot(actor, organizationId);
     return Response.json({ data }, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
