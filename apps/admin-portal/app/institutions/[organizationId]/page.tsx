@@ -36,6 +36,7 @@ function MemberDirectory(props: {
   saving: boolean;
   mutate: (action: string, fields: Record<string, unknown>) => Promise<void>;
   onTransfer: (member: Member) => void;
+  refreshKey: number;
 }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [roleFilter, setRoleFilter] = useState("");
@@ -64,7 +65,7 @@ function MemberDirectory(props: {
       setMembers(payload.data.members);
       setCursor(payload.data.nextCursor);
       setHasMore(payload.data.hasMore);
-      if (resetHistory) setHistory([]);
+      if (resetHistory) { setHistory([]); setPageStartCursor(null); }
     } catch (caught) {
       setLoadError(caught instanceof Error ? caught.message : "Unable to load institution members.");
     } finally {
@@ -72,12 +73,13 @@ function MemberDirectory(props: {
     }
   }, [appliedSearch, props.organizationId, roleFilter, statusFilter]);
 
-  useEffect(() => { void load(null, true); }, [load]);
+  useEffect(() => { void load(null, true); }, [load, props.refreshKey]);
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAppliedSearch(search.trim());
     setHistory([]);
+    setPageStartCursor(null);
   }
 
   return (
@@ -144,6 +146,7 @@ export default function InstitutionalManagementPage() {
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
   const [pendingOwnerTransfer, setPendingOwnerTransfer] = useState<Member | null>(null);
+  const [memberRefreshKey, setMemberRefreshKey] = useState(0);
 
   const loadAuditEvents = useCallback(async (cursor?: string, append = false) => {
     if (!organizationId) return;
@@ -208,6 +211,7 @@ export default function InstitutionalManagementPage() {
       if (!response.ok) throw new Error(errorMessage(payload, "The institutional operation failed."));
       setNotice("Changes saved through Lurexa Core.");
       await loadSnapshot();
+      setMemberRefreshKey((value) => value + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The institutional operation failed.");
     } finally {
@@ -267,7 +271,7 @@ export default function InstitutionalManagementPage() {
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Organization cohorts</p><p className="mt-2 text-3xl font-black">{snapshot.cohorts.filter((item) => item.status === "active").length}</p></div>
         </section>
 
-        <MemberDirectory organizationId={organizationId} actorRole={snapshot.actorRole} saving={saving} mutate={mutate} onTransfer={setPendingOwnerTransfer} />
+        <MemberDirectory organizationId={organizationId} actorRole={snapshot.actorRole} saving={saving} mutate={mutate} onTransfer={setPendingOwnerTransfer} refreshKey={memberRefreshKey} />
 
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
