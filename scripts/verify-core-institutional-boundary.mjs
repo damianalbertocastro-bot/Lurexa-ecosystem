@@ -73,4 +73,10 @@ check(integrationTest.includes("direct invitation redemption rejects authenticat
 check(integrationTest.includes("ownership transfer is recorded in the institutional audit timeline"), "emulator integration verifies ownership transfer audit evidence");
 check(integrationTest.includes("audit timeline returns bounded pages") && integrationTest.includes("non-member cannot read institutional audit events"), "emulator integration verifies bounded, authorized audit pagination");
 
-console.log("Core institutional boundary verification passed (29 checks).");
+check(core.includes("getOrganizationMembersPage") && core.includes("Member page size must be between 1 and 100"), "Core exposes bounded, authorized member pagination");
+check(adminRoute.includes('params.get("resource") === "members"') && adminRoute.includes("getOrganizationMembersPage"), "Admin member-directory API delegates to the Core page service");
+check(adminWorkspace.includes("function MemberDirectory") && adminWorkspace.includes("Search member ID") && adminWorkspace.includes("All statuses"), "Admin renders member identity, search, role/status filters and cursor pagination");
+check(!core.includes('organizationRef.collection("members").get()'), "institution management snapshot does not perform an unbounded member collection read");
+check(integrationTest.includes("institution member directory returns bounded pages") && integrationTest.includes("member directory applies role, status and ID-prefix filters"), "emulator integration covers member pagination, filtering and profile enrichment");
+
+console.log("Core institutional boundary verification passed (34 checks).");
