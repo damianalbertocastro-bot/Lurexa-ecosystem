@@ -39,6 +39,7 @@ function MemberDirectory(props: {
   refreshKey: number;
 }) {
   const [members, setMembers] = useState<Member[]>([]);
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -51,8 +52,6 @@ function MemberDirectory(props: {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async (nextCursor: string | null, resetHistory = false) => {
-    setLoading(true);
-    setLoadError(null);
     try {
       const query = new URLSearchParams({ organizationId: props.organizationId, resource: "members", limit: "25" });
       if (nextCursor) query.set("cursor", nextCursor);
@@ -60,9 +59,11 @@ function MemberDirectory(props: {
       if (statusFilter) query.set("status", statusFilter);
       if (appliedSearch) query.set("search", appliedSearch);
       const response = await authenticatedFetch("/api/core/institutional?" + query.toString(), { cache: "no-store" });
+      setLoadError(null);
       const payload = await response.json() as ApiResponse<{ members: Member[]; hasMore: boolean; nextCursor: string | null }>;
       if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution members."));
       setMembers(payload.data.members);
+      setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
       setCursor(payload.data.nextCursor);
       setHasMore(payload.data.hasMore);
       if (resetHistory) { setHistory([]); setPageStartCursor(null); }
@@ -77,6 +78,7 @@ function MemberDirectory(props: {
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setLoading(true);
     setAppliedSearch(search.trim());
     setHistory([]);
     setPageStartCursor(null);
@@ -118,8 +120,8 @@ function MemberDirectory(props: {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--lx-muted)]">Showing up to 25 members per page. Search matches member ID prefixes.</p>
         <div className="flex gap-2">
-          <button type="button" disabled={loading || history.length === 0} onClick={() => { const previous = history[history.length - 1] ?? null; setHistory((items) => items.slice(0, -1)); setPageStartCursor(previous); void load(previous); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
-          <button type="button" disabled={loading || !hasMore || !cursor} onClick={() => { setHistory((items) => [...items, pageStartCursor]); setPageStartCursor(cursor); void load(cursor); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+          <button type="button" disabled={loading || history.length === 0} onClick={() => { const previous = history[history.length - 1] ?? null; setHistory((items) => items.slice(0, -1)); setPageStartCursor(previous); setLoading(true); void load(previous); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+          <button type="button" disabled={loading || !hasMore || !cursor} onClick={() => { setHistory((items) => [...items, pageStartCursor]); setPageStartCursor(cursor); setLoading(true); void load(cursor); }} className="rounded-lg border border-[var(--lx-border)] px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
         </div>
       </div>
     </section>
