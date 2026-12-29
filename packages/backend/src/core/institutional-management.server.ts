@@ -718,9 +718,12 @@ export class CoreInstitutionalManagementService {
         const profile = profiles.get(document.id) ?? {};
         const displayName = [profile.displayName, profile.fullName, profile.name]
           .find((value) => typeof value === "string" && value.trim()) as string | undefined;
+        const composedName = [profile.firstName, profile.lastName]
+          .filter((value) => typeof value === "string" && value.trim())
+          .join(" ");
         return {
           userId: document.id,
-          displayName: displayName?.trim() ?? "",
+          displayName: displayName?.trim() ?? composedName,
           email: typeof profile.email === "string" ? profile.email : "",
           role: String(membership.role ?? "student"),
           status: String(membership.status ?? "active"),
