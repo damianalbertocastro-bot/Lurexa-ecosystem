@@ -46,6 +46,9 @@ export default function A1CapstonePage() {
     fluency: number;
     intelligibility: number;
     feedback: string;
+    reviewStatus?: string;
+    authorityRequired?: string;
+    evaluatorMethod?: string;
   } | null>(null);
 
   const handleDefenseSubmit = async () => {
@@ -233,17 +236,20 @@ export default function A1CapstonePage() {
           {defenseFeedback && (
             <div
               role="status"
-              className={`p-5 rounded-2xl border text-sm font-medium ${
+              className={`p-5 rounded-2xl border text-sm font-medium space-y-2 ${
                 defenseFeedback.passed
                   ? "bg-emerald-50 border-emerald-200 text-emerald-950 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-100"
                   : "bg-amber-50 border-amber-200 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-100"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="font-bold">Score: {defenseFeedback.score}% ({defenseFeedback.passed ? "Passed" : "Needs Revision"})</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold">Provisional Rubric Score: {defenseFeedback.score}% ({defenseFeedback.passed ? "Meets Rubric" : "Needs Revision"})</span>
                 <span className="text-xs">Intelligibility: {defenseFeedback.intelligibility}% · Fluency: {defenseFeedback.fluency}%</span>
               </div>
               <p>{defenseFeedback.feedback}</p>
+              <p className="text-xs opacity-80">
+                Provisional Mind rubric feedback — queued for human teacher validation before official A1 exit certification.
+              </p>
             </div>
           )}
         </div>

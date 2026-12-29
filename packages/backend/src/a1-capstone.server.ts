@@ -8,6 +8,9 @@ import { getServerFirestore } from "./firebase-admin.server";
 import type { AuthenticatedActor } from "./course-platform.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { refreshLearnerIntelligence } from "./core/learner-intelligence.server";
+import { AIGateway } from "./mind/ai-gateway.server";
+import { AIGuardrailsServerService } from "./mind/ai-guardrails.server";
+import { A1_CURRICULUM_VERSION } from "./a1-production-curriculum.server";
 
 export const A1_CAPSTONE_ID = "english-a1-my-life-my-english";
 export const A1_COURSE_ID = "english-a1-foundations";
@@ -177,6 +180,253 @@ function decisionFor(results: CapstoneRequirementResult[], rawEvidenceCount: num
   return missingOptional.length ? "READY_WITH_TARGETS" : "READY";
 }
 
+export interface A1OralDefenseRubricDimensions {
+  communicativeCompleteness: { score: number; maxScore: 25; feedback: string };
+  intelligibilityAndClarity: { score: number; maxScore: 25; feedback: string };
+  lexicalAndGrammarControl: { score: number; maxScore: 25; feedback: string };
+  interactionAndRepair: { score: number; maxScore: 25; feedback: string };
+}
+
+export interface A1OralDefenseRubricEvaluation {
+  score: number;
+  passed: boolean;
+  fluency: number;
+  intelligibility: number;
+  feedback: string;
+  dimensions: A1OralDefenseRubricDimensions;
+  evaluatorMethod: "mind_rubric" | "deterministic_rubric";
+  reviewStatus: "pending_human_review";
+  authorityRequired: "human_teacher";
+}
+
+function stripJsonCodeFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced?.[1]?.trim() || trimmed;
+}
+
+function clampRubricScore(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.min(25, Math.round(value)));
+}
+
+/**
+ * Disciplined deterministic A1 oral defense rubric used when Mind LLM scoring
+ * is unavailable (offline/fallback). Scores are strictly derived from rubric
+ * criteria—never hardcoded constants—and always require human teacher review
+ * before official A1 exit validation.
+ */
+export function evaluateA1OralDefenseDeterministicRubric(transcript: string): A1OralDefenseRubricEvaluation {
+  const clean = transcript.trim();
+  const lower = clean.toLowerCase();
+  const words = lower
+    .replace(/[^a-z0-9'\s-]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+  const wordCount = words.length;
+  const uniqueRatio = wordCount > 0 ? new Set(words).size / wordCount : 0;
+  const sentenceCount = clean.split(/[.!?]+/).filter((part) => part.trim().length >= 3).length;
+
+  // 1. Communicative completeness (Max 25): intro/origin + routine + clarification
+  const hasIntroClause = /\b(my name is|i am|i'm|i live in|i am from|i'm from)\b/.test(lower);
+  const hasRoutineClause = /\b(i work|i study|every day|in the morning|in the afternoon|at night|usually|on weekends|speak english)\b/.test(lower);
+  const hasRepairOrRequest = /\b(could you|can you|please repeat|say that again|slowly|don't understand|do not understand|help me|thank you)\b/.test(lower);
+  const completenessHits = [hasIntroClause, hasRoutineClause, hasRepairOrRequest].filter(Boolean).length;
+  const completenessScore = Math.min(25, 4 + completenessHits * 7);
+
+  // 2. Intelligibility & clarity (Max 25): substance, sentence boundaries, lexical variety
+  let intelligibilityDim = 4;
+  if (wordCount >= 18) intelligibilityDim += 9;
+  else if (wordCount >= 10) intelligibilityDim += 6;
+  else if (wordCount >= 5) intelligibilityDim += 3;
+  if (sentenceCount >= 3) intelligibilityDim += 6;
+  else if (sentenceCount >= 2) intelligibilityDim += 4;
+  if (uniqueRatio >= 0.7) intelligibilityDim += 6;
+  else if (uniqueRatio >= 0.5) intelligibilityDim += 3;
+  intelligibilityDim = Math.min(25, intelligibilityDim);
+
+  // 3. Lexical & grammar control (Max 25): basic A1 clause connectors & time expressions
+  const hasSubjectVerb = /\b(i|my|we|she|he|they)\s+(am|is|are|live|work|study|like|want|have|go|can|could|need|speak)\b/.test(lower);
+  const hasConnectorsOrTime = /\b(and|but|because|then|every day|morning|afternoon|evening|night|today|tomorrow|monday|weekend|at \d+)\b/.test(lower);
+  const hasNonSpamVariety = wordCount >= 8 && uniqueRatio >= 0.55;
+  let grammarDim = 4;
+  if (hasSubjectVerb) grammarDim += 8;
+  if (hasConnectorsOrTime) grammarDim += 7;
+  if (hasNonSpamVariety) grammarDim += 6;
+  grammarDim = Math.min(25, grammarDim);
+
+  // 4. Interaction & conversational repair (Max 25): polite framing & clarification strategy
+  const hasPoliteFrame = /\b(please|thank you|thanks|excuse me|nice to meet you|hello|hi|good morning|good afternoon)\b/.test(lower);
+  const hasQuestionOrRepair = lower.includes("?") || /\b(repeat|slowly|understand|mean|say that|help)\b/.test(lower);
+  let interactionDim = 4;
+  if (hasPoliteFrame) interactionDim += 9;
+  if (hasQuestionOrRepair) interactionDim += 12;
+  interactionDim = Math.min(25, interactionDim);
+
+  const dimensions: A1OralDefenseRubricDimensions = {
+    communicativeCompleteness: {
+      score: completenessScore,
+      maxScore: 25,
+      feedback: completenessHits === 3
+        ? "Covers introduction, daily routine, and a clarification phrase."
+        : "Include all three A1 tasks: introduce yourself, describe a daily routine, and ask a polite clarification question.",
+    },
+    intelligibilityAndClarity: {
+      score: intelligibilityDim,
+      maxScore: 25,
+      feedback: intelligibilityDim >= 19
+        ? "Clear, varied sentence structure appropriate for intelligible A1 communication."
+        : "Expand into 3+ clear, distinct short sentences with varied everyday vocabulary.",
+    },
+    lexicalAndGrammarControl: {
+      score: grammarDim,
+      maxScore: 25,
+      feedback: grammarDim >= 19
+        ? "Uses recognizable A1 subject-verb patterns and time/connector cues."
+        : "Use simple complete clauses (e.g., 'I live in...', 'Every day I...') with basic connectors.",
+    },
+    interactionAndRepair: {
+      score: interactionDim,
+      maxScore: 25,
+      feedback: interactionDim >= 19
+        ? "Includes polite framing and an active clarification or turn-repair expression."
+        : "Add a polite clarification request such as 'Could you repeat that slowly, please?'",
+    },
+  };
+
+  const score = completenessScore + intelligibilityDim + grammarDim + interactionDim;
+  const dimensionsPassed = Object.values(dimensions).filter((item) => item.score >= 15).length;
+  const passed = score >= 75 && dimensionsPassed >= 3;
+
+  // Derive fluency & intelligibility percentages directly from rubric dimensions (no hardcoded 88/90).
+  const fluency = Math.round(((completenessScore + grammarDim) / 50) * 100);
+  const intelligibility = Math.round(((intelligibilityDim + interactionDim) / 50) * 100);
+
+  const feedback = passed
+    ? "Provisional A1 rubric passed across communicative completeness, clarity, grammar control, and repair. Your submission is queued for human teacher review to validate official A1 exit readiness."
+    : "Provisional rubric review shows areas to strengthen before A1 exit validation. Check each missing task (introduction, daily routine, polite clarification), expand your sentences, and resubmit for teacher review.";
+
+  return {
+    score,
+    passed,
+    fluency,
+    intelligibility,
+    feedback,
+    dimensions,
+    evaluatorMethod: "deterministic_rubric",
+    reviewStatus: "pending_human_review",
+    authorityRequired: "human_teacher",
+  };
+}
+
+async function evaluateA1OralDefenseWithMind(input: {
+  actorId: string;
+  organizationId: string;
+  transcript: string;
+  portfolioNotes?: string;
+}): Promise<A1OralDefenseRubricEvaluation> {
+  const baseline = evaluateA1OralDefenseDeterministicRubric(input.transcript);
+  const guard = AIGuardrailsServerService.validateInput(
+    [input.transcript, input.portfolioNotes ? `Portfolio notes: ${input.portfolioNotes}` : ""].filter(Boolean).join("\n"),
+    2_000,
+  );
+  if (!guard.allowed || !guard.sanitizedInput) return baseline;
+
+  const gatewayResult = await AIGateway.execute({
+    capabilityId: "mind.assessment_scoring",
+    product: "LEARN",
+    task: "a1_capstone_oral_defense_rubric",
+    systemInstruction: [
+      "You are Lurexa Mind's rubric-grounded evaluator for the CEFR A1 oral defense ('My Life, My English').",
+      "Evaluate strictly on 4 dimensions (0-25 integer each): communicativeCompleteness, intelligibilityAndClarity, lexicalAndGrammarControl, interactionAndRepair.",
+      "Prioritize communicative intelligibility, clarity, and A1 task completion. NEVER optimize for accent erasure or penalize intelligible Dominican Spanish accent features.",
+      "Return ONLY valid JSON with keys: communicativeCompleteness, intelligibilityAndClarity, lexicalAndGrammarControl, interactionAndRepair (each { score, feedback }), and feedback (overall concise summary).",
+      "Your evaluation is strictly provisional and requires human teacher confirmation.",
+    ].join("\n"),
+    input: guard.sanitizedInput,
+    responseMimeType: "application/json",
+    cefr: "A1",
+    actorId: input.actorId,
+    learnerId: input.actorId,
+    organizationId: input.organizationId,
+    maxOutputTokens: 600,
+  }).catch(() => null);
+
+  if (!gatewayResult || gatewayResult.provider === "deterministic_fallback") {
+    return baseline;
+  }
+
+  const outputGuard = AIGuardrailsServerService.validateOutput(gatewayResult.text);
+  if (outputGuard.flaggedCategories?.includes("SecretLeakageDetected")) return baseline;
+
+  try {
+    const parsed = JSON.parse(stripJsonCodeFence(outputGuard.sanitizedOutput)) as {
+      communicativeCompleteness?: { score?: unknown; feedback?: unknown };
+      intelligibilityAndClarity?: { score?: unknown; feedback?: unknown };
+      lexicalAndGrammarControl?: { score?: unknown; feedback?: unknown };
+      interactionAndRepair?: { score?: unknown; feedback?: unknown };
+      feedback?: unknown;
+    };
+
+    const completeness = clampRubricScore(parsed.communicativeCompleteness?.score, baseline.dimensions.communicativeCompleteness.score);
+    const intelligibilityDim = clampRubricScore(parsed.intelligibilityAndClarity?.score, baseline.dimensions.intelligibilityAndClarity.score);
+    const grammarDim = clampRubricScore(parsed.lexicalAndGrammarControl?.score, baseline.dimensions.lexicalAndGrammarControl.score);
+    const interactionDim = clampRubricScore(parsed.interactionAndRepair?.score, baseline.dimensions.interactionAndRepair.score);
+    const dimensions: A1OralDefenseRubricDimensions = {
+      communicativeCompleteness: {
+        score: completeness,
+        maxScore: 25,
+        feedback: typeof parsed.communicativeCompleteness?.feedback === "string" && parsed.communicativeCompleteness.feedback.trim()
+          ? parsed.communicativeCompleteness.feedback.trim()
+          : baseline.dimensions.communicativeCompleteness.feedback,
+      },
+      intelligibilityAndClarity: {
+        score: intelligibilityDim,
+        maxScore: 25,
+        feedback: typeof parsed.intelligibilityAndClarity?.feedback === "string" && parsed.intelligibilityAndClarity.feedback.trim()
+          ? parsed.intelligibilityAndClarity.feedback.trim()
+          : baseline.dimensions.intelligibilityAndClarity.feedback,
+      },
+      lexicalAndGrammarControl: {
+        score: grammarDim,
+        maxScore: 25,
+        feedback: typeof parsed.lexicalAndGrammarControl?.feedback === "string" && parsed.lexicalAndGrammarControl.feedback.trim()
+          ? parsed.lexicalAndGrammarControl.feedback.trim()
+          : baseline.dimensions.lexicalAndGrammarControl.feedback,
+      },
+      interactionAndRepair: {
+        score: interactionDim,
+        maxScore: 25,
+        feedback: typeof parsed.interactionAndRepair?.feedback === "string" && parsed.interactionAndRepair.feedback.trim()
+          ? parsed.interactionAndRepair.feedback.trim()
+          : baseline.dimensions.interactionAndRepair.feedback,
+      },
+    };
+
+    const score = completeness + intelligibilityDim + grammarDim + interactionDim;
+    const dimensionsPassed = Object.values(dimensions).filter((item) => item.score >= 15).length;
+    const passed = score >= 75 && dimensionsPassed >= 3;
+    const fluency = Math.round(((completeness + grammarDim) / 50) * 100);
+    const intelligibility = Math.round(((intelligibilityDim + interactionDim) / 50) * 100);
+
+    return {
+      score,
+      passed,
+      fluency,
+      intelligibility,
+      feedback: typeof parsed.feedback === "string" && parsed.feedback.trim()
+        ? parsed.feedback.trim()
+        : baseline.feedback,
+      dimensions,
+      evaluatorMethod: "mind_rubric",
+      reviewStatus: "pending_human_review",
+      authorityRequired: "human_teacher",
+    };
+  } catch {
+    return baseline;
+  }
+}
+
 export const A1CapstoneService = {
   async evaluate(actor: AuthenticatedActor): Promise<CapstoneAssessmentResult> {
     const database = getServerFirestore();
@@ -270,6 +520,10 @@ export const A1CapstoneService = {
       fluency: number;
       intelligibility: number;
       feedback: string;
+      reviewStatus: "pending_human_review";
+      authorityRequired: "human_teacher";
+      evaluatorMethod: "mind_rubric" | "deterministic_rubric";
+      rubricDimensions: A1OralDefenseRubricDimensions;
     };
     capstoneResult: CapstoneAssessmentResult;
   }> {
@@ -278,18 +532,23 @@ export const A1CapstoneService = {
       throw new Error("Oral defense statement must be at least 15 characters.");
     }
 
-    const lower = transcript.toLowerCase();
-    const hasIntro = lower.includes("my name") || lower.includes("i am") || lower.includes("i live") || lower.includes("from");
-    const hasRoutine = lower.includes("work") || lower.includes("study") || lower.includes("every day") || lower.includes("time") || lower.includes("speak");
-    const hasClarification = lower.includes("repeat") || lower.includes("understand") || lower.includes("help") || lower.includes("please") || lower.includes("english");
+    let organizationId = "lurexa-self-paced";
+    try {
+      const courseSnapshot = await getServerFirestore().collection("courses").doc(A1_COURSE_ID).get();
+      const orgId = courseSnapshot.data()?.orgId;
+      if (typeof orgId === "string" && orgId.trim()) {
+        organizationId = orgId.trim();
+      }
+    } catch {
+      // Safe fallback to self-paced org identifier when course doc cannot be read
+    }
 
-    const checksPassed = [hasIntro, hasRoutine, hasClarification].filter(Boolean).length;
-    const score = Math.min(100, Math.round(65 + checksPassed * 12));
-    const passed = score >= 75;
-
-    const feedback = passed
-      ? "Outstanding oral defense! You successfully demonstrated foundational self-introduction, daily routine description, and conversational repair in clear, intelligible A1 English."
-      : "Good effort on your oral defense. To earn official A1 completion, make sure to introduce yourself, describe your daily activities, and demonstrate a polite clarification phrase.";
+    const evaluation = await evaluateA1OralDefenseWithMind({
+      actorId: actor.uid,
+      organizationId,
+      transcript,
+      portfolioNotes: input.portfolioNotes,
+    });
 
     const now = new Date().toISOString();
     const evidenceId = `ev-a1-defense-${actor.uid}-${Date.now()}`;
@@ -298,8 +557,9 @@ export const A1CapstoneService = {
       id: evidenceId,
       contractVersion: "1" as const,
       learnerId: actor.uid,
+      organizationId,
       type: "assessment_result" as const,
-      dataClassification: "standard" as const,
+      dataClassification: "sensitive" as const,
       observedAt: now,
       source: {
         product: "learn" as const,
@@ -309,16 +569,23 @@ export const A1CapstoneService = {
       },
       provenance: {
         actorId: actor.uid,
-        method: "system_observed" as const,
+        method: evaluation.evaluatorMethod === "mind_rubric" ? ("ai_observed" as const) : ("system_observed" as const),
       },
       payload: {
         event: "capstone.oral_defense_submitted",
         capstoneId: A1_CAPSTONE_ID,
-        score,
-        passed,
-        performanceJudgment: passed ? "meets" : "developing",
-        validated: passed,
-        correct: passed,
+        curriculumVersion: A1_CURRICULUM_VERSION,
+        provisionalScore: evaluation.score,
+        provisionalPassed: evaluation.passed,
+        rubricDimensions: evaluation.dimensions,
+        evaluatorMethod: evaluation.evaluatorMethod,
+        reviewStatus: "pending_human_review",
+        humanReviewRequired: true,
+        reviewAuthorityRequired: "human_teacher",
+        // Mind/rubric output is provisional; only human teacher validation via
+        // CapstonePerformanceValidationService can set validated=true / meets.
+        validated: false,
+        performanceJudgment: "pending_human_review",
         firstAttempt: true,
         scaffolded: false,
         competencyIds: [
@@ -343,6 +610,7 @@ export const A1CapstoneService = {
     try {
       await refreshLearnerIntelligence({
         learnerId: actor.uid,
+        organizationId,
       });
     } catch {
       // Non-blocking
@@ -351,11 +619,15 @@ export const A1CapstoneService = {
     const capstoneResult = await A1CapstoneService.evaluate(actor);
     return {
       evaluation: {
-        score,
-        passed,
-        fluency: passed ? 88 : 70,
-        intelligibility: passed ? 90 : 72,
-        feedback,
+        score: evaluation.score,
+        passed: evaluation.passed,
+        fluency: evaluation.fluency,
+        intelligibility: evaluation.intelligibility,
+        feedback: evaluation.feedback,
+        reviewStatus: evaluation.reviewStatus,
+        authorityRequired: evaluation.authorityRequired,
+        evaluatorMethod: evaluation.evaluatorMethod,
+        rubricDimensions: evaluation.dimensions,
       },
       capstoneResult,
     };

@@ -377,17 +377,28 @@ describe("Suite 1 — Lurexa Teach B2+ Credential Floor", () => {
     assert.equal(withoutEvidence.eligible, false);
   });
 
-  it("enforces B2 minimum verified CEFR floor on all 7 intermediate/specialist credentials (fails B1/undefined, passes B2/C1)", () => {
+  it("scopes t2-pronunciation-clearer-instruction as a B1+ pedagogy micro-credential (fails A2/undefined, passes B1/B2/C1)", () => {
+    const t2 = credentialById.get("t2-pronunciation-clearer-instruction");
+    assert.ok(t2, "t2-pronunciation-clearer-instruction must exist in TEACH_MVP_CREDENTIALS");
+    assert.equal(t2.credentialTrack, "pedagogy_micro_credential");
+    assert.equal(t2.guidedRosterEligible, false);
+
+    const enrollments = [makeCompletedEnrollment("pronunciation-clearer-instruction")];
+    const evidence = [makeVerifiedEvidence("pronunciation-pedagogy")];
+
+    assert.equal(evaluateTeachCredential(t2, makeEducatorProfile(undefined), enrollments, evidence).eligible, false);
+    assert.equal(evaluateTeachCredential(t2, makeEducatorProfile("A2"), enrollments, evidence).eligible, false);
+    assert.equal(evaluateTeachCredential(t2, makeEducatorProfile("B1"), enrollments, evidence).eligible, true);
+    assert.equal(evaluateTeachCredential(t2, makeEducatorProfile("B2"), enrollments, evidence).eligible, true);
+    assert.equal(evaluateTeachCredential(t2, makeEducatorProfile("C1"), enrollments, evidence).eligible, true);
+  });
+
+  it("enforces B2 minimum verified CEFR floor on all 6 English-teaching/specialist certifications (fails B1/undefined, passes B2/C1)", () => {
     const b2FloorCredentials: Array<{
       credentialId: string;
       courseId: string;
       competencyId: string;
     }> = [
-      {
-        credentialId: "t2-pronunciation-clearer-instruction",
-        courseId: "pronunciation-clearer-instruction",
-        competencyId: "pronunciation-pedagogy",
-      },
       {
         credentialId: "t3-interactive-learning-delivery",
         courseId: "teaching-speaking-confidence",
@@ -423,6 +434,8 @@ describe("Suite 1 — Lurexa Teach B2+ Credential Floor", () => {
     for (const item of b2FloorCredentials) {
       const def = credentialById.get(item.credentialId);
       assert.ok(def, `Expected credential ${item.credentialId} in TEACH_MVP_CREDENTIALS`);
+      assert.equal(def.credentialTrack, "english_teaching_certification");
+      assert.equal(def.guidedRosterEligible, true);
 
       const enrollments = [makeCompletedEnrollment(item.courseId)];
       const evidence = [makeVerifiedEvidence(item.competencyId)];

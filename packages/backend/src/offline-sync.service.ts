@@ -1,4 +1,10 @@
-import { localDb, type OfflineEvidenceQueueItem, type LocalLearnerModelDelta } from "./offline-db";
+import {
+  localDb,
+  type DeferredSpeakingReason,
+  type DeferredSpeakingRetryItem,
+  type LocalLearnerModelDelta,
+  type OfflineEvidenceQueueItem,
+} from "./offline-db";
 import { AuthService } from "./auth.service";
 import type { StudentProgress, Lesson } from "@lurexa/types";
 
@@ -184,6 +190,80 @@ export const OfflineSyncService = {
   },
 
   /**
+   * Enqueue a deferred speaking retry for offline or mic-unavailable learners.
+   * Always sets `masteryGranted: false` so mastery is never granted without server audio evaluation.
+   */
+  async enqueueDeferredSpeakingRetry(input: {
+    learnerId: string;
+    courseId: string;
+    lessonId: string;
+    activityId: string;
+    competencyIds: string[];
+    reason: DeferredSpeakingReason;
+    audioBlob?: Blob;
+    audioDurationMs?: number;
+    transcript?: string;
+    prompt?: string;
+  }): Promise<string> {
+    const id = `${input.learnerId}_${input.courseId}_${input.lessonId}_${input.activityId}`;
+    const now = Date.now();
+    const existing = await localDb.deferredSpeakingQueue.get(id);
+    const hasAudio = Boolean(input.audioBlob && input.audioBlob.size > 0);
+    const item: DeferredSpeakingRetryItem = {
+      id,
+      learnerId: input.learnerId,
+      courseId: input.courseId,
+      lessonId: input.lessonId,
+      activityId: input.activityId,
+      competencyIds: input.competencyIds,
+      reason: input.reason,
+      status: hasAudio ? "queued_for_upload" : "awaiting_recording",
+      masteryGranted: false,
+      ...(hasAudio ? { audioBlob: input.audioBlob, audioDurationMs: input.audioDurationMs } : {}),
+      ...(input.transcript ? { transcript: input.transcript } : {}),
+      ...(input.prompt ? { prompt: input.prompt } : {}),
+      syncAttempts: hasAudio ? 0 : existing?.syncAttempts ?? 0,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await localDb.deferredSpeakingQueue.put(item);
+    if (hasAudio) {
+      await requestBackgroundSync();
+    }
+    return id;
+  },
+
+  /**
+   * List deferred/queued speaking retry items optionally filtered by learner, course, or lesson.
+   */
+  async listDeferredSpeakingRetries(filter?: {
+    learnerId?: string;
+    courseId?: string;
+    lessonId?: string;
+  }): Promise<DeferredSpeakingRetryItem[]> {
+    const all =
+      filter?.courseId && filter?.lessonId
+        ? await localDb.deferredSpeakingQueue
+            .where("[courseId+lessonId]")
+            .equals([filter.courseId, filter.lessonId])
+            .toArray()
+        : await localDb.deferredSpeakingQueue.toArray();
+    return all.filter((item) => {
+      if (filter?.learnerId && item.learnerId !== filter.learnerId) return false;
+      if (filter?.courseId && item.courseId !== filter.courseId) return false;
+      if (filter?.lessonId && item.lessonId !== filter.lessonId) return false;
+      return true;
+    });
+  },
+
+  /**
+   * Remove a deferred speaking retry item strictly after real spoken audio evaluation succeeds.
+   */
+  async resolveDeferredSpeakingRetry(id: string): Promise<void> {
+    await localDb.deferredSpeakingQueue.delete(id);
+  },
+
+  /**
    * Count total pending (including retryable failed) offline items
    */
   async getPendingSyncCount(): Promise<number> {
@@ -191,8 +271,11 @@ export const OfflineSyncService = {
     const pendingEvidence = await localDb.evidenceQueue
       .filter((item) => item.status !== "failed" || (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS)
       .count();
+    const pendingDeferredSpeaking = await localDb.deferredSpeakingQueue
+      .filter((item) => item.status !== "failed" || (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS)
+      .count();
     const pendingDeltas = await localDb.learnerModelDeltas.where("synced").equals(0).count();
-    return pendingMutations + pendingEvidence + pendingDeltas;
+    return pendingMutations + pendingEvidence + pendingDeferredSpeaking + pendingDeltas;
   },
 
   /**
@@ -313,6 +396,52 @@ export const OfflineSyncService = {
           await localDb.evidenceQueue.update(item.id, {
             status: "failed",
             syncAttempts: permanentRejection ? MAX_SYNC_ATTEMPTS : (item.syncAttempts || 0) + 1,
+          });
+        }
+      }
+
+      // 2b. Upload deferred speaking retries ONLY when a real recorded audioBlob exists.
+      // Items with status === "awaiting_recording" (mic unavailable/denied) MUST remain pending
+      // with masteryGranted: false until the learner records real spoken audio.
+      const uploadableDeferredSpeaking = await localDb.deferredSpeakingQueue
+        .filter(
+          (item) =>
+            Boolean(item.audioBlob)
+            && (item.status === "queued_for_upload"
+              || item.status === "syncing"
+              || (item.status === "failed" && (item.syncAttempts || 0) < MAX_SYNC_ATTEMPTS)),
+        )
+        .toArray();
+      for (const item of uploadableDeferredSpeaking) {
+        if (!item.audioBlob) continue;
+        let permanentRejection = false;
+        try {
+          await localDb.deferredSpeakingQueue.update(item.id, { status: "syncing", updatedAt: Date.now() });
+          const formData = new FormData();
+          const ext = audioExtensionForBlob(item.audioBlob);
+          formData.set("audio", item.audioBlob, `${item.activityId}.${ext}`);
+          formData.set("courseId", item.courseId);
+          formData.set("lessonId", item.lessonId);
+          formData.set("activityId", item.activityId);
+          formData.set("durationMs", String(item.audioDurationMs || 0));
+          if (item.transcript) formData.set("transcript", item.transcript);
+          const response = await fetch("/api/learning/spoken-evidence", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+          if (!response.ok) {
+            permanentRejection = isPermanentClientRejection(response.status);
+            throw new Error(`Deferred speaking sync failed: ${response.status}`);
+          }
+          await localDb.deferredSpeakingQueue.delete(item.id);
+          syncedEvidence++;
+        } catch {
+          failedCount++;
+          await localDb.deferredSpeakingQueue.update(item.id, {
+            status: "failed",
+            syncAttempts: permanentRejection ? MAX_SYNC_ATTEMPTS : (item.syncAttempts || 0) + 1,
+            updatedAt: Date.now(),
           });
         }
       }

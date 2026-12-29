@@ -1065,6 +1065,20 @@ export const CoursePlatformService = {
     if (completionPercent < 70) {
       throw new Error(`Complete at least 70% of required core activities and the quick check before finishing this lesson (current: ${completionPercent}%).`);
     }
+    const missingSpeakingBlocks = lesson.contentBlocks.filter((block) => {
+      if (block.type !== "interactive" || extensionIds.has(block.id)) return false;
+      const capability = readLearningCapability(block.data);
+      if (!capability || capability.required !== true) return false;
+      if (capability.kind !== "recorded_speaking" && capability.kind !== "ai_roleplay") return false;
+      return !submittedIds.has(block.id);
+    });
+    if (missingSpeakingBlocks.length > 0) {
+      const labels = missingSpeakingBlocks
+        .map((block) => readLearningCapability(block.data)?.title ?? block.id)
+        .join(", ");
+      throw new Error(`Complete the required speaking or conversation work before finishing this lesson: ${labels}.`);
+    }
+    const curriculumVersion = lesson.curriculumVersion ?? course.curriculumVersion;
     const record: StudentProgress = {
       id: `${actor.uid}_${canonicalLessonId}`, studentId: actor.uid, lessonId: canonicalLessonId, moduleId: lesson.moduleId, courseId: course.id,
       completed: true, timeSpentSeconds: Math.max(0, Math.min(Math.round(timeSpentSeconds), 86_400)), attempts: previous?.attempts ?? [],
@@ -1081,6 +1095,7 @@ export const CoursePlatformService = {
         timeSpentSeconds: record.timeSpentSeconds,
         ...(lesson.cefrLevel ? { cefrLevel: lesson.cefrLevel } : {}),
         ...(lesson.competencyIds?.length ? { competencyIds: lesson.competencyIds } : {}),
+        ...(curriculumVersion ? { curriculumVersion } : {}),
       },
       observedAt: record.lastAccessedAt,
       idempotencyKey: `${actor.uid}:${canonicalLessonId}:lesson.completed`,

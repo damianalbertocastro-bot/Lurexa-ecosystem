@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type {
   AIRoleplayCapability,
+  LearnTutorGraduatedHint,
   LearnTutorTurn,
   LearnTutorTurnResult,
   ModelListeningCapability,
@@ -11,6 +12,7 @@ import type {
   SpokenEvidenceRecord,
 } from "@lurexa/types";
 
+import { AuthService, OfflineSyncService, type DeferredSpeakingRetryItem } from "@lurexa/backend";
 import { AudioWaveform } from "@lurexa/ui/AudioWaveform";
 import { useSoundEffects } from "@lurexa/ui/useSoundEffects";
 import { authenticatedFetch } from "../../../lib/authenticated-fetch";
@@ -418,8 +420,62 @@ export function RecordedSpeakingActivity({
   const [modelAudioLoading, setModelAudioLoading] = useState(false);
   const [modelAudioError, setModelAudioError] = useState<string | null>(null);
   const [showPreflight, setShowPreflight] = useState(false);
+  const [deferredRetry, setDeferredRetry] = useState<DeferredSpeakingRetryItem | null>(null);
+  const [micUnavailableReason, setMicUnavailableReason] = useState<"mic_unavailable" | "mic_permission_denied" | null>(null);
 
   const { playClick, playAchievement } = useSoundEffects();
+
+  useEffect(() => {
+    let active = true;
+    OfflineSyncService.listDeferredSpeakingRetries({ courseId, lessonId })
+      .then((items) => {
+        if (!active) return;
+        const match = items.find((item) => item.activityId === capability.id) ?? null;
+        setDeferredRetry(match);
+      })
+      .catch(() => {
+        // Non-blocking IndexedDB lookup fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [courseId, lessonId, capability.id]);
+
+  async function queueMicUnavailableRetry() {
+    const learnerId = AuthService.getCurrentUser()?.uid || "anonymous";
+    const reason = micUnavailableReason ?? "mic_unavailable";
+    try {
+      const id = await OfflineSyncService.enqueueDeferredSpeakingRetry({
+        learnerId,
+        courseId,
+        lessonId,
+        activityId: capability.id,
+        competencyIds: capability.competencyIds,
+        reason,
+        prompt: capability.prompt,
+      });
+      setDeferredRetry({
+        id,
+        learnerId,
+        courseId,
+        lessonId,
+        activityId: capability.id,
+        competencyIds: capability.competencyIds,
+        reason,
+        status: "awaiting_recording",
+        masteryGranted: false,
+        prompt: capability.prompt,
+        syncAttempts: 0,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      setMessage(
+        "Queued for speaking retry — mastery stays pending until real spoken audio is recorded and evaluated.",
+      );
+    } catch {
+      setMessage("Unable to queue speaking retry locally. Please try recording again when a microphone is available.");
+    }
+  }
 
   function handleStartRecordingClick() {
     playClick();
@@ -464,11 +520,13 @@ export function RecordedSpeakingActivity({
   async function startRecording() {
     if (recording) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setMicUnavailableReason("mic_unavailable");
       setStatus("error");
-      setMessage("Audio recording is not supported in this browser.");
+      setMessage("Audio recording is not supported in this browser. You can queue this speaking task for retry when a mic is available.");
       return;
     }
 
+    setMicUnavailableReason(null);
     setEvaluation(null);
     liveTranscriptRef.current = "";
     setLiveTranscript("");
@@ -568,6 +626,12 @@ export function RecordedSpeakingActivity({
         setElapsedSeconds((prev) => prev + 1);
       }, 1000);
     } catch (caught) {
+      const errorName = caught instanceof Error ? caught.name : "";
+      setMicUnavailableReason(
+        errorName === "NotAllowedError" || errorName === "PermissionDeniedError"
+          ? "mic_permission_denied"
+          : "mic_unavailable",
+      );
       setStatus("error");
       setMessage(caught instanceof Error ? caught.message : "Microphone access was denied.");
     }
@@ -632,6 +696,10 @@ export function RecordedSpeakingActivity({
         );
       }
 
+      if (deferredRetry?.id) {
+        await OfflineSyncService.resolveDeferredSpeakingRetry(deferredRetry.id).catch(() => undefined);
+        setDeferredRetry(null);
+      }
       const evalData = payload.evaluation;
       setEvaluation(evalData);
       setStatus("saved");
@@ -639,6 +707,51 @@ export function RecordedSpeakingActivity({
       onCompleted?.(capability.id, evalData.score);
     } catch (caught: unknown) {
       console.error("Failed to save spoken evidence:", caught);
+      const rawMessage = caught instanceof Error ? caught.message : "";
+      const isOfflineOrNetwork =
+        (typeof navigator !== "undefined" && !navigator.onLine)
+        || /failed to fetch|network|timeout|offline/i.test(rawMessage);
+      if (isOfflineOrNetwork) {
+        const learnerId = AuthService.getCurrentUser()?.uid || "anonymous";
+        const reason = typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "upload_failed";
+        try {
+          const id = await OfflineSyncService.enqueueDeferredSpeakingRetry({
+            learnerId,
+            courseId,
+            lessonId,
+            activityId: capability.id,
+            competencyIds: capability.competencyIds,
+            reason,
+            audioBlob,
+            audioDurationMs: finalDurationMs,
+            transcript: liveTranscriptRef.current || undefined,
+            prompt: capability.prompt,
+          });
+          setDeferredRetry({
+            id,
+            learnerId,
+            courseId,
+            lessonId,
+            activityId: capability.id,
+            competencyIds: capability.competencyIds,
+            reason,
+            status: "queued_for_upload",
+            masteryGranted: false,
+            audioBlob,
+            audioDurationMs: finalDurationMs,
+            transcript: liveTranscriptRef.current || undefined,
+            prompt: capability.prompt,
+            syncAttempts: 0,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          });
+          setStatus("error");
+          setMessage("Saved offline to Speaking Retry Queue — will sync automatically when online; mastery updates after evaluation.");
+          return;
+        } catch {
+          // Fall through to generic error message if IndexedDB is unavailable
+        }
+      }
       setStatus("error");
       setMessage(caught instanceof Error ? caught.message : "Spoken evidence could not be preserved.");
     }
@@ -836,6 +949,22 @@ export function RecordedSpeakingActivity({
         </p>
       ) : null}
 
+      {deferredRetry ? (
+        <div
+          role="status"
+          className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+        >
+          <p className="font-bold">
+            {deferredRetry.status === "awaiting_recording"
+              ? "Queued for speaking retry (awaiting microphone recording)"
+              : "Queued offline for spoken-evidence upload"}
+          </p>
+          <p className="mt-1">
+            Mastery remains pending until real spoken audio is uploaded and evaluated.
+          </p>
+        </div>
+      ) : null}
+
       {message && !evaluation ? (
         <div
           className={`mt-4 rounded-2xl p-4 text-sm ${
@@ -845,6 +974,15 @@ export function RecordedSpeakingActivity({
         >
           <p className="font-semibold">{status === "error" ? "Recording issue" : "✓ Great job"}</p>
           <p className="mt-1">{message}</p>
+          {micUnavailableReason && !deferredRetry ? (
+            <Button
+              type="button"
+              onClick={() => void queueMicUnavailableRetry()}
+              className="mt-3 rounded-xl border border-amber-400 bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-200"
+            >
+              Queue Speaking Retry (Mic Unavailable)
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </section>
@@ -903,6 +1041,11 @@ export function AIRoleplayActivity({
   const [goalAchieved, setGoalAchieved] = useState(false);
   const [goalProgressSummary, setGoalProgressSummary] = useState<string | null>(null);
   const [communicativeRecast, setCommunicativeRecast] = useState<string | null>(null);
+  const [graduatedHint, setGraduatedHint] = useState<LearnTutorGraduatedHint | null>(null);
+  const [requestedHintLevel, setRequestedHintLevel] = useState<0 | 1 | 2 | 3>(0);
+  const [hintUsedForNextTurn, setHintUsedForNextTurn] = useState(false);
+  const [hintLoading, setHintLoading] = useState(false);
+  const [maximumTurnsReachedWithoutGoal, setMaximumTurnsReachedWithoutGoal] = useState(false);
 
   // Bidirectional Voice-Out controls
   const [partnerVoiceEnabled, setPartnerVoiceEnabled] = useState<boolean>(capability.autoPlayPartnerAudio ?? true);
@@ -1037,6 +1180,15 @@ export function AIRoleplayActivity({
       setGoalProgressSummary(result.goalProgressSummary);
     }
     setCommunicativeRecast(result.communicativeRecast ?? null);
+    setMaximumTurnsReachedWithoutGoal(result.maximumTurnsReachedWithoutGoal === true);
+    if (result.graduatedHint) {
+      setGraduatedHint(result.graduatedHint);
+      setRequestedHintLevel(result.graduatedHint.level);
+    } else if (result.goalAchieved === true) {
+      setGraduatedHint(null);
+      setRequestedHintLevel(0);
+    }
+    setHintUsedForNextTurn(false);
 
     if (partnerVoiceEnabled && result.reply?.text) {
       void speakPartnerText(result.reply.text, updatedTranscript.length - 1);
@@ -1045,12 +1197,95 @@ export function AIRoleplayActivity({
     const updatedLearnerTurns = updatedTranscript.filter((t) => t.sender === "learner").length;
     const achieved =
       result.goalAchieved === true
-      || (result.goalAchieved === undefined && updatedLearnerTurns >= capability.scenario.minimumTurns)
-      || updatedLearnerTurns >= capability.scenario.maximumTurns;
+      || (result.goalAchieved === undefined && updatedLearnerTurns >= capability.scenario.minimumTurns);
     if (achieved) {
       setGoalAchieved(true);
+      setMaximumTurnsReachedWithoutGoal(false);
       playAchievement();
       onCompleted?.(capability.id);
+    }
+  }
+
+  async function requestNextHint() {
+    if (hintLoading || goalAchieved) return;
+    const nextLevel = Math.min(3, requestedHintLevel + 1) as 1 | 2 | 3;
+    setHintLoading(true);
+    setError(null);
+    try {
+      const response = await authenticatedFetch("/api/learning/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "requestHint",
+          courseId,
+          lessonId,
+          activityId: capability.id,
+          ...(sessionId ? { sessionId } : {}),
+          hintLevel: nextLevel,
+        }),
+      });
+      const data = (await response.json()) as {
+        sessionId?: string | null;
+        graduatedHint?: LearnTutorGraduatedHint;
+        error?: string;
+      };
+      if (!response.ok || !data.graduatedHint) {
+        throw new Error(data.error ?? "Unable to load a hint right now.");
+      }
+      if (data.sessionId) setSessionId(data.sessionId);
+      setGraduatedHint(data.graduatedHint);
+      setRequestedHintLevel(data.graduatedHint.level);
+      setHintUsedForNextTurn(true);
+    } catch (hintError) {
+      setError(hintError instanceof Error ? hintError.message : "Unable to load a hint right now.");
+    } finally {
+      setHintLoading(false);
+    }
+  }
+
+  async function restartScenario() {
+    setInitialLoading(true);
+    setError(null);
+    setSessionId(null);
+    setGoalAchieved(false);
+    setGoalProgressSummary(null);
+    setCommunicativeRecast(null);
+    setGraduatedHint(null);
+    setRequestedHintLevel(0);
+    setHintUsedForNextTurn(false);
+    setMaximumTurnsReachedWithoutGoal(false);
+    setLearnerMessage("");
+    try {
+      const response = await authenticatedFetch("/api/learning/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generateOpener",
+          courseId,
+          lessonId,
+          activityId: capability.id,
+        }),
+      });
+      const data = (await response.json()) as {
+        sessionId?: string;
+        openingLine?: string;
+        transcript?: LearnTutorTurn[];
+        provider?: LearnTutorTurnResult["provider"];
+      };
+      if (!response.ok) throw new Error("Unable to restart scenario.");
+      setSessionId(data.sessionId ?? null);
+      setTranscript(
+        data.transcript?.length
+          ? data.transcript
+          : [{ sender: "tutor", text: data.openingLine ?? capability.scenario.openingLine, timestamp: new Date().toISOString() }],
+      );
+      setProvider(data.provider ?? null);
+      setFallbackMode(data.provider === "deterministic_fallback");
+    } catch {
+      setTranscript([{ sender: "tutor", text: capability.scenario.openingLine, timestamp: "scenario-opening" }]);
+      setFallbackMode(true);
+    } finally {
+      setInitialLoading(false);
     }
   }
 
@@ -1058,10 +1293,12 @@ export function AIRoleplayActivity({
     const message = (customMessage ?? learnerMessage).trim();
     if (!message || sending) return;
 
+    const usedHint = hintUsedForNextTurn || requestedHintLevel > 0;
     const optimisticTurn: LearnTutorTurn = {
       sender: "learner",
       text: message,
       timestamp: new Date().toISOString(),
+      ...(usedHint ? { hintUsed: true, hintLevel: requestedHintLevel || 1 } : {}),
     };
     const previousTranscript = transcript;
     setTranscript((prev) => [...prev, optimisticTurn]);
@@ -1079,6 +1316,7 @@ export function AIRoleplayActivity({
           activityId: capability.id,
           ...(sessionId ? { sessionId } : {}),
           learnerMessage: message,
+          ...(usedHint ? { hintUsed: true, hintLevel: requestedHintLevel || 1 } : {}),
         }),
       });
       const result = (await response.json()) as LearnTutorTurnResult & { error?: string };
@@ -1233,6 +1471,11 @@ export function AIRoleplayActivity({
         if (sessionId) formData.append("sessionId", sessionId);
         formData.append("audio", audioBlob, "roleplay-spoken-turn.webm");
         if (voiceTranscriptPreview) formData.append("transcript", voiceTranscriptPreview);
+        const usedHint = hintUsedForNextTurn || requestedHintLevel > 0;
+        if (usedHint) {
+          formData.append("hintUsed", "true");
+          formData.append("hintLevel", String(requestedHintLevel || 1));
+        }
 
         const response = await authenticatedFetch("/api/learning/tutor", {
           method: "POST",
@@ -1423,6 +1666,30 @@ export function AIRoleplayActivity({
         </div>
       ) : null}
 
+      {/* Graduated Hint Panel */}
+      {graduatedHint && !goalAchieved ? (
+        <div className="mt-3 rounded-xl bg-amber-500/15 border border-amber-400/30 px-3.5 py-2.5 text-xs text-amber-100 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-amber-300">💡 Hint Level {graduatedHint.level} of 3</strong>
+            <span className="text-[10px] uppercase tracking-wider text-amber-200/80">Recorded as supported attempt</span>
+          </div>
+          <p>{graduatedHint.cue}</p>
+          {graduatedHint.exampleStarter ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <code className="rounded-lg bg-black/30 px-2.5 py-1 text-amber-200">{graduatedHint.exampleStarter}</code>
+              <Button
+                type="button"
+                disabled={sending || initialLoading || isRecordingVoice}
+                onClick={() => setLearnerMessage(graduatedHint.exampleStarter ?? "")}
+                className="rounded-lg border border-amber-300/40 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20"
+              >
+                Use Starter
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Dynamic CEFR-Aware Scaffolding Helper Chips */}
       {showScaffoldingChips ? (
         <div className="mt-4">
@@ -1479,21 +1746,21 @@ export function AIRoleplayActivity({
           </div>
         </div>
       ) : (
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap sm:flex-nowrap items-center gap-2">
           <Input
             value={learnerMessage}
             onChange={(event) => setLearnerMessage(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void sendTurn();
+              if (event.key === "Enter" && learnerTurns < capability.scenario.maximumTurns + 3) void sendTurn();
             }}
-            disabled={initialLoading || sending}
+            disabled={initialLoading || sending || (!goalAchieved && learnerTurns >= capability.scenario.maximumTurns + 3)}
             placeholder="Speak with mic or type your English response…"
             className="min-w-0 flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-slate-400 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 disabled:opacity-50"
           />
           <Button
             type="button"
             title="Speak your answer with microphone"
-            disabled={sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
+            disabled={sending || initialLoading || (!goalAchieved && learnerTurns >= capability.scenario.maximumTurns + 3)}
             onClick={() => void startVoiceRecording()}
             className="rounded-2xl border border-teal-400/40 bg-teal-400/10 px-4 py-3 text-sm font-bold text-teal-300 hover:bg-teal-400/20 transition disabled:opacity-40 flex items-center gap-1.5"
           >
@@ -1502,7 +1769,7 @@ export function AIRoleplayActivity({
           </Button>
           <Button
             type="button"
-            disabled={!learnerMessage.trim() || sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
+            disabled={!learnerMessage.trim() || sending || initialLoading || (!goalAchieved && learnerTurns >= capability.scenario.maximumTurns + 3)}
             onClick={() => void sendTurn()}
             className="rounded-2xl bg-teal-400 px-6 py-3 text-sm font-bold text-slate-950 shadow-sm hover:bg-teal-300 disabled:opacity-40 transition"
           >
@@ -1511,11 +1778,38 @@ export function AIRoleplayActivity({
         </div>
       )}
 
-      {/* Goal Progress & Guidance */}
+      {/* Goal Progress, Graduated Hints & Remedial Restart */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-        <span>
-          Turns: <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            Turns: <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
+          </span>
+          {!goalAchieved ? (
+            <Button
+              type="button"
+              disabled={hintLoading || initialLoading || requestedHintLevel >= 3}
+              onClick={() => void requestNextHint()}
+              className="rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-400/20 disabled:opacity-40"
+            >
+              {hintLoading
+                ? "Loading hint…"
+                : requestedHintLevel >= 3
+                  ? "Max hint shown"
+                  : requestedHintLevel > 0
+                    ? `Next hint (${requestedHintLevel + 1}/3)`
+                    : "Need a hint?"}
+            </Button>
+          ) : null}
+          {!goalAchieved && (maximumTurnsReachedWithoutGoal || learnerTurns >= capability.scenario.maximumTurns + 3) ? (
+            <Button
+              type="button"
+              onClick={() => void restartScenario()}
+              className="rounded-lg border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20"
+            >
+              Restart scenario
+            </Button>
+          ) : null}
+        </div>
         <span className={goalAchieved ? "text-teal-300 font-semibold" : "text-slate-300"}>
           {goalProgressSummary
             ? goalProgressSummary

@@ -10,6 +10,7 @@ import {
 
 const ORGANIZATION_ID = "lurexa-self-paced";
 export const B2_PRODUCTION_COURSE_ID = "english-b2-fluency-communication";
+export const B2_CURRICULUM_VERSION = "en-b2-v2.0";
 
 export interface B2ProductionCurriculumBundle {
   course: Course;
@@ -1196,7 +1197,7 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
           correctionPolicy: "balanced",
           competencyIds: [...moduleData.competencyIds, `EN.B2.INTERACT.M${moduleData.order}_ROLEPLAY`],
           estimatedMinutes: 5,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1294,7 +1295,7 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
           stage: "CREATE_APPLY",
           title: `Create & Apply Portfolio: ${moduleData.createApplyTask.title}`,
           instructions:
-            "Optional Deep Dive Extension: record a sustained B2 spoken portfolio artifact for Core evidence and Mind feedback.",
+            "Required spoken evidence: record a sustained B2 spoken portfolio artifact for Core evidence and Mind feedback. If offline or without a mic, queue it for retry—mastery stays pending until audio is evaluated.",
           prompt: moduleData.createApplyTask.prompt,
           targetText: moduleData.spokenPrompts[0] ?? scenario.shadowingPhrase,
           locale: accent.locale,
@@ -1305,7 +1306,7 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
           evidencePurpose: "performance",
           competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
           estimatedMinutes: 5,
-          required: false,
+          required: true,
         },
       },
     },
@@ -1321,6 +1322,7 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
       order: 1,
       estimatedMinutes: 12,
       cefrLevel: "B2",
+      curriculumVersion: B2_CURRICULUM_VERSION,
       competencyIds: moduleData.competencyIds,
       canDoStatement: `I can follow natural-speed ${accent.accentLabel} discourse and deploy B2 syntactic precision for ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
@@ -1336,11 +1338,12 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
       order: 2,
       estimatedMinutes: 12,
       cefrLevel: "B2",
+      curriculumVersion: B2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, `EN.B2.ONLINE.M${moduleData.order}_THREAD`],
       canDoStatement: `I can calibrate executive register, resolve nuanced online threads, and negotiate spontaneously in ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 7,
-      extensionBlockIds: [`${lesson2Id}-roleplay`],
+      coreEstimatedMinutes: 12,
+      extensionBlockIds: [],
     },
     {
       id: lesson3Id,
@@ -1351,11 +1354,12 @@ function buildB2LessonsForModule(moduleData: B2ModuleData): Lesson[] {
       order: 3,
       estimatedMinutes: 12,
       cefrLevel: "B2",
+      curriculumVersion: B2_CURRICULUM_VERSION,
       competencyIds: [...moduleData.competencyIds, scenario.mediation.competencyId],
       canDoStatement: `I can mediate complex bilingual takeaways and sustain 75-second analytical fluency in ${moduleData.title.toLowerCase()}.`,
       pacingMode: "hybrid_micro",
-      coreEstimatedMinutes: 7,
-      extensionBlockIds: [`${lesson3Id}-create-apply-speaking`],
+      coreEstimatedMinutes: 12,
+      extensionBlockIds: [],
     },
   ];
 }
@@ -1386,6 +1390,7 @@ export function buildB2ProductionCurriculum(now: string = new Date().toISOString
       "Full authored CEFR B2 curriculum with 24 hybrid micro-lessons, global English accent rotation (en-US, en-GB, en-AU, en-IN), bidirectional voice roleplays with twists, CEFR mediation (MED) & online interaction (ONLINE), and 75-second fluency sprints.",
     subject: "english",
     level: "B2",
+    curriculumVersion: B2_CURRICULUM_VERSION,
     status: "published",
     isTemplate: true,
     moduleIds: modules.map((m) => m.id),

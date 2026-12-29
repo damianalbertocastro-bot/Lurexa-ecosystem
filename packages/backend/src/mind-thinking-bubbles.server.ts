@@ -89,6 +89,7 @@ export interface ThinkingBubbleEvidenceInput {
   spokenEvidence?: SpokenEvidenceSignal[];
   interventions?: TeacherInterventionBrief[];
   learnerProfile?: LearnerProfileSignal | null;
+  calibrationHistory?: MindSuggestionCalibrationRecord[];
   now?: string;
 }
 
@@ -199,10 +200,148 @@ function buildDeterministicSuggestionId(
   return `msug_${sanitizeIdSegment(organizationId)}_${sanitizeIdSegment(learnerId)}_${sourceType}_${sanitizeIdSegment(slug)}`;
 }
 
+export const CEFR_WEAK_SKILL_THRESHOLDS: Record<string, number> = {
+  PRE_A1: 60,
+  A1: 65,
+  A2: 70,
+  B1: 75,
+  B2: 80,
+  C1: 85,
+  C2: 88,
+};
+
+export function getCefrWeakSkillThreshold(cefrLevel?: string): number {
+  const normalized = (cefrLevel ?? "").trim().toUpperCase();
+  return CEFR_WEAK_SKILL_THRESHOLDS[normalized] ?? 75;
+}
+
+function inferSkillFromCompetencyOrPayload(
+  competencyIds: string[],
+  payload: Record<string, unknown>,
+): string {
+  if (typeof payload.skill === "string" && payload.skill.trim()) {
+    return payload.skill.trim().toLowerCase();
+  }
+  const primaryComp = (competencyIds[0] ?? "").toUpperCase();
+  if (primaryComp.includes(".LISTEN")) return "listening";
+  if (primaryComp.includes(".SPEAK") || primaryComp.includes(".CONV")) return "speaking";
+  if (primaryComp.includes(".READ")) return "reading";
+  if (primaryComp.includes(".WRITE")) return "writing";
+  if (primaryComp.includes(".VOCAB")) return "vocabulary";
+  if (primaryComp.includes(".PHON")) return "phonetics";
+  if (primaryComp.includes(".GRAM")) return "grammar";
+  return "grammar";
+}
+
+export interface CoreEvidenceRecordLike {
+  id: string;
+  organizationId?: string;
+  type?: string;
+  observedAt?: string;
+  source?: { activityId?: string; lessonId?: string };
+  payload?: Record<string, unknown>;
+}
+
+/**
+ * Pure extractor surfacing recent failed/incorrect Core `learning-evidence`
+ * rows as teacher-facing homework mistake signals for Thinking Bubbles.
+ */
+export function extractRecentHomeworkMistakesFromEvidence(
+  records: CoreEvidenceRecordLike[],
+  organizationId: string,
+): NonNullable<LearnerProfileSignal["recentHomeworkMistakes"]> {
+  return records
+    .filter((record) => {
+      if (record.organizationId && record.organizationId !== organizationId) return false;
+      if (record.type !== "activity_result" && record.type !== "assessment_result") return false;
+      const payload = record.payload;
+      if (!payload) return false;
+      return payload.correct === false || payload.passed === false;
+    })
+    .sort((a, b) => {
+      const timeDiff = (b.observedAt ?? "").localeCompare(a.observedAt ?? "");
+      if (timeDiff !== 0) return timeDiff;
+      const aFirst = a.payload?.firstAttempt === true ? 1 : 0;
+      const bFirst = b.payload?.firstAttempt === true ? 1 : 0;
+      return bFirst - aFirst;
+    })
+    .slice(0, 5)
+    .map((record) => {
+      const payload = record.payload ?? {};
+      const competencyIds = Array.isArray(payload.competencyIds)
+        ? payload.competencyIds.filter((value): value is string => typeof value === "string")
+        : [];
+      const skill = inferSkillFromCompetencyOrPayload(competencyIds, payload);
+      const activityLabel = record.source?.activityId || record.source?.lessonId || skill;
+      const attemptLabel = payload.firstAttempt === true ? "first-attempt miss" : "retry miss";
+      return {
+        id: record.id,
+        ...(competencyIds[0] ? { competencyId: competencyIds[0] } : {}),
+        skill,
+        summary: `Recent ${attemptLabel} on ${activityLabel}${competencyIds[0] ? ` (${competencyIds[0]})` : ""}.`,
+      };
+    });
+}
+
+type CalibrationTally = {
+  acceptOrEditCount: number;
+  dismissCount: number;
+};
+
+function buildCalibrationTallies(
+  history: MindSuggestionCalibrationRecord[] | undefined,
+): Map<string, CalibrationTally> {
+  const tallies = new Map<string, CalibrationTally>();
+  for (const record of history ?? []) {
+    const key = record.l1TransferPattern
+      ? `pattern:${record.l1TransferPattern.trim().toLowerCase()}`
+      : record.targetSkill
+        ? `skill:${record.targetSkill.trim().toLowerCase()}`
+        : null;
+    if (!key) continue;
+    const current = tallies.get(key) ?? { acceptOrEditCount: 0, dismissCount: 0 };
+    if (record.action === "dismiss") current.dismissCount += 1;
+    else current.acceptOrEditCount += 1;
+    tallies.set(key, current);
+  }
+  return tallies;
+}
+
+function getCalibrationTallyForBubble(
+  tallies: Map<string, CalibrationTally>,
+  bubble: Pick<MindSuggestion, "l1TransferPattern" | "targetSkill">,
+): CalibrationTally | null {
+  if (bubble.l1TransferPattern) {
+    const byPattern = tallies.get(`pattern:${bubble.l1TransferPattern.trim().toLowerCase()}`);
+    if (byPattern) return byPattern;
+  }
+  if (bubble.targetSkill) {
+    return tallies.get(`skill:${bubble.targetSkill.trim().toLowerCase()}`) ?? null;
+  }
+  return null;
+}
+
+function adjustConfidence(
+  base: MindSuggestion["confidence"],
+  tally: CalibrationTally | null,
+): MindSuggestion["confidence"] {
+  if (!tally) return base;
+  const rank: Record<MindSuggestion["confidence"], number> = { low: 0, medium: 1, high: 2 };
+  const fromRank: MindSuggestion["confidence"][] = ["low", "medium", "high"];
+  let next = rank[base];
+  if (tally.acceptOrEditCount >= 1 && tally.dismissCount === 0) {
+    next = Math.min(2, next + 1);
+  } else if (tally.dismissCount === 1 && tally.acceptOrEditCount === 0) {
+    next = Math.max(0, next - 1);
+  }
+  return fromRank[next] ?? base;
+}
+
 /**
  * Pure, deterministic synthesizer turning grounded Core learner evidence
- * (`spoken-evidence`, `teacher-interventions`, `learner-profiles` L1 transfer
- * patterns / skill signals) into up to 3 Teacher-Only Thinking Bubbles.
+ * (`spoken-evidence`, `learning-evidence`, `teacher-interventions`,
+ * `learner-profiles`, and `mind_suggestion_calibration` history) into up to
+ * 3 Teacher-Only Thinking Bubbles.
  */
 export function synthesizeThinkingBubblesFromEvidence(
   input: ThinkingBubbleEvidenceInput,
@@ -210,16 +349,28 @@ export function synthesizeThinkingBubblesFromEvidence(
   const now = input.now ?? new Date().toISOString();
   const bubbles: MindSuggestion[] = [];
   const usedIds = new Set<string>();
+  const calibrationTallies = buildCalibrationTallies(input.calibrationHistory);
 
-  const pushBubble = (bubble: MindSuggestion) => {
-    if (bubbles.length >= MAX_SYNTHESIZED_BUBBLES) return;
-    if (usedIds.has(bubble.id)) return;
+  const isSuppressedByCalibration = (
+    candidate: Pick<MindSuggestion, "l1TransferPattern" | "targetSkill">,
+  ): boolean => {
+    const tally = getCalibrationTallyForBubble(calibrationTallies, candidate);
+    return Boolean(tally && tally.dismissCount >= 2 && tally.dismissCount > tally.acceptOrEditCount);
+  };
+
+  const pushBubble = (bubble: MindSuggestion): boolean => {
+    if (bubbles.length >= MAX_SYNTHESIZED_BUBBLES) return false;
+    if (usedIds.has(bubble.id)) return false;
+    if (isSuppressedByCalibration(bubble)) return false;
+    const tally = getCalibrationTallyForBubble(calibrationTallies, bubble);
     usedIds.add(bubble.id);
     bubbles.push({
       ...bubble,
+      confidence: adjustConfidence(bubble.confidence, tally),
       visibility: "teacher_only",
       status: "pending",
     });
+    return true;
   };
 
   const spokenEvidence = [...(input.spokenEvidence ?? [])].sort((a, b) =>
@@ -242,10 +393,12 @@ export function synthesizeThinkingBubblesFromEvidence(
     ...spokenEvidence.flatMap((record) => record.detectedPatterns ?? []),
   ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
 
-  const primaryTransferRaw = rawTransferCandidates[0];
-  if (primaryTransferRaw) {
-    const template = matchTransferTemplate(primaryTransferRaw);
-    const primaryTransferStats = transferPatternsFromProfile[0];
+  let pushedTransfer = false;
+  for (const rawCandidate of rawTransferCandidates) {
+    const template = matchTransferTemplate(rawCandidate);
+    const primaryTransferStats = transferPatternsFromProfile.find(
+      (item) => item.phonemeOrPattern === rawCandidate,
+    ) ?? transferPatternsFromProfile[0];
     const latestSpoken = spokenEvidence[0];
     const confidence: MindSuggestion["confidence"] =
       spokenEvidence.length >= 2 || (primaryTransferStats?.frequency ?? 0) >= 3
@@ -255,7 +408,7 @@ export function synthesizeThinkingBubblesFromEvidence(
           : "low";
 
     if (template) {
-      pushBubble({
+      pushedTransfer = pushBubble({
         id: buildDeterministicSuggestionId(
           input.organizationId,
           input.learnerId,
@@ -279,8 +432,8 @@ export function synthesizeThinkingBubblesFromEvidence(
         createdAt: now,
       });
     } else {
-      const cleanPattern = sanitizeText(primaryTransferRaw, 80);
-      pushBubble({
+      const cleanPattern = sanitizeText(rawCandidate, 80);
+      pushedTransfer = pushBubble({
         id: buildDeterministicSuggestionId(
           input.organizationId,
           input.learnerId,
@@ -304,7 +457,10 @@ export function synthesizeThinkingBubblesFromEvidence(
         createdAt: now,
       });
     }
-  } else if (spokenEvidence.length > 0) {
+    if (pushedTransfer) break;
+  }
+
+  if (!pushedTransfer && rawTransferCandidates.length === 0 && spokenEvidence.length > 0) {
     const latestSpoken = spokenEvidence[0]!;
     const durationSec = latestSpoken.durationMs
       ? Math.max(1, Math.round(latestSpoken.durationMs / 1000))
@@ -337,15 +493,18 @@ export function synthesizeThinkingBubblesFromEvidence(
     });
   }
 
-  // 2. Homework / Weak Skill mastery signal
-  const primaryHomework = profile?.recentHomeworkMistakes?.[0];
-  const weakestSkill = (profile?.weakSkills ?? [])
-    .filter((entry) => typeof entry.score === "number" && entry.score < 75)
-    .sort((a, b) => a.score - b.score)[0];
+  // 2. Homework / Weak Skill mastery signal (CEFR-aware thresholds)
+  const cefrLevel = profile?.cefrLevel || "A1";
+  const weakSkillThreshold = getCefrWeakSkillThreshold(profile?.cefrLevel);
+  const homeworkCandidates = profile?.recentHomeworkMistakes ?? [];
+  const weakestSkills = (profile?.weakSkills ?? [])
+    .filter((entry) => typeof entry.score === "number" && entry.score < weakSkillThreshold)
+    .sort((a, b) => a.score - b.score);
 
-  if (primaryHomework) {
+  let pushedHomeworkOrWeakSkill = false;
+  for (const primaryHomework of homeworkCandidates) {
     const skill = primaryHomework.skill || "grammar";
-    pushBubble({
+    pushedHomeworkOrWeakSkill = pushBubble({
       id: buildDeterministicSuggestionId(
         input.organizationId,
         input.learnerId,
@@ -367,30 +526,36 @@ export function synthesizeThinkingBubblesFromEvidence(
       status: "pending",
       createdAt: now,
     });
-  } else if (weakestSkill) {
-    const skillLabel = weakestSkill.skill.trim().toLowerCase();
-    const displaySkill = skillLabel.charAt(0).toUpperCase() + skillLabel.slice(1);
-    pushBubble({
-      id: buildDeterministicSuggestionId(
-        input.organizationId,
-        input.learnerId,
-        "homework",
-        `weak_skill_${skillLabel}`,
-      ),
-      learnerId: input.learnerId,
-      organizationId: input.organizationId,
-      ...(input.courseId ? { courseId: input.courseId } : {}),
-      sourceType: "homework",
-      title: `${displaySkill} Mastery Scaffolding (${Math.round(weakestSkill.score)}%)`,
-      diagnosticSummary: `Current ${displaySkill.toLowerCase()} mastery estimate is ${Math.round(weakestSkill.score)}%, trailing the learner's stronger skills.`,
-      suggestedTeacherNote: `Give extra scaffolding and one applied ${displaySkill.toLowerCase()} check-in during the next 3 sessions before increasing complexity.`,
-      suggestedActionLabel: `Pin ${displaySkill.toLowerCase()} reinforcement`,
-      targetSkill: skillLabel,
-      confidence: weakestSkill.score < 60 ? "high" : "medium",
-      visibility: "teacher_only",
-      status: "pending",
-      createdAt: now,
-    });
+    if (pushedHomeworkOrWeakSkill) break;
+  }
+
+  if (!pushedHomeworkOrWeakSkill) {
+    for (const weakestSkill of weakestSkills) {
+      const skillLabel = weakestSkill.skill.trim().toLowerCase();
+      const displaySkill = skillLabel.charAt(0).toUpperCase() + skillLabel.slice(1);
+      pushedHomeworkOrWeakSkill = pushBubble({
+        id: buildDeterministicSuggestionId(
+          input.organizationId,
+          input.learnerId,
+          "homework",
+          `weak_skill_${skillLabel}`,
+        ),
+        learnerId: input.learnerId,
+        organizationId: input.organizationId,
+        ...(input.courseId ? { courseId: input.courseId } : {}),
+        sourceType: "homework",
+        title: `${displaySkill} Mastery Scaffolding (${Math.round(weakestSkill.score)}%)`,
+        diagnosticSummary: `Current ${displaySkill.toLowerCase()} mastery estimate is ${Math.round(weakestSkill.score)}%, below the CEFR ${cefrLevel} target threshold (${weakSkillThreshold}%).`,
+        suggestedTeacherNote: `Give extra scaffolding and one applied ${displaySkill.toLowerCase()} check-in during the next 3 sessions before increasing complexity.`,
+        suggestedActionLabel: `Pin ${displaySkill.toLowerCase()} reinforcement`,
+        targetSkill: skillLabel,
+        confidence: weakestSkill.score < weakSkillThreshold - 15 ? "high" : "medium",
+        visibility: "teacher_only",
+        status: "pending",
+        createdAt: now,
+      });
+      if (pushedHomeworkOrWeakSkill) break;
+    }
   }
 
   // 3. Prior intervention follow-up OR Pre-class communicative brief
@@ -401,11 +566,12 @@ export function synthesizeThinkingBubblesFromEvidence(
     (item) => item.status === "open" || item.overrideStatus === "resolved",
   );
 
+  let pushedThird = false;
   if (latestOpenOrResolved && bubbles.length < MAX_SYNTHESIZED_BUBBLES) {
     const signalPreview = latestOpenOrResolved.learningSignals?.activeTargets?.[0]
       || latestOpenOrResolved.response?.recommendedAction
       || "recent teacher support focus";
-    pushBubble({
+    pushedThird = pushBubble({
       id: buildDeterministicSuggestionId(
         input.organizationId,
         input.learnerId,
@@ -427,22 +593,23 @@ export function synthesizeThinkingBubblesFromEvidence(
       status: "pending",
       createdAt: now,
     });
-  } else if (bubbles.length < MAX_SYNTHESIZED_BUBBLES) {
-    const cefr = profile?.cefrLevel || "A1";
+  }
+
+  if (!pushedThird && bubbles.length < MAX_SYNTHESIZED_BUBBLES) {
     pushBubble({
       id: buildDeterministicSuggestionId(
         input.organizationId,
         input.learnerId,
         "pre_class_brief",
-        `cefr_${cefr.toLowerCase()}_retrieval`,
+        `cefr_${cefrLevel.toLowerCase()}_retrieval`,
       ),
       learnerId: input.learnerId,
       organizationId: input.organizationId,
       ...(input.courseId ? { courseId: input.courseId } : {}),
       sourceType: "pre_class_brief",
-      title: `Pre-Class Retrieval Warm-Up (${cefr})`,
-      diagnosticSummary: `Prioritize live retrieval and spontaneous application at CEFR ${cefr} rather than re-explaining asynchronous lesson content.`,
-      suggestedTeacherNote: `Open the next ${cefr} interaction with a 2-minute unassisted recall prompt so the learner activates recent vocabulary and speaking confidence.`,
+      title: `Pre-Class Retrieval Warm-Up (${cefrLevel})`,
+      diagnosticSummary: `Prioritize live retrieval and spontaneous application at CEFR ${cefrLevel} rather than re-explaining asynchronous lesson content.`,
+      suggestedTeacherNote: `Open the next ${cefrLevel} interaction with a 2-minute unassisted recall prompt so the learner activates recent vocabulary and speaking confidence.`,
       suggestedActionLabel: "Pin pre-class retrieval prompt",
       targetSkill: "speaking",
       confidence: "low",
@@ -699,12 +866,15 @@ async function readCoreEvidenceForSynthesis(
   spokenEvidence: SpokenEvidenceSignal[];
   interventions: TeacherInterventionBrief[];
   learnerProfile: LearnerProfileSignal | null;
+  calibrationHistory: MindSuggestionCalibrationRecord[];
 }> {
   const database = getServerFirestore();
-  const [spokenSnap, interventionsSnap, profileSnap] = await Promise.all([
+  const [spokenSnap, interventionsSnap, profileSnap, learningEvidenceSnap, calibrationSnap] = await Promise.all([
     database.collection("spoken-evidence").where("learnerId", "==", learnerId).get().catch(() => null),
     database.collection("teacher-interventions").where("learnerId", "==", learnerId).get().catch(() => null),
     database.collection("learner-profiles").doc(learnerId).get().catch(() => null),
+    database.collection("learning-evidence").where("learnerId", "==", learnerId).get().catch(() => null),
+    database.collection(CALIBRATION_COLLECTION).where("learnerId", "==", learnerId).get().catch(() => null),
   ]);
 
   const spokenEvidence: SpokenEvidenceSignal[] = (spokenSnap?.docs ?? []).map((doc) => {
@@ -727,6 +897,31 @@ async function readCoreEvidenceForSynthesis(
   const interventions: TeacherInterventionBrief[] = (interventionsSnap?.docs ?? [])
     .map((doc) => ({ ...doc.data(), id: doc.id }) as TeacherInterventionBrief)
     .filter((item) => !item.organizationId || item.organizationId === organizationId);
+
+  const recentHomeworkMistakes = extractRecentHomeworkMistakesFromEvidence(
+    (learningEvidenceSnap?.docs ?? []).map((doc) => {
+      const data = doc.data() as Record<string, unknown>;
+      return {
+        id: doc.id,
+        organizationId: typeof data.organizationId === "string" ? data.organizationId : undefined,
+        type: typeof data.type === "string" ? data.type : undefined,
+        observedAt: typeof data.observedAt === "string" ? data.observedAt : undefined,
+        source: typeof data.source === "object" && data.source !== null
+          ? (data.source as { activityId?: string; lessonId?: string })
+          : undefined,
+        payload: typeof data.payload === "object" && data.payload !== null && !Array.isArray(data.payload)
+          ? (data.payload as Record<string, unknown>)
+          : undefined,
+      };
+    }),
+    organizationId,
+  );
+
+  const calibrationHistory: MindSuggestionCalibrationRecord[] = (calibrationSnap?.docs ?? [])
+    .map((doc) => ({ ...doc.data(), id: doc.id }) as MindSuggestionCalibrationRecord)
+    .filter((record) => record.organizationId === organizationId)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+    .slice(0, 40);
 
   let learnerProfile: LearnerProfileSignal | null = null;
   if (profileSnap?.exists) {
@@ -777,10 +972,15 @@ async function readCoreEvidenceForSynthesis(
       identifiedDominicanTransfers,
       linguisticTransferPatterns: knownDifficulties,
       weakSkills: weakSkills.length > 0 ? weakSkills : undefined,
+      ...(recentHomeworkMistakes.length > 0 ? { recentHomeworkMistakes } : {}),
+    };
+  } else if (recentHomeworkMistakes.length > 0) {
+    learnerProfile = {
+      recentHomeworkMistakes,
     };
   }
 
-  return { spokenEvidence, interventions, learnerProfile };
+  return { spokenEvidence, interventions, learnerProfile, calibrationHistory };
 }
 
 export async function listThinkingBubblesForTeacher(input: {
@@ -842,6 +1042,7 @@ export async function listThinkingBubblesForTeacher(input: {
       spokenEvidence: coreEvidence.spokenEvidence,
       interventions: coreEvidence.interventions,
       learnerProfile: coreEvidence.learnerProfile,
+      calibrationHistory: coreEvidence.calibrationHistory,
     }).filter((candidate) => !existingById.has(candidate.id));
 
     if (synthesized.length > 0) {
@@ -920,6 +1121,7 @@ export async function actOnThinkingBubble(input: {
       spokenEvidence: coreEvidence.spokenEvidence,
       interventions: coreEvidence.interventions,
       learnerProfile: coreEvidence.learnerProfile,
+      calibrationHistory: coreEvidence.calibrationHistory,
     });
     suggestion = synthesized.find((candidate) => candidate.id === safeSuggestionId) ?? null;
   }

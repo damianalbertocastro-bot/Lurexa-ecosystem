@@ -13,7 +13,7 @@ import {
 import { getServerFirestore } from "./firebase-admin.server";
 
 const ORGANIZATION_ID = "lurexa-self-paced";
-export const SPECIALIZED_TRACK_BUNDLE_VERSION = "career-tracks-v3";
+export const SPECIALIZED_TRACK_BUNDLE_VERSION = "career-tracks-v4";
 
 const materializedTrackVersions = new Set<string>();
 
@@ -228,7 +228,7 @@ function buildLessonForTrackModule(
           correctionPolicy: "balanced",
           competencyIds: mod.competencyIds,
           estimatedMinutes: 4,
-          required: false,
+          required: true,
         },
       },
     },
@@ -256,7 +256,7 @@ function buildLessonForTrackModule(
           evidencePurpose: "performance",
           competencyIds: mod.competencyIds,
           estimatedMinutes: 3,
-          required: false,
+          required: true,
         },
       },
     },
@@ -275,11 +275,12 @@ function buildLessonForTrackModule(
     order: 1,
     estimatedMinutes: 17,
     cefrLevel: cefr,
+    curriculumVersion: SPECIALIZED_TRACK_BUNDLE_VERSION,
     competencyIds: allCompetencyIds,
     canDoStatement: `I can ${mod.mission.charAt(0).toLowerCase()}${mod.mission.slice(1)}`,
     pacingMode: "hybrid_micro",
     coreEstimatedMinutes: 10,
-    extensionBlockIds: [`${lessonId}-roleplay`, `${lessonId}-create-apply`],
+    extensionBlockIds: [],
   };
 }
 
@@ -313,6 +314,7 @@ export function buildSpecializedTrackCourseBundle(
     description: track.description,
     subject: "english",
     level: track.minimumCefrLevel,
+    curriculumVersion: SPECIALIZED_TRACK_BUNDLE_VERSION,
     status: "published",
     isTemplate: true,
     moduleIds: modules.map((m) => m.id),

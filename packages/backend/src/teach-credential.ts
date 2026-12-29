@@ -1,11 +1,18 @@
 import type {
   EducatorProfile,
+  TeachCredentialAward,
   TeachCredentialDefinition,
+  TeachDualAxisReadiness,
   TeachEnrollment,
   TeachEvidenceSubmission,
 } from "@lurexa/types";
 
 const cefrRank = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 } as const;
+
+const PEDAGOGY_MICRO_CREDENTIAL_FALLBACK_IDS = new Set([
+  "t1-the-first-coherent-lesson",
+  "t2-pronunciation-clearer-instruction",
+]);
 
 export function evaluateTeachCredential(
   definition: TeachCredentialDefinition,
@@ -44,5 +51,52 @@ export function evaluateTeachCredential(
   return {
     eligible: requirementResults.every((item) => item.met),
     requirements: requirementResults,
+  };
+}
+
+/**
+ * Evaluates the two decoupled Lurexa Teach axes:
+ * 1. B1+ Pedagogy Micro-Credentials (T1-T2)
+ * 2. B2+ English-Teaching Certifications & Lurexa Guided Live Coaching Roster
+ */
+export function evaluateDualAxisTeachReadiness(
+  profile: EducatorProfile | null,
+  awards: TeachCredentialAward[] = [],
+  definitions: TeachCredentialDefinition[] = [],
+): TeachDualAxisReadiness {
+  const verifiedCefrLevel = profile?.verifiedCefrLevel ?? null;
+  const rank = verifiedCefrLevel ? cefrRank[verifiedCefrLevel] : 0;
+  const definitionById = new Map(definitions.map((def) => [def.id, def]));
+
+  const isPedagogyMicroCredential = (credentialId: string): boolean => {
+    const def = definitionById.get(credentialId);
+    if (def?.credentialTrack) return def.credentialTrack === "pedagogy_micro_credential";
+    return PEDAGOGY_MICRO_CREDENTIAL_FALLBACK_IDS.has(credentialId);
+  };
+
+  const pedagogyEarned: string[] = [];
+  const englishCertEarned: string[] = [];
+  for (const award of awards) {
+    if (isPedagogyMicroCredential(award.credentialId)) {
+      pedagogyEarned.push(award.credentialId);
+    } else {
+      englishCertEarned.push(award.credentialId);
+    }
+  }
+
+  return {
+    verifiedCefrLevel,
+    pedagogyMicroCredentials: {
+      minimumCefr: "B1",
+      eligibleForT1T2: rank >= 3,
+      earnedCredentialIds: pedagogyEarned,
+    },
+    englishTeachingAndGuidedRoster: {
+      minimumCefr: "B2",
+      verifiedCefrMet: rank >= 4,
+      eligibleForEnglishTeachingCertification: rank >= 4,
+      eligibleForGuidedRoster: rank >= 4,
+      earnedCredentialIds: englishCertEarned,
+    },
   };
 }

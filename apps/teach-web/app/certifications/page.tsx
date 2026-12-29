@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { evaluateTeachCredential, TeachService } from "@lurexa/backend";
+import { evaluateDualAxisTeachReadiness, evaluateTeachCredential, TeachService } from "@lurexa/backend";
 import type { TeachCredentialAward, TeachCredentialDefinition, TeachEnrollment, TeachEvidenceSubmission } from "@lurexa/types";
 import Link from "next/link";
 import { Badge } from "@lurexa/ui/Badge";
@@ -21,18 +21,22 @@ function getCredentialCefrPill(credential: TeachCredentialDefinition): {
   label: string;
   variant: "default" | "warning" | "info";
 } {
+  const isPedagogyMicro =
+    credential.credentialTrack === "pedagogy_micro_credential"
+    || credential.id === "t1-the-first-coherent-lesson"
+    || credential.id === "t2-pronunciation-clearer-instruction";
+  if (isPedagogyMicro) {
+    return { label: "B1+ Pedagogy Micro-Credential", variant: "default" };
+  }
   const cefrRequirement = credential.requirements.find((req) => req.type === "cefr-level");
   const level = cefrRequirement?.cefrLevel;
-  if (level === "C1") {
-    return { label: "C1 Required", variant: "info" };
-  }
-  if (level === "C2") {
-    return { label: "C2 Required", variant: "info" };
+  if (level === "C1" || level === "C2") {
+    return { label: `${level}+ Leadership & English`, variant: "info" };
   }
   if (level === "B2") {
-    return { label: "B2+ Required", variant: "warning" };
+    return { label: "B2+ English Cert & Guided Roster", variant: "warning" };
   }
-  return { label: "B1+ Pre-Service", variant: "default" };
+  return { label: "B1+ Pedagogy Micro-Credential", variant: "default" };
 }
 
 export default function CertificationsPage() {
@@ -88,6 +92,7 @@ export default function CertificationsPage() {
 
   const effectiveTier: TeachCommercialTier = user ? commercialTier : "teach_starter";
   const isStarter = effectiveTier === "teach_starter";
+  const dualAxis = evaluateDualAxisTeachReadiness(profile, awards, definitions);
 
   const copyShareLink = async (code: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -125,6 +130,38 @@ export default function CertificationsPage() {
             <p className="max-w-xl text-base leading-7 text-[var(--lx-muted)]">
               Eligibility is calculated from persistent course progress, verified evidence, competency state, and CEFR level. Awarding remains a trusted Core action rather than a client-side button.
             </p>
+          </section>
+
+          <section
+            aria-label="Dual-Axis Credential Standing"
+            className="mt-7 grid gap-4 md:grid-cols-2"
+          >
+            <div className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[var(--lx-primary)]">
+                  Axis 1 · Pedagogy Micro-Credentials (T1–T2)
+                </p>
+                <Badge variant={dualAxis.pedagogyMicroCredentials.eligibleForT1T2 ? "success" : "default"}>
+                  {dualAxis.pedagogyMicroCredentials.eligibleForT1T2 ? "B1+ Eligible" : "Requires B1+"}
+                </Badge>
+              </div>
+              <p className="text-xs leading-6 text-[var(--lx-muted)]">
+                Educators at verified <strong className="text-[var(--lx-ink)]">B1+</strong> may earn T1 and T2 pedagogy micro-credentials ({dualAxis.pedagogyMicroCredentials.earnedCredentialIds.length} earned).
+              </p>
+            </div>
+            <div className="rounded-[24px] border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5 shadow-sm space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[var(--lx-secondary)]">
+                  Axis 2 · English Cert &amp; Guided Roster (T3–T5)
+                </p>
+                <Badge variant={dualAxis.englishTeachingAndGuidedRoster.eligibleForGuidedRoster ? "success" : "warning"}>
+                  {dualAxis.englishTeachingAndGuidedRoster.eligibleForGuidedRoster ? "B2+ Eligible" : "Requires B2+"}
+                </Badge>
+              </div>
+              <p className="text-xs leading-6 text-[var(--lx-muted)]">
+                Verified <strong className="text-[var(--lx-ink)]">B2+</strong> CEFR is strictly required for English-teaching certification and Lurexa Guided rosters ({dualAxis.englishTeachingAndGuidedRoster.earnedCredentialIds.length} earned).
+              </p>
+            </div>
           </section>
 
           {isStarter ? (
@@ -230,7 +267,7 @@ export default function CertificationsPage() {
                           const state = result.requirements.find((item) => item.requirementId === requirement.id)?.met;
                           const label =
                             requirement.type === "cefr-level" && requirement.cefrLevel
-                              ? `CEFR level (${requirement.cefrLevel === "B2" ? "B2+" : requirement.cefrLevel})`
+                              ? `CEFR level (${requirement.cefrLevel}+)`
                               : requirement.type.replaceAll("-", " ");
                           return (
                             <div

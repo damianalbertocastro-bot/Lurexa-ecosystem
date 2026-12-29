@@ -282,3 +282,21 @@ export interface CoreActorAccessContextV1 {
   canViewInsight: boolean;
   primaryLearnRoute: "/teacher/dashboard" | "/dashboard";
 }
+
+/**
+ * Dual-axis Guided roster eligibility contract separating B1+ T1-T2 pedagogy
+ * micro-credentials from B2+ English-teaching & Lurexa Guided roster approval.
+ */
+export interface GuidedRosterEligibilityV1 {
+  contractVersion: "1";
+  userId: string;
+  verifiedCefrLevel: EducatorLevel | null;
+  eligibleForGuidedRoster: boolean;
+  eligibleForT1T2PedagogyMicroCredentials: boolean;
+  reason:
+    | "eligible"
+    | "missing_verified_cefr"
+    | "cefr_below_b2_for_guided_roster"
+    | "suspended_educator";
+  note: string;
+}

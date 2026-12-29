@@ -247,6 +247,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "T1: The First Coherent Lesson",
     description: "Demonstrates evidence-backed capability in lesson staging, goal alignment, clear task instructions, and cohesive flow.",
     active: true,
+    credentialTrack: "pedagogy_micro_credential",
+    guidedRosterEligible: false,
     requirements: [
       { id: "course", type: "course-completion", courseId: "t1-the-first-coherent-lesson" },
       { id: "evidence", type: "verified-evidence", competencyId: "lesson-planning", minimumCount: 1 },
@@ -257,9 +259,11 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "T2: Pronunciation for Clearer Instruction",
     description: "Demonstrates phonetic modeling, intelligibility calibration, and constructive feedback for Dominican and ESL learners.",
     active: true,
+    credentialTrack: "pedagogy_micro_credential",
+    guidedRosterEligible: false,
     requirements: [
       { id: "course", type: "course-completion", courseId: "pronunciation-clearer-instruction" },
-      { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
+      { id: "cefr", type: "cefr-level", cefrLevel: "B1" },
       { id: "evidence", type: "verified-evidence", competencyId: "pronunciation-pedagogy", minimumCount: 1 },
     ],
   },
@@ -268,6 +272,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "T3: Interactive Learning Delivery & Engagement",
     description: "Demonstrates active elicitation, student talk-time optimization, and immediate communicative feedback loops.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "teaching-speaking-confidence" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -279,6 +285,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "T4: CEFR Adaptation & Formative Assessment",
     description: "Demonstrates mastery of rubric design, diagnostic placement analysis, and individualized adaptive remediation.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "assessment-supports-learning" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -290,6 +298,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "T5: Pedagogical Leadership & Mastery",
     description: "Demonstrates curriculum leadership, educator mentorship, advanced C1/C2 discourse modeling, and AI-assisted workflow governance.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "ai-literacy-language-teachers" },
       { id: "cefr", type: "cefr-level", cefrLevel: "C1" },
@@ -301,6 +311,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "Specialized Industry English Instructor",
     description: "Demonstrates pedagogical mastery in delivering targeted, career-accelerating English training for BPO, Tourism, and Software Engineering professionals.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "teaching-specialized-industry-english" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -312,6 +324,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "Contrastive Phonology & Pronunciation Specialist",
     description: "Demonstrates mastery of cross-dialect Spanish-to-English contrastive phonology and precision articulatory remediation.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "contrastive-phonology-multi-l1-pedagogy" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -323,6 +337,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "Speaking Instruction Foundations",
     description: "Demonstrates evidence-backed capability in designing and facilitating speaking development.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "teaching-speaking-confidence" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -334,6 +350,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "AI-Informed Teaching Essentials",
     description: "Demonstrates responsible, evidence-based use of AI in teaching workflows.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "ai-literacy-language-teachers" },
       { id: "cefr", type: "cefr-level", cefrLevel: "B2" },
@@ -345,6 +363,8 @@ export const TEACH_MVP_CREDENTIALS: TeachCredentialDefinition[] = [
     name: "C1 English for Educators",
     description: "Recognizes demonstrated C1 professional communication for educator contexts.",
     active: true,
+    credentialTrack: "english_teaching_certification",
+    guidedRosterEligible: true,
     requirements: [
       { id: "course", type: "course-completion", courseId: "english-educators-b2-c1" },
       { id: "cefr", type: "cefr-level", cefrLevel: "C1" },

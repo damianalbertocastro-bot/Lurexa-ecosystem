@@ -21,6 +21,7 @@ export interface Course {
   description: string;
   subject: "english" | "math" | "science" | "other";
   level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+  curriculumVersion?: string;
   status: CourseStatus;
   isTemplate: boolean;
   moduleIds: string[];
@@ -62,6 +63,7 @@ export interface Lesson {
   order: number;
   estimatedMinutes: number;
   cefrLevel?: LessonCefrLevel;
+  curriculumVersion?: string;
   unitId?: string;
   competencyIds?: string[];
   prerequisiteCompetencyIds?: string[];

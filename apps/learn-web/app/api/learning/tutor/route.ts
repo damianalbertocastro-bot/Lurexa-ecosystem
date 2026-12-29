@@ -75,6 +75,9 @@ export async function POST(request: Request): Promise<Response> {
       const activityId = formData.get("activityId");
       const sessionId = formData.get("sessionId");
       const action = formData.get("action");
+      const hintUsedRaw = formData.get("hintUsed");
+      const hintLevelRaw = formData.get("hintLevel");
+      const requestHintRaw = formData.get("requestHint");
       const learnerMessage = formData.get("learnerMessage") || formData.get("transcript");
       const audioFile = formData.get("audio");
 
@@ -102,6 +105,11 @@ export async function POST(request: Request): Promise<Response> {
         audioBase64 = buffer.toString("base64");
       }
 
+      const parsedHintLevel =
+        typeof hintLevelRaw === "string" && ["0", "1", "2", "3"].includes(hintLevelRaw)
+          ? (Number(hintLevelRaw) as 0 | 1 | 2 | 3)
+          : undefined;
+
       payload = {
         courseId: typeof courseId === "string" ? courseId : undefined,
         lessonId: typeof lessonId === "string" ? lessonId : undefined,
@@ -109,6 +117,9 @@ export async function POST(request: Request): Promise<Response> {
         sessionId: typeof sessionId === "string" ? sessionId : undefined,
         action: typeof action === "string" ? action : undefined,
         learnerMessage: typeof learnerMessage === "string" ? learnerMessage : undefined,
+        hintUsed: hintUsedRaw === "true" || (parsedHintLevel !== undefined && parsedHintLevel > 0),
+        hintLevel: parsedHintLevel,
+        requestHint: requestHintRaw === "true",
         audioBase64,
         audioMimeType,
       };
@@ -118,6 +129,16 @@ export async function POST(request: Request): Promise<Response> {
         throw new Error("Invalid tutor request.");
       }
       payload = body as Partial<LearnTutorTurnRequest> & { action?: string };
+
+      if (typeof payload.hintLevel === "number") {
+        const clamped = Math.max(0, Math.min(3, Math.round(payload.hintLevel))) as 0 | 1 | 2 | 3;
+        payload.hintLevel = clamped;
+      } else {
+        payload.hintLevel = undefined;
+      }
+      if (payload.hintUsed !== undefined) {
+        payload.hintUsed = payload.hintUsed === true || (payload.hintLevel !== undefined && payload.hintLevel > 0);
+      }
 
       if (typeof payload.audioBase64 === "string" && payload.audioBase64.length > 0) {
         if (payload.audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
@@ -151,6 +172,19 @@ export async function POST(request: Request): Promise<Response> {
           courseId: payload.courseId,
           lessonId: payload.lessonId,
           activityId: payload.activityId,
+        }),
+        { headers: rateLimitHeaders(limitDecision) },
+      );
+    }
+
+    if (payload.action === "requestHint" || (payload.requestHint === true && !payload.learnerMessage && !payload.audioBase64)) {
+      return Response.json(
+        await LearnTutorService.requestHint(actor, {
+          courseId: payload.courseId,
+          lessonId: payload.lessonId,
+          activityId: payload.activityId,
+          sessionId: typeof payload.sessionId === "string" ? payload.sessionId : undefined,
+          hintLevel: payload.hintLevel,
         }),
         { headers: rateLimitHeaders(limitDecision) },
       );

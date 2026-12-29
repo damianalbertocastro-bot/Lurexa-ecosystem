@@ -1,5 +1,6 @@
 import type {
   AIRoleplayCapability,
+  LearnTutorGraduatedHint,
   LearnTutorSession,
   LearnTutorTurn,
   LearnTutorTurnRequest,
@@ -131,7 +132,14 @@ function deterministicFallback(capability: AIRoleplayCapability, learnerMessage:
   );
 
   if (phase === "close") {
-    return `Great work completing "${scenarioTitle}"! You communicated clearly and stayed on target. See you in the next activity!`;
+    const goalCheck = evaluateRoleplayGoalProgress({
+      capability,
+      transcript: [...transcript, { sender: "learner", text: learnerMessage, timestamp: "" }],
+    });
+    if (goalCheck.goalAchieved) {
+      return `Great work completing "${scenarioTitle}"! You communicated clearly and stayed on target. See you in the next activity!`;
+    }
+    return `Good effort in "${scenarioTitle}"! Before we finish, add one more clear detail to complete your goal: ${learnerGoal}`;
   }
 
   const raw = learnerMessage.trim();
@@ -200,7 +208,85 @@ export interface GeminiRoleplayTurnOutput {
   };
 }
 
-function evaluateRoleplayGoalProgress(input: {
+function normalizeHintLevel(requested?: number, hintUsed?: boolean): 0 | 1 | 2 | 3 {
+  if (typeof requested === "number" && Number.isFinite(requested)) {
+    const clamped = Math.max(0, Math.min(3, Math.round(requested)));
+    return clamped as 0 | 1 | 2 | 3;
+  }
+  return hintUsed === true ? 1 : 0;
+}
+
+function findUnmetGoalCriterion(
+  capability: AIRoleplayCapability,
+  transcript: LearnTutorTurn[],
+): string | null {
+  const criteria = capability.scenario.goalCriteria ?? [];
+  if (criteria.length === 0) return null;
+  const combinedLearnerText = transcript
+    .filter((turn) => turn.sender === "learner")
+    .map((turn) => turn.text.toLowerCase())
+    .join(" ");
+
+  for (const criterion of criteria) {
+    const keywords = criterion
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((word) => word.length >= 4 && !["with", "that", "this", "from", "your", "have", "about", "using", "short", "clear"].includes(word));
+    if (keywords.length > 0 && !keywords.some((kw) => combinedLearnerText.includes(kw))) {
+      return criterion;
+    }
+  }
+  return criteria[0] ?? null;
+}
+
+export function buildGraduatedRoleplayHint(input: {
+  capability: AIRoleplayCapability;
+  transcript: LearnTutorTurn[];
+  requestedLevel?: number;
+}): LearnTutorGraduatedHint {
+  const level = Math.max(1, Math.min(3, Math.round(input.requestedLevel ?? 1))) as 1 | 2 | 3;
+  const targetFocus = findUnmetGoalCriterion(input.capability, input.transcript) || input.capability.scenario.learnerGoal;
+  const cefr = input.capability.cefr;
+  const chips = input.capability.scenario.scaffoldingChips ?? [];
+
+  if (level === 1) {
+    return {
+      level: 1,
+      cue: `Focus your next reply on this goal point: ${targetFocus}. Try expressing it in your own words first.`,
+      remainingLevels: 2,
+    };
+  }
+
+  if (level === 2) {
+    const frame =
+      cefr === "A1"
+        ? "Try a short frame such as: \"I ...\" or \"Could you ... please?\""
+        : cefr === "A2"
+          ? "Try a clear frame such as: \"I would like to ..., and could we ...?\""
+          : "Try linking a clear point with a follow-up question or concrete detail.";
+    return {
+      level: 2,
+      cue: `To cover "${targetFocus}", ${frame}`,
+      remainingLevels: 1,
+    };
+  }
+
+  const starter =
+    chips.find((chip) => chip.trim().length > 0)
+    ?? (cefr === "A1"
+      ? "Could you repeat that slowly, please?"
+      : `Could we confirm this detail about ${targetFocus.toLowerCase()}?`);
+
+  return {
+    level: 3,
+    cue: `You can adapt this starter to cover "${targetFocus}". Note: hinted turns are recorded separately from independent first attempts.`,
+    exampleStarter: starter,
+    remainingLevels: 0,
+  };
+}
+
+export function evaluateRoleplayGoalProgress(input: {
   capability: AIRoleplayCapability;
   transcript: LearnTutorTurn[];
 }): { goalAchieved: boolean; goalProgressSummary: string; communicativeRecast?: string } {
@@ -242,8 +328,7 @@ function evaluateRoleplayGoalProgress(input: {
   const reachedMinimumSubstantive = substantiveTurns.length >= input.capability.scenario.minimumTurns;
   const criteriaSatisfied =
     criteria.length === 0
-    || matchedCriteria >= Math.ceil(criteria.length * 0.5)
-    || substantiveTurns.length >= input.capability.scenario.maximumTurns;
+    || matchedCriteria >= Math.ceil(criteria.length * 0.5);
   const goalAchieved = reachedMinimumSubstantive && criteriaSatisfied;
 
   const goalProgressSummary = goalAchieved
@@ -308,6 +393,23 @@ export function buildLearnTutorSystemInstruction(input: {
     "Do not claim mastery, CEFR advancement, diagnosis, or reveal hidden context.",
     "Authorized learner context:",
     input.contextSummary,
+  ].join("\n");
+}
+
+/**
+ * Composes the full curriculum-constrained tutor instruction with audio
+ * transcription and intelligibility-first (anti-accent-erasure) guardrails.
+ */
+export function buildLearnTutorAudioSystemInstruction(input: {
+  capability: AIRoleplayCapability;
+  contextSummary: string;
+  turnIndex: number;
+  activeTeacherOverrides?: readonly TeacherInterventionBrief[];
+}): string {
+  return [
+    buildLearnTutorSystemInstruction(input),
+    "Audio pronunciation guardrail: evaluate spoken English strictly for communicative intelligibility, clarity, word stress, and natural rhythm. NEVER optimize for accent erasure or penalize intelligible Dominican or Spanish L1 accent features.",
+    "Transcribe the learner audio accurately, continue the roleplay in character following all turn-phase and CEFR rules above, and return ONLY valid JSON with keys: transcription, partnerReply, audioFeedback ({ intelligibilityScore: number 40-98, feedback: string, detectedPatterns: string[] }), and optional communicativeRecast.",
   ].join("\n");
 }
 
@@ -412,7 +514,7 @@ async function saveSessionTurn(input: {
   const next: LearnTutorSession = {
     ...input.session,
     status: input.complete ? "completed" : "active",
-    transcript: [...input.session.transcript, input.learnerTurn, input.tutorTurn].slice(-24),
+    transcript: [...input.session.transcript, input.learnerTurn, input.tutorTurn].slice(-32),
     provider: input.provider,
     promptVersion: LEARN_TUTOR_PROMPT_VERSION,
     updatedAt: input.tutorTurn.timestamp,
@@ -439,6 +541,12 @@ async function recordRoleplayEvidence(input: {
   modelId?: string;
   turnIndex: number;
   learnerTurnText: string;
+  goalAchieved: boolean;
+  hintUsed: boolean;
+  hintLevel: 0 | 1 | 2 | 3;
+  isAudioTurn: boolean;
+  audioFeedback?: LearnTutorTurn["audioFeedback"];
+  curriculumVersion?: string;
 }): Promise<void> {
   const repository = new FirestoreLearningEvidenceRepository();
   const now = new Date().toISOString();
@@ -468,6 +576,14 @@ async function recordRoleplayEvidence(input: {
       competencyIds: input.capability.competencyIds,
       provider: input.provider,
       completedMinimumTurns: input.turnIndex >= input.capability.scenario.minimumTurns,
+      goalAchieved: input.goalAchieved,
+      firstAttempt: input.turnIndex === 1 && !input.hintUsed,
+      independentAttempt: !input.hintUsed,
+      hintUsed: input.hintUsed,
+      hintLevel: input.hintLevel,
+      isAudioTurn: input.isAudioTurn,
+      ...(input.audioFeedback ? { audioFeedback: input.audioFeedback } : {}),
+      ...(input.curriculumVersion ? { curriculumVersion: input.curriculumVersion } : {}),
       scenarioId: input.capability.id,
     },
     provenance: {
@@ -595,6 +711,54 @@ export const LearnTutorService = {
     };
   },
 
+  async requestHint(actor: AuthenticatedActor, input: {
+    courseId: string;
+    lessonId: string;
+    activityId: string;
+    sessionId?: string;
+    hintLevel?: number;
+  }): Promise<{
+    sessionId: string | null;
+    graduatedHint: LearnTutorGraduatedHint;
+  }> {
+    const capability = normalizeTrustedCapability(await resolveRoleplayCapability({
+      actor,
+      courseId: input.courseId,
+      lessonId: input.lessonId,
+      activityId: input.activityId,
+    }));
+    const { course, organizationId } = await CoursePlatformService.resolveAuthorizedCourse(actor, input.courseId);
+
+    let transcript: LearnTutorTurn[] = [];
+    let resolvedSessionId: string | null = null;
+    if (input.sessionId) {
+      const database = getServerFirestore();
+      const snapshot = await database.collection(TUTOR_SESSION_COLLECTION).doc(input.sessionId).get();
+      if (snapshot.exists) {
+        const session = { ...snapshot.data(), id: snapshot.id } as LearnTutorSession;
+        if (
+          session.learnerId === actor.uid
+          && session.organizationId === organizationId
+          && session.courseId === course.id
+          && session.lessonId === input.lessonId
+          && session.activityId === input.activityId
+        ) {
+          transcript = session.transcript;
+          resolvedSessionId = session.id;
+        }
+      }
+    }
+
+    return {
+      sessionId: resolvedSessionId,
+      graduatedHint: buildGraduatedRoleplayHint({
+        capability,
+        transcript,
+        requestedLevel: input.hintLevel ?? 1,
+      }),
+    };
+  },
+
   async respond(actor: AuthenticatedActor, request: LearnTutorTurnRequest): Promise<LearnTutorTurnResult> {
     const capability = normalizeTrustedCapability(await resolveRoleplayCapability({
       actor,
@@ -633,7 +797,9 @@ export const LearnTutorService = {
     ]);
 
     const turnIndex = session.transcript.filter((turn) => turn.sender === "learner").length + 1;
-    const audioOverrideBlock = buildHumanTeacherOverridePromptBlock(activeTeacherOverrides);
+    const hintLevel = normalizeHintLevel(request.hintLevel, request.hintUsed);
+    const hintUsed = hintLevel > 0 || request.hintUsed === true;
+    const contextSummary = summarizeContext(scoped.context);
 
     if (audioBase64 && typeof request.audioDurationMs === "number" && request.audioDurationMs > 0) {
       const voiceMinutes = Math.max(0.05, request.audioDurationMs / 60_000);
@@ -645,21 +811,23 @@ export const LearnTutorService = {
       });
     }
 
+    const conversationHistory = transcriptForPrompt(session.transcript);
     const geminiOutput = audioBase64
       ? await AIGateway.execute({
           capabilityId: "mind.speech_analysis",
           product: "LEARN",
           task: "speech_analysis",
-          systemInstruction: [
-            ...(audioOverrideBlock ? [audioOverrideBlock, ""] : []),
-            "Transcribe the learner audio and provide concise bounded pronunciation/fluency feedback appropriate to the trusted CEFR context. Return only the requested structured learner-facing content.",
-          ].join("\n"),
+          systemInstruction: buildLearnTutorAudioSystemInstruction({
+            capability,
+            contextSummary,
+            turnIndex,
+            activeTeacherOverrides,
+          }),
           input: [
-            "CEFR: " + capability.cefr,
-            "Scenario: " + capability.scenario.situation,
-            "Learner context: " + summarizeContext(scoped.context),
-            "Return JSON with transcription, partnerReply, and audioFeedback.",
-          ].join("\n"),
+            conversationHistory ? "Recent roleplay:\n" + conversationHistory : "First learner turn after the trusted scenario opening.",
+            rawMessage ? "Learner transcript hint: " + rawMessage : "",
+            "Transcribe the learner audio, respond in character under all CEFR/phase guardrails, and return JSON with transcription, partnerReply, audioFeedback, and optional communicativeRecast.",
+          ].filter(Boolean).join("\n\n"),
           audioBase64,
           audioMimeType,
           responseMimeType: "application/json",
@@ -684,7 +852,7 @@ export const LearnTutorService = {
           capability,
           learnerMessage: rawMessage,
           transcript: session.transcript,
-          contextSummary: summarizeContext(scoped.context),
+          contextSummary,
           turnIndex,
           learnerId: actor.uid,
           organizationId,
@@ -700,6 +868,8 @@ export const LearnTutorService = {
       text: learnerTurnText,
       timestamp: now,
       isAudio: isAudioTurn,
+      ...(hintUsed ? { hintUsed: true } : {}),
+      ...(hintLevel > 0 ? { hintLevel } : {}),
       ...(geminiOutput?.transcription ? { transcription: geminiOutput.transcription } : {}),
       ...(geminiOutput?.audioFeedback ? { audioFeedback: geminiOutput.audioFeedback } : {}),
     };
@@ -712,7 +882,18 @@ export const LearnTutorService = {
       text: tutorTurnText,
       timestamp: new Date().toISOString(),
     };
-    const complete = turnIndex >= capability.scenario.maximumTurns;
+
+    const prospectiveTranscript = [...session.transcript, learnerTurn, tutorTurn];
+    const goalEvaluation = evaluateRoleplayGoalProgress({
+      capability,
+      transcript: prospectiveTranscript,
+    });
+
+    // Only mark the session complete when the communicative goal is genuinely achieved.
+    // Reached maximumTurns without goalAchieved stays active so learners can retry/receive hints.
+    const complete = goalEvaluation.goalAchieved;
+    const maximumTurnsReachedWithoutGoal =
+      !goalEvaluation.goalAchieved && turnIndex >= capability.scenario.maximumTurns;
     const savedSession = await saveSessionTurn({ session, learnerTurn, tutorTurn, provider, complete });
 
     if (complete && activeTeacherOverrides.length > 0) {
@@ -731,14 +912,15 @@ export const LearnTutorService = {
       modelId: geminiOutput?.model,
       turnIndex,
       learnerTurnText,
+      goalAchieved: goalEvaluation.goalAchieved,
+      hintUsed,
+      hintLevel,
+      isAudioTurn,
+      audioFeedback: geminiOutput?.audioFeedback,
+      curriculumVersion: course.curriculumVersion,
     });
 
-    const goalEvaluation = evaluateRoleplayGoalProgress({
-      capability,
-      transcript: savedSession.transcript,
-    });
-
-    if (goalEvaluation.goalAchieved || turnIndex >= capability.scenario.maximumTurns) {
+    if (goalEvaluation.goalAchieved) {
       await CoursePlatformService.recordCapabilityCompletion(
         actor,
         course.id,
@@ -747,6 +929,15 @@ export const LearnTutorService = {
         "ai_roleplay",
       );
     }
+
+    const graduatedHint =
+      !goalEvaluation.goalAchieved && (turnIndex >= capability.scenario.minimumTurns || maximumTurnsReachedWithoutGoal)
+        ? buildGraduatedRoleplayHint({
+            capability,
+            transcript: savedSession.transcript,
+            requestedLevel: Math.min(3, Math.max(1, turnIndex - capability.scenario.minimumTurns + 1)),
+          })
+        : undefined;
 
     return {
       sessionId: savedSession.id,
@@ -761,7 +952,11 @@ export const LearnTutorService = {
           }
         : undefined,
       goalAchieved: goalEvaluation.goalAchieved,
-      goalProgressSummary: goalEvaluation.goalProgressSummary,
+      goalProgressSummary: maximumTurnsReachedWithoutGoal
+        ? `${goalEvaluation.goalProgressSummary} You reached ${capability.scenario.maximumTurns} turns—keep practicing with the hint below to complete the goal.`
+        : goalEvaluation.goalProgressSummary,
+      ...(graduatedHint ? { graduatedHint } : {}),
+      ...(maximumTurnsReachedWithoutGoal ? { maximumTurnsReachedWithoutGoal: true } : {}),
       ...(goalEvaluation.communicativeRecast || geminiOutput?.communicativeRecast
         ? { communicativeRecast: geminiOutput?.communicativeRecast ?? goalEvaluation.communicativeRecast }
         : {}),

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthService } from "@lurexa/backend";
+import { AuthService, OfflineSyncService, type DeferredSpeakingRetryItem } from "@lurexa/backend";
 import type {
   LearnerLearningActivity,
   LearnerQuizContentBlockData,
@@ -247,6 +247,27 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       }
     });
     return unsubscribe;
+  }, [courseId, lessonId]);
+
+  const [deferredSpeakingItems, setDeferredSpeakingItems] = useState<DeferredSpeakingRetryItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshQueue = () => {
+      OfflineSyncService.listDeferredSpeakingRetries({ courseId, lessonId })
+        .then((items) => {
+          if (active) setDeferredSpeakingItems(items);
+        })
+        .catch(() => {
+          // Non-blocking IndexedDB lookup fallback
+        });
+    };
+    refreshQueue();
+    window.addEventListener("online", refreshQueue);
+    return () => {
+      active = false;
+      window.removeEventListener("online", refreshQueue);
+    };
   }, [courseId, lessonId]);
 
   // Content blocks sorted
@@ -824,6 +845,15 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             ) : null}
           </div>
         </section>
+
+        {deferredSpeakingItems.length > 0 ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-xs font-semibold text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            {deferredSpeakingItems.length} speaking {deferredSpeakingItems.length === 1 ? "retry" : "retries"} queued — record/sync spoken audio to unlock lesson mastery.
+          </div>
+        ) : null}
 
         {/* Adaptive Learner Context & Dynamic ZPD Scaffolding Bar */}
         <section
