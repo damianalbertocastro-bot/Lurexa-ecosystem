@@ -672,7 +672,7 @@ export class CoreInstitutionalManagementService {
     const membersRef = database.collection("organizations").doc(organizationId).collection("members");
     let query: FirebaseFirestore.Query = membersRef.orderBy("userId", "asc");
     if (role) query = query.where("role", "==", role);
-    if (search) query = query.where("userId", ">=", search).where("userId", "<=", search + "\\uf8ff");
+    if (search) query = query.where("userId", ">=", search).where("userId", "<=", search + "\uf8ff");
     let cursorSnapshot: FirebaseFirestore.DocumentSnapshot | undefined;
     if (input.cursor) {
       const cursorId = requiredString(input.cursor, "member cursor", 128);
