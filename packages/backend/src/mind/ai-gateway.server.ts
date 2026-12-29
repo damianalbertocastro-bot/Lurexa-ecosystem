@@ -307,11 +307,17 @@ export const AIGateway = {
         continue;
       }
 
-      // Screen model output for secret leakage and pedagogical/safety response guardrails.
+      // Screen model output for secret leakage and K-12 safety response guardrails.
       const outputGuardrail = AIGuardrailsServerService.validateOutput(rawText);
-      if (outputGuardrail.flaggedCategories?.includes("SecretLeakageDetected")) {
+      if (
+        outputGuardrail.flaggedCategories?.includes("SecretLeakageDetected")
+        || outputGuardrail.flaggedCategories?.includes("K12UnsafeOutputBlocked")
+      ) {
         recordProviderFailure(circuit);
-        failures.push(`${route.provider}/${route.model}: secret_leakage_detected`);
+        const reason = outputGuardrail.flaggedCategories.includes("SecretLeakageDetected")
+          ? "secret_leakage_detected"
+          : "k12_unsafe_output_blocked";
+        failures.push(`${route.provider}/${route.model}: ${reason}`);
         continue;
       }
 

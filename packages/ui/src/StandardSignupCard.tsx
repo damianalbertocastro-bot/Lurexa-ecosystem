@@ -15,10 +15,31 @@ export interface StandardSignupPayload {
   phone?: string;
   email: string;
   password?: string;
+  dateOfBirth?: string;
+  guardianName?: string;
+  guardianEmail?: string;
   orgName?: string;
   studentPath?: "self-paced" | "class";
   inviteCode?: string;
   policyAccepted?: boolean;
+}
+
+function computeAgeFromDobInput(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dob = new Date(Date.UTC(year, month - 1, day));
+  if (dob.getUTCFullYear() !== year || dob.getUTCMonth() !== month - 1 || dob.getUTCDate() !== day) {
+    return null;
+  }
+  const now = new Date();
+  let age = now.getUTCFullYear() - year;
+  const m = now.getUTCMonth() + 1;
+  const d = now.getUTCDate();
+  if (m < month || (m === month && d < day)) age -= 1;
+  return age >= 0 && age <= 120 ? age : null;
 }
 
 export interface StandardSignupCardProps {
@@ -49,6 +70,9 @@ export function StandardSignupCard({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [guardianName, setGuardianName] = useState("");
+  const [guardianEmail, setGuardianEmail] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [orgName, setOrgName] = useState("");
@@ -57,6 +81,12 @@ export function StandardSignupCard({
   const [policyAccepted, setPolicyAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const computedAge = dateOfBirth ? computeAgeFromDobInput(dateOfBirth) : null;
+  const isBlockedUnder10 = computedAge !== null && computedAge < 10;
+  const isMinor10To15 = computedAge !== null && computedAge >= 10 && computedAge <= 15;
+  const isMinor16To17 = computedAge !== null && computedAge >= 16 && computedAge <= 17;
+  const isEducatorUnder18 = mode === "teacher" && computedAge !== null && computedAge < 18;
 
   const { locale } = useLocale();
   const { t } = useTranslation();
@@ -106,13 +136,43 @@ export function StandardSignupCard({
     setError("");
 
     try {
+      if (computedAge === null) {
+        throw new Error(
+          isEs
+            ? "Ingresa una fecha de nacimiento válida para verificar tu elegibilidad de edad."
+            : isFr
+              ? "Veuillez saisir une date de naissance valide pour vérifier votre éligibilité."
+              : "Please enter a valid date of birth to verify age eligibility.",
+        );
+      }
+
+      if (isBlockedUnder10) {
+        throw new Error(
+          isEs
+            ? "Las cuentas de Lurexa no están disponibles para menores de 10 años."
+            : isFr
+              ? "Les comptes Lurexa ne sont pas disponibles pour les enfants de moins de 10 ans."
+              : "Lurexa accounts are not available for children under 10 years old.",
+        );
+      }
+
+      if (isEducatorUnder18) {
+        throw new Error(
+          isEs
+            ? "Las cuentas para educadores requieren tener 18 años o más."
+            : isFr
+              ? "Les comptes éducateurs nécessitent d'avoir 18 ans ou plus."
+              : "Educator accounts require age 18 or older.",
+        );
+      }
+
       if (!policyAccepted) {
         throw new Error(
           isEs
-            ? "Confirma tu elegibilidad de edad (18+, o 13–17 con autorización de padre/tutor o escuela) y acepta nuestros Términos, Privacidad y Política de Reembolsos."
+            ? "Confirma tu elegibilidad de edad y acepta nuestros Términos, Privacidad y Política de Reembolsos."
             : isFr
-              ? "Veuillez confirmer votre éligibilité d'âge (18+, ou 13–17 avec accord parental ou scolaire) et accepter nos Conditions, Confidentialité et Politique de remboursement."
-              : "Please confirm age eligibility (18+, or 13–17 with parent/guardian or school consent) and accept our Terms, Privacy, and Refund Policies.",
+              ? "Veuillez confirmer votre éligibilité d'âge et accepter nos Conditions, Confidentialité et Politique de remboursement."
+              : "Please confirm age eligibility and accept our Terms, Privacy, and Refund Policies.",
         );
       }
 
@@ -136,6 +196,9 @@ export function StandardSignupCard({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phone: phone.trim() || undefined,
+        dateOfBirth: dateOfBirth.trim(),
+        guardianName: mode === "student" && isMinor10To15 && guardianName.trim() ? guardianName.trim() : undefined,
+        guardianEmail: mode === "student" && isMinor10To15 && guardianEmail.trim() ? guardianEmail.trim() : undefined,
         email: email.trim(),
         password,
         orgName: resolvedOrgName,
@@ -252,6 +315,73 @@ export function StandardSignupCard({
           onChange={(e) => setPhone(e.target.value)}
           className="text-black dark:text-white"
         />
+
+        <div className="space-y-2">
+          <Input
+            id="date-of-birth"
+            label={isEs ? "Fecha de nacimiento" : isFr ? "Date de naissance" : "Date of Birth"}
+            type="date"
+            autoComplete="bday"
+            value={dateOfBirth}
+            onChange={(e) => setDateOfBirth(e.target.value)}
+            required
+            className="text-black dark:text-white"
+          />
+          {isBlockedUnder10 && (
+            <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+              {isEs
+                ? "Las cuentas de Lurexa no están disponibles para menores de 10 años."
+                : isFr
+                  ? "Les comptes Lurexa ne sont pas disponibles pour les enfants de moins de 10 ans."
+                  : "Lurexa accounts are not available for children under 10 years old."}
+            </p>
+          )}
+          {isEducatorUnder18 && !isBlockedUnder10 && (
+            <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+              {isEs
+                ? "Las cuentas de educador requieren tener 18 años o más."
+                : isFr
+                  ? "Les comptes éducateurs nécessitent d'avoir 18 ans ou plus."
+                  : "Educator accounts require age 18 or older."}
+            </p>
+          )}
+          {mode === "student" && isMinor10To15 && (
+            <div className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50/80 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+              <p className="text-[11px] font-semibold leading-relaxed text-amber-950 dark:text-amber-100">
+                {isEs
+                  ? "Edades 10–15: se requiere un DPA escolar activo o consentimiento verificable de un padre/tutor mayor de 18 años antes de activar la cuenta."
+                  : isFr
+                    ? "Âges 10–15 : un DPA scolaire actif ou le consentement vérifiable d'un parent/tuteur de 18 ans et plus est requis avant l'activation."
+                    : "Ages 10–15: an active School DPA or verified 18+ parent/guardian consent is required before account activation."}
+              </p>
+              <Input
+                id="guardian-name"
+                label={isEs ? "Nombre del padre/tutor 18+ (opcional)" : isFr ? "Nom du parent/tuteur 18+ (facultatif)" : "Parent/Guardian 18+ Name (Optional)"}
+                type="text"
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                className="text-black dark:text-white"
+              />
+              <Input
+                id="guardian-email"
+                label={isEs ? "Correo del padre/tutor 18+ (opcional)" : isFr ? "E-mail du parent/tuteur 18+ (facultatif)" : "Parent/Guardian 18+ Email (Optional)"}
+                type="email"
+                value={guardianEmail}
+                onChange={(e) => setGuardianEmail(e.target.value)}
+                className="text-black dark:text-white"
+              />
+            </div>
+          )}
+          {mode === "student" && isMinor16To17 && (
+            <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-sky-900 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-200">
+              {isEs
+                ? "Edades 16–17: puedes iniciar gratis en el plan Basic con protecciones para menores. Los planes de pago requieren consentimiento verificable de un tutor 18+ o DPA escolar."
+                : isFr
+                  ? "Âges 16–17 : vous pouvez démarrer gratuitement sur Basic avec protections mineurs. Les offres payantes exigent un tuteur 18+ ou un DPA scolaire."
+                  : "Ages 16–17: you can self-initiate free Basic access with minor-safe guardrails. Paid tiers require verified 18+ guardian consent or an active School DPA."}
+            </p>
+          )}
+        </div>
 
         <Input
           id="email"

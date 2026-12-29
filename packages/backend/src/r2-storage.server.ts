@@ -3,8 +3,21 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+export const SPOKEN_AUDIO_TTL_DAYS = 30;
+
+export function computeAudioExpirationIso(
+  fromDate: Date = new Date(),
+  ttlDays = SPOKEN_AUDIO_TTL_DAYS,
+): string {
+  const safeDays = Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : SPOKEN_AUDIO_TTL_DAYS;
+  return new Date(fromDate.getTime() + safeDays * 24 * 60 * 60 * 1000).toISOString();
+}
 
 export interface R2Config {
   accountId: string;
@@ -166,4 +179,63 @@ export async function uploadBufferToR2(
 
   await client.send(command);
   return { key, byteLength: bytes.length };
+}
+
+export async function deleteR2Object(key: string): Promise<boolean> {
+  const normalizedKey = key.trim().replace(/^\/+/, "");
+  if (!normalizedKey) return false;
+  const config = getR2Config();
+  if (!config) return false;
+
+  const client = getR2Client();
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: config.bucketName,
+      Key: normalizedKey,
+    }),
+  );
+  return true;
+}
+
+export async function deleteR2Prefix(prefix: string): Promise<{ deletedCount: number }> {
+  const normalizedPrefix = prefix.trim().replace(/^\/+/, "");
+  if (!normalizedPrefix) return { deletedCount: 0 };
+  const config = getR2Config();
+  if (!config) return { deletedCount: 0 };
+
+  const client = getR2Client();
+  let deletedCount = 0;
+  let continuationToken: string | undefined;
+
+  do {
+    const listed = await client.send(
+      new ListObjectsV2Command({
+        Bucket: config.bucketName,
+        Prefix: normalizedPrefix,
+        MaxKeys: 1000,
+        ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+      }),
+    );
+
+    const keys = (listed.Contents ?? [])
+      .map((item) => item.Key)
+      .filter((key): key is string => typeof key === "string" && key.length > 0);
+
+    if (keys.length > 0) {
+      await client.send(
+        new DeleteObjectsCommand({
+          Bucket: config.bucketName,
+          Delete: {
+            Objects: keys.map((Key) => ({ Key })),
+            Quiet: true,
+          },
+        }),
+      );
+      deletedCount += keys.length;
+    }
+
+    continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  return { deletedCount };
 }

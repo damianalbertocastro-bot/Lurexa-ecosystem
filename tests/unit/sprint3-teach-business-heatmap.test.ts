@@ -668,6 +668,14 @@ describe("Suite 2 — Teach Commercial Entitlements, Module Gating & 25% Ultra B
             }),
           },
         },
+        "organizations/org_school_1/members": {
+          u_school_teacher: {
+            userId: "u_school_teacher",
+            orgId: "org_school_1",
+            role: "teacher",
+            status: "active",
+          },
+        },
         billing_entitlements: {
           ent_teach_pro: {
             id: "ent_teach_pro",

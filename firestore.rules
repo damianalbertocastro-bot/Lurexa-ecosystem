@@ -1,19 +1,252 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Core Identity & Profiles (owner-only read/write, server-owned privileges):
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID)
+// Fields (client-mutable, bounded):
+//   - id: string (optional, must match {userId}, <= 128 chars, immutable)
+//   - email: string (create-only if missing/null or matches token email case-insensitively, <= 254 chars)
+//   - displayName: string (optional, <= 120 chars)
+//   - firstName: string (optional, <= 80 chars)
+//   - lastName: string (optional, <= 80 chars)
+//   - phone: string (optional, <= 40 chars)
+//   - avatarUrl: string (optional, <= 2048 chars, strictly https://)
+//   - headline: string (optional, <= 200 chars)
+//   - targetCefrLevel: string (optional, enum A1|A2|B1|B2|C1|C2)
+//   - primaryGoal: string (optional, <= 64 chars)
+//   - preferredAccent: string (optional, <= 64 chars)
+//   - interests: list (optional, <= 30 items)
+//   - nativeLanguage: string (optional, <= 32 chars)
+//   - preferredLocale: string (optional, <= 16 chars)
+//   - dailyTargetMinutes: number (optional, 0..480)
+//   - createdAt: timestamp | ISO string (optional, <= 64 chars, strictly immutable)
+//   - updatedAt: timestamp | ISO string (optional, <= 64 chars)
+// Fields (server-owned, locked via privilegedUserFields() + allowlist):
+//   role, isTeacher, isEducator, subscriptionTier, planKey, subscribedProduct,
+//   subscriptionProduct, subscriptionSource, unlockedModules, organizationId,
+//   schoolId, organizationIds, status, trialUsageLimits, trialExpiresAt,
+//   activeEntitlements, billingCustomerId, stripeCustomerId, paddleCustomerId,
+//   paddleSubscriptionId, humanCredits, educatorQualificationStatus, dateOfBirth,
+//   birthYear, ageTier, isMinor, guardianConsentStatus, guardianConsentId,
+//   schoolDpaId, minorSafetyMode, policyConsentAcceptedAt, ageVerifiedAt,
+//   paidCheckoutEligible
+//
+// Institutional & Core Governance (server-owned mutations; tenant-scoped reads):
+//
+// Collection: organizations/{orgId}
+//   - Server-only writes. Get requires active canonical member.
+//   - Subcollection: members/{userId} (get by active self or active owner; writes denied)
+// Collection: organizations/{orgId}/cohorts/{cohortId}
+//   - Read by active org manager; writes denied.
+//   - Subcollection: members/{userId} (get by active self or active org manager; list by active org manager; writes denied)
+// Collection: user-memberships/{userId}/organizations/{orgId}
+//   - Get/list by matching active {userId}; writes denied.
+// Collection: invitations/{invitationId}
+//   - Get by verified active unexpired unused recipient (case-insensitive email) or org admin (or manager for student invites);
+//     list by org admin (or manager for student invites); writes denied.
+// Collection: courses/{courseId}
+//   - Read by active org member; create/update by active org manager with strict field allowlists;
+//     delete by active org owner/admin only; orgId immutable; bounded fields.
+// Collection: progress/{progressId}
+//   - Read by active student owning studentId or active course org manager; writes denied.
+//
+// Lurexa Teach (active-user & owner-scoped records; privileged fields locked):
+//
+// Collection: educatorProfiles/{userId}
+//   - Active owner-only read/create/update; delete denied.
+//   - Client-mutable bounded fields: userId (immutable, == {userId}), displayName (<= 120),
+//     headline (<= 240), targetCefrLevel (A1..C2), teachingExperienceYears (int 0..80),
+//     interests (<= 30), goals (<= 20), competencies (<= 50), createdAt (strictly immutable), updatedAt.
+//   - Privileged fields locked: verifiedCefrLevel, cefrLevel, verifiedCompetencies, status,
+//     approvedBy, approvedAt, rejectionReason, communityContributionScore, diagnosticPlacement.
+// Collection: teachCourses/{courseId} (active auth read if published == true; writes denied)
+// Collection: teachEnrollments/{enrollmentId}
+//   - Active owner read/create (deterministic uid_courseId, status enrolled|active|in_progress, progress 0, empty completedModuleIds);
+//     update limited to status (active|paused) and updatedAt only; delete denied.
+// Collection: teachCommunityPosts/{postId}
+//   - Read by active users (non-PII peer learning posts).
+//   - Create/update/delete require active user + ownsTeachRecord + bounded schema without replies/evidenceEligible;
+//     createdAt required on create & strictly immutable on update.
+//   - Subcollection: replies/{replyId}
+//     - Read by active users; create by active user owning userId with id == replyId, existing parent post,
+//       at least one non-empty glow/grow/nextMove field (<= 2000 each), authorName (1..120);
+//       update limited to glow/grow/nextMove by reply owner; delete by reply owner.
+// Collection: teachEvidence/{evidenceId}
+//   - Active owner read/create (required title/description/type; verified matching educatorEmail if present);
+//     update allows full content edits only when status == "draft", and withdraw-to-draft only when status == "submitted";
+//     delete denied.
+// Collection: teachAssessments/{assessmentId}
+//   - Active owner read/create (requested-only, strict allowlist, >= 1 domain or requestedCompetencyId, bounded note/lists);
+//     update/delete denied.
+// Collection: teachAssessmentResults/{assessmentId} (active owner read; writes denied)
+// Collection: teachCredentialDefinitions/{credentialId} (active auth read active == true; writes denied)
+// Collection: teachCredentialAwards/{awardId} (active owner read; writes denied)
+// Collection: teachRecommendations/{recommendationId}
+//   - Active owner read; update active -> dismissed|completed only; create/delete denied.
+//
+// Server-only collections (all client read/write denied):
+//   learn-classes (and members), learn-assignments (and submissions),
+//   organization-slugs, audit-events, guardian_consents, school_dpa_records,
+//   learning-evidence, learner-insights, learner-profiles, learners, billing_*,
+//   usage-ledgers, business-usage*, human_credits, human_credit_ledger,
+//   teacher_payout_ledger, scheduling, teacher_calendar_profiles,
+//   scheduled_sessions, whatsapp_retention_log, mind-suggestions,
+//   mind_suggestion_calibration, coach-sessions, learn-tutor-sessions,
+//   spoken-evidence, retrieval-schedules, teacher-interventions,
+//   studio-knowledge-objects (and versions), knowledge-objects,
+//   governed-knowledge-objects, teach-profiles, teachPublicCredentials.
+//
+// Catch-all default deny at /{document=**}.
+//
+// Note: CEL in Firestore Security Rules does not support universal quantifiers over
+// arbitrary-length lists; element-level validation of interests, goals, competencies,
+// tags, moduleIds, domains, and competencyIds arrays should also be enforced via
+// trusted server-side APIs before broad production launch.
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() { return request.auth != null; }
-    function isUser(userId) { return isAuthenticated() && request.auth.uid == userId; }
-    function memberPath(orgId, userId) { return /databases/$(database)/documents/organizations/$(orgId)/members/$(userId); }
-    function coursePath(courseId) { return /databases/$(database)/documents/courses/$(courseId); }
-    function courseOrgId(courseId) { return get(coursePath(courseId)).data.orgId; }
-    function isOrganizationOwner(orgId) { return isAuthenticated() && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid && get(memberPath(orgId, request.auth.uid)).data.role == "owner"; }
-    function isOrganizationMember(orgId) { return isAuthenticated() && exists(memberPath(orgId, request.auth.uid)); }
-    function isOrganizationAdmin(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin"]; }
-    function isOrganizationManager(orgId) { return isOrganizationMember(orgId) && get(memberPath(orgId, request.auth.uid)).data.role in ["owner", "admin", "teacher"]; }
-    function isInvitationOwner(invitation) { return isAuthenticated() && request.auth.token.email_verified == true && invitation.keys().hasAll(["email", "expiresAtMillis", "usedAt"]) && invitation.email == request.auth.token.email; }
-    function isInvitationRecipient(invitation) { return isInvitationOwner(invitation) && invitation.usedAt == null && invitation.expiresAtMillis > request.time.toMillis(); }
-    function ownsTeachRecord(data) { return isAuthenticated() && data.userId == request.auth.uid; }
+    // ===============================================================
+    // Identity, Status & Tenant Authorization Helpers
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function organizationPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    function memberPath(orgId, userId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(userId);
+    }
+
+    function coursePath(courseId) {
+      return /databases/$(database)/documents/courses/$(courseId);
+    }
+
+    function isValidDocId(docId) {
+      return docId is string
+        && docId.size() > 0
+        && docId.size() <= 128
+        && docId.matches("^[^/]+$");
+    }
+
+    function courseOrgId(courseId) {
+      return get(coursePath(courseId)).data.get("orgId", "");
+    }
+
+    function isNotInactive(data) {
+      return !("status" in data)
+        || data.status == null
+        || (
+          data.status is string
+          && !(data.status in [
+            "suspended",
+            "revoked",
+            "inactive",
+            "removed",
+            "disabled",
+            "deleted",
+            "pending_guardian_consent",
+            "archived",
+            "banned",
+            "terminated",
+            "pending",
+            "expired",
+            "locked",
+            "cancelled"
+          ])
+        );
+    }
+
+    function isActiveUser() {
+      return isAuthenticated()
+        && exists(userPath(request.auth.uid))
+        && isNotInactive(get(userPath(request.auth.uid)).data);
+    }
+
+    function isActiveOrganization(orgId) {
+      return isValidDocId(orgId)
+        && exists(organizationPath(orgId))
+        && isNotInactive(get(organizationPath(orgId)).data);
+    }
+
+    function isActiveOrganizationMember(orgId) {
+      return isActiveUser()
+        && isActiveOrganization(orgId)
+        && exists(memberPath(orgId, request.auth.uid))
+        && isNotInactive(get(memberPath(orgId, request.auth.uid)).data)
+        && get(organizationPath(orgId)).data.get("ownerId", null) is string
+        && (
+          (get(memberPath(orgId, request.auth.uid)).data.get("role", "") == "owner" && get(organizationPath(orgId)).data.ownerId == request.auth.uid)
+          || (get(memberPath(orgId, request.auth.uid)).data.get("role", "") != "owner" && get(organizationPath(orgId)).data.ownerId != request.auth.uid)
+        );
+    }
+
+    function isOrganizationOwner(orgId) {
+      return isActiveOrganizationMember(orgId)
+        && get(organizationPath(orgId)).data.get("ownerId", "") == request.auth.uid
+        && get(memberPath(orgId, request.auth.uid)).data.get("role", "") == "owner";
+    }
+
+    function isOrganizationMember(orgId) {
+      return isActiveOrganizationMember(orgId);
+    }
+
+    function isOrganizationAdmin(orgId) {
+      return isOrganizationMember(orgId)
+        && get(memberPath(orgId, request.auth.uid)).data.get("role", "") in ["owner", "admin"];
+    }
+
+    function isOrganizationManager(orgId) {
+      return isOrganizationMember(orgId)
+        && get(memberPath(orgId, request.auth.uid)).data.get("role", "") in ["owner", "admin", "teacher"];
+    }
+
+    function isActiveCourseManager(courseId) {
+      return isValidDocId(courseId)
+        && exists(coursePath(courseId))
+        && get(coursePath(courseId)).data.get("orgId", null) is string
+        && isOrganizationManager(courseOrgId(courseId));
+    }
+
+    function isInvitationOwner(invitation) {
+      return isActiveUser()
+        && request.auth.token.email_verified == true
+        && request.auth.token.get("email", null) is string
+        && request.auth.token.email.size() > 0
+        && invitation.get("email", null) is string
+        && invitation.get("email", "").lower() == request.auth.token.email.lower()
+        && invitation.get("usedAt", null) == null
+        && invitation.get("expiresAtMillis", 0) is number
+        && invitation.get("expiresAtMillis", 0) > request.time.toMillis()
+        && isNotInactive(invitation);
+    }
+
+    function ownsTeachRecord(data) {
+      return isAuthenticated() && data.get("userId", null) == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Privileged Field Locklists & Safe Validation Helpers
+    // ===============================================================
+
     function privilegedUserFields() {
       return [
         "role",
@@ -37,7 +270,18 @@ service cloud.firestore {
         "paddleCustomerId",
         "paddleSubscriptionId",
         "humanCredits",
-        "educatorQualificationStatus"
+        "educatorQualificationStatus",
+        "dateOfBirth",
+        "birthYear",
+        "ageTier",
+        "isMinor",
+        "guardianConsentStatus",
+        "guardianConsentId",
+        "schoolDpaId",
+        "minorSafetyMode",
+        "policyConsentAcceptedAt",
+        "ageVerifiedAt",
+        "paidCheckoutEligible"
       ];
     }
 
@@ -53,65 +297,418 @@ service cloud.firestore {
         "billingCustomerId",
         "activeEntitlements",
         "seatQuota",
-        "pooledUsage"
+        "pooledUsage",
+        "schoolDpaStatus",
+        "schoolDpaId",
+        "schoolDpaSignedAt",
+        "minorsAuthorized"
       ];
     }
+
+    function privilegedEducatorFields() {
+      return [
+        "verifiedCefrLevel",
+        "cefrLevel",
+        "verifiedCompetencies",
+        "status",
+        "approvedBy",
+        "approvedAt",
+        "rejectionReason",
+        "communityContributionScore",
+        "diagnosticPlacement"
+      ];
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isRequiredString(data, field, minLen, maxLen) {
+      return field in data
+        && data[field] is string
+        && data[field].size() >= minLen
+        && data[field].size() <= maxLen;
+    }
+
+    function isNonEmptyString(data, field) {
+      return field in data
+        && data[field] is string
+        && data[field].size() > 0
+        && data[field].matches("[\\s\\S]*\\S[\\s\\S]*");
+    }
+
+    function isOptionalList(data, field, maxItems) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is list && data[field].size() <= maxItems);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is bool;
+    }
+
+    function isOptionalNumberInRange(data, field, minVal, maxVal) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalIntInRange(data, field, minVal, maxVal) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalCefrLevel(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field] in ["A1", "A2", "B1", "B2", "C1", "C2"]);
+    }
+
+    function isOptionalTimestampOrIsoString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is timestamp
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isRequiredTimestampOrIsoString(data, field, maxLen) {
+      return field in data
+        && (
+          data[field] is timestamp
+          || (data[field] is string && data[field].size() > 0 && data[field].size() <= maxLen)
+        );
+    }
+
+    function hasStrictImmutableCreatedAt() {
+      return !("createdAt" in resource.data)
+        ? !("createdAt" in request.resource.data)
+        : ("createdAt" in request.resource.data && request.resource.data.createdAt == resource.data.createdAt);
+    }
+
     function isSafeOptionalHttpsUrl(data) {
-      return !data.keys().hasAny(["resourceUrl"])
+      return !("resourceUrl" in data)
         || data.resourceUrl == null
         || data.resourceUrl == ""
-        || (data.resourceUrl is string && data.resourceUrl.matches("^https://.+"));
+        || (
+          data.resourceUrl is string
+          && data.resourceUrl.size() <= 2048
+          && data.resourceUrl.matches("^https://.+")
+        );
     }
+
+    function isSafeOptionalAvatarUrl(data) {
+      return !("avatarUrl" in data)
+        || data.avatarUrl == null
+        || data.avatarUrl == ""
+        || (
+          data.avatarUrl is string
+          && data.avatarUrl.size() <= 2048
+          && data.avatarUrl.matches("^https://.+")
+        );
+    }
+
+    function hasValidCreateEmail(data) {
+      return !("email" in data)
+        || data.email == null
+        || (
+          request.auth.token.email_verified == true
+          && request.auth.token.get("email", null) is string
+          && data.email is string
+          && data.email.size() <= 254
+          && data.email.lower() == request.auth.token.email.lower()
+        );
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on BOTH create and update)
+    // ===============================================================
+
+    function allowedUserCreateFields() {
+      return [
+        "id",
+        "email",
+        "displayName",
+        "firstName",
+        "lastName",
+        "phone",
+        "avatarUrl",
+        "headline",
+        "targetCefrLevel",
+        "primaryGoal",
+        "preferredAccent",
+        "interests",
+        "nativeLanguage",
+        "preferredLocale",
+        "dailyTargetMinutes",
+        "createdAt",
+        "updatedAt"
+      ];
+    }
+
+    function allowedUserUpdateFields() {
+      return [
+        "id",
+        "displayName",
+        "firstName",
+        "lastName",
+        "phone",
+        "avatarUrl",
+        "headline",
+        "targetCefrLevel",
+        "primaryGoal",
+        "preferredAccent",
+        "interests",
+        "nativeLanguage",
+        "preferredLocale",
+        "dailyTargetMinutes",
+        "updatedAt"
+      ];
+    }
+
+    function hasValidUserProfileBounds(data) {
+      return data.keys().size() <= 40
+        && (!("id" in data) || data.id == null || (data.id is string && data.id.size() <= 128))
+        && isOptionalString(data, "displayName", 120)
+        && isOptionalString(data, "firstName", 80)
+        && isOptionalString(data, "lastName", 80)
+        && isOptionalString(data, "email", 254)
+        && isOptionalString(data, "phone", 40)
+        && isSafeOptionalAvatarUrl(data)
+        && isOptionalString(data, "headline", 200)
+        && isOptionalCefrLevel(data, "targetCefrLevel")
+        && isOptionalString(data, "primaryGoal", 64)
+        && isOptionalString(data, "preferredAccent", 64)
+        && isOptionalString(data, "nativeLanguage", 32)
+        && isOptionalString(data, "preferredLocale", 16)
+        && isOptionalList(data, "interests", 30)
+        && isOptionalNumberInRange(data, "dailyTargetMinutes", 0, 480)
+        && isOptionalTimestampOrIsoString(data, "createdAt", 64)
+        && isOptionalTimestampOrIsoString(data, "updatedAt", 64);
+    }
+
+    function allowedEducatorMutableFields() {
+      return [
+        "userId",
+        "displayName",
+        "headline",
+        "targetCefrLevel",
+        "teachingExperienceYears",
+        "interests",
+        "goals",
+        "competencies",
+        "createdAt",
+        "updatedAt"
+      ];
+    }
+
+    function hasValidEducatorProfileBounds(data) {
+      return data.keys().size() <= 25
+        && isOptionalString(data, "displayName", 120)
+        && isOptionalString(data, "headline", 240)
+        && isOptionalCefrLevel(data, "targetCefrLevel")
+        && isOptionalList(data, "interests", 30)
+        && isOptionalList(data, "goals", 20)
+        && isOptionalList(data, "competencies", 50)
+        && isOptionalIntInRange(data, "teachingExperienceYears", 0, 80)
+        && isOptionalTimestampOrIsoString(data, "createdAt", 64)
+        && isOptionalTimestampOrIsoString(data, "updatedAt", 64);
+    }
+
+    function allowedCommunityPostFields() {
+      return [
+        "userId",
+        "authorName",
+        "circleId",
+        "title",
+        "body",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ];
+    }
+
+    function hasValidCommunityPostBounds(data) {
+      return data.keys().size() <= 15
+        && isRequiredString(data, "userId", 1, 128)
+        && isRequiredString(data, "authorName", 1, 120)
+        && isRequiredString(data, "title", 1, 200)
+        && isRequiredString(data, "body", 1, 5000)
+        && isOptionalString(data, "circleId", 64)
+        && isOptionalList(data, "tags", 15)
+        && isOptionalTimestampOrIsoString(data, "createdAt", 64)
+        && isOptionalTimestampOrIsoString(data, "updatedAt", 64);
+    }
+
+    function hasValidTeachEvidenceBounds(data) {
+      return data.keys().size() <= 20
+        && isOptionalString(data, "title", 200)
+        && isOptionalString(data, "description", 4000)
+        && isOptionalList(data, "competencyIds", 20)
+        && isOptionalString(data, "courseId", 128)
+        && isOptionalString(data, "moduleId", 128)
+        && (!("type" in data) || data.type == null || data.type in ["artifact", "reflection", "practice", "peer-contribution", "teaching-simulation"])
+        && isOptionalString(data, "educatorDisplayName", 120)
+        && isOptionalString(data, "educatorEmail", 254)
+        && isOptionalTimestampOrIsoString(data, "createdAt", 64)
+        && isOptionalTimestampOrIsoString(data, "updatedAt", 64)
+        && isSafeOptionalHttpsUrl(data);
+    }
+
+    function hasValidCourseBounds(data) {
+      return data.keys().size() <= 40
+        && isOptionalString(data, "id", 128)
+        && isRequiredString(data, "title", 1, 200)
+        && isOptionalString(data, "description", 4000)
+        && isOptionalString(data, "subject", 64)
+        && isOptionalString(data, "level", 32)
+        && isOptionalCefrLevel(data, "cefrLevel")
+        && isOptionalString(data, "status", 32)
+        && isOptionalBool(data, "isTemplate")
+        && isOptionalList(data, "moduleIds", 200)
+        && (
+          !("curriculumVersion" in data)
+          || data.curriculumVersion == null
+          || (data.curriculumVersion is string && data.curriculumVersion.size() <= 32)
+          || (data.curriculumVersion is int && data.curriculumVersion >= 1 && data.curriculumVersion <= 1000)
+        )
+        && isOptionalTimestampOrIsoString(data, "createdAt", 64)
+        && isOptionalTimestampOrIsoString(data, "updatedAt", 64);
+    }
+
+    // ===============================================================
+    // Core Identity & Institutional Tenant Rules
+    // ===============================================================
 
     match /users/{userId} {
       allow read: if isUser(userId);
       allow create: if isUser(userId)
-        && !request.resource.data.keys().hasAny(privilegedUserFields());
+        && !request.resource.data.keys().hasAny(privilegedUserFields())
+        && request.resource.data.keys().hasOnly(allowedUserCreateFields())
+        && (!("id" in request.resource.data) || request.resource.data.id == userId)
+        && hasValidCreateEmail(request.resource.data)
+        && hasValidUserProfileBounds(request.resource.data);
       allow update: if isUser(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields());
+        && isNotInactive(resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedUserFields())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedUserUpdateFields())
+        && (!("id" in request.resource.data) || request.resource.data.id == userId)
+        && hasStrictImmutableCreatedAt()
+        && hasValidUserProfileBounds(request.resource.data);
       allow delete: if false;
     }
+
     match /organizations/{orgId} {
-      allow create: if isAuthenticated()
-        && request.resource.data.ownerId == request.auth.uid
-        && !request.resource.data.keys().hasAny(privilegedOrganizationFields())
-        && (!request.resource.data.keys().hasAny(["plan"]) || request.resource.data.plan == "free");
-      allow get: if isOrganizationMember(orgId) || resource.data.ownerId == request.auth.uid;
-      allow update: if isOrganizationOwner(orgId)
-        && request.resource.data.ownerId == resource.data.ownerId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedOrganizationFields())
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["plan"]);
-      allow delete: if isOrganizationOwner(orgId);
+      allow create: if false;
+      allow get: if isOrganizationMember(orgId);
+      allow update, delete: if false;
+
       match /members/{userId} {
-        allow get: if isUser(userId) || isOrganizationOwner(orgId);
-        allow create: if isUser(userId) && request.resource.data.userId == userId && request.resource.data.orgId == orgId && ((request.resource.data.role == "owner" && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid) || (request.resource.data.invitationId is string && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.orgId == orgId && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role && isInvitationRecipient(get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data)));
-        allow update, delete: if isOrganizationOwner(orgId);
+        allow get: if (isUser(userId) && isActiveUser()) || isOrganizationOwner(orgId);
+        allow create, update, delete: if false;
       }
     }
+
+    match /organizations/{orgId}/cohorts/{cohortId} {
+      allow read: if isOrganizationManager(orgId);
+      allow write: if false;
+
+      match /members/{userId} {
+        allow get: if (isUser(userId) && isActiveUser()) || isOrganizationManager(orgId);
+        allow list: if isOrganizationManager(orgId);
+        allow write: if false;
+      }
+    }
+
     match /user-memberships/{userId}/organizations/{orgId} {
-      allow get, list: if isUser(userId);
-      allow create: if isUser(userId)
-        && request.resource.data.userId == userId
-        && request.resource.data.orgId == orgId
-        && getAfter(memberPath(orgId, userId)).data.userId == userId
-        && request.resource.data.role == getAfter(memberPath(orgId, userId)).data.role;
-      allow update, delete: if false;
+      allow get, list: if isUser(userId) && isActiveUser();
+      allow create, update, delete: if false;
     }
+
     match /invitations/{invitationId} {
-      allow get: if isInvitationOwner(resource.data) || isOrganizationManager(resource.data.orgId);
-      allow list: if isOrganizationManager(resource.data.orgId);
-      allow create: if (isOrganizationAdmin(request.resource.data.orgId) && request.resource.data.role in ["admin", "teacher", "student"])
-        || (isOrganizationManager(request.resource.data.orgId) && request.resource.data.role == "student");
-      allow update: if isInvitationRecipient(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["usedAt"]) && request.resource.data.usedAt != null;
-      allow delete: if isOrganizationAdmin(resource.data.orgId) || (isOrganizationManager(resource.data.orgId) && resource.data.role == "student");
+      allow get: if isInvitationOwner(resource.data)
+        || isOrganizationAdmin(resource.data.get("orgId", ""))
+        || (isOrganizationManager(resource.data.get("orgId", "")) && resource.data.get("role", "") == "student");
+      allow list: if isOrganizationAdmin(resource.data.get("orgId", ""))
+        || (isOrganizationManager(resource.data.get("orgId", "")) && resource.data.get("role", "") == "student");
+      allow create, update, delete: if false;
     }
+
     match /courses/{courseId} {
-      allow read: if isOrganizationMember(resource.data.orgId);
-      allow create: if request.resource.data.orgId is string && isOrganizationManager(request.resource.data.orgId);
-      allow update: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
-      allow delete: if isOrganizationManager(resource.data.orgId);
+      allow read: if resource.data.get("orgId", null) is string
+        && isOrganizationMember(resource.data.get("orgId", ""));
+      allow create: if request.resource.data.get("orgId", null) is string
+        && isOrganizationManager(request.resource.data.get("orgId", ""))
+        && request.resource.data.keys().hasOnly([
+          "id",
+          "orgId",
+          "authorId",
+          "createdBy",
+          "title",
+          "description",
+          "subject",
+          "level",
+          "cefrLevel",
+          "status",
+          "isTemplate",
+          "moduleIds",
+          "curriculumVersion",
+          "createdAt",
+          "updatedAt"
+        ])
+        && (!("id" in request.resource.data) || request.resource.data.id == null || request.resource.data.id == courseId)
+        && (!("authorId" in request.resource.data) || request.resource.data.authorId == request.auth.uid)
+        && (!("createdBy" in request.resource.data) || request.resource.data.createdBy == request.auth.uid)
+        && (!("status" in request.resource.data) || request.resource.data.status == null || request.resource.data.status in ["draft", "active", "archived", "published"])
+        && (request.resource.data.get("isTemplate", false) != true || isOrganizationAdmin(request.resource.data.get("orgId", "")))
+        && hasValidCourseBounds(request.resource.data);
+      allow update: if resource.data.get("orgId", null) is string
+        && isOrganizationManager(resource.data.get("orgId", ""))
+        && request.resource.data.get("orgId", "") == resource.data.get("orgId", "")
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "title",
+          "description",
+          "subject",
+          "level",
+          "cefrLevel",
+          "moduleIds",
+          "updatedAt"
+        ])
+        && hasValidCourseBounds(request.resource.data);
+      allow delete: if resource.data.get("orgId", null) is string
+        && isOrganizationAdmin(resource.data.get("orgId", ""));
     }
-    match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
+
+    match /progress/{progressId} {
+      allow read: if isActiveUser()
+        && (
+          request.auth.uid == resource.data.get("studentId", null)
+          || isActiveCourseManager(resource.data.get("courseId", ""))
+        );
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // Server-Only Core, Learn, Governance, Billing & Mind Collections
+    // ===============================================================
+
+    match /learn-classes/{classId} {
+      allow read, write: if false;
+      match /members/{userId} { allow read, write: if false; }
+    }
+    match /learn-assignments/{assignmentId} {
+      allow read, write: if false;
+      match /submissions/{learnerId} { allow read, write: if false; }
+    }
+    match /organization-slugs/{slug} { allow read, write: if false; }
+    match /audit-events/{eventId} { allow read, write: if false; }
+    match /guardian_consents/{consentId} { allow read, write: if false; }
+    match /school_dpa_records/{dpaId} { allow read, write: if false; }
+
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
     match /learner-insights/{insightId} { allow read, write: if false; }
     match /learner-profiles/{learnerId} { allow read, write: if false; }
@@ -149,82 +746,249 @@ service cloud.firestore {
     match /governed-knowledge-objects/{objectId} { allow read, write: if false; }
     match /teach-profiles/{userId} { allow read, write: if false; }
 
-    function privilegedEducatorFields() {
-      return [
-        "verifiedCefrLevel",
-        "cefrLevel",
-        "verifiedCompetencies",
-        "status",
-        "approvedBy",
-        "approvedAt",
-        "rejectionReason",
-        "communityContributionScore",
-        "diagnosticPlacement"
-      ];
-    }
+    // ===============================================================
+    // Lurexa Teach Collections
+    // ===============================================================
 
     match /educatorProfiles/{userId} {
-      allow read: if isUser(userId);
+      allow read: if isUser(userId) && isActiveUser();
       allow create: if isUser(userId)
-        && request.resource.data.userId == userId
-        && !request.resource.data.keys().hasAny(privilegedEducatorFields());
+        && isActiveUser()
+        && request.resource.data.get("userId", "") == userId
+        && !request.resource.data.keys().hasAny(privilegedEducatorFields())
+        && request.resource.data.keys().hasOnly(allowedEducatorMutableFields())
+        && hasValidEducatorProfileBounds(request.resource.data);
       allow update: if isUser(userId)
-        && request.resource.data.userId == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedEducatorFields());
+        && isActiveUser()
+        && request.resource.data.get("userId", "") == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedEducatorFields())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedEducatorMutableFields())
+        && hasStrictImmutableCreatedAt()
+        && hasValidEducatorProfileBounds(request.resource.data);
       allow delete: if false;
     }
-    match /teachCourses/{courseId} { allow read: if isAuthenticated() && resource.data.published == true; allow write: if false; }
+
+    match /teachCourses/{courseId} {
+      allow read: if isActiveUser() && resource.data.get("published", false) == true;
+      allow write: if false;
+    }
+
     match /teachEnrollments/{enrollmentId} {
-      allow read: if ownsTeachRecord(resource.data);
-      allow create: if ownsTeachRecord(request.resource.data)
-        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status in ["enrolled", "active", "in_progress"])
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
+      allow create: if isActiveUser()
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          "id",
+          "userId",
+          "courseId",
+          "status",
+          "completedModuleIds",
+          "progressPercent",
+          "enrolledAt",
+          "updatedAt"
+        ])
+        && isRequiredString(request.resource.data, "courseId", 1, 128)
+        && enrollmentId == request.auth.uid + "_" + request.resource.data.get("courseId", "")
+        && request.resource.data.get("id", enrollmentId) == enrollmentId
+        && (!("status" in request.resource.data) || request.resource.data.status in ["enrolled", "active", "in_progress"])
         && !request.resource.data.keys().hasAny(["completedAt", "credentialAwarded", "verifiedBy"])
-        && (!("completedModuleIds" in request.resource.data) || request.resource.data.completedModuleIds.size() == 0)
-        && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent == 0);
-      allow update: if ownsTeachRecord(resource.data)
+        && (!("completedModuleIds" in request.resource.data) || (request.resource.data.completedModuleIds is list && request.resource.data.completedModuleIds.size() == 0))
+        && (!("progressPercent" in request.resource.data) || (request.resource.data.progressPercent is number && request.resource.data.progressPercent == 0))
+        && isOptionalTimestampOrIsoString(request.resource.data, "enrolledAt", 64)
+        && isOptionalTimestampOrIsoString(request.resource.data, "updatedAt", 64);
+      allow update: if isActiveUser()
+        && ownsTeachRecord(resource.data)
         && ownsTeachRecord(request.resource.data)
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.courseId == resource.data.courseId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["completedModuleIds", "completedAt", "credentialAwarded", "verifiedBy"])
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["status"])
-            || request.resource.data.status in ["enrolled", "active", "in_progress"])
-        && (!("progressPercent" in request.resource.data) || request.resource.data.progressPercent < 100);
+        && request.resource.data.get("id", enrollmentId) == resource.data.get("id", enrollmentId)
+        && request.resource.data.get("userId", "") == resource.data.get("userId", "")
+        && request.resource.data.get("courseId", "") == resource.data.get("courseId", "")
+        && request.resource.data.get("enrolledAt", null) == resource.data.get("enrolledAt", null)
+        && resource.data.get("status", "") != "completed"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"])
+        && (
+          request.resource.data.get("status", "") in ["active", "paused"]
+          || (
+            request.resource.data.get("status", "") in ["enrolled", "in_progress"]
+            && request.resource.data.get("status", "") == resource.data.get("status", "")
+          )
+        )
+        && (request.resource.data.get("progressPercent", 0) == 0 || (request.resource.data.progressPercent is number && request.resource.data.progressPercent >= 0 && request.resource.data.progressPercent < 100))
+        && isOptionalTimestampOrIsoString(request.resource.data, "updatedAt", 64);
       allow delete: if false;
     }
+
     match /teachCommunityPosts/{postId} {
-      allow read: if isAuthenticated();
-      allow create: if ownsTeachRecord(request.resource.data);
-      allow update: if ownsTeachRecord(resource.data) && ownsTeachRecord(request.resource.data) && request.resource.data.userId == resource.data.userId;
-      allow delete: if ownsTeachRecord(resource.data);
-    }
-    match /teachEvidence/{evidenceId} {
-      allow read: if ownsTeachRecord(resource.data);
-      allow create: if ownsTeachRecord(request.resource.data)
-        && request.resource.data.status in ["draft", "submitted"]
-        && !request.resource.data.keys().hasAny(["verifiedAt", "reviewedAt", "reviewerId", "reviewerNote"])
-        && isSafeOptionalHttpsUrl(request.resource.data);
-      allow update: if ownsTeachRecord(resource.data)
+      allow read: if isActiveUser();
+      allow create: if isActiveUser()
         && ownsTeachRecord(request.resource.data)
-        && resource.data.status in ["draft", "submitted"]
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "description", "type", "competencyIds", "courseId", "moduleId", "resourceUrl", "status", "updatedAt"])
-        && request.resource.data.status in ["draft", "submitted"]
-        && isSafeOptionalHttpsUrl(request.resource.data);
+        && request.resource.data.keys().hasOnly(allowedCommunityPostFields())
+        && isRequiredTimestampOrIsoString(request.resource.data, "createdAt", 64)
+        && hasValidCommunityPostBounds(request.resource.data);
+      allow update: if isActiveUser()
+        && ownsTeachRecord(resource.data)
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.get("userId", "") == resource.data.get("userId", "")
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "body", "tags", "circleId", "updatedAt"])
+        && hasStrictImmutableCreatedAt()
+        && hasValidCommunityPostBounds(request.resource.data);
+      allow delete: if isActiveUser() && ownsTeachRecord(resource.data);
+
+      match /replies/{replyId} {
+        allow read: if isActiveUser();
+        allow create: if isActiveUser()
+          && ownsTeachRecord(request.resource.data)
+          && exists(/databases/$(database)/documents/teachCommunityPosts/$(postId))
+          && request.resource.data.keys().hasOnly(["id", "userId", "authorName", "glow", "grow", "nextMove", "createdAt"])
+          && request.resource.data.get("id", "") == replyId
+          && isRequiredString(request.resource.data, "authorName", 1, 120)
+          && isOptionalString(request.resource.data, "glow", 2000)
+          && isOptionalString(request.resource.data, "grow", 2000)
+          && isOptionalString(request.resource.data, "nextMove", 2000)
+          && (
+            isNonEmptyString(request.resource.data, "glow")
+            || isNonEmptyString(request.resource.data, "grow")
+            || isNonEmptyString(request.resource.data, "nextMove")
+          )
+          && isRequiredTimestampOrIsoString(request.resource.data, "createdAt", 64);
+        allow update: if isActiveUser()
+          && ownsTeachRecord(resource.data)
+          && ownsTeachRecord(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["glow", "grow", "nextMove"])
+          && isOptionalString(request.resource.data, "glow", 2000)
+          && isOptionalString(request.resource.data, "grow", 2000)
+          && isOptionalString(request.resource.data, "nextMove", 2000)
+          && (
+            isNonEmptyString(request.resource.data, "glow")
+            || isNonEmptyString(request.resource.data, "grow")
+            || isNonEmptyString(request.resource.data, "nextMove")
+          );
+        allow delete: if isActiveUser() && ownsTeachRecord(resource.data);
+      }
+    }
+
+    match /teachEvidence/{evidenceId} {
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
+      allow create: if isActiveUser()
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          "userId",
+          "title",
+          "description",
+          "type",
+          "competencyIds",
+          "courseId",
+          "moduleId",
+          "resourceUrl",
+          "status",
+          "educatorDisplayName",
+          "educatorEmail",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.get("status", "") in ["draft", "submitted"]
+        && !request.resource.data.keys().hasAny(["verifiedAt", "reviewedAt", "reviewerId", "reviewerNote"])
+        && isRequiredString(request.resource.data, "title", 1, 200)
+        && isRequiredString(request.resource.data, "description", 1, 4000)
+        && request.resource.data.get("type", "") in ["artifact", "reflection", "practice", "peer-contribution", "teaching-simulation"]
+        && (
+          !("educatorEmail" in request.resource.data)
+          || request.resource.data.educatorEmail == null
+          || (
+            request.auth.token.email_verified == true
+            && request.auth.token.get("email", null) is string
+            && request.resource.data.educatorEmail is string
+            && request.resource.data.educatorEmail.lower() == request.auth.token.email.lower()
+          )
+        )
+        && hasValidTeachEvidenceBounds(request.resource.data);
+      allow update: if isActiveUser()
+        && ownsTeachRecord(resource.data)
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.get("userId", "") == resource.data.get("userId", "")
+        && hasValidTeachEvidenceBounds(request.resource.data)
+        && (
+          (
+            resource.data.get("status", "") == "draft"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["title", "description", "type", "competencyIds", "courseId", "moduleId", "resourceUrl", "status", "updatedAt"])
+            && request.resource.data.get("status", "") in ["draft", "submitted"]
+            && isRequiredString(request.resource.data, "title", 1, 200)
+            && isRequiredString(request.resource.data, "description", 1, 4000)
+            && request.resource.data.get("type", "") in ["artifact", "reflection", "practice", "peer-contribution", "teaching-simulation"]
+          )
+          || (
+            resource.data.get("status", "") == "submitted"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"])
+            && request.resource.data.get("status", "") == "draft"
+            && isOptionalTimestampOrIsoString(request.resource.data, "updatedAt", 64)
+          )
+        );
       allow delete: if false;
     }
+
     match /teachAssessments/{assessmentId} {
-      allow read: if ownsTeachRecord(resource.data);
-      allow create: if ownsTeachRecord(request.resource.data) && request.resource.data.status == "requested" && !request.resource.data.keys().hasAny(["assessorId", "startedAt", "completedAt"]);
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
+      allow create: if isActiveUser()
+        && ownsTeachRecord(request.resource.data)
+        && request.resource.data.keys().size() <= 15
+        && request.resource.data.keys().hasOnly([
+          "userId",
+          "domains",
+          "requestedCompetencyIds",
+          "status",
+          "educatorNote",
+          "requestedAt",
+          "updatedAt"
+        ])
+        && request.resource.data.get("status", "") == "requested"
+        && !request.resource.data.keys().hasAny(["assessorId", "startedAt", "completedAt"])
+        && isOptionalList(request.resource.data, "domains", 10)
+        && isOptionalList(request.resource.data, "requestedCompetencyIds", 30)
+        && (
+          (request.resource.data.get("domains", []) is list && request.resource.data.get("domains", []).size() >= 1)
+          || (request.resource.data.get("requestedCompetencyIds", []) is list && request.resource.data.get("requestedCompetencyIds", []).size() >= 1)
+        )
+        && isOptionalString(request.resource.data, "educatorNote", 2000)
+        && isOptionalTimestampOrIsoString(request.resource.data, "requestedAt", 64)
+        && isOptionalTimestampOrIsoString(request.resource.data, "updatedAt", 64);
       allow update, delete: if false;
     }
-    match /teachAssessmentResults/{assessmentId} { allow read: if ownsTeachRecord(resource.data); allow write: if false; }
-    match /teachCredentialDefinitions/{credentialId} { allow read: if isAuthenticated() && resource.data.active == true; allow write: if false; }
-    match /teachCredentialAwards/{awardId} { allow read: if ownsTeachRecord(resource.data); allow write: if false; }
-    match /teachPublicCredentials/{verificationCode} { allow read, write: if false; }
+
+    match /teachAssessmentResults/{assessmentId} {
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
+      allow write: if false;
+    }
+
+    match /teachCredentialDefinitions/{credentialId} {
+      allow read: if isActiveUser() && resource.data.get("active", false) == true;
+      allow write: if false;
+    }
+
+    match /teachCredentialAwards/{awardId} {
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
+      allow write: if false;
+    }
+
+    match /teachPublicCredentials/{verificationCode} {
+      allow read, write: if false;
+    }
+
     match /teachRecommendations/{recommendationId} {
-      allow read: if ownsTeachRecord(resource.data);
+      allow read: if isActiveUser() && ownsTeachRecord(resource.data);
       allow create, delete: if false;
-      allow update: if ownsTeachRecord(resource.data) && request.resource.data.userId == resource.data.userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]) && request.resource.data.status in ["active", "dismissed", "completed"];
+      allow update: if isActiveUser()
+        && ownsTeachRecord(resource.data)
+        && request.resource.data.get("userId", "") == resource.data.get("userId", "")
+        && resource.data.get("status", "active") == "active"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+        && request.resource.data.get("status", "") in ["dismissed", "completed"];
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -63,10 +63,13 @@ export default function TeacherDashboard() {
       }
     };
 
-    const loadInvitations = async (orgId: string) => {
+    const loadInvitations = async (orgId: string, role?: string) => {
       setIsLoadingInvitations(true);
       try {
-        const loadedInvitations = await OrganizationService.getInvitationsForOrganization(orgId);
+        const loadedInvitations = await OrganizationService.getInvitationsForOrganization(
+          orgId,
+          role === "teacher" ? { role: "student" } : undefined,
+        );
         setInvitations(loadedInvitations);
         setCurrentTimestamp(new Date().getTime());
       } catch (error: unknown) {
@@ -110,7 +113,7 @@ export default function TeacherDashboard() {
         if (membership) {
           setCurrentOrgId(membership.orgId);
           await Promise.all([
-            loadInvitations(membership.orgId),
+            loadInvitations(membership.orgId, membership.role),
             loadCourses(membership.orgId),
             loadRoster(),
           ]);

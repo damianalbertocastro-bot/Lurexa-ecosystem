@@ -8,7 +8,8 @@ import type {
   StudentProgress,
 } from "@lurexa/types";
 import { FieldValue } from "firebase-admin/firestore";
-import { getServerFirebaseAuth, getServerFirestore } from "../firebase-admin.server";
+import { getServerFirebaseAuth, getServerFirestore, getServerStorageBucket } from "../firebase-admin.server";
+import { deleteR2Object, deleteR2Prefix } from "../r2-storage.server";
 import { buildCanonicalOrganizationBillingRecord } from "../billing/legacy-billing-migration";
 import type { AdminBillingAccount, CanonicalOrganizationBillingRecord, CommercialInvoice, CommercialPayment, LegacyBillingMigrationResult } from "@lurexa/types";
 
@@ -56,6 +57,242 @@ async function requireSuperAdmin(authorization: string | null): Promise<void> {
   if (token.role !== "super_admin") {
     throw new Error("Superadmin access is required.");
   }
+
+  const userSnapshot = await getServerFirestore().collection("users").doc(token.uid).get();
+  const accountStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+  if (!userSnapshot.exists || ["suspended", "revoked", "inactive", "removed", "disabled", "deleted", "pending_guardian_consent"].includes(accountStatus)) {
+    throw new Error("Superadmin access is disabled for inactive or uninitialized accounts.");
+  }
+}
+
+function safeAudioPathSegment(value: string): string {
+  return value.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 160);
+}
+
+export interface PurgeAudioAssetsResult {
+  r2ObjectsDeleted: number;
+  gcsObjectsDeleted: number;
+  r2PrefixSwept: boolean;
+  gcsPrefixSwept: boolean;
+  errors: string[];
+}
+
+export interface PurgeAudioDependencies {
+  deleteR2ObjectFn?: (key: string) => Promise<boolean>;
+  deleteR2PrefixFn?: (prefix: string) => Promise<{ deletedCount: number }>;
+  deleteGcsObjectFn?: (key: string) => Promise<boolean>;
+  deleteGcsPrefixFn?: (prefix: string) => Promise<{ deletedCount: number }>;
+}
+
+export async function purgeUserAudioAssets(
+  input: {
+    userId?: string;
+    records: Array<{ storagePath?: string | null; storageProvider?: string | null }>;
+  },
+  deps: PurgeAudioDependencies = {},
+): Promise<PurgeAudioAssetsResult> {
+  const result: PurgeAudioAssetsResult = {
+    r2ObjectsDeleted: 0,
+    gcsObjectsDeleted: 0,
+    r2PrefixSwept: false,
+    gcsPrefixSwept: false,
+    errors: [],
+  };
+
+  const deleteR2Obj = deps.deleteR2ObjectFn ?? deleteR2Object;
+  const deleteR2Pref = deps.deleteR2PrefixFn ?? deleteR2Prefix;
+  const deleteGcsObj =
+    deps.deleteGcsObjectFn
+    ?? (async (key: string) => {
+      await getServerStorageBucket().file(key).delete({ ignoreNotFound: true });
+      return true;
+    });
+  const deleteGcsPref =
+    deps.deleteGcsPrefixFn
+    ?? (async (prefix: string) => {
+      await getServerStorageBucket().deleteFiles({ prefix, force: true });
+      return { deletedCount: 1 };
+    });
+
+  const seenPaths = new Set<string>();
+  for (const record of input.records) {
+    const storagePath = typeof record.storagePath === "string" ? record.storagePath.trim() : "";
+    if (!storagePath || storagePath === "server-only" || seenPaths.has(storagePath)) continue;
+    seenPaths.add(storagePath);
+
+    const provider = typeof record.storageProvider === "string" ? record.storageProvider.toLowerCase() : "";
+    if (provider === "r2" || !provider) {
+      try {
+        const deleted = await deleteR2Obj(storagePath);
+        if (deleted) result.r2ObjectsDeleted += 1;
+      } catch (err) {
+        result.errors.push(`r2_object:${storagePath}:${err instanceof Error ? err.message : "unknown"}`);
+      }
+    }
+    if (provider === "gcs" || !provider) {
+      try {
+        const deleted = await deleteGcsObj(storagePath);
+        if (deleted) result.gcsObjectsDeleted += 1;
+      } catch (err) {
+        result.errors.push(`gcs_object:${storagePath}:${err instanceof Error ? err.message : "unknown"}`);
+      }
+    }
+  }
+
+  if (input.userId) {
+    const prefix = `spoken-evidence/${safeAudioPathSegment(input.userId)}/`;
+    try {
+      const swept = await deleteR2Pref(prefix);
+      result.r2ObjectsDeleted += swept.deletedCount;
+      result.r2PrefixSwept = true;
+    } catch (err) {
+      result.errors.push(`r2_prefix:${prefix}:${err instanceof Error ? err.message : "unknown"}`);
+    }
+    try {
+      const swept = await deleteGcsPref(prefix);
+      result.gcsObjectsDeleted += swept.deletedCount;
+      result.gcsPrefixSwept = true;
+    } catch (err) {
+      result.errors.push(`gcs_prefix:${prefix}:${err instanceof Error ? err.message : "unknown"}`);
+    }
+  }
+
+  return result;
+}
+
+export interface PurgeUserFirestoreLike {
+  collection(name: string): {
+    doc(id: string): {
+      get(): Promise<{ exists: boolean; id?: string; data(): Record<string, unknown> | undefined }>;
+      delete(): Promise<unknown>;
+      collection?(sub: string): {
+        doc(subId: string): {
+          get?(): Promise<{ exists: boolean; id?: string; data(): Record<string, unknown> | undefined }>;
+          delete(): Promise<unknown>;
+        };
+        get(): Promise<{
+          empty?: boolean;
+          docs: Array<{ id: string; ref: { delete(): Promise<unknown> }; data(): Record<string, unknown> }>;
+        }>;
+      };
+    };
+    where(field: string, op: string, value: unknown): {
+      get(): Promise<{
+        empty: boolean;
+        docs: Array<{ id: string; ref: { delete(): Promise<unknown> }; data(): Record<string, unknown> }>;
+      }>;
+    };
+  };
+  batch(): {
+    delete(ref: unknown): unknown;
+    commit(): Promise<unknown>;
+  };
+}
+
+export async function purgeUserEcosystemData(
+  database: PurgeUserFirestoreLike,
+  userId: string,
+  audioDeps?: PurgeAudioDependencies,
+): Promise<{
+  purgedAudio: PurgeAudioAssetsResult;
+  purgedCollections: Record<string, number>;
+}> {
+  const purgedCollections: Record<string, number> = {};
+
+  const spokenSnap = await database.collection("spoken-evidence").where("learnerId", "==", userId).get();
+  const audioRecords = spokenSnap.docs.map((doc) => {
+    const data = doc.data();
+    return {
+      storagePath: typeof data.storagePath === "string" ? data.storagePath : null,
+      storageProvider: typeof data.storageProvider === "string" ? data.storageProvider : null,
+    };
+  });
+
+  const purgedAudio = await purgeUserAudioAssets({ userId, records: audioRecords }, audioDeps);
+
+  const deleteByQuery = async (label: string, collectionName: string, field: string) => {
+    const snap = await database.collection(collectionName).where(field, "==", userId).get();
+    if (!snap.empty) {
+      for (let i = 0; i < snap.docs.length; i += FIRESTORE_DELETE_BATCH_LIMIT) {
+        const batch = database.batch();
+        for (const doc of snap.docs.slice(i, i + FIRESTORE_DELETE_BATCH_LIMIT)) {
+          batch.delete(doc.ref);
+        }
+        await batch.commit();
+      }
+      purgedCollections[label] = (purgedCollections[label] ?? 0) + snap.docs.length;
+    }
+  };
+
+  // Delete single root docs
+  const rootCollections = ["users", "learners", "learner-profiles", "educatorProfiles"] as const;
+  await Promise.all(
+    rootCollections.map(async (col) => {
+      await database.collection(col).doc(userId).delete();
+      purgedCollections[col] = (purgedCollections[col] ?? 0) + 1;
+    }),
+  );
+
+  // Clean up subcollections: user-memberships (plus non-owner org member docs) & user-entitlements
+  const userMembershipsCol = database.collection("user-memberships").doc(userId).collection?.("organizations");
+  if (userMembershipsCol) {
+    const memSnap = await userMembershipsCol.get();
+    let membershipsDeleted = 0;
+    for (const memDoc of memSnap.docs) {
+      const memData = memDoc.data();
+      const orgId = typeof memData.orgId === "string" && memData.orgId.trim() ? memData.orgId.trim() : memDoc.id;
+      if (orgId && memData.role !== "owner") {
+        const orgMemberRef = database.collection("organizations").doc(orgId).collection?.("members").doc(userId);
+        if (orgMemberRef) {
+          await orgMemberRef.delete().catch(() => undefined);
+        }
+      }
+      await memDoc.ref.delete();
+      membershipsDeleted += 1;
+    }
+    if (membershipsDeleted > 0) {
+      purgedCollections["user-memberships"] = membershipsDeleted;
+    }
+  }
+
+  const userEntitlementsCol = database.collection("user-entitlements").doc(userId).collection?.("products");
+  if (userEntitlementsCol) {
+    const entSnap = await userEntitlementsCol.get();
+    for (const entDoc of entSnap.docs) {
+      await entDoc.ref.delete();
+    }
+    if (entSnap.docs.length > 0) {
+      purgedCollections["user-entitlements"] = entSnap.docs.length;
+    }
+  }
+
+  await Promise.all([
+    deleteByQuery("progress", "progress", "studentId"),
+    deleteByQuery("learning-evidence", "learning-evidence", "learnerId"),
+    deleteByQuery("spoken-evidence", "spoken-evidence", "learnerId"),
+    deleteByQuery("learner-insights", "learner-insights", "learnerId"),
+    deleteByQuery("coach-sessions", "coach-sessions", "learnerId"),
+    deleteByQuery("learn-tutor-sessions", "learn-tutor-sessions", "learnerId"),
+    deleteByQuery("retrieval-schedules", "retrieval-schedules", "learnerId"),
+    deleteByQuery("teacher-interventions", "teacher-interventions", "learnerId"),
+    deleteByQuery("mind-suggestions", "mind-suggestions", "learnerId"),
+    deleteByQuery("mind-suggestions", "mind-suggestions", "teacherId"),
+    deleteByQuery("mind_suggestion_calibration", "mind_suggestion_calibration", "teacherId"),
+    deleteByQuery("mind_suggestion_calibration", "mind_suggestion_calibration", "learnerId"),
+    deleteByQuery("whatsapp_retention_log", "whatsapp_retention_log", "userId"),
+    deleteByQuery("whatsapp_retention_log", "whatsapp_retention_log", "learnerId"),
+    deleteByQuery("guardian_consents", "guardian_consents", "learnerId"),
+    deleteByQuery("billing_trials", "billing_trials", "userId"),
+    deleteByQuery("billing_entitlements", "billing_entitlements", "userId"),
+    deleteByQuery("teachEnrollments", "teachEnrollments", "userId"),
+    deleteByQuery("teachEvidence", "teachEvidence", "userId"),
+    deleteByQuery("teachAssessments", "teachAssessments", "userId"),
+    deleteByQuery("teachAssessmentResults", "teachAssessmentResults", "userId"),
+    deleteByQuery("teachCredentialAwards", "teachCredentialAwards", "userId"),
+    deleteByQuery("teachRecommendations", "teachRecommendations", "userId"),
+  ]);
+
+  return { purgedAudio, purgedCollections };
 }
 
 async function organizationOverview(
@@ -476,6 +713,46 @@ export const PlatformAdminService = {
       throw new Error("Invalid organizationId.");
     }
 
+    // Validate institutional mutations before changing Firebase Auth claims or user records.
+    if (input.orgRole === "owner") {
+      throw new Error("Organization owner transfer must use a dedicated audited Core workflow.");
+    }
+    if (nextOrgId && input.orgRole) {
+      const organizationRef = database.collection("organizations").doc(nextOrgId);
+      const memberRef = organizationRef.collection("members").doc(uid);
+      const indexRef = database.collection("user-memberships").doc(uid).collection("organizations").doc(nextOrgId);
+      const userRef = database.collection("users").doc(uid);
+      const [organizationSnapshot, existingMemberSnapshot, existingIndexSnapshot, userSnapshot] = await Promise.all([
+        organizationRef.get(),
+        memberRef.get(),
+        indexRef.get(),
+        userRef.get(),
+      ]);
+      if (!organizationSnapshot.exists) throw new Error("Organization not found.");
+      const organizationStatus = String(organizationSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(organizationStatus)) {
+        throw new Error("Cannot grant organization access while the institution is inactive.");
+      }
+      if (!userSnapshot.exists) {
+        throw new Error("Cannot grant institutional access to an uninitialized account.");
+      }
+      const userStatus = String(userSnapshot.data()?.status ?? "active").trim().toLowerCase();
+      if (["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(userStatus)) {
+        throw new Error("Inactive user accounts require a dedicated reactivation workflow.");
+      }
+      if (organizationSnapshot.data()?.ownerId === uid
+        || existingMemberSnapshot.data()?.role === "owner"
+        || existingIndexSnapshot.data()?.role === "owner") {
+        throw new Error("Organization owner membership can only be changed through a dedicated audited Core workflow.");
+      }
+      if (existingMemberSnapshot.exists && ["suspended", "revoked", "inactive", "removed", "disabled", "deleted"].includes(String(existingMemberSnapshot.data()?.status ?? "active").toLowerCase())) {
+        throw new Error("Inactive organization membership requires a dedicated reactivation workflow.");
+      }
+      if (existingIndexSnapshot.exists && !existingMemberSnapshot.exists) {
+        throw new Error("Organization membership index is inconsistent; reconcile it before granting access.");
+      }
+    }
+
     const nextClaims: Record<string, unknown> = {
       ...existingClaims,
       role: nextRole,
@@ -524,7 +801,13 @@ export const PlatformAdminService = {
   async deleteEcosystemEntity(
     authorization: string | null,
     input: { type: "user" | "progress" | "placement" | "evidence" | "course"; id: string }
-  ): Promise<{ success: boolean; type: string; id: string }> {
+  ): Promise<{
+    success: boolean;
+    type: string;
+    id: string;
+    purgedAudio?: PurgeAudioAssetsResult;
+    purgedCollections?: Record<string, number>;
+  }> {
     await requireSuperAdmin(authorization);
     const database = getServerFirestore();
     const auth = getServerFirebaseAuth();
@@ -540,65 +823,11 @@ export const PlatformAdminService = {
       } catch {
         // Ignore if user not in auth
       }
-      await Promise.all([
-        database.collection("users").doc(entityId).delete(),
-        database.collection("learners").doc(entityId).delete(),
-        database.collection("learner-profiles").doc(entityId).delete(),
-        database.collection("educatorProfiles").doc(entityId).delete(),
-        deleteQueryDocuments(
-          database,
-          database.collection("progress").where("studentId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("learning-evidence").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("spoken-evidence").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("learner-insights").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("coach-sessions").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("learn-tutor-sessions").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("retrieval-schedules").where("learnerId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachEnrollments").where("userId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachEvidence").where("userId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachAssessments").where("userId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachAssessmentResults").where("userId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachCredentialAwards").where("userId", "==", entityId),
-        ),
-        deleteQueryDocuments(
-          database,
-          database.collection("teachRecommendations").where("userId", "==", entityId),
-        ),
-      ]);
-      return { success: true, type: "user", id: entityId };
+      const { purgedAudio, purgedCollections } = await purgeUserEcosystemData(
+        database as unknown as PurgeUserFirestoreLike,
+        entityId,
+      );
+      return { success: true, type: "user", id: entityId, purgedAudio, purgedCollections };
     }
 
     if (input.type === "placement") {
@@ -635,7 +864,36 @@ export const PlatformAdminService = {
     }
 
     if (input.type === "evidence") {
-      await Promise.all([
+      const [singleSpokenSnap, learnerSpokenSnap] = await Promise.all([
+        database.collection("spoken-evidence").doc(entityId).get(),
+        database.collection("spoken-evidence").where("learnerId", "==", entityId).get(),
+      ]);
+      const audioRecords: Array<{ storagePath?: string | null; storageProvider?: string | null }> = [];
+      if (singleSpokenSnap.exists) {
+        const d = singleSpokenSnap.data() ?? {};
+        audioRecords.push({
+          storagePath: typeof d.storagePath === "string" ? d.storagePath : null,
+          storageProvider: typeof d.storageProvider === "string" ? d.storageProvider : null,
+        });
+      }
+      for (const doc of learnerSpokenSnap.docs) {
+        const d = doc.data();
+        audioRecords.push({
+          storagePath: typeof d.storagePath === "string" ? d.storagePath : null,
+          storageProvider: typeof d.storageProvider === "string" ? d.storageProvider : null,
+        });
+      }
+
+      const purgedAudio = await purgeUserAudioAssets({
+        userId: learnerSpokenSnap.empty ? undefined : entityId,
+        records: audioRecords,
+      });
+
+      const [mindDeleted] = await Promise.all([
+        deleteQueryDocuments(
+          database,
+          database.collection("mind-suggestions").where("learnerId", "==", entityId),
+        ),
         database.collection("learning-evidence").doc(entityId).delete(),
         database.collection("spoken-evidence").doc(entityId).delete(),
         deleteQueryDocuments(
@@ -651,7 +909,16 @@ export const PlatformAdminService = {
           database.collection("learner-insights").where("learnerId", "==", entityId),
         ),
       ]);
-      return { success: true, type: "evidence", id: entityId };
+      return {
+        success: true,
+        type: "evidence",
+        id: entityId,
+        purgedAudio,
+        purgedCollections: {
+          "mind-suggestions": mindDeleted,
+          "spoken-evidence": (singleSpokenSnap.exists ? 1 : 0) + learnerSpokenSnap.size,
+        },
+      };
     }
 
     if (input.type === "course") {

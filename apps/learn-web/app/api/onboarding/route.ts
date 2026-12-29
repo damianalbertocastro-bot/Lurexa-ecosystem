@@ -1,5 +1,10 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { refreshLearnerIntelligence } from "@lurexa/backend/core/learner-intelligence.server";
+import {
+  calculateAgeYearsFromDob,
+  MinorGovernanceError,
+  resolveLearnerConsentContext,
+} from "@lurexa/backend/core/minor-governance.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "@lurexa/backend/learner-firestore.server";
 import {
@@ -123,8 +128,74 @@ export async function POST(request: Request): Promise<Response> {
             dailyTimeBudgetMinutes?: unknown;
             mode?: unknown;
             placementAnswers?: unknown;
+            dateOfBirth?: unknown;
           })
         : {};
+
+    const preflightDb = getServerFirestore();
+    const preflightUserSnap = await preflightDb.collection("users").doc(actor.uid).get();
+    const preflightUser = preflightUserSnap.exists ? (preflightUserSnap.data() ?? {}) : {};
+    const preflightStatus = typeof preflightUser.status === "string" ? preflightUser.status.trim().toLowerCase() : "active";
+    if (preflightStatus === "pending_guardian_consent" || preflightUser.ageTier === "blocked_under_10") {
+      return Response.json(
+        {
+          error:
+            preflightUser.ageTier === "blocked_under_10"
+              ? "Accounts for children under 10 years old are not available."
+              : "Verified parent/guardian consent or an active School DPA is required before activating onboarding.",
+          code:
+            preflightUser.ageTier === "blocked_under_10"
+              ? "age_blocked_under_10"
+              : "guardian_consent_required_10_15",
+        },
+        { status: 403 },
+      );
+    }
+
+    if (typeof payload.dateOfBirth === "string" && payload.dateOfBirth.trim()) {
+      try {
+        const dob = payload.dateOfBirth.trim();
+        const ageYears = calculateAgeYearsFromDob(dob);
+        if (ageYears < 10) {
+          return Response.json(
+            {
+              error: "Accounts for children under 10 years old are not available.",
+              code: "age_blocked_under_10",
+            },
+            { status: 403 },
+          );
+        }
+        const consentCtx = await resolveLearnerConsentContext(actor.uid, { dateOfBirthOverride: dob });
+        if (consentCtx.eligibility && !consentCtx.eligibility.canActivateFree) {
+          await preflightDb.collection("users").doc(actor.uid).set(
+            {
+              dateOfBirth: dob,
+              birthYear: Number(dob.slice(0, 4)),
+              ageTier: consentCtx.eligibility.ageTier,
+              isMinor: true,
+              minorSafetyMode: true,
+              guardianConsentStatus: consentCtx.eligibility.consentStatus,
+              paidCheckoutEligible: false,
+              status: "pending_guardian_consent",
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true },
+          );
+          return Response.json(
+            {
+              error: consentCtx.eligibility.reason ?? "Guardian consent or School DPA is required before onboarding.",
+              code: "guardian_consent_required_10_15",
+            },
+            { status: 403 },
+          );
+        }
+      } catch (err) {
+        if (err instanceof MinorGovernanceError) {
+          return Response.json({ error: err.message, code: err.code }, { status: err.statusCode });
+        }
+        throw err;
+      }
+    }
 
     if (!isValidGoal(payload.goal)) {
       return Response.json({ error: "Choose a valid learning goal." }, { status: 400 });

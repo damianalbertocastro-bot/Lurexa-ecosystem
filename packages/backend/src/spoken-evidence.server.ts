@@ -4,7 +4,14 @@ import { getServerFirestore, getServerStorageBucket } from "./firebase-admin.ser
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
 import { refreshLearnerIntelligence } from "./learner-intelligence-pipeline.server";
 import { resolveRecordedSpeakingCapability } from "./learning-capability.server";
-import { isR2Configured, createR2PresignedUploadUrl, verifyR2ObjectExists } from "./r2-storage.server";
+import {
+  isR2Configured,
+  createR2PresignedUploadUrl,
+  verifyR2ObjectExists,
+  SPOKEN_AUDIO_TTL_DAYS,
+  computeAudioExpirationIso,
+  deleteR2Object,
+} from "./r2-storage.server";
 import { AIGateway } from "./mind/ai-gateway.server";
 import { AIGuardrailsServerService } from "./mind/ai-guardrails.server";
 import { QuotaEnforcementServerService } from "./core/quota-enforcement.server";
@@ -277,6 +284,7 @@ export const SpokenEvidenceService = {
     ].join("/");
 
     if (isR2Configured()) {
+      const expiresAtIso = computeAudioExpirationIso();
       const presigned = await createR2PresignedUploadUrl({
         key: storagePath,
         contentType: normalizedContentType,
@@ -287,6 +295,8 @@ export const SpokenEvidenceService = {
           lessonId: input.lessonId,
           activityId: input.activityId,
           evidencePurpose: capability.evidencePurpose,
+          "retention-days": String(SPOKEN_AUDIO_TTL_DAYS),
+          "expires-at": expiresAtIso,
         },
       });
 
@@ -347,6 +357,7 @@ export const SpokenEvidenceService = {
     });
 
     const observedAt = new Date().toISOString();
+    const expiresAt = computeAudioExpirationIso(new Date(observedAt));
     const record: SpokenEvidenceRecord = {
       id: input.evidenceId,
       learnerId: actor.uid,
@@ -369,6 +380,8 @@ export const SpokenEvidenceService = {
       createdBy: actor.uid,
       sourceContentType: input.contentType,
       storageProvider: isR2Configured() ? "r2" : "gcs",
+      retentionDays: SPOKEN_AUDIO_TTL_DAYS,
+      expiresAt,
       analyzed: true,
       evaluation,
     });
@@ -463,6 +476,7 @@ export const SpokenEvidenceService = {
     });
 
     const observedAt = new Date().toISOString();
+    const expiresAt = computeAudioExpirationIso(new Date(observedAt));
     const id = `spoken_${input.actor.uid}_${input.lessonId}_${input.activityId}_${Date.now()}`.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storagePath = [
       "spoken-evidence",
@@ -478,12 +492,15 @@ export const SpokenEvidenceService = {
       metadata: {
         contentType: normalizedContentType,
         cacheControl: "private, max-age=0, no-store",
+        customTime: observedAt,
         metadata: {
           learnerId: input.actor.uid,
           courseId: course.id,
           lessonId: input.lessonId,
           activityId: input.activityId,
           evidencePurpose: capability.evidencePurpose,
+          "retention-days": String(SPOKEN_AUDIO_TTL_DAYS),
+          "expires-at": expiresAt,
         },
       },
     });
@@ -509,6 +526,8 @@ export const SpokenEvidenceService = {
       createdBy: input.actor.uid,
       sourceContentType: input.audio.type,
       storageProvider: "gcs",
+      retentionDays: SPOKEN_AUDIO_TTL_DAYS,
+      expiresAt,
       analyzed: true,
       evaluation,
     });
@@ -562,3 +581,94 @@ export const SpokenEvidenceService = {
     return { ...record, evaluation };
   },
 };
+
+export interface PurgeExpiredSpokenAudioDbLike {
+  collection(name: string): {
+    where(field: string, op: string, value: unknown): {
+      limit(count: number): {
+        get(): Promise<{
+          empty: boolean;
+          docs: Array<{
+            id: string;
+            ref: { set(data: Record<string, unknown>, opts?: { merge?: boolean }): Promise<unknown> };
+            data(): Record<string, unknown>;
+          }>;
+        }>;
+      };
+    };
+  };
+}
+
+export async function purgeExpiredSpokenAudio(input?: {
+  now?: Date;
+  limit?: number;
+  dryRun?: boolean;
+  databaseOverride?: PurgeExpiredSpokenAudioDbLike;
+  deleteR2ObjectFn?: (key: string) => Promise<boolean>;
+  deleteGcsObjectFn?: (key: string) => Promise<boolean>;
+}): Promise<{
+  scannedCount: number;
+  purgedCount: number;
+  dryRun: boolean;
+  errors: string[];
+}> {
+  const now = input?.now ?? new Date();
+  const nowIso = now.toISOString();
+  const limit = Math.max(1, Math.min(500, input?.limit ?? 100));
+  const dryRun = input?.dryRun === true;
+  const database =
+    input?.databaseOverride ?? (getServerFirestore() as unknown as PurgeExpiredSpokenAudioDbLike);
+  const deleteR2Obj = input?.deleteR2ObjectFn ?? deleteR2Object;
+  const deleteGcsObj =
+    input?.deleteGcsObjectFn
+    ?? (async (key: string) => {
+      await getServerStorageBucket().file(key).delete({ ignoreNotFound: true });
+      return true;
+    });
+
+  const snap = await database
+    .collection("spoken-evidence")
+    .where("expiresAt", "<=", nowIso)
+    .limit(limit)
+    .get();
+
+  let purgedCount = 0;
+  const errors: string[] = [];
+
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (typeof data.audioPurgedAt === "string" && data.audioPurgedAt.trim()) {
+      continue;
+    }
+    const storagePath = typeof data.storagePath === "string" ? data.storagePath.trim() : "";
+    const provider = typeof data.storageProvider === "string" ? data.storageProvider.toLowerCase() : "gcs";
+
+    if (!dryRun) {
+      let deleted = false;
+      if (storagePath && storagePath !== "server-only") {
+        try {
+          deleted = provider === "r2" ? await deleteR2Obj(storagePath) : await deleteGcsObj(storagePath);
+        } catch (err) {
+          errors.push(`${doc.id}:${err instanceof Error ? err.message : "storage_delete_failed"}`);
+          continue;
+        }
+      }
+      await doc.ref.set(
+        {
+          audioPurgedAt: nowIso,
+          audioDeletedFromStorage: deleted,
+          storagePath: "purged",
+        },
+        { merge: true },
+      );
+    }
+    purgedCount += 1;
+  }
+
+  return {
+    scannedCount: snap.docs.length,
+    purgedCount,
+    dryRun,
+    errors,
+  };
+}
