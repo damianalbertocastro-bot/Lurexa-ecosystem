@@ -137,7 +137,6 @@ export default function InstitutionalManagementPage() {
   const [inviteRole, setInviteRole] = useState<"student" | "teacher">("student");
   const [cohortName, setCohortName] = useState("");
   const [cohortDescription, setCohortDescription] = useState("");
-  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
   const [learnerDrafts, setLearnerDrafts] = useState<Record<string, string>>({});
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
@@ -178,7 +177,6 @@ export default function InstitutionalManagementPage() {
       const payload = await response.json() as ApiResponse<Snapshot>;
       if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution management."));
       setSnapshot(payload.data);
-      setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
       await loadAuditEvents();
     } catch (caught) {
       setSnapshot(null);
