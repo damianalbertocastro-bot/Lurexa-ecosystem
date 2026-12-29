@@ -16,7 +16,6 @@ type Cohort = {
 type Snapshot = {
   organization: { id: string; name: string; slug: string; status: string };
   actorRole: "owner" | "admin";
-  members: Member[];
   invitations: Invitation[];
   cohorts: Cohort[];
 };
@@ -39,7 +38,6 @@ function MemberDirectory(props: {
   onTransfer: (member: Member) => void;
 }) {
   const [members, setMembers] = useState<Member[]>([]);
-  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -64,7 +62,6 @@ function MemberDirectory(props: {
       const payload = await response.json() as ApiResponse<{ members: Member[]; hasMore: boolean; nextCursor: string | null }>;
       if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to load institution members."));
       setMembers(payload.data.members);
-      setRoleDrafts(Object.fromEntries(payload.data.members.map((member) => [member.userId, member.role])));
       setCursor(payload.data.nextCursor);
       setHasMore(payload.data.hasMore);
       if (resetHistory) setHistory([]);
@@ -241,6 +238,37 @@ export default function InstitutionalManagementPage() {
     return (
       <main className="mx-auto min-h-screen max-w-3xl bg-[var(--lx-canvas)] px-5 py-12 text-[var(--lx-ink)]">
         <Link href="/institutions" className="text-sm font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
+        <section className="mt-8 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+          <h1 className="text-xl font-black">Institution access unavailable</h1>
+          <p role="alert" className="mt-3 text-sm text-[var(--lx-warning)]">{error ?? "You do not have permission to manage this institution."}</p>
+          <button type="button" onClick={() => void loadSnapshot()} className="mt-5 rounded-xl bg-[var(--lx-primary)] px-4 py-2 text-sm font-bold text-white">Try again</button>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[var(--lx-canvas)] px-5 py-8 text-[var(--lx-ink)] sm:px-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Link href="/institutions" className="text-xs font-bold text-[var(--lx-primary)] hover:underline">← Institution workspaces</Link>
+            <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-[var(--lx-secondary)]">Lurexa Admin · Institution administration</p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight">{snapshot.organization.name}</h1>
+            <p className="mt-2 text-sm text-[var(--lx-muted)]">Organization ID: <code>{snapshot.organization.id}</code> · Your role: <strong>{snapshot.actorRole}</strong></p>
+          </div>
+          <span className="rounded-full border border-[var(--lx-border)] px-3 py-1.5 text-xs font-bold capitalize">{snapshot.organization.status}</span>
+        </header>
+
+        {error ? <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{error}</div> : null}
+        {notice ? <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div> : null}
+
+        <section className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Members</p><p className="mt-2 text-3xl font-black">{snapshot.members.length}</p></div>
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Invitations</p><p className="mt-2 text-3xl font-black">{snapshot.invitations.filter((item) => !item.usedAt).length}</p></div>
+          <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-5"><p className="text-xs font-bold uppercase text-[var(--lx-muted)]">Organization cohorts</p><p className="mt-2 text-3xl font-black">{snapshot.cohorts.filter((item) => item.status === "active").length}</p></div>
+        </section>
+
         <MemberDirectory organizationId={organizationId} actorRole={snapshot.actorRole} saving={saving} mutate={mutate} onTransfer={setPendingOwnerTransfer} />
 
         <section className="grid gap-6 lg:grid-cols-2">
