@@ -229,6 +229,51 @@ export default function InstitutionalManagementPage() {
     }
   }
 
+  function parseRosterInput(): Array<{ email: string; role: string }> {
+    const lines = rosterText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const contentLines = lines[0]?.toLowerCase().replace(/\\s/g, "") === "email,role" ? lines.slice(1) : lines;
+    return contentLines.map((line) => {
+      const [email = "", role = "student"] = line.split(",").map((value) => value.trim());
+      return { email, role: role || "student" };
+    });
+  }
+
+  async function previewRosterImport(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRosterLoading(true);
+    setRosterError(null);
+    setRosterPreview(null);
+    try {
+      const rows = parseRosterInput();
+      if (rows.length === 0 || rows.length > 100) throw new Error("Paste between 1 and 100 roster rows.");
+      setRosterRows(rows);
+      const response = await authenticatedFetch("/api/core/institutional", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview_organization_roster_import", organizationId, rows }),
+      });
+      const payload = await response.json() as ApiResponse<RosterPreview>;
+      if (!response.ok || !payload.data) throw new Error(errorMessage(payload, "Unable to preview this roster."));
+      setRosterPreview(payload.data);
+    } catch (caught) {
+      setRosterError(caught instanceof Error ? caught.message : "Unable to preview this roster.");
+    } finally {
+      setRosterLoading(false);
+    }
+  }
+
+  async function commitRosterImport() {
+    if (!rosterPreview?.canCommit || rosterRows.length === 0) return;
+    setRosterLoading(true);
+    setRosterError(null);
+    try {
+      const success = await mutate("commit_organization_roster_import", { rows: rosterRows });
+      if (success) { setRosterText(""); setRosterRows([]); setRosterPreview(null); }
+      else setRosterError("The roster was not committed. Review the operation error and generate a fresh preview.");
+    } finally {
+      setRosterLoading(false);
+    }
+  }
   async function submitInvitation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await mutate("create_invitation", { email: inviteEmail, role: inviteRole });
