@@ -205,7 +205,7 @@ export default function InstitutionalManagementPage() {
     void loadSnapshot();
   }), [loadSnapshot, router]);
 
-  async function mutate(action: string, fields: Record<string, unknown>): Promise<void> {
+  async function mutate(action: string, fields: Record<string, unknown>): Promise<boolean> {
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -220,8 +220,10 @@ export default function InstitutionalManagementPage() {
       setNotice("Changes saved through Lurexa Core.");
       await loadSnapshot();
       setMemberRefreshKey((value) => value + 1);
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The institutional operation failed.");
+      return false;
     } finally {
       setSaving(false);
     }
