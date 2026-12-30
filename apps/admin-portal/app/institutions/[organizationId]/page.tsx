@@ -328,6 +328,36 @@ export default function InstitutionalManagementPage() {
 
         <MemberDirectory organizationId={organizationId} actorRole={snapshot.actorRole} saving={saving} mutate={mutate} onTransfer={setPendingOwnerTransfer} refreshKey={memberRefreshKey} />
 
+        {snapshot.actorRole === "owner" || snapshot.actorRole === "admin" ? (
+          <section className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
+            <h2 className="text-lg font-black">Bulk roster import</h2>
+            <p className="mt-1 text-sm text-[var(--lx-muted)]">Paste one email per line, or use email,role. Role defaults to student. Maximum 100 rows. Preview checks duplicates, existing members and pending invitations before any write occurs.</p>
+            <form onSubmit={previewRosterImport} className="mt-4 space-y-3">
+              <label className="block text-xs font-bold">Roster data<textarea value={rosterText} onChange={(event) => { setRosterText(event.target.value); setRosterPreview(null); }} rows={7} placeholder={"email,role\nlearner@example.com,student\nteacher@example.com,teacher"} className="mt-1 w-full rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2.5 font-mono text-xs" /></label>
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={rosterLoading || saving} className="rounded-xl bg-[var(--lx-primary)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{rosterLoading ? "Checking roster…" : "Validate and preview"}</button>
+                {rosterPreview ? <button type="button" disabled={rosterLoading || saving || !rosterPreview.canCommit} onClick={() => void commitRosterImport()} className="rounded-xl border border-[var(--lx-primary)] px-4 py-2.5 text-sm font-bold text-[var(--lx-primary)] disabled:opacity-40">Commit {rosterPreview.readyCount} invitations</button> : null}
+              </div>
+            </form>
+            {rosterError ? <p role="alert" className="mt-3 text-sm text-rose-700">{rosterError}</p> : null}
+            {rosterPreview ? (
+              <div className="mt-5">
+                <p role="status" className="text-sm font-bold">{rosterPreview.canCommit ? "All rows passed validation. Review and confirm the import." : "Import blocked. Resolve every flagged row and preview again."} {rosterPreview.readyCount} of {rosterPreview.rows.length} ready.</p>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-xs">
+                    <thead><tr className="border-b border-[var(--lx-border)] text-[var(--lx-muted)]"><th className="py-2">Row</th><th>Email</th><th>Role</th><th>Result</th><th>Details</th></tr></thead>
+                    <tbody>{rosterPreview.rows.map((row) => (
+                      <tr key={row.rowNumber} className="border-b border-[var(--lx-border)]/70">
+                        <td className="py-2">{row.rowNumber}</td><td>{row.email || "—"}</td><td className="capitalize">{row.role}</td>
+                        <td className={row.status === "ready" ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{row.status.replaceAll("_", " ")}</td><td>{row.message}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-6">
             <h2 className="text-lg font-black">Invite a member</h2>
