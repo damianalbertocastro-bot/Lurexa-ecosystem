@@ -182,4 +182,20 @@ describe("wrangler-public-env build-time injection", () => {
       );
     }
   });
+
+  it("omits CLOUDFLARE_ENV for production deploys in scripts/deploy-cloudflare.mjs", () => {
+    const deployScript = fs.readFileSync(path.join(ROOT, "scripts/deploy-cloudflare.mjs"), "utf8");
+    assert.ok(
+      !deployScript.includes("CLOUDFLARE_ENV: targetEnv"),
+      "deploy-cloudflare.mjs must not set CLOUDFLARE_ENV: targetEnv because Wrangler rejects --env=production",
+    );
+    assert.ok(
+      !/CLOUDFLARE_ENV\s*[:=]\s*["']production["']/.test(deployScript),
+      'deploy-cloudflare.mjs must not set CLOUDFLARE_ENV to "production"',
+    );
+    assert.ok(
+      deployScript.includes("delete buildEnv.CLOUDFLARE_ENV"),
+      "deploy-cloudflare.mjs must delete CLOUDFLARE_ENV for production builds",
+    );
+  });
 });
