@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 import { createLurexaSecurityHeaders } from "@lurexa/config/security-headers";
+import { loadWranglerPublicEnv } from "@lurexa/config/wrangler-public-env";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: loadWranglerPublicEnv(),
   images: {
     unoptimized: true,
   },
