@@ -140,6 +140,11 @@ export default function InstitutionalManagementPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"student" | "teacher">("student");
+  const [rosterText, setRosterText] = useState("");
+  const [rosterRows, setRosterRows] = useState<Array<{ email: string; role: string }>>([]);
+  const [rosterPreview, setRosterPreview] = useState<RosterPreview | null>(null);
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterError, setRosterError] = useState<string | null>(null);
   const [cohortName, setCohortName] = useState("");
   const [cohortDescription, setCohortDescription] = useState("");
   const [learnerDrafts, setLearnerDrafts] = useState<Record<string, string>>({});
