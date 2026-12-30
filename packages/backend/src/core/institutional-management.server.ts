@@ -212,7 +212,7 @@ export class CoreInstitutionalManagementService {
       const record = value && typeof value === "object" ? value as Record<string, unknown> : {};
       const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
       const roleValue = record.role === undefined || record.role === "" ? "student" : record.role;
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254
         || (roleValue !== "student" && roleValue !== "teacher")) {
         rows.push({ rowNumber: index + 1, email, role: "student", status: "invalid", message: "Enter a valid email and a student or teacher role." });
         continue;
