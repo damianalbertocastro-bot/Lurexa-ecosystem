@@ -95,3 +95,30 @@ export interface RosterImportBatchResult {
   createdStudentIds: string[];
   timestamp: string;
 }
+
+/**
+ * Learn instructional class. This is deliberately distinct from Core/Admin
+ * organization cohorts and from Teach educator-development cohorts.
+ */
+export interface LearnClassV1 {
+  contractVersion: "1";
+  id: string;
+  organizationId: string;
+  courseId: string;
+  teacherId: string;
+  name: string;
+  status: "active" | "archived";
+  learnerIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearnClassMemberV1 {
+  classId: string;
+  courseId: string;
+  organizationId: string;
+  learnerId: string;
+  status: "active" | "removed";
+  joinedAt: string;
+  updatedAt: string;
+}

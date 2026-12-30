@@ -143,6 +143,12 @@ export default function AdminDashboardPage() {
                 Overview
               </Link>
               <Link
+                href="/institutions"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
+              >
+                Institution Workspaces
+              </Link>
+              <Link
                 href="/users"
                 className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-muted)] transition hover:bg-[var(--lx-surface)] hover:text-[var(--lx-ink)]"
               >

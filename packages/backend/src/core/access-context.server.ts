@@ -34,6 +34,7 @@ const INACTIVE_STATUSES = new Set([
   "inactive",
   "removed",
   "disabled",
+  "deleted",
 ]);
 
 const PLATFORM_ROLES = new Set<CorePlatformRole>([
@@ -129,18 +130,26 @@ export async function resolveCoreActorAccessContext(
   ]);
 
   const userData = userSnap.exists ? userSnap.data() : undefined;
-  const userInactive = userSnap.exists && INACTIVE_STATUSES.has(normalizeStatus(userData));
+  // An authenticated Firebase identity without a Core user profile is not yet an active platform account.
+  const userInactive = !userSnap.exists || INACTIVE_STATUSES.has(normalizeStatus(userData));
   const userDocRole = normalizeRole(userData?.role);
-  const platformRole = pickPlatformRole(claimRole, userInactive ? "" : userDocRole);
+  // A Firestore profile is never an authority for the platform super-admin role.
+  const trustedClaimRole = userInactive ? "" : claimRole;
+  const trustedUserDocRole = userDocRole === "super_admin" ? "" : userDocRole;
+  const platformRole = pickPlatformRole(trustedClaimRole, userInactive ? "" : trustedUserDocRole);
 
-  // Strictly require verified Firebase custom claim for platform super_admin.
-  const isPlatformSuperAdmin = claimRole === "super_admin";
-  const isPlatformAdmin = isPlatformSuperAdmin || claimRole === "admin" || (!userInactive && userDocRole === "admin");
+  // Strictly require an active account and verified Firebase custom claim for platform super_admin.
+  const isPlatformSuperAdmin = !userInactive && claimRole === "super_admin";
+  const isPlatformAdmin = !userInactive && (
+    isPlatformSuperAdmin || claimRole === "admin" || userDocRole === "admin"
+  );
 
-  const isTeachReviewer =
-    isPlatformAdmin || claimRole === "reviewer" || actor.teachReviewer === true;
-  const isTeachAssessor =
-    isPlatformAdmin || claimRole === "assessor" || actor.teachAssessor === true;
+  const isTeachReviewer = !userInactive && (
+    isPlatformAdmin || claimRole === "reviewer" || actor.teachReviewer === true
+  );
+  const isTeachAssessor = !userInactive && (
+    isPlatformAdmin || claimRole === "assessor" || actor.teachAssessor === true
+  );
 
   const candidateOrgIds = new Set<string>();
   for (const doc of membershipsSnap.docs) {
@@ -158,22 +167,32 @@ export async function resolveCoreActorAccessContext(
   if (!userInactive && candidateOrgIds.size > 0) {
     const memberResults = await Promise.all(
       Array.from(candidateOrgIds).map(async (orgId) => {
-        const memberSnap = await database
-          .collection("organizations")
-          .doc(orgId)
-          .collection("members")
-          .doc(actor.uid)
-          .get();
-        return { orgId, memberSnap };
+        const [organizationSnap, memberSnap] = await Promise.all([
+          database.collection("organizations").doc(orgId).get(),
+          database
+            .collection("organizations")
+            .doc(orgId)
+            .collection("members")
+            .doc(actor.uid)
+            .get(),
+        ]);
+        return { orgId, organizationSnap, memberSnap };
       }),
     );
 
-    for (const { orgId, memberSnap } of memberResults) {
-      if (!memberSnap.exists) continue;
+    for (const { orgId, organizationSnap, memberSnap } of memberResults) {
+      if (!organizationSnap.exists || !isRecordActive(organizationSnap.data()) || !memberSnap.exists) continue;
+      const organizationData = organizationSnap.data();
       const memberData = memberSnap.data();
       if (!isRecordActive(memberData)) continue;
       const memberRole = normalizeRole(memberData?.role);
       if (!memberRole) continue;
+
+      const canonicalOwnerId = typeof organizationData?.ownerId === "string" ? organizationData.ownerId : "";
+      if ((memberRole === "owner" && canonicalOwnerId !== actor.uid)
+        || (canonicalOwnerId === actor.uid && memberRole !== "owner")) {
+        continue;
+      }
 
       if (TEACHER_ORG_ROLES.has(memberRole)) {
         teacherOrganizations.push({
@@ -210,10 +229,11 @@ export async function resolveCoreActorAccessContext(
     && teacherOrganizations.length === 0
     && !isPlatformAdmin;
 
-  const isPlatformStudioAuthor =
+  const isPlatformStudioAuthor = !userInactive && (
     isPlatformSuperAdmin
     || PLATFORM_AUTHOR_ROLES.has(claimRole)
-    || (!userInactive && PLATFORM_AUTHOR_ROLES.has(userDocRole));
+    || (userDocRole !== "super_admin" && PLATFORM_AUTHOR_ROLES.has(userDocRole))
+  );
 
   const canAuthorStudio =
     !userInactive && (
@@ -228,11 +248,14 @@ export async function resolveCoreActorAccessContext(
     || isPlatformAdmin
     || (!userInactive && insightOrganizations.length > 0);
 
-  const primaryOrganizationId =
-    teacherOrganizations[0]?.organizationId
-    ?? insightOrganizations[0]?.organizationId
-    ?? studentOrganizations[0]?.organizationId
-    ?? (userOrgId && !NON_INSTITUTIONAL_ORGS.has(userOrgId) ? userOrgId : null);
+  const primaryOrganizationId = !userInactive
+    ? (
+      teacherOrganizations[0]?.organizationId
+      ?? insightOrganizations[0]?.organizationId
+      ?? studentOrganizations[0]?.organizationId
+      ?? null
+    )
+    : null;
 
   return {
     contractVersion: "1",

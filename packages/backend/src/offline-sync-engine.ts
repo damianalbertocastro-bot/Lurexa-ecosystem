@@ -115,29 +115,19 @@ export class OfflineSyncEngine {
   }
 
   /**
-   * Simulates reconciling an offline evidence batch against Core records
-   * when device connectivity is restored.
+   * Prototype-only guard: this engine has no durable queue or Core acknowledgement.
+   * It must never mark evidence as synchronized.
    */
   public static reconcileOfflineBatch(
     queue: OfflineSyncQueueRecord[]
   ): OfflineSyncBatchResult {
-    const syncedEvidenceIds: string[] = [];
-
-    for (const item of queue) {
-      if (item.syncStatus === "pending" || item.syncStatus === "failed") {
-        item.syncStatus = "synced";
-        if (item.audioRecord) {
-          item.audioRecord.status = "synced";
-        }
-        syncedEvidenceIds.push(item.evidence.id);
-      }
-    }
-
+    // No server acknowledgement exists in this prototype. Leave records pending
+    // and report every item as unsynchronized; callers must not infer acceptance.
     return {
       totalItems: queue.length,
-      syncedCount: syncedEvidenceIds.length,
-      failedCount: queue.length - syncedEvidenceIds.length,
-      syncedEvidenceIds,
+      syncedCount: 0,
+      failedCount: queue.length,
+      syncedEvidenceIds: [],
       reconciledAt: new Date().toISOString(),
     };
   }
