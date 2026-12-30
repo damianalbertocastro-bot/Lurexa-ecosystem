@@ -21,6 +21,7 @@ const paths = {
   adminApi: "apps/admin-portal/app/api/admin/platform/route.ts",
   adminPage: "apps/admin-portal/app/dashboard/page.tsx",
   adminLogin: "apps/admin-portal/app/login/page.tsx",
+  adminSession: "apps/admin-portal/app/api/admin/session/route.ts",
 };
 
 const content = Object.fromEntries(
@@ -63,8 +64,11 @@ forbidText(paths.adminPage, content.adminPage, "firebase/firestore");
 forbidText(paths.adminPage, content.adminPage, "monthlyRecurringRevenue.toLocaleString");
 requireText(paths.adminPage, content.adminPage, "Not instrumented");
 
-requireText(paths.adminLogin, content.adminLogin, 'claims.role !== "super_admin"');
-requireText(paths.adminLogin, content.adminLogin, "does not have Lurexa Admin access");
+requireText(paths.adminLogin, content.adminLogin, 'fetch("/api/admin/session"');
+requireText(paths.adminLogin, content.adminLogin, 'session.scope === "super_admin" && session.canAccessPlatformOps');
+requireText(paths.adminLogin, content.adminLogin, "does not have Lurexa Super Admin or Institution Admin approval privileges");
+requireText(paths.adminSession, content.adminSession, "CoursePlatformService.authenticate");
+requireText(paths.adminSession, content.adminSession, "resolveAdminPortalAccess(actor)");
 
 forbidText(paths.backendBarrel, content.backendBarrel, 'export * from "./core/platform-admin.server"');
 requireText(paths.backendBarrel, content.backendBarrel, "Server-only capabilities intentionally do not belong");
