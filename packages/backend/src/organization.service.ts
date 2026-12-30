@@ -65,14 +65,18 @@ export const OrganizationService = {
     email: string,
     role: "teacher" | "student" = "student"
   ): Promise<Invitation> {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(8);
+    globalThis.crypto.getRandomValues(bytes);
+    const code = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
     const inviteRef = doc(db, "invitations", code);
+    const normalizedEmail = email.trim().toLowerCase();
 
     const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const invitation: Invitation = {
       id: code,
       orgId,
-      email,
+      email: normalizedEmail,
       role,
       code,
       expiresAt: new Date(expiresAt).toISOString(),
@@ -88,8 +92,15 @@ export const OrganizationService = {
    * Join an organization using an invitation code
    */
   async joinViaCode(userId: string, email: string, code: string): Promise<OrganizationMember> {
-    const inviteRef = doc(db, "invitations", code.toUpperCase());
-    const inviteDoc = await getDoc(inviteRef);
+    const normalizedCode = code.trim().toUpperCase();
+    const normalizedEmail = email.trim().toLowerCase();
+    const inviteRef = doc(db, "invitations", normalizedCode);
+    let inviteDoc;
+    try {
+      inviteDoc = await getDoc(inviteRef);
+    } catch {
+      throw new Error("Invalid invitation code.");
+    }
 
     if (!inviteDoc.exists()) {
       throw new Error("Invalid invitation code.");
@@ -97,12 +108,16 @@ export const OrganizationService = {
 
     const invite = inviteDoc.data() as Invitation;
 
-    if (invite.email !== email) {
+    if (invite.email.trim().toLowerCase() !== normalizedEmail) {
       throw new Error("Invalid invitation code.");
     }
 
-    if (new Date(invite.expiresAt) < new Date()) {
+    if (new Date(invite.expiresAt) < new Date() || invite.expiresAtMillis <= Date.now()) {
       throw new Error("Invitation code has expired.");
+    }
+
+    if (invite.usedAt) {
+      throw new Error("Invitation code has already been used.");
     }
 
     // Add user as member of org
@@ -124,10 +139,14 @@ export const OrganizationService = {
     return newMember;
   },
 
-  async getInvitationsForOrganization(orgId: string): Promise<Invitation[]> {
-    const invitations = await getDocs(
-      query(collection(db, "invitations"), where("orgId", "==", orgId)),
-    );
+  async getInvitationsForOrganization(
+    orgId: string,
+    options?: { studentOnly?: boolean },
+  ): Promise<Invitation[]> {
+    const constraints = options?.studentOnly
+      ? [where("orgId", "==", orgId), where("role", "==", "student")]
+      : [where("orgId", "==", orgId)];
+    const invitations = await getDocs(query(collection(db, "invitations"), ...constraints));
 
     return invitations.docs
       .map((invitation) => invitation.data() as Invitation)

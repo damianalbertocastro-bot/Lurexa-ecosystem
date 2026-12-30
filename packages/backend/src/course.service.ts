@@ -10,10 +10,22 @@ import { db } from "./firebase";
 import { Course, Lesson } from "@lurexa/types";
 
 export const CourseService = {
-  async getCoursesByOrg(orgId: string): Promise<Course[]> {
-    const q = query(collection(db, "courses"), where("orgId", "==", orgId));
+  /**
+   * Lists courses in an organization. Organization managers (owner/admin/teacher)
+   * may omit `publishedOnly`; non-manager student callers must pass `{ publishedOnly: true }`
+   * or call `getPublishedCoursesByOrg`.
+   */
+  async getCoursesByOrg(orgId: string, options?: { publishedOnly?: boolean }): Promise<Course[]> {
+    const constraints = options?.publishedOnly
+      ? [where("orgId", "==", orgId), where("status", "==", "published")]
+      : [where("orgId", "==", orgId)];
+    const q = query(collection(db, "courses"), ...constraints);
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Course));
+  },
+
+  async getPublishedCoursesByOrg(orgId: string): Promise<Course[]> {
+    return this.getCoursesByOrg(orgId, { publishedOnly: true });
   },
 
   async getCourseById(courseId: string): Promise<Course | null> {
@@ -23,11 +35,12 @@ export const CourseService = {
     return { id: snap.id, ...snap.data() } as Course;
   },
 
+  /** @deprecated Direct browser lesson reads are disabled. Use the authenticated Core learning API. */
   async getLessonById(lessonId: string): Promise<Lesson | null> {
-    const ref = doc(db, "lessons", lessonId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return null;
-    return { id: snap.id, ...snap.data() } as Lesson;
+    void lessonId;
+    throw new Error(
+      "Direct browser lesson reads are disabled. Use the authenticated Lurexa Core learning API.",
+    );
   },
 
   /** @deprecated Authoritative course mutations must use the trusted Core API. */

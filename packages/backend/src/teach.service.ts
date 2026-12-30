@@ -1,6 +1,5 @@
 import {
   addDoc,
-  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -93,21 +92,66 @@ export const TeachService = {
     await setDoc(deterministicRef, payload, { merge: true });
     return payload;
   },
+  /**
+   * @deprecated Direct browser enrollment progress mutations are disabled because
+   * completion/progress are trusted Core records. Use POST /api/teach/course-progress.
+   */
   async updateEnrollmentProgress(enrollmentId: string, completedModuleIds: string[], totalModules: number): Promise<void> {
-    const progressPercent = totalModules <= 0 ? 0 : Math.min(100, Math.round((completedModuleIds.length / totalModules) * 100));
-    const timestamp = now();
-    await updateDoc(doc(db, "teachEnrollments", enrollmentId), { completedModuleIds, progressPercent, status: progressPercent === 100 ? "completed" : "active", updatedAt: timestamp, ...(progressPercent === 100 ? { completedAt: timestamp } : {}) });
+    void enrollmentId;
+    void completedModuleIds;
+    void totalModules;
+    throw new Error(
+      "Direct browser enrollment progress writes are disabled. Use the authenticated /api/teach/course-progress API.",
+    );
   },
   async listCommunityPosts(circleId?: string): Promise<TeachCommunityPost[]> {
     const base = collection(db, "teachCommunityPosts");
     const snap = await getDocs(circleId ? query(base, where("circleId", "==", circleId), orderBy("createdAt", "desc")) : query(base, orderBy("createdAt", "desc")));
-    return snap.docs.map((item) => ({ id: item.id, ...item.data() } as TeachCommunityPost));
+    const posts = await Promise.all(
+      snap.docs.map(async (item) => {
+        const data = item.data() as Omit<TeachCommunityPost, "id">;
+        const legacyReplies = Array.isArray(data.replies) ? data.replies : [];
+        let subcollectionReplies: TeachCommunityReply[] = [];
+        try {
+          const repliesSnap = await getDocs(
+            query(collection(db, "teachCommunityPosts", item.id, "replies"), orderBy("createdAt", "asc")),
+          );
+          subcollectionReplies = repliesSnap.docs.map((replyDoc) => ({
+            id: replyDoc.id,
+            ...(replyDoc.data() as Omit<TeachCommunityReply, "id">),
+          }));
+        } catch {
+          subcollectionReplies = [];
+        }
+        const mergedById = new Map<string, TeachCommunityReply>();
+        for (const r of [...legacyReplies, ...subcollectionReplies]) {
+          mergedById.set(r.id, r);
+        }
+        return {
+          id: item.id,
+          ...data,
+          ...(mergedById.size > 0 ? { replies: Array.from(mergedById.values()) } : {}),
+        } as TeachCommunityPost;
+      }),
+    );
+    return posts;
   },
   async createCommunityPost(input: Omit<TeachCommunityPost, "id" | "createdAt" | "updatedAt">): Promise<TeachCommunityPost> {
     const timestamp = now();
-    const payload = { ...input, createdAt: timestamp, updatedAt: timestamp };
+    const payload: Record<string, unknown> = {
+      userId: input.userId,
+      authorName: input.authorName,
+      title: input.title,
+      body: input.body,
+      tags: input.tags ?? [],
+      replies: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      ...(input.circleId ? { circleId: input.circleId } : {}),
+      ...(typeof input.evidenceEligible === "boolean" ? { evidenceEligible: input.evidenceEligible } : {}),
+    };
     const ref = await addDoc(collection(db, "teachCommunityPosts"), payload);
-    return { id: ref.id, ...payload };
+    return { id: ref.id, ...input, tags: input.tags ?? [], replies: [], createdAt: timestamp, updatedAt: timestamp };
   },
   async addCommunityReply(
     postId: string,
@@ -127,10 +171,7 @@ export const TeachService = {
       nextMove: input.nextMove,
       createdAt: timestamp,
     };
-    await updateDoc(doc(db, "teachCommunityPosts", postId), {
-      replies: arrayUnion(reply),
-      updatedAt: timestamp,
-    });
+    await setDoc(doc(db, "teachCommunityPosts", postId, "replies", replyId), reply);
     return reply;
   },
   async listEvidence(userId: string): Promise<TeachEvidenceSubmission[]> {

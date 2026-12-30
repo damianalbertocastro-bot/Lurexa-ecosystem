@@ -142,23 +142,53 @@ export const UserService = {
       }
     }
 
-    // 2. Persist to Firestore
+    // 2. Persist only non-privileged profile/preference fields to Firestore (server-owned fields remain untouched)
+    const clientWritablePayload: Record<string, unknown> = {
+      id: userId,
+      email: merged.email,
+      displayName: merged.displayName,
+      updatedAt: now,
+    };
+    if (updates.firstName !== undefined) clientWritablePayload.firstName = updates.firstName;
+    if (updates.lastName !== undefined) clientWritablePayload.lastName = updates.lastName;
+    if (updates.phone !== undefined) clientWritablePayload.phone = updates.phone;
+    if (updates.avatarUrl !== undefined) clientWritablePayload.avatarUrl = updates.avatarUrl;
+    if (updates.targetCefrLevel !== undefined) clientWritablePayload.targetCefrLevel = updates.targetCefrLevel;
+    if (updates.primaryGoal !== undefined) clientWritablePayload.primaryGoal = updates.primaryGoal;
+    if (updates.preferredAccent !== undefined) clientWritablePayload.preferredAccent = updates.preferredAccent;
+    if (updates.interests !== undefined) clientWritablePayload.interests = updates.interests;
+    if (updates.nativeLanguage !== undefined) clientWritablePayload.nativeLanguage = updates.nativeLanguage;
+    if (updates.preferredLocale !== undefined) clientWritablePayload.preferredLocale = updates.preferredLocale;
+    if (updates.dailyTargetMinutes !== undefined) clientWritablePayload.dailyTargetMinutes = updates.dailyTargetMinutes;
+    if (!existing?.createdAt) clientWritablePayload.createdAt = merged.createdAt;
+
+    let persistedToFirestore = false;
     try {
-      await setDoc(doc(db, "users", userId), merged, { merge: true });
+      await setDoc(doc(db, "users", userId), clientWritablePayload, { merge: true });
+      persistedToFirestore = true;
     } catch {
       // offline fallback
     }
 
-    // 3. Cache locally
-    if (typeof window !== "undefined") {
+    // 3. Cache locally without letting unaccepted caller-supplied privileged fields overwrite cached server state
+    const safeCached: UserProfileDetails = {
+      ...merged,
+      role: existing?.role,
+      subscriptionTier: existing?.subscriptionTier,
+      organizationId: existing?.organizationId,
+      status: existing?.status,
+      unlockedModules: existing?.unlockedModules,
+      trialUsageLimits: existing?.trialUsageLimits,
+    };
+    if (persistedToFirestore && typeof window !== "undefined") {
       try {
-        window.localStorage.setItem(getStorageKey(userId), JSON.stringify(merged));
+        window.localStorage.setItem(getStorageKey(userId), JSON.stringify(safeCached));
       } catch {
         // safe ignore
       }
     }
 
-    return merged;
+    return safeCached;
   },
 
   /**
