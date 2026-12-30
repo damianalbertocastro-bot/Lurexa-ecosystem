@@ -79,4 +79,10 @@ check(adminWorkspace.includes("function MemberDirectory") && adminWorkspace.incl
 check(!core.includes('organizationRef.collection("members").get()'), "institution management snapshot does not perform an unbounded member collection read");
 check(integrationTest.includes("institution member directory returns bounded pages") && integrationTest.includes("member directory applies role, status and ID-prefix filters"), "emulator integration covers member pagination, filtering and profile enrichment");
 
-console.log("Core institutional boundary verification passed (34 checks).");
+check(core.includes("previewOrganizationRosterImport") && core.includes("commitOrganizationRosterImport"), "Core owns roster preview and atomic invitation commit operations");
+check(core.includes("duplicate_in_file") && core.includes("already_member") && core.includes("pending_invitation"), "roster preview classifies duplicate, existing-member and pending-invitation conflicts");
+check(core.includes("Roster changed after preview") && core.includes("organization.roster_imported"), "roster commit rechecks conflicts transactionally and records an aggregate audit event");
+check(adminRoute.includes("preview_organization_roster_import") && adminRoute.includes("commit_organization_roster_import") && adminRoute.includes("max(100)"), "Admin API exposes bounded, validated two-stage roster actions");
+check(adminWorkspace.includes("Bulk roster import") && adminWorkspace.includes("Validate and preview") && adminWorkspace.includes("Commit ") && integrationTest.includes("blocked roster commit creates no partial invitations"), "Admin requires preview and explicit commit and emulator tests reject partial imports");
+check(indexes.includes("\\"collectionGroup\\": \\"invitations\\"") && indexes.includes("\\"fieldPath\\": \\"orgId\\"") && indexes.includes("\\"fieldPath\\": \\"email\\""), "Firestore indexes support organization-scoped pending invitation detection");
+console.log("Core institutional boundary verification passed (40 checks).");
