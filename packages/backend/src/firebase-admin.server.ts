@@ -4,8 +4,15 @@ import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import {
+  createEdgeFirebaseAuth,
+  createEdgeFirestore,
+  type EdgeFirebaseAuthClient,
+  type EdgeFirestoreClient,
+} from "./core/firestore-edge-rest.server";
 
 const SERVICE_ACCOUNT_ENVIRONMENT_VARIABLE = "FIREBASE_SERVICE_ACCOUNT_JSON";
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
 
 interface FirebaseServiceAccount {
   project_id?: string;
@@ -18,6 +25,28 @@ interface ValidFirebaseServiceAccount {
   client_email: string;
   private_key: string;
   filePath?: string;
+}
+
+function getCloudflareContextEnv(): Record<string, unknown> | undefined {
+  const globalRecord = globalThis as unknown as Record<symbol, unknown>;
+  const ctx = globalRecord[CLOUDFLARE_CONTEXT_SYMBOL];
+  if (typeof ctx === "object" && ctx !== null && "env" in ctx) {
+    const env = (ctx as { env?: unknown }).env;
+    if (typeof env === "object" && env !== null) {
+      return env as Record<string, unknown>;
+    }
+  }
+  return undefined;
+}
+
+export function isCloudflareWorkersRuntime(): boolean {
+  if (getCloudflareContextEnv() !== undefined) {
+    return true;
+  }
+  if (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") {
+    return true;
+  }
+  return false;
 }
 
 function stripQuotes(str?: string | null): string {
@@ -34,7 +63,15 @@ function stripQuotes(str?: string | null): string {
 
 export function getRawServiceAccountJson(): string | null {
   const serializedServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-  return serializedServiceAccount || null;
+  if (serializedServiceAccount) {
+    return serializedServiceAccount;
+  }
+  const cfEnv = getCloudflareContextEnv();
+  const cfSerialized =
+    typeof cfEnv?.FIREBASE_SERVICE_ACCOUNT_JSON === "string"
+      ? cfEnv.FIREBASE_SERVICE_ACCOUNT_JSON.trim()
+      : "";
+  return cfSerialized || null;
 }
 
 function parseServiceAccountContent(content: string, filePath?: string): ValidFirebaseServiceAccount | null {
@@ -234,11 +271,47 @@ export function getFirebaseAdminApp(): App {
   );
 }
 
+let edgeFirestoreCache: { key: string; client: EdgeFirestoreClient } | null = null;
+let edgeAuthCache: { key: string; client: EdgeFirebaseAuthClient } | null = null;
+
+function requireEdgeServiceAccount(): ValidFirebaseServiceAccount {
+  const serviceAccount = readServiceAccount();
+  if (!serviceAccount) {
+    throw new Error(
+      `${SERVICE_ACCOUNT_ENVIRONMENT_VARIABLE} must be configured for trusted Firebase Admin operations outside the Firestore Emulator.`,
+    );
+  }
+  return serviceAccount;
+}
+
 export function getServerFirestore(): Firestore {
+  if (isCloudflareWorkersRuntime() && !process.env.FIRESTORE_EMULATOR_HOST) {
+    const serviceAccount = requireEdgeServiceAccount();
+    const cacheKey = `${serviceAccount.project_id}:${serviceAccount.client_email}:${serviceAccount.private_key.length}`;
+    if (!edgeFirestoreCache || edgeFirestoreCache.key !== cacheKey) {
+      edgeFirestoreCache = {
+        key: cacheKey,
+        client: createEdgeFirestore(serviceAccount),
+      };
+    }
+    return edgeFirestoreCache.client as unknown as Firestore;
+  }
   return getFirestore(getFirebaseAdminApp());
 }
 
 export function getServerFirebaseAuth(): Auth {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  if (isCloudflareWorkersRuntime() && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+    const serviceAccount = requireEdgeServiceAccount();
+    const cacheKey = `${serviceAccount.project_id}:${serviceAccount.client_email}:${serviceAccount.private_key.length}`;
+    if (!edgeAuthCache || edgeAuthCache.key !== cacheKey) {
+      edgeAuthCache = {
+        key: cacheKey,
+        client: createEdgeFirebaseAuth(serviceAccount),
+      };
+    }
+    return edgeAuthCache.client as unknown as Auth;
+  }
   return getAuth(getFirebaseAdminApp());
 }
 
