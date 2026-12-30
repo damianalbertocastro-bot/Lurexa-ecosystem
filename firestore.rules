@@ -353,6 +353,35 @@ service cloud.firestore {
     // ---------------------------------------------------------------
     // Domain Allowlists & Validators
     // ---------------------------------------------------------------
+    function privilegedUserFields() {
+      return [
+        "role",
+        "isTeacher",
+        "isEducator",
+        "subscriptionTier",
+        "planKey",
+        "subscribedProduct",
+        "subscriptionProduct",
+        "subscriptionSource",
+        "unlockedModules",
+        "organizationId",
+        "schoolId",
+        "organizationIds",
+        "status",
+        "trialUsageLimits",
+        "trialExpiresAt",
+        "activeEntitlements",
+        "billingCustomerId",
+        "stripeCustomerId",
+        "paddleCustomerId",
+        "paddleSubscriptionId",
+        "humanCredits",
+        "educatorQualificationStatus",
+        "assessedLevel",
+        "placementMode"
+      ];
+    }
+
     function allowedUserFields() {
       return [
         "id",
@@ -380,6 +409,7 @@ service cloud.firestore {
 
     function isValidUserCreate(data, userId) {
       return data.keys().hasOnly(allowedUserFields())
+        && !data.keys().hasAny(privilegedUserFields())
         && (!("id" in data) || (data.id is string && data.id == userId))
         && isOptEmailOrEmpty(data, "email")
         && isOptStr(data, "displayName", 0, 200)
@@ -405,6 +435,7 @@ service cloud.firestore {
     function isValidUserUpdate(data, prev, userId) {
       let affected = data.diff(prev).affectedKeys();
       return affected.hasOnly(allowedUserFields())
+        && !affected.hasAny(privilegedUserFields())
         && (!affected.hasAny(["id"]) || (("id" in data) && data.id is string && data.id == userId))
         && isUnchangedOrOptEmailOrEmpty(affected, data, "email")
         && isUnchangedOrOptStr(affected, data, "displayName", 0, 200)
@@ -436,7 +467,7 @@ service cloud.firestore {
         && settings.keys().hasOnly(["allowSelfRegistration", "aiQueryLimitPerStudent", "offlineSyncEnabled"])
         && settings.keys().hasAll(["allowSelfRegistration", "aiQueryLimitPerStudent", "offlineSyncEnabled"])
         && settings.allowSelfRegistration is bool
-        && settings.aiQueryLimitPerStudent is number
+        && settings.aiQueryLimitPerStudent is int
         && settings.aiQueryLimitPerStudent >= 0
         && settings.aiQueryLimitPerStudent <= 10
         && settings.offlineSyncEnabled == false;
@@ -519,7 +550,7 @@ service cloud.firestore {
     function isValidMemberUpdate(data, prev, orgId, userId) {
       let affected = data.diff(prev).affectedKeys();
       return exists(orgPath(orgId))
-        && userId != get(orgPath(orgId)).data.ownerId
+        && userId != get(orgPath(orgId)).data.get("ownerId", "")
         && affected.hasOnly(["role", "status"])
         && data.userId == prev.userId
         && data.orgId == prev.orgId
