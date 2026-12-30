@@ -101,6 +101,45 @@ for (const surface of SURFACES) {
     pass(`${surface.workerName}: public/_headers verified`);
   }
 
+  // 7a. Verify wrangler.toml declares real non-demo Firebase client keys & next.config loads them
+  const REQUIRED_FIREBASE_PUBLIC_KEYS = [
+    "NEXT_PUBLIC_FIREBASE_API_KEY",
+    "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+    "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+    "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+    "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
+    "NEXT_PUBLIC_FIREBASE_APP_ID",
+  ];
+  const DEMO_FIREBASE_MARKERS = ["demo-api-key", "demo.firebaseapp.com", "demo-project"];
+  const missingFirebaseKeys = REQUIRED_FIREBASE_PUBLIC_KEYS.filter(
+    (key) => !new RegExp(`^\\s*${key}\\s*=\\s*["'][^"']+["']`, "m").test(content)
+  );
+  const foundDemoMarkers = DEMO_FIREBASE_MARKERS.filter((marker) => content.includes(marker));
+  if (missingFirebaseKeys.length > 0) {
+    fail(`${surface.dir}/wrangler.toml missing Firebase client keys: ${missingFirebaseKeys.join(", ")}`);
+  } else if (foundDemoMarkers.length > 0) {
+    fail(`${surface.dir}/wrangler.toml contains forbidden demo Firebase placeholders: ${foundDemoMarkers.join(", ")}`);
+  } else {
+    pass(`${surface.workerName}: wrangler.toml declares all 6 non-demo NEXT_PUBLIC_FIREBASE_* keys`);
+  }
+
+  const nextConfigCandidate = ["next.config.ts", "next.config.mjs", "next.config.js"]
+    .map((file) => path.join(root, surface.dir, file))
+    .find((filePath) => fs.existsSync(filePath));
+  if (!nextConfigCandidate) {
+    fail(`${surface.dir} is missing next.config.{ts,mjs,js}`);
+  } else {
+    const nextConfigContent = fs.readFileSync(nextConfigCandidate, "utf8");
+    const loadsPublicEnv =
+      nextConfigContent.includes("@lurexa/config/wrangler-public-env") &&
+      nextConfigContent.includes("loadWranglerPublicEnv(");
+    if (!loadsPublicEnv) {
+      fail(`${surface.dir}/${path.basename(nextConfigCandidate)} must import and call loadWranglerPublicEnv() from @lurexa/config/wrangler-public-env`);
+    } else {
+      pass(`${surface.workerName}: ${path.basename(nextConfigCandidate)} loads wrangler.toml public env at build time`);
+    }
+  }
+
   // 7b. Native Cloudflare Rate Limiter & R2 Incremental Cache bindings
   if (!content.includes("[[ratelimits]]") || !content.includes('name = "RATE_LIMITER"')) {
     fail(`${surface.dir}/wrangler.toml is missing native [[ratelimits]] RATE_LIMITER binding`);
