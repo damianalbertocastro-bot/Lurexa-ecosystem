@@ -225,10 +225,15 @@ export class CoreInstitutionalManagementService {
       const role = roleValue as "student" | "teacher";
       try {
         const authUser = await getServerFirebaseAuth().getUserByEmail(email);
-        const [memberSnapshot, pendingSnapshot] = await Promise.all([
+        const [memberSnapshot, profileSnapshot, pendingSnapshot] = await Promise.all([
           database.collection("organizations").doc(organizationId).collection("members").doc(authUser.uid).get(),
+          database.collection("users").doc(authUser.uid).get(),
           database.collection("invitations").where("orgId", "==", organizationId).where("email", "==", email).limit(10).get(),
         ]);
+        if (profileSnapshot.exists && INACTIVE_STATUSES.has(String(profileSnapshot.data()?.status ?? "active").trim().toLowerCase())) {
+          rows.push({ rowNumber: index + 1, email, role, status: "invalid", message: "This account is inactive and must be reactivated before invitation." });
+          continue;
+        }
         if (memberSnapshot.exists) {
           rows.push({ rowNumber: index + 1, email, role, status: "already_member", message: "This account is already a member of the institution." });
           continue;
