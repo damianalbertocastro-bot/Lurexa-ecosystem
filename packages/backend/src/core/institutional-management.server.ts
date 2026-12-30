@@ -195,6 +195,126 @@ export class CoreInstitutionalManagementService {
     return invitation;
   }
 
+  static async previewOrganizationRosterImport(
+    actor: AuthenticatedActor,
+    organizationId: string,
+    rowsValue: unknown,
+  ): Promise<{ rows: Array<{ rowNumber: number; email: string; role: "student" | "teacher"; status: "ready" | "invalid" | "duplicate_in_file" | "already_member" | "pending_invitation"; message: string }>; canCommit: boolean; readyCount: number }> {
+    await assertOrganizationManager(actor, organizationId, ["owner", "admin"]);
+    if (!Array.isArray(rowsValue) || rowsValue.length === 0 || rowsValue.length > 100) {
+      throw new Error("Roster import must contain between 1 and 100 rows.");
+    }
+    const database = getServerFirestore();
+    const seen = new Set<string>();
+    const rows: Array<{ rowNumber: number; email: string; role: "student" | "teacher"; status: "ready" | "invalid" | "duplicate_in_file" | "already_member" | "pending_invitation"; message: string }> = [];
+    for (let index = 0; index < rowsValue.length; index += 1) {
+      const value = rowsValue[index];
+      const record = value && typeof value === "object" ? value as Record<string, unknown> : {};
+      const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
+      const roleValue = record.role === undefined || record.role === "" ? "student" : record.role;
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254
+        || (roleValue !== "student" && roleValue !== "teacher")) {
+        rows.push({ rowNumber: index + 1, email, role: "student", status: "invalid", message: "Enter a valid email and a student or teacher role." });
+        continue;
+      }
+      if (seen.has(email)) {
+        rows.push({ rowNumber: index + 1, email, role: roleValue, status: "duplicate_in_file", message: "This email appears more than once in the import." });
+        continue;
+      }
+      seen.add(email);
+      const role = roleValue as "student" | "teacher";
+      try {
+        const authUser = await getServerFirebaseAuth().getUserByEmail(email);
+        const [memberSnapshot, pendingSnapshot] = await Promise.all([
+          database.collection("organizations").doc(organizationId).collection("members").doc(authUser.uid).get(),
+          database.collection("invitations").where("orgId", "==", organizationId).where("email", "==", email).limit(10).get(),
+        ]);
+        if (memberSnapshot.exists) {
+          rows.push({ rowNumber: index + 1, email, role, status: "already_member", message: "This account is already a member of the institution." });
+          continue;
+        }
+        const hasPending = pendingSnapshot.docs.some((document) => {
+          const invitation = document.data();
+          return !invitation.usedAt && Number(invitation.expiresAtMillis) > Date.now();
+        });
+        if (hasPending) {
+          rows.push({ rowNumber: index + 1, email, role, status: "pending_invitation", message: "A valid invitation already exists for this email." });
+          continue;
+        }
+      } catch (error) {
+        const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+        if (code !== "auth/user-not-found") throw error;
+      }
+      rows.push({ rowNumber: index + 1, email, role, status: "ready", message: "Ready to create an invitation." });
+    }
+    const readyCount = rows.filter((row) => row.status === "ready").length;
+    return { rows, canCommit: readyCount > 0 && rows.every((row) => row.status === "ready"), readyCount };
+  }
+
+  static async commitOrganizationRosterImport(
+    actor: AuthenticatedActor,
+    organizationId: string,
+    rowsValue: unknown,
+  ): Promise<{ createdCount: number; invitations: Invitation[] }> {
+    const preview = await this.previewOrganizationRosterImport(actor, organizationId, rowsValue);
+    if (!preview.canCommit) throw new Error("Roster import contains invalid or conflicting rows. Review the preview and resolve every issue before committing.");
+    const database = getServerFirestore();
+    const auth = getServerFirebaseAuth();
+    const targets = await Promise.all(preview.rows.map(async (row) => {
+      try {
+        const user = await auth.getUserByEmail(row.email);
+        return { ...row, userId: user.uid };
+      } catch (error) {
+        const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+        if (code === "auth/user-not-found") return { ...row, userId: null };
+        throw error;
+      }
+    }));
+    const nowMillis = Date.now();
+    const now = new Date(nowMillis).toISOString();
+    const invitations: Invitation[] = targets.map((row) => {
+      const id = randomBytes(5).toString("hex").toUpperCase();
+      const expiresAtMillis = nowMillis + 7 * 24 * 60 * 60 * 1000;
+      return { id, orgId: organizationId, email: row.email, role: row.role, code: id, expiresAt: new Date(expiresAtMillis).toISOString(), expiresAtMillis, usedAt: null };
+    });
+    const organizationRef = database.collection("organizations").doc(organizationId);
+    const auditRef = organizationRef.collection("audit-events").doc();
+    const invitationRefs = invitations.map((invitation) => database.collection("invitations").doc(invitation.id));
+    await database.runTransaction(async (transaction) => {
+      await assertTransactionOrganizationRole(transaction, database, actor, organizationId, ["owner", "admin"]);
+      const reads = await Promise.all(targets.map(async (row) => {
+        const memberRef = row.userId ? organizationRef.collection("members").doc(row.userId) : null;
+        const userRef = row.userId ? database.collection("users").doc(row.userId) : null;
+        const [memberSnapshot, userSnapshot, pendingSnapshot] = await Promise.all([
+          memberRef ? transaction.get(memberRef) : Promise.resolve(null),
+          userRef ? transaction.get(userRef) : Promise.resolve(null),
+          transaction.get(database.collection("invitations").where("orgId", "==", organizationId).where("email", "==", row.email).limit(10)),
+        ]);
+        const pending = pendingSnapshot.docs.some((document) => {
+          const invitation = document.data();
+          return !invitation.usedAt && Number(invitation.expiresAtMillis) > nowMillis;
+        });
+        if (memberSnapshot?.exists || pending) throw new Error("Roster changed after preview. Refresh the preview and resolve existing memberships or invitations.");
+        if (userSnapshot?.exists && INACTIVE_STATUSES.has(String(userSnapshot.data()?.status ?? "active").trim().toLowerCase())) {
+          throw new Error("Roster contains an inactive account. Resolve the account before importing.");
+        }
+        return true;
+      }));
+      void reads;
+      for (let index = 0; index < invitations.length; index += 1) transaction.create(invitationRefs[index]!, invitations[index]!);
+      transaction.create(auditRef, {
+        eventType: "organization.roster_imported",
+        actorId: actor.uid,
+        organizationId,
+        targetId: auditRef.id,
+        occurredAt: now,
+        source: "core_api",
+        metadata: { createdCount: invitations.length, roles: { student: invitations.filter((item) => item.role === "student").length, teacher: invitations.filter((item) => item.role === "teacher").length } },
+      });
+    });
+    return { createdCount: invitations.length, invitations };
+  }
+
   static async redeemInvitation(actor: AuthenticatedActor, codeValue: unknown): Promise<OrganizationMember> {
     const code = requiredString(codeValue, "invitation code", 32).toUpperCase();
     const actorEmail = (actor.email ?? "").trim().toLowerCase();
