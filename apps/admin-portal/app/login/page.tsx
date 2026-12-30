@@ -21,18 +21,41 @@ export default function AdminLoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  async function resolveRedirectForUser(user: Awaited<ReturnType<typeof AuthService.login>>): Promise<string> {
+    const token = await user.getIdToken();
+    const res = await fetch("/api/admin/session", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    const session = (await res.json().catch(() => ({}))) as {
+      scope?: "super_admin" | "institution_admin" | "denied";
+      canAccessPlatformOps?: boolean;
+      canAccessApprovals?: boolean;
+      error?: string;
+    };
+
+    if (!res.ok || !session.canAccessApprovals) {
+      await AuthService.logout();
+      throw new Error(
+        session.error ||
+          "This account does not have Lurexa Super Admin or Institution Admin approval privileges.",
+      );
+    }
+
+    if (session.scope === "super_admin" && session.canAccessPlatformOps) {
+      return "/dashboard";
+    }
+    return "/approvals";
+  }
+
   async function handleGoogleSignIn(): Promise<void> {
     setGoogleLoading(true);
     setError(null);
 
     try {
       const { user } = await AuthService.loginWithGoogle();
-      const claims = await AuthService.getUserClaims(user);
-      if (claims.role !== "super_admin") {
-        await AuthService.logout();
-        throw new Error("This Google account does not have verified Lurexa Admin privileges.");
-      }
-      router.replace("/dashboard");
+      const destination = await resolveRedirectForUser(user);
+      router.replace(destination);
     } catch (caught: unknown) {
       if (!AuthService.isPopupDismissedError(caught)) {
         setError(caught instanceof Error ? caught.message : "Unable to complete Google sign-in.");
@@ -50,12 +73,8 @@ export default function AdminLoginPage() {
 
     try {
       const user = await AuthService.login(email.trim(), password);
-      const claims = await AuthService.getUserClaims(user);
-      if (claims.role !== "super_admin") {
-        await AuthService.logout();
-        throw new Error("This account does not have Lurexa Admin access.");
-      }
-      router.replace("/dashboard");
+      const destination = await resolveRedirectForUser(user);
+      router.replace(destination);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to complete sign-in.");
     } finally {
@@ -75,15 +94,15 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md">
         <div className="mb-7 flex flex-col items-center justify-center gap-2">
           <ProductMark product="admin" />
-          <span className="rounded-full bg-violet-100 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/70 dark:text-violet-300">
-            Ecosystem Master Administration
+          <span className="rounded-full bg-[var(--lx-info-surface)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--lx-info-text)]">
+            Platform &amp; Institution Administration
           </span>
         </div>
 
         <Card
           title="Sign in to Lurexa Admin"
-          subtitle="Platform operations and master controls are restricted to verified superadmin accounts."
-          titleClassName="text-black dark:text-white dark:!text-white"
+          subtitle="Super Admins have full platform access. Verified Institution Admins sign in strictly to review their organization's Teach and Course approvals."
+          titleClassName="text-[var(--lx-ink)]"
         >
           <div className="mb-4 space-y-3">
             <GoogleSignInButton
@@ -103,7 +122,7 @@ export default function AdminLoginPage() {
           <form className="space-y-4 pt-2" onSubmit={(event) => void submit(event)}>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[var(--color-brand-navy)] dark:text-white">
-                Superadmin Email
+                Administrator Email
               </label>
               <Input
                 id="email"
@@ -147,7 +166,7 @@ export default function AdminLoginPage() {
           </form>
 
           <p className="mt-5 text-[11px] leading-4 text-[var(--lx-muted)]">
-            Superadmin privileges are provisioned exclusively via authenticated CLI (<code>pnpm admin:grant-superadmin</code>) under Lurexa Core security contracts.
+            Super Admin privileges are provisioned exclusively via authenticated CLI (<code>pnpm admin:grant-superadmin</code>). Verified Institution Admins receive scoped access to their organization&apos;s approval queues only.
           </p>
         </Card>
       </div>

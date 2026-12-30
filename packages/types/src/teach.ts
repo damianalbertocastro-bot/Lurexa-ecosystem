@@ -23,12 +23,100 @@ export interface VerifiedEducatorCompetency {
   verifiedAt: string;
 }
 
-export type EducatorApprovalStatus = "pending_approval" | "approved" | "rejected";
+export type EducatorApprovalStatus =
+  | "not_requested"
+  | "placement_required"
+  | "pending_approval"
+  | "approved"
+  | "rejected";
+
+export type TeachEntryPathway =
+  | "preapproved_teacher"
+  | "platform_admin"
+  | "teach_only_placement"
+  | "learn_approval_required";
+
+export type TeachApproverType = "institution_admin" | "super_admin";
+
+export interface TeachAccessApproverTarget {
+  approverType: TeachApproverType;
+  organizationId: string | null;
+  organizationName: string | null;
+  approverDisplayLabel: string;
+  approverEmails: string[];
+}
+
+export interface TeachSelectableInstitution {
+  id: string;
+  name: string;
+  slug: string;
+  isUserMember: boolean;
+  approverPreview: string;
+}
+
+export interface TeachAccessRequestMetadata {
+  submittedAt: string;
+  applicantType: "learn_teacher" | "learn_student" | "institutional_educator";
+  targetApproverType: TeachApproverType;
+  targetOrganizationId: string | null;
+  targetOrganizationName: string | null;
+  targetApproverLabel: string;
+  institutionCode?: string;
+  teachingContext: string;
+  classesSummary?: string;
+  motivation: string;
+}
+
+export interface TeachEntryPlacementRecommendation {
+  title: string;
+  reason: string;
+  targetUrl: string;
+  skill?: string;
+  focus?: string;
+}
+
+export interface TeachEntryPlacementMindAdvice {
+  summary: string;
+  learnRecommendations: Array<{
+    title: string;
+    reason: string;
+    targetUrl: string;
+    skill: string;
+  }>;
+  coachRecommendations: Array<{
+    title: string;
+    reason: string;
+    targetUrl: string;
+    focus: string;
+  }>;
+  retakeGuidance: string;
+}
+
+export interface TeachEntryPlacementAttempt {
+  evaluatedAt: string;
+  estimatedLevel: TeachCefrLevel | "PRE_A1";
+  isProvisional: boolean;
+  confidence: "low" | "medium" | "high";
+  meetsB1Requirement: boolean;
+  overallScorePercent: number;
+  speakingCompleted: boolean;
+  skillLevels: Record<"listening" | "vocabulary" | "grammar" | "reading" | "speaking", string | null>;
+  weakestSkills: string[];
+  recommendedCourseId?: string;
+  recommendedLessonId?: string;
+  mindAdvice: TeachEntryPlacementMindAdvice;
+}
 
 export interface EducatorProfile {
   userId: string;
   displayName: string;
+  email?: string | null;
   status?: EducatorApprovalStatus;
+  entryPathway?: TeachEntryPathway;
+  requestSubmitted?: boolean;
+  accessRequest?: TeachAccessRequestMetadata;
+  entryPlacement?: TeachEntryPlacementAttempt;
+  entryPlacementHistoryCount?: number;
   approvedBy?: string;
   approvedAt?: string;
   rejectionReason?: string;

@@ -1,4 +1,4 @@
-export type CourseStatus = "draft" | "published" | "archived";
+export type CourseStatus = "draft" | "pending_approval" | "changes_requested" | "published" | "archived";
 
 export interface GrammarSectionData {
   conceptTitle: string;
@@ -24,6 +24,18 @@ export interface Course {
   status: CourseStatus;
   isTemplate: boolean;
   moduleIds: string[];
+  submittedForApprovalAt?: string;
+  submittedBy?: string;
+  submittedByEmail?: string | null;
+  submittedByName?: string;
+  submissionNotes?: string;
+  approvalTargetType?: "institution_admin" | "super_admin";
+  approvalTargetOrgName?: string | null;
+  approvalTargetLabel?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNotes?: string;
+  studioObjectIds?: string[];
   createdAt: string;
   updatedAt: string;
 }

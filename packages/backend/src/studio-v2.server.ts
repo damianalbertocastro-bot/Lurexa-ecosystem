@@ -75,28 +75,45 @@ export async function resolveStudioActorAccess(actor: AuthenticatedActor): Promi
   let bestRole = PLATFORM_AUTHOR_ROLES.has(claimRole) ? claimRole : (userRole || claimRole);
   const orgRoles: Record<string, string> = {};
 
+  const userData = userSnap.data();
+  const userStatus = typeof userData?.status === "string" ? userData.status.trim().toLowerCase() : "active";
+  const userInactive = userSnap.exists && ["suspended", "revoked", "inactive", "removed", "disabled"].includes(userStatus);
+  const candidateOrgIds = new Set<string>();
   const memberships = await database.collection("user-memberships").doc(actor.uid).collection("organizations").get();
-  await Promise.all(
-    memberships.docs.map(async (doc) => {
-      if (!isSafeDocSegment(doc.id)) return;
-      const memberSnap = await database.collection("organizations").doc(doc.id).collection("members").doc(actor.uid).get();
-      const memberRole = typeof memberSnap.data()?.role === "string" ? memberSnap.data()!.role : "";
-      if (memberSnap.exists && memberRole && ALLOWED_AUTHOR_ROLES.has(memberRole)) {
-        orgRoles[doc.id] = memberRole;
-        if (ALLOWED_REVIEWER_ROLES.has(memberRole) || !ALLOWED_AUTHOR_ROLES.has(bestRole)) {
-          bestRole = memberRole;
-        }
-      }
-    }),
-  );
+  for (const doc of memberships.docs) {
+    if (isSafeDocSegment(doc.id)) candidateOrgIds.add(doc.id);
+  }
+  const userOrgId = typeof userData?.organizationId === "string" ? userData.organizationId.trim() : "";
+  if (userOrgId && isSafeDocSegment(userOrgId) && userOrgId !== "lurexa-self-paced" && userOrgId !== "individual") {
+    candidateOrgIds.add(userOrgId);
+  }
 
+  if (!userInactive) {
+    await Promise.all(
+      Array.from(candidateOrgIds).map(async (orgId) => {
+        const memberSnap = await database.collection("organizations").doc(orgId).collection("members").doc(actor.uid).get();
+        const memberData = memberSnap.data();
+        const memberStatus = typeof memberData?.status === "string" ? memberData.status.trim().toLowerCase() : "active";
+        if (["suspended", "revoked", "inactive", "removed", "disabled"].includes(memberStatus)) return;
+        const memberRole = typeof memberData?.role === "string" ? memberData.role.trim().toLowerCase() : "";
+        if (memberSnap.exists && memberRole && ALLOWED_AUTHOR_ROLES.has(memberRole)) {
+          orgRoles[orgId] = memberRole;
+          if (ALLOWED_REVIEWER_ROLES.has(memberRole) || !ALLOWED_AUTHOR_ROLES.has(bestRole)) {
+            bestRole = memberRole;
+          }
+        }
+      }),
+    );
+  }
+
+  const hasTeacherFlag = !userInactive && (userData?.isTeacher === true || userData?.isEducator === true);
   const authorizedOrganizationIds = Object.keys(orgRoles);
   const primaryOrgId = authorizedOrganizationIds[0] ?? (isPlatformAuthor ? "org-lurexa-global" : "");
 
   return {
-    canAuthor: isPlatformAuthor || authorizedOrganizationIds.length > 0 || ALLOWED_AUTHOR_ROLES.has(bestRole),
-    canReview: isPlatformAuthor || ALLOWED_REVIEWER_ROLES.has(bestRole),
-    isPlatformAuthor,
+    canAuthor: !userInactive && (isPlatformAuthor || authorizedOrganizationIds.length > 0 || ALLOWED_AUTHOR_ROLES.has(bestRole) || hasTeacherFlag),
+    canReview: !userInactive && (isPlatformAuthor || ALLOWED_REVIEWER_ROLES.has(bestRole)),
+    isPlatformAuthor: !userInactive && isPlatformAuthor,
     organizationId: primaryOrgId,
     authorizedOrganizationIds,
     orgRoles,
@@ -450,6 +467,11 @@ export const StudioV2ServerService = {
     if (targetAction === "fork_new_version") {
       const forkedVersion = incrementSemverMajor(current.version);
       const forkedId = `${current.id}_v${forkedVersion.split(".")[0]}`;
+      const forkedRef = database.collection(STUDIO_COLLECTION).doc(forkedId);
+      const existingFork = await forkedRef.get();
+      if (existingFork.exists) {
+        throw new Error(`Version ${forkedVersion} already exists for this Knowledge Object.`);
+      }
       const forked: StudioKnowledgeObjectV2 = {
         ...current,
         id: forkedId,
@@ -462,15 +484,24 @@ export const StudioV2ServerService = {
         createdAt: now,
         updatedAt: now,
       };
-      const forkedRef = database.collection(STUDIO_COLLECTION).doc(forkedId);
       await forkedRef.set(forked, { merge: false });
       await forkedRef.collection("versions").doc(forkedVersion).set(forked, { merge: false });
       return forked;
     }
 
-    // approve or publish require strict tenant-scoped reviewer RBAC
+    // approve or publish require strict tenant-scoped reviewer RBAC + state guards + no self-approval
     if (!canReviewTenant) {
       throw new Error("Reviewer or admin role is required to approve or publish Knowledge Objects.");
+    }
+    const isSuperAdmin = actor.role?.trim().toLowerCase() === "super_admin";
+    if (!isSuperAdmin && current.authorUid === actor.uid) {
+      throw new Error("Self-approval is not permitted. Another reviewer must approve or publish this Knowledge Object.");
+    }
+    if (targetAction === "approve" && current.status !== "in_review") {
+      throw new Error("Only Knowledge Objects in review can be approved.");
+    }
+    if (targetAction === "publish" && current.status !== "approved" && current.status !== "in_review") {
+      throw new Error("Knowledge Objects must be reviewed and approved before publishing.");
     }
 
     const nextStatus: KnowledgeObjectStatus = targetAction === "approve" ? "approved" : "published";
@@ -543,14 +574,18 @@ export const StudioV2ServerService = {
         task: "lesson_generation",
         actorId: actor.uid,
         learnerId: actor.uid,
-        organizationId: access.organizationId,
+        organizationId: access.organizationId || "org-lurexa-global",
         cefr,
         systemInstruction:
           "You are Lurexa Mind's CEFR Curriculum Authoring Copilot. Always return strict JSON declaring objective, competencyIds, expectedLearnerAction, feedbackBehavior, and evidencePurpose. Optimize for intelligibility, never accent erasure.",
         input: prompt,
         responseMimeType: "application/json",
       });
-      const parsed = JSON.parse(aiRes.text.trim()) as Record<string, unknown>;
+      if (aiRes.provider === "deterministic_fallback") {
+        throw new Error("Fallback provider returned; use template_fallback.");
+      }
+      const cleanedJson = aiRes.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+      const parsed = JSON.parse(cleanedJson) as Record<string, unknown>;
       const options = Array.isArray(parsed.options)
         ? parsed.options.filter((o): o is string => typeof o === "string" && o.trim().length > 0)
         : ["Option A", "Option B", "Option C"];
@@ -596,7 +631,7 @@ export const StudioV2ServerService = {
           title: typeof parsed.name === "string" ? parsed.name : `${cefr}: ${topic}`,
           instructions: typeof parsed.instructions === "string" ? parsed.instructions : "Choose or build the most natural English response.",
           prompt: promptPreview,
-          ...(actType !== "short_response" ? { options, correctAnswers } : {}),
+          ...(actType !== "short_response" && actType !== "timed_fluency" ? { options, correctAnswers } : {}),
           explanation: typeof parsed.explanation === "string" ? parsed.explanation : "Clear, natural communicative choice.",
           competencyIds,
           estimatedMinutes: 4,
@@ -606,7 +641,12 @@ export const StudioV2ServerService = {
       source = "mind_ai";
     } catch {
       const compId = `EN.${cefr}.COMM.${topic.toUpperCase().replace(/[^A-Z0-9]+/g, "_").slice(0, 18)}`;
-      const promptPreview = `Respond naturally in a ${input.culturalContext} conversation about ${topic}.`;
+      const promptPreview = `Respond naturally in a ${input.culturalContext.replace(/_/g, " ")} conversation about ${topic}.`;
+      const usesOptions =
+        actType === "single_choice" ||
+        actType === "multiple_selection" ||
+        actType === "sentence_builder" ||
+        actType === "minimal_pair_discrimination";
       draft = {
         name: `${cefr} Studio Object: ${topic}`,
         cefrLevel: cefr,
@@ -624,7 +664,7 @@ export const StudioV2ServerService = {
         feedbackBehavior: "Deliver immediate formative explanation focused on meaning and intelligibility.",
         evidencePurpose: "practice",
         promptPreview,
-        l1TransferNotes: `Tailored for ${l1List.join(", ")} speakers: monitor final consonant closure and natural rhythm.`,
+        l1TransferNotes: `Tailored for ${l1List.join(", ")} speakers: focus on clear key words, natural rhythm, and communicative confidence (never accent erasure).`,
         activity: {
           schemaVersion: "1",
           type: actType,
@@ -632,17 +672,17 @@ export const StudioV2ServerService = {
           title: `${cefr} Practice: ${topic}`,
           instructions: "Select or produce the clearest English response for this scenario.",
           prompt: promptPreview,
-          ...(actType !== "short_response"
+          ...(usesOptions
             ? {
                 options: [
-                  `Could you help me with ${topic} today?`,
-                  `I need help ${topic} yesterday.`,
-                  `Help ${topic} no possible.`,
+                  `Could you help me with ${topic} today, please?`,
+                  `I already finished ${topic} last week.`,
+                  `Let's talk about ${topic} tomorrow afternoon.`,
                 ],
-                correctAnswers: [`Could you help me with ${topic} today?`],
+                correctAnswers: [`Could you help me with ${topic} today, please?`],
               }
             : {}),
-          explanation: "Polite, intelligible phrasing suited for communicative clarity.",
+          explanation: "Polite, clear phrasing fits a real-time request better than a past statement or postponing the conversation.",
           competencyIds: [compId],
           estimatedMinutes: 4,
           required: true,

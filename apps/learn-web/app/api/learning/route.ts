@@ -1,4 +1,5 @@
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
+import { CourseApprovalService } from "@lurexa/backend/core/course-approval.server";
 import { LearnProgressService } from "@lurexa/backend/learn-progress.server";
 import type { ContentBlock, Course } from "@lurexa/types";
 
@@ -27,7 +28,7 @@ function failure(error: unknown): Response {
   const normalized = message.toLocaleLowerCase();
   const status = message === "Authentication is required."
     ? 401
-    : normalized.includes("do not have access")
+    : normalized.includes("do not have access") || normalized.includes("forbidden") || normalized.includes("self-approval")
       ? 403
       : normalized.includes("not found")
         ? 404
@@ -41,6 +42,9 @@ export async function GET(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const courseId = url.searchParams.get("courseId");
     const lessonId = url.searchParams.get("lessonId");
+    if (url.searchParams.get("courseApproverPreview") === "1") {
+      return jsonNoStore(await CourseApprovalService.getApproverPreview(actor, url.searchParams.get("orgId")));
+    }
     if (url.searchParams.get("studentDashboard") === "1") {
       return jsonNoStore(await LearnProgressService.getLearnerDashboard(actor));
     }
@@ -69,7 +73,7 @@ export async function POST(request: Request): Promise<Response> {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
     const body: unknown = await request.json();
     if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("Invalid request body.");
-    const payload = body as { action?: unknown; courseId?: unknown; lessonId?: unknown; quizId?: unknown; activityId?: unknown; answer?: unknown; answers?: unknown; response?: unknown; timeSpentSeconds?: unknown; title?: unknown; description?: unknown; subject?: unknown; moduleId?: unknown; contentBlocks?: unknown; order?: unknown; estimatedMinutes?: unknown };
+    const payload = body as { action?: unknown; courseId?: unknown; lessonId?: unknown; quizId?: unknown; activityId?: unknown; answer?: unknown; answers?: unknown; response?: unknown; timeSpentSeconds?: unknown; title?: unknown; description?: unknown; subject?: unknown; moduleId?: unknown; contentBlocks?: unknown; order?: unknown; estimatedMinutes?: unknown; submissionNotes?: unknown; studioObjectIds?: unknown };
     if (payload.action === "startLesson" && typeof payload.courseId === "string" && typeof payload.lessonId === "string") {
       return jsonNoStore(await LearnProgressService.startLesson(actor, payload.courseId, payload.lessonId));
     }
@@ -100,6 +104,13 @@ export async function POST(request: Request): Promise<Response> {
     if (payload.action === "deleteLesson" && typeof payload.lessonId === "string") {
       await CoursePlatformService.deleteLesson(actor, payload.lessonId);
       return jsonNoStore({ ok: true });
+    }
+    if (payload.action === "submitCourseForApproval" && typeof payload.courseId === "string") {
+      const submissionNotes = typeof payload.submissionNotes === "string" ? payload.submissionNotes : undefined;
+      const studioObjectIds = Array.isArray(payload.studioObjectIds)
+        ? payload.studioObjectIds.filter((id): id is string => typeof id === "string")
+        : undefined;
+      return jsonNoStore(await CourseApprovalService.submitForApproval(actor, payload.courseId, submissionNotes, studioObjectIds));
     }
     if (payload.action === "publishCourse" && typeof payload.courseId === "string") {
       await CoursePlatformService.publishCourse(actor, payload.courseId);
