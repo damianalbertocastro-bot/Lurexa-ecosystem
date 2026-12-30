@@ -15,6 +15,7 @@ const accessContext = read("packages/backend/src/core/access-context.server.ts")
 const platformAdmin = read("packages/backend/src/core/platform-admin.server.ts");
 const adminUsersRoute = read("apps/admin-portal/app/api/admin/users/route.ts");
 const rules = read("firestore.rules");
+const indexes = read("firestore.indexes.json");
 
 function check(condition, message) {
   if (!condition) throw new Error(`Core institutional boundary verification failed: ${message}`);
@@ -84,5 +85,5 @@ check(core.includes("duplicate_in_file") && core.includes("already_member") && c
 check(core.includes("Roster changed after preview") && core.includes("organization.roster_imported"), "roster commit rechecks conflicts transactionally and records an aggregate audit event");
 check(adminRoute.includes("preview_organization_roster_import") && adminRoute.includes("commit_organization_roster_import") && adminRoute.includes("max(100)"), "Admin API exposes bounded, validated two-stage roster actions");
 check(adminWorkspace.includes("Bulk roster import") && adminWorkspace.includes("Validate and preview") && adminWorkspace.includes("Commit ") && integrationTest.includes("blocked roster commit creates no partial invitations"), "Admin requires preview and explicit commit and emulator tests reject partial imports");
-check(indexes.includes("\\"collectionGroup\\": \\"invitations\\"") && indexes.includes("\\"fieldPath\\": \\"orgId\\"") && indexes.includes("\\"fieldPath\\": \\"email\\""), "Firestore indexes support organization-scoped pending invitation detection");
+check(JSON.parse(indexes).indexes.some((index) => index.collectionGroup === "invitations" && index.fields.some((field) => field.fieldPath === "orgId") && index.fields.some((field) => field.fieldPath === "email")), "Firestore indexes support organization-scoped pending invitation detection");
 console.log("Core institutional boundary verification passed (40 checks).");
