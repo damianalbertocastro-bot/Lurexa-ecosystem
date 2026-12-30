@@ -17,6 +17,8 @@ const actionBodySchema = z.object({
     "update_organization_cohort",
     "add_learner_to_organization_cohort",
     "remove_learner_from_organization_cohort",
+    "preview_organization_roster_import",
+    "commit_organization_roster_import",
   ]),
   organizationId: z.string().trim().min(1).max(128).optional(),
   cohortId: z.string().trim().min(1).max(128).optional(),
@@ -29,6 +31,7 @@ const actionBodySchema = z.object({
   invitationId: z.string().trim().min(1).max(128).optional(),
   description: z.string().max(1000).optional(),
   status: z.enum(["active", "archived"]).optional(),
+  rows: z.array(z.object({ email: z.string().max(254), role: z.enum(["student", "teacher"]).optional() }).strict()).min(1).max(100).optional(),
 }).strict();
 
 export async function GET(request: Request): Promise<Response> {
@@ -74,7 +77,7 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
-    const parsed = await parseJsonBodyWithSchema(request, actionBodySchema, { maxBytes: 16 * 1024 });
+    const parsed = await parseJsonBodyWithSchema(request, actionBodySchema, { maxBytes: 40 * 1024 });
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
 
@@ -100,6 +103,10 @@ export async function POST(request: Request): Promise<Response> {
         await CoreInstitutionalManagementService.addLearnerToOrganizationCohort(actor, String(body.organizationId ?? ""), body.cohortId, body.userId); data = { success: true }; break;
       case "remove_learner_from_organization_cohort":
         await CoreInstitutionalManagementService.removeLearnerFromOrganizationCohort(actor, String(body.organizationId ?? ""), body.cohortId, body.userId); data = { success: true }; break;
+      case "preview_organization_roster_import":
+        data = await CoreInstitutionalManagementService.previewOrganizationRosterImport(actor, String(body.organizationId ?? ""), body.rows); break;
+      case "commit_organization_roster_import":
+        data = await CoreInstitutionalManagementService.commitOrganizationRosterImport(actor, String(body.organizationId ?? ""), body.rows); break;
       default: return Response.json({ error: "Unsupported institutional management action." }, { status: 400 });
     }
     return Response.json({ data }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
