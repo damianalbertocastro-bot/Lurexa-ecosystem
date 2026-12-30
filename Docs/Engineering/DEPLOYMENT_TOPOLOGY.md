@@ -13,14 +13,14 @@ Each deployable web application in the monorepo has an autonomous OpenNext/Cloud
 
 | Application Workspace | Cloudflare Worker (Production) | Canonical Production Domain | Cloudflare Worker (Preview) | Preview / Staging Route | Deployment Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `apps/web` | `lurexa-web` | `https://lurexa.org` | N/A | `lurexa-web.damianalbertocastro.workers.dev` | **Live Deployed (CD on main)** |
-| `apps/learn-web` | `lurexa-learn` | `https://learn.lurexa.org` | `lurexa-learn-preview` | `lurexa-learn-preview.damianalbertocastro.workers.dev` | **Active CD on main / Preview Ready** |
-| `apps/coach-web` | `lurexa-coach` | `https://coach.lurexa.org` | `lurexa-coach-preview` | `lurexa-coach-preview.damianalbertocastro.workers.dev` | **Active CD on main / Preview Ready** |
-| `apps/teach-web` | `lurexa-teach` | `https://teach.lurexa.org` | `lurexa-teach-preview` | `lurexa-teach-preview.damianalbertocastro.workers.dev` | **Active CD on main / Preview Ready** |
-| `apps/admin-portal` | `lurexa-admin` | `https://admin.lurexa.org` | N/A | `lurexa-admin.damianalbertocastro.workers.dev` | **Active CD on main** |
-| `apps/docs` | `lurexa-docs` | `https://docs.lurexa.org` | N/A | `lurexa-docs.damianalbertocastro.workers.dev` | **Active CD on main** |
-| `apps/insight-web` | `lurexa-insight` | `https://insight.lurexa.org` | N/A | `lurexa-insight.damianalbertocastro.workers.dev` | **Active CD on main** |
-| `apps/studio-web` | `lurexa-studio` | `https://studio.lurexa.org` | N/A | `lurexa-studio.damianalbertocastro.workers.dev` | **Active CD on main** |
+| `apps/web` | `lurexa-web` | `https://lurexa.org` | N/A | `lurexa-web.<account-subdomain>.workers.dev` | **Live Deployed (CD on main)** |
+| `apps/learn-web` | `lurexa-learn` | `https://learn.lurexa.org` | `lurexa-learn-preview` | `lurexa-learn-preview.<account-subdomain>.workers.dev` | **Active CD on main / Preview Ready** |
+| `apps/coach-web` | `lurexa-coach` | `https://coach.lurexa.org` | `lurexa-coach-preview` | `lurexa-coach-preview.<account-subdomain>.workers.dev` | **Active CD on main / Preview Ready** |
+| `apps/teach-web` | `lurexa-teach` | `https://teach.lurexa.org` | `lurexa-teach-preview` | `lurexa-teach-preview.<account-subdomain>.workers.dev` | **Active CD on main / Preview Ready** |
+| `apps/admin-portal` | `lurexa-admin` | `https://admin.lurexa.org` | N/A | `lurexa-admin.<account-subdomain>.workers.dev` | **Active CD on main** |
+| `apps/docs` | `lurexa-docs` | `https://docs.lurexa.org` | N/A | `lurexa-docs.<account-subdomain>.workers.dev` | **Active CD on main** |
+| `apps/insight-web` | `lurexa-insight` | `https://insight.lurexa.org` | N/A | `lurexa-insight.<account-subdomain>.workers.dev` | **Active CD on main** |
+| `apps/studio-web` | `lurexa-studio` | `https://studio.lurexa.org` | N/A | `lurexa-studio.<account-subdomain>.workers.dev` | **Active CD on main** |
 | `apps/mobile` | N/A (Client PWA/App) | Delivered via Learn surface | N/A | N/A | **Client Surface (Not Hosted on Workers)** |
 
 ---
@@ -124,7 +124,8 @@ Lurexa Learn, Lurexa Teach, and Lurexa Coach are equipped with dedicated, isolat
   - `lurexa-learn-preview`
   - `lurexa-teach-preview`
   - `lurexa-coach-preview`
-- **Routing:** Previews use native `workers_dev = true` routes (`https://<worker-name>.damianalbertocastro.workers.dev`), ensuring zero interference with canonical production domains (`learn.lurexa.org`, `teach.lurexa.org`, `coach.lurexa.org`).
+- **Database Isolation:** Preview Workers are scheduled to isolate onto a dedicated **`lurexa-staging`** Firebase project (`ROADMAP.md` Step 1, blocking preview writes against production `lurexa-app`).
+- **Routing:** Previews use native `workers_dev = true` routes (`https://<worker-name>.<account-subdomain>.workers.dev`), ensuring zero interference with canonical production domains (`learn.lurexa.org`, `teach.lurexa.org`, `coach.lurexa.org`).
 - **Automated Pull Request Deployment:** On every Pull Request touching `learn-web`, `teach-web`, or `coach-web`:
   - GitHub Actions runs the `preview-deployment` job in `.github/workflows/deploy.yml`.
   - Builds worker bundles via OpenNext and deploys to the preview environment using `opennextjs-cloudflare deploy --env preview`.

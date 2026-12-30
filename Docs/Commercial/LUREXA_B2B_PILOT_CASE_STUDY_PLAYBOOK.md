@@ -1,13 +1,15 @@
 # Lurexa B2B Pilot & Case Study Readout Playbook
 
-**Status:** Authoritative B2B Sales, Pilot Delivery & Case Study Measurement Playbook (Commercial v2.0 — Sprint 3)  
-**Effective Date:** 2026-12-13  
-**Reconciled With:** [`LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md`](LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md), [`LUREXA_PLAN_BENEFITS_AND_PURCHASE_GUIDANCE.md`](LUREXA_PLAN_BENEFITS_AND_PURCHASE_GUIDANCE.md), and [`Docs/Product/LUREXA_LEARN_TEACH_BOUNDARY.md`](../Product/LUREXA_LEARN_TEACH_BOUNDARY.md)  
+> **Public-Repo Redaction & Reconciliation Notice (2026-12-28):** Active execution sequencing is governed by root [`ROADMAP.md`](../../ROADMAP.md). **Internal B2B per-seat quoting bands and teacher payroll floors have been redacted from this public repository** and maintained strictly in private operational records (`ROADMAP.private.md`, gitignored). International card/invoice settlement targets a provider-agnostic Global MoR (**Dodo Payments**; `Paddle Billing v2` dormant/optional).
+
+**Status:** Authoritative B2B Sales, Pilot Delivery & Case Study Measurement Playbook (Commercial v2.0 — Reconciled 2026-12-28)  
+**Effective Date:** 2026-12-13 (Redacted & reconciled 2026-12-28)  
+**Reconciled With:** [`ROADMAP.md`](../../ROADMAP.md), [`LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md`](LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md), [`LUREXA_PLAN_BENEFITS_AND_PURCHASE_GUIDANCE.md`](LUREXA_PLAN_BENEFITS_AND_PURCHASE_GUIDANCE.md), and [`Docs/Product/LUREXA_LEARN_TEACH_BOUNDARY.md`](../Product/LUREXA_LEARN_TEACH_BOUNDARY.md)  
 **Target Partner Segments:** Dominican Language Academies & Bilingual Schools · BPO / Call Center & Nearshore Operations · Hospitality, Luxury Resorts & Tourism Training Teams
 
 > **Evidence Integrity & Anti-Fabrication Policy:** This playbook strictly separates **Verified Live Platform Capabilities** (Section 1, verified against the repository) from **60–90 Day Pilot Outcome Measurement Templates** (Section 4). Every outcome metric, lift percentage, retention rate, and partner quote in Section 4 is intentionally marked **`[TBD — populate from Wave 1/2/3 pilot cohort]`**. Sales, partnerships, and marketing materials MUST NEVER fabricate pilot percentages, invent case study testimonials, or present target goals as historical results.
 
-> **B2B Commercial Model Governance:** Per `LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md` (Section 6), **`Lurexa Business / School`** and **`Lurexa Teach for Schools`** operate strictly under **`model: "organization_contract"`** (quote-based organizational agreements). The per-seat bands in Section 2 are **internal B2B quoting guidelines** for commercial scoping and pilot proposals — never published self-serve consumer retail prices and never artificial `Business Basic / Pro / Enterprise` SKUs.
+> **B2B Commercial Model Governance:** Per `LUREXA_COMMERCIAL_STRATEGY_AND_ROADMAP_V2.md` (Section 6), **`Lurexa Business / School`** and **`Lurexa Teach for Schools`** operate strictly under **`model: "organization_contract"`** (quote-based organizational agreements) — never published self-serve consumer retail prices and never artificial `Business Basic / Pro / Enterprise` SKUs.
 
 ---
 
@@ -18,52 +20,52 @@ The capabilities below are implemented and verified in the Lurexa ecosystem and 
 | Capability Area | Verified Platform Implementation | Commercial & Pedagogical Value for B2B Partners |
 |---|---|---|
 | **Full CEFR A1–C2 Curriculum (144 Lessons)** | 144 authored structured lessons across A1–C2 (72 A1–B1 + 72 B2–C2) spanning all 7 English skills (`listening`, `speaking`, `reading`, `writing`, `vocabulary`, `grammar`, `phonetics`), Conversation, and Create & Apply (`apps/learn-web`). | Structured, competency-backed syllabus replacing fragmented handouts and passive flashcards; preserves first-attempt evidence separately from post-retry mastery. |
-| **Adaptive Speaking & Pronunciation Studio (48 Core Packs + 36 Track Packs)** | 48 core CEFR A1–C2 speaking packs + 36 industry Career Track packs (84 total live packs) in standalone `apps/coach-web` (`coach.lurexa.org`), running exclusively on **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** with optional contracted **PCM16 Gemini Live (`<= 60 min/mo`)**. ElevenLabs is prohibited in live consumer/commercial tiers. | Predictable, PPP-sustainable voice unit economics with studio-clear intelligibility models and safe monthly ceilings. |
+| **Adaptive Speaking & Pronunciation Studio (48 Core Packs + 36 Track Packs)** | 48 core CEFR A1–C2 speaking packs + 36 industry Career Track packs (84 total live packs) in standalone `apps/coach-web` (`coach.lurexa.org`), running exclusively on **Google Cloud TTS (`Chirp 3: HD` + `Neural2`)** with optional contracted **PCM16 Gemini Live (`<= 60 min/mo`, soft-gated until actual-duration metering ships)**. ElevenLabs is prohibited in live consumer/commercial tiers. | Predictable, PPP-sustainable voice unit economics with studio-clear intelligibility models and safe monthly ceilings. |
 | **6 Live Career & Industry Tracks (36 Authored Modules)** | 6 live tracks (6 modules each) in `packages/backend/src/curriculum/specialized-tracks.ts`: **BPO/CX & Tech Support**, **Hospitality & Tourism**, **Software Engineering / Nearshore Tech**, **Remote Ops & B2B Sales**, **Bilingual Healthcare & Medical Tourism**, and **Global Logistics & Free-Zone Trade**, with **Career Readiness Test-Out** preserving CEFR integrity. | Ready-to-deploy workforce English tracks mapped directly to Dominican Republic and nearshore LATAM employment verticals. |
 | **Multi-L1 Contrastive Phonology (`es-DO`, `es-PR`, `es-MX`, `es-CO`)** | Contrastive L1-to-English phonological, prosodic, and lexical transfer profiles (`packages/backend/src/curriculum/multi-l1-profiles.ts`) anchored by deep Dominican Spanish (`es-DO`) specialization and extensible to Puerto Rican, Mexican, and Colombian Spanish cohorts. | Pinpoints real L1 transfer friction (e.g., `coda_weakening`, `s_cluster_epenthesis`, `/θ/–/ð/`, liquid neutralization) to build **communicative intelligibility — never accent erasure**. |
 | **Cohort Phonemic Heatmaps & Intervention Routing** | Institutional analytics inside `apps/insight-web` (`insight.lurexa.org`) surfacing privacy-thresholded cohort CEFR distributions, phonemic transfer difficulty heatmaps, and actionable instructional intervention routing. | Gives academic directors and BPO QA managers cohort-wide visibility into recurring spoken blockers instead of vanity login counts. |
 | **Human-Overrides-AI (`authority: "human_teacher"`) + Teacher-Only AI Thinking Bubbles** | Operational educator workspace inside `apps/learn-web/app/teacher` (`mind-thinking-bubbles.server.ts`, `/api/teacher/thinking-bubbles`, hardened `firestore.rules`). AI drafts carry `authority: "mind_ai"`; teacher edits/approvals carry `authority: "human_teacher"` and supersede AI drafts while preserving provenance. `mindSuggestions[]` are strictly isolated from learner APIs and Firestore reads. | Positions Lurexa as a force multiplier for academy faculty and corporate trainers rather than an autonomous black box; live teacher time focuses on interaction, coaching, and verified feedback. |
 | **Business Pooled Quotas, Per-Seat Caps & Tenant Isolation** | Organization-scoped quota governance (`BusinessUsageService`, `quota-enforcement.server.ts`, `firestore.rules`) enforcing pooled AI/voice usage allowances, optional per-seat caps, and strict multi-tenant data isolation through Lurexa Core. | Prevents runaway AI/voice overages while keeping employer/school rosters strictly separated across tenants. |
-| **Lurexa Teach Pro, `educator.teach_grant` & Classroom Simulator** | Standalone educator PD & certification platform (`apps/teach-web`, `teach.lurexa.org`) with `Teach Starter`, `Teach Pro`, `Teach for Schools`, Core-governed `educator.teach_grant` & `educator.coach_full`, **T1–T5 PD tracks**, **Bidirectional AI Classroom Simulator** (`/api/teach/classroom-sim`), **B1+ Pre-Service Bridge**, **B2+ Certification Gate**, and **25% personal Ultra educator discount**. | Upskills partner academy instructors under the same `.lurexa.org` identity while respecting the strict **Learn / Teach product boundary** (paying for Teach never bypasses the B2+ Certification Gate). |
-| **Dual-Rail Billing & Dominican Compliance** | **DR Local Bank Transfer + WhatsApp 0% Fee** (`dr-bank-transfer.ts`, env-driven DR bank config, Admin verification queue, Dominican **DGII NCF** fiscal invoicing workflow) + **Paddle Billing v2** (Merchant of Record cards, international invoicing, multi-currency tax handling). | Zero-friction procurement for both Dominican entities paying in `RD$` with NCF receipts and US/nearshore headquarters paying via international card/invoice. |
+| **Lurexa Teach Pro, `educator.teach_grant` & Classroom Simulator** | Standalone educator PD & certification platform (`apps/teach-web`, `teach.lurexa.org`) with `Teach Starter`, `Teach Pro`, `Teach for Schools`, Core-governed `educator.teach_grant` & `educator.coach_full`, **T1–T5 PD tracks**, **Bidirectional AI Classroom Simulator** (`/api/teach/classroom-sim`), **B1+ Pre-Service Bridge**, **`B2+` English-teaching / Guided Gate** (`B1+` educators may earn `T1–T2` pedagogy micro-credentials), and **25% personal Ultra educator discount**. | Upskills partner academy instructors under the same `.lurexa.org` identity while respecting the strict **Learn / Teach product boundary** (paying for Teach never bypasses certification gates). |
+| **Dual-Rail Billing & Dominican Compliance** | **DR Local Bank Transfer + WhatsApp 0% Fee** (`dr-bank-transfer.ts`, server-configured DR bank details, Admin verification queue, Dominican **DGII NCF** fiscal invoicing workflow) + **Provider-Agnostic Global MoR** (targeting **Dodo Payments**; `Paddle Billing v2` dormant/optional). | Zero-friction procurement for Dominican entities paying in `RD$` with NCF receipts during Wave 1, plus international card/invoice support once Global MoR clears. |
 | **Unified `.lurexa.org` SSO & 8 Provisioned Cloudflare Workers** | Single Lurexa Core identity across `lurexa.org`, `learn.lurexa.org`, `coach.lurexa.org`, `teach.lurexa.org`, `insight.lurexa.org`, `studio.lurexa.org`, `admin.lurexa.org`, and `docs.lurexa.org`. Shared identity never bypasses server-side Core entitlement checks. | Seamless learner and educator continuity across classroom, speaking studio, educator PD, and analytics without duplicated accounts or siloed learner profiles. |
 
 ---
 
-## 2. B2B Commercial Packaging & Internal Quote Guidance
+## 2. B2B Commercial Packaging (Contract / Quote Model)
 
-All institutional agreements execute under `model: "organization_contract"` via Lurexa Core. Final proposals scale by seat volume, pooled AI/voice allowance, contracted modules, and billing term (quarterly or annual).
+All institutional agreements execute under `model: "organization_contract"` via Lurexa Core. Final proposals scale by seat volume, pooled AI/voice allowance, contracted modules, and billing term (quarterly or annual). *(Internal per-seat quoting bands and teacher payroll floors are maintained exclusively in private operational records.)*
 
 ### 2.1 `Lurexa Business / School` (Learner & Workforce Seats)
 
-| Dimension | Internal Quoting Guideline |
+| Dimension | Commercial Contract Guideline |
 |---|---|
-| **DR PPP Quote Band** | **`$3–$5 / student / month`** (billed in `RD$` equivalent or USD per contract; volume-tiered by cohort size and voice pool) |
-| **US / International Quote Band** | **`$6–$10 / student / month`** (USD via Paddle Invoicing / contract settlement) |
+| **DR PPP Quote Model** | Quote-based per organization contract *(billed in `RD$` or USD; volume-tiered by cohort size and voice pool)* |
+| **US / International Quote Model** | Quote-based per organization contract *(USD via active Global MoR / contract settlement)* |
 | **Included Product Scope** | Contracted `Lurexa Learn` (144 A1–C2 lessons + 6 live Career Tracks / 36 modules, CEFR / Test-Out gated) + `Lurexa Coach` speaking packs + `apps/learn-web/app/teacher` operational instructor workspace + `insight.lurexa.org` Cohort Phonemic Heatmaps |
 | **AI & Voice Quota Governance** | **Quote-based pooled org AI/voice quota** (Google Cloud TTS `Chirp 3: HD` + `Neural2`) with **optional per-seat monthly caps** enforced transactionally by Core (`BusinessUsageService`). Optional contracted **PCM16 Gemini Live** pool (`<= 60 min/mo` cap per eligible seat) priced as an explicit contract rider. |
 | **Engagement & Retention Workflows** | **WhatsApp homework & practice deep-links** (teacher/admin-initiated reminders driving learners directly to targeted Coach drills or Learn lessons) |
-| **Settlement & Tax Compliance** | **Dominican Republic:** DR Local Bank Transfer (0% fee) + **DGII NCF** (*Comprobante Fiscal* B01 / B14 / B15 as applicable). **US / International:** **Paddle Billing v2 Invoicing** (MoR tax/VAT handling). |
-| **Optional School Add-Ons** | 1. **B2B2C `School Student Upgrade` (`RD$300/mo`)**: Individual student-paid add-on unlocking 150 Cascaded Coach min/mo and all 6 Career Tracks outside school hours without altering school billing.<br>2. **Physical / Hybrid Lurexa Instructor Deployment**: Priced above the Core payroll guardrail (**`RD$8,000 / section / month`**). |
+| **Settlement & Tax Compliance** | **Dominican Republic:** DR Local Bank Transfer (0% fee) + **DGII NCF** (*Comprobante Fiscal* B01 / B14 / B15 as applicable). **US / International:** **Active Global MoR Invoicing** (Dodo Payments target / Paddle dormant). |
+| **Optional School Add-Ons** | 1. **B2B2C `School Student Upgrade` (`RD$300/mo`)**: Individual student-paid add-on unlocking `150` Cascaded `Neural2` min/mo and all 6 Career Tracks outside school hours without altering school billing.<br>2. **Physical / Hybrid Lurexa Instructor Deployment**: Priced above the internal Core teacher payroll guardrail (maintained in private ops config). |
 
 ### 2.2 `Lurexa Teach for Schools` (Educator PD & Certification Cohorts)
 
-| Dimension | Internal Quoting Guideline |
+| Dimension | Commercial Contract Guideline |
 |---|---|
-| **DR PPP Quote Band** | **`$5–$7 / educator / month`** (bundled discount available when paired with an active `Lurexa Business / School` student contract) |
-| **US / International Quote Band** | **`$9–$12 / educator / month`** |
+| **DR PPP Quote Model** | Quote-based per organization contract *(bundled discount available when paired with an active `Lurexa Business / School` student contract)* |
+| **US / International Quote Model** | Quote-based per organization contract |
 | **Included Product Scope** | Cohort-managed **`Teach Pro`** access via organizational contract or Core-governed **`educator.teach_grant`** on `teach.lurexa.org` (distinct from `learn.lurexa.org/teacher`) |
-| **Core PD Capabilities** | Full **T1–T5** educator curriculum (Lesson Planning & Staging → Pronunciation Pedagogy → Speaking Instruction → Formative Assessment → AI Literacy), **Multi-L1 Contrastive Phonology (`es-DO/PR/MX/CO`)**, **Bidirectional AI Classroom Simulator**, **B1+ Pre-Service Bridge**, **B2+ Certification Gate** eligibility, and institutional PD compliance analytics inside **`insight.lurexa.org`** |
-| **Educator Fluency & Retention Perks** | Eligible verified partner educators may receive Core-governed **`educator.coach_full`** (120 Cascaded Coach min/mo isolated from student learner records) and an automatic **25% personal Lurexa Ultra discount** under their single `.lurexa.org` identity. |
-| **Certification Integrity Rule** | Institutional purchase of `Teach for Schools` unlocks coursework, simulator practice, and assessment attempts — it **never** bypasses the **B2+ Certification Gate** or auto-grants credentials without verified evidence. |
+| **Core PD Capabilities** | Full **T1–T5** educator curriculum (Lesson Planning & Staging → Pronunciation Pedagogy → Speaking Instruction → Formative Assessment → AI Literacy), **Multi-L1 Contrastive Phonology (`es-DO/PR/MX/CO`)**, **Bidirectional AI Classroom Simulator**, **B1+ Pre-Service Bridge**, dual-axis certification (`B2+` strictly for English-teaching certification & Guided rosters; `B1+` eligible for `T1–T2` pedagogy micro-credentials), and institutional PD compliance analytics inside **`insight.lurexa.org`** |
+| **Educator Fluency & Retention Perks** | Eligible verified partner educators may receive Core-governed **`educator.coach_full`** (Cascaded Coach practice isolated from student learner records) and an automatic **`25%` personal Lurexa Ultra discount** under their single `.lurexa.org` identity. |
+| **Certification Integrity Rule** | Institutional purchase of `Teach for Schools` unlocks coursework, simulator practice, and assessment attempts — it **never** bypasses the `B2+` English-teaching / Guided Gate or auto-grants credentials without verified evidence. |
 
 ### 2.3 Recommended Packaging by Partner Segment
 
 | Partner Segment | Primary Offer | Recommended Add-On | Voice & Quota Profile | Preferred Settlement Rail |
 |---|---|---|---|---|
-| **Dominican Language Academies & Bilingual Schools** | `Lurexa Business / School` (`$3–$5/student/mo` DR band) | `Lurexa Teach for Schools` (`$5–$7/educator/mo` DR band) + optional `School Student Upgrade (RD$300/mo)` | Pooled Cascaded Google Cloud TTS quota + per-seat cap (e.g., 60–120m/mo) + WhatsApp homework links | DR Local Bank Transfer (0% fee) + DGII NCF |
-| **BPOs, Call Centers & Nearshore CX Teams** | `Lurexa Business / School` (`$3–$5/seat/mo` DR · `$6–$10/seat/mo` US) focused on `track-bpo-call-center` + Coach | Optional contracted PCM16 Gemini Live pool (`<= 60m/mo` for nesting/floor-readiness cohorts) | Higher speaking-weighted pooled voice quota + strict per-seat cap + Cohort Phonemic Heatmaps | DR Bank Transfer + DGII NCF (local entity) or Paddle v2 Invoicing (US HQ) |
-| **Hospitality, Resorts & Tourism Groups** | `Lurexa Business / School` (`$3–$5/seat/mo` DR · `$6–$10/seat/mo` US) focused on `track-tourism-hospitality` + Coach | Department-specific WhatsApp shift-drill links (Front Desk, F&B, Concierge, Guest Recovery) | Mobile-friendly Cascaded Coach pool + per-seat cap + offline Learn module sync | DR Bank Transfer + DGII NCF or Paddle v2 Invoicing |
+| **Dominican Language Academies & Bilingual Schools** | `Lurexa Business / School` (quote-based contract) | `Lurexa Teach for Schools` (quote-based) + optional `School Student Upgrade (RD$300/mo)` | Pooled Cascaded Google Cloud TTS quota + per-seat cap (e.g., 60–120m/mo) + WhatsApp homework links | DR Local Bank Transfer (0% fee) + DGII NCF |
+| **BPOs, Call Centers & Nearshore CX Teams** | `Lurexa Business / School` (quote-based contract) focused on `track-bpo-call-center` + Coach | Optional contracted PCM16 Gemini Live pool (`<= 60m/mo` for nesting/floor-readiness cohorts) | Higher speaking-weighted pooled voice quota + strict per-seat cap + Cohort Phonemic Heatmaps | DR Bank Transfer + DGII NCF (local entity) or Active Global MoR Invoicing |
+| **Hospitality, Resorts & Tourism Groups** | `Lurexa Business / School` (quote-based contract) focused on `track-tourism-hospitality` + Coach | Department-specific WhatsApp shift-drill links (Front Desk, F&B, Concierge, Guest Recovery) | Mobile-friendly Cascaded Coach pool + per-seat cap + offline Learn module sync | DR Bank Transfer + DGII NCF or Active Global MoR Invoicing |
 
 ---
 
@@ -118,7 +120,7 @@ All institutional agreements execute under `model: "organization_contract"` via 
 | **Enrolled Learner Seats (`n`)** | `[TBD — populate from Wave 1/2/3 pilot cohort]` |
 | **Enrolled Educators / Trainers (`n_edu`)** | `[TBD — populate from Wave 1/2/3 pilot cohort]` |
 | **Contracted Package & Pooled Quota** | `[TBD — Business/School + optional Teach for Schools · Pooled voice min/mo + per-seat cap]` |
-| **Settlement Rail & Tax Document** | `[TBD — DR Bank Transfer + DGII NCF / Paddle Billing v2 Invoice]` |
+| **Settlement Rail & Tax Document** | `[TBD — DR Bank Transfer + DGII NCF / Active Global MoR Invoice]` |
 
 ### 4.2 Quantitative KPI Readout Table (Day 0 → Day 30 → Day 60 → Day 90)
 
@@ -159,7 +161,7 @@ Before converting any completed pilot readout into an external PDF or sales deck
 
 ### Pre-Launch & Technical Provisioning (Days -14 to 0)
 - [ ] Confirm pilot scope, success criteria (Section 4.2), cohort size `n`, L1 profile(s), and contracted pooled voice/AI quota + per-seat cap.
-- [ ] Issue commercial contract and settlement instrument (**DR Local Bank Transfer + DGII NCF** or **Paddle Billing v2 Invoice**); verify payment/approval in `apps/admin-portal`.
+- [ ] Issue commercial contract and settlement instrument (**DR Local Bank Transfer + DGII NCF** or **Active Global MoR Invoice**); verify payment/approval in `apps/admin-portal`.
 - [ ] Provision organization tenant in Lurexa Core with verified tenant isolation, pooled quota limits (`BusinessUsageService`), and contracted Career Track / Coach pack entitlements.
 - [ ] Provision educator roles inside `apps/learn-web/app/teacher` and (if contracted) activate `educator.teach_grant` / `Teach for Schools` seats on `teach.lurexa.org`.
 - [ ] Run a 60-minute faculty/trainer enablement workshop covering `authority: "human_teacher"` grading, teacher-only Thinking Bubbles (`mindSuggestions[]`), WhatsApp homework links, and `insight.lurexa.org` Cohort Phonemic Heatmaps.
@@ -193,15 +195,15 @@ Before converting any completed pilot readout into an external PDF or sales deck
 
 Use the transparent formulas below during Day 0 scoping (using partner-supplied baseline assumptions) and re-run at Day 60/90 with verified pilot data. Do not insert unverified default lift numbers as Lurexa claims.
 
-### 6.1 Lurexa Investment Calculator (Internal Quote Worksheet)
+### 6.1 Lurexa Investment Calculator (Quote Worksheet)
 
 | Line Item | Formula / Basis | Partner Input / Pilot Value |
 |---|---|---|
 | **Learner / Agent Seats (`S`)** | Enrolled seats under `Lurexa Business / School` | `[Partner Input: S]` |
-| **Quoted Monthly Rate per Learner (`R_L`)** | Internal band: `$3–$5/mo` (DR) · `$6–$10/mo` (US) | `[Quoted Rate: R_L]` |
+| **Quoted Monthly Rate per Learner (`R_L`)** | Quote-based per contract *(internal bands maintained in private ops config)* | `[Quoted Rate: R_L]` |
 | **Educator / Trainer Seats (`E`)** | Optional `Lurexa Teach for Schools` cohort | `[Partner Input: E]` |
-| **Quoted Monthly Rate per Educator (`R_E`)** | Internal band: `$5–$7/mo` (DR) · `$9–$12/mo` (US) | `[Quoted Rate: R_E]` |
-| **Optional Riders (`R_O`)** | Contracted Gemini Live pool or physical teacher sections (`RD$8,000/section` payroll floor) | `[Quoted Rider: R_O]` |
+| **Quoted Monthly Rate per Educator (`R_E`)** | Quote-based per contract *(internal bands maintained in private ops config)* | `[Quoted Rate: R_E]` |
+| **Optional Riders (`R_O`)** | Contracted Gemini Live pool or physical teacher sections *(internal Core payroll floor)* | `[Quoted Rider: R_O]` |
 | **Monthly Lurexa Investment (`C_mo`)** | `(S × R_L) + (E × R_E) + R_O` | `[TBD — populate per quote]` |
 | **90-Day Pilot Investment (`C_pilot`)** | `3 × C_mo` | `[TBD — populate per quote]` |
 

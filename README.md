@@ -33,19 +33,20 @@ This repository is a TypeScript monorepo using pnpm and Turborepo.
 
 ```text
 apps/
-  web/              Lurexa Learning Technologies ecosystem landing site
-  learn-web/        Lurexa Learn learner application + Learn Teacher Workspace
-  coach-web/        Lurexa Coach standalone speaking/pronunciation product
-  teach-web/        Lurexa Teach professional-development product
-  admin-portal/     Lurexa Admin governance/operations portal
-  docs/             Lurexa documentation site
-  mobile/           Lurexa Learn Expo/React Native surface
+  web/              Lurexa Learning Technologies ecosystem landing site (lurexa.org)
+  learn-web/        Lurexa Learn learner application + Learn Teacher Workspace (learn.lurexa.org)
+  coach-web/        Lurexa Coach standalone speaking/pronunciation product (coach.lurexa.org)
+  teach-web/        Lurexa Teach professional-development product (teach.lurexa.org)
+  admin-portal/     Lurexa Admin governance/operations portal (admin.lurexa.org)
+  insight-web/      Lurexa Insight institutional & cohort analytics product (insight.lurexa.org)
+  studio-web/       Lurexa Studio governed curriculum authoring studio (studio.lurexa.org)
+  docs/             Lurexa public allowlisted documentation site (docs.lurexa.org)
+  mobile/           Lurexa Learn Expo/React Native surface (frozen until post-revenue)
 packages/
-  auth/             authentication contracts/adapters under reconciliation
   backend/          shared client-safe services plus explicit server-only subpaths
   config/           shared application, domain and product configuration
-  database/         database/test/seed abstractions under reconciliation
-  sdk/              shared SDK contracts under reconciliation
+  i18n/             shared EN/ES/FR localization catalogs
+  sdk/              shared SDK contract layer
   tokens/           design tokens
   types/            shared TypeScript domain contracts
   ui/               shared UI component library
@@ -72,19 +73,19 @@ Professional-development product for educators and teachers-to-be. Teach owns ed
 
 ### Lurexa Admin
 
-Governance and institutional operations product. Current verified scope includes educator qualification and teaching-authorization governance. Do not infer that every future billing/institutional operation is production-complete.
+Governance and institutional operations product (`apps/admin-portal`). Current deployed scope includes manual grants, educator qualification/teaching-authorization governance, billing ops, and payroll ledger. Institutional governance (`/institutions/[organizationId]`) awaits merge of draft PR #145.
 
 ### Lurexa Insight
 
-Sibling analytics/intelligence product. Standalone product foundations remain pending; Learn Teacher Insights are a Learn instructional feature and must not be presented as Lurexa Insight.
+Standalone sibling analytics/intelligence product (`apps/insight-web`, `insight.lurexa.org`) consuming governed Core analytics APIs and Phonemic Heatmaps. Learn Teacher Insights remain an instructional Learn feature.
 
 ### Lurexa Studio
 
-Sibling authoring product. Knowledge Object and authoring foundations exist, while the Learn Teacher Workspace Studio surface is explicitly a prototype until the standalone governed product exists.
+Standalone sibling authoring product (`apps/studio-web`, `studio.lurexa.org`) with Firestore `studio-knowledge-objects`, CEFR/accent linting, and Mind Copilot. Core Learn/Coach/Tracks curricula remain TypeScript-authored until post-Wave-2.
 
 ### Lurexa Campus
 
-Institutional orchestration shell, structurally different from the six sibling products. The current representative Campus page is a prototype and does not make live institution, SSO, entitlement, enrollment or analytics claims.
+Institutional orchestration shell, structurally different from the six sibling products. Strictly deferred out of v2.0 (planned inside `apps/admin-portal`; no standalone `apps/campus-web` Worker). The current representative Campus page at `apps/learn-web/app/campus/page.tsx` is a prototype and does not make live institution, SSO, entitlement, enrollment or analytics claims.
 
 ## Requirements
 
@@ -135,26 +136,26 @@ The repository uses these maturity states:
 
 **Concept → Architecture → Prototype → Contract implemented → MVP implemented → Verified → Deployed → Production ready**
 
-`Docs/Engineering/REPOSITORY_MATURITY_STATUS.md` is the operational maturity reference. `ROADMAP.md` is the execution plan and must use those states for phase-level claims.
+`Docs/Engineering/REPOSITORY_MATURITY_STATUS.md` is the operational maturity reference. `ROADMAP.md` is the single public-safe operational Source of Truth execution plan and must use those states for phase-level claims.
 
 ## Deployment and automation
 
-`deployment/products.json` declares the intended deployment topology. Its status fields are repository intent, not proof of live external health by themselves.
+`deployment/products.json` declares the 8 Cloudflare Workers deployment topology (`@opennextjs/cloudflare`; Vercel is retired). Its status fields are repository intent, not proof of live external health by themselves.
 
-Current deployable repository surfaces include ecosystem web, Learn, Coach, Teach, Admin and Docs. Mobile is not a Vercel surface. Insight, Studio and Campus receive dedicated projects only when their standalone applications exist.
+All 8 web surfaces deploy to Cloudflare Workers (`lurexa-web`, `lurexa-learn`, `lurexa-coach`, `lurexa-teach`, `lurexa-admin`, `lurexa-insight`, `lurexa-studio`, `lurexa-docs`). `apps/mobile` is a non-Worker client frozen until post-revenue. Future Campus is planned inside `apps/admin-portal`.
 
 GitHub Actions use Node 24 and pnpm 10.3.0. The protected `main` branch requires pull requests and the `Verify Foundation & Build` status check, requires the branch to be current before merge, requires review-thread resolution, and blocks deletion/force pushes through the active repository ruleset.
 
-External Vercel project/domain health is reconciled separately from repository intent; see the Vercel release/runbook documentation rather than assuming a manifest entry proves a live deployment.
+External Cloudflare Worker/domain health is reconciled via `.github/workflows/deploy.yml` and `pnpm verify:cloudflare`.
 
 ## Environment
 
-Local configuration belongs in `.env.local` and remains excluded from version control. Firebase browser configuration uses `NEXT_PUBLIC_FIREBASE_*`; trusted server-side Core routes require server-only credentials such as `FIREBASE_SERVICE_ACCOUNT_JSON` outside emulator usage.
+Local configuration belongs in `.env.local` and remains excluded from version control. Firebase browser configuration uses `NEXT_PUBLIC_FIREBASE_*`; trusted server-side Core routes require server-only credentials such as `FIREBASE_SERVICE_ACCOUNT_JSON` and `GEMINI_API_KEY` outside emulator usage.
 
-Never expose server credentials through `NEXT_PUBLIC_` variables or commit secrets. Repository hygiene CI rejects tracked live environment/temp credential artifacts.
+Never expose server credentials through `NEXT_PUBLIC_` variables or commit secrets. Repository hygiene CI rejects tracked live environment/temp credential artifacts and `*.private.md` private operational docs.
 
 ## Current execution focus
 
-The current program is repository reconciliation and product-foundation hardening: prototype containment, documentation truth, platform/package reconciliation, deployment reconciliation, then standalone product-expansion foundations.
+The current priority is **P0 Wave 1 pre-launch hardening, Dominican Republic Rail 1 (DR Bank Transfer) commercial activation, and provider-agnostic Global MoR cutover** — not speculative feature expansion.
 
-See [ROADMAP.md](ROADMAP.md) for the detailed execution plan.
+See [ROADMAP.md](ROADMAP.md) for the single unified operational execution plan and promotion gates.

@@ -1,5 +1,7 @@
 # Lurexa Commercial Production Readiness Runbook
 
+> **Reconciliation Notice (2026-12-28):** Legacy Stripe runtime routes and acceptance workflows documented below are **retired** and scheduled for removal in [`ROADMAP.md`](../../ROADMAP.md) Step 3. Production commercial readiness now targets **Rail 1 (`DR Local Bank Transfer + WhatsApp + Admin Manual Grant`)** and **Rail 2 (provider-agnostic Global MoR targeting `Dodo Payments`; `Paddle Billing v2` dormant/optional)**. Gate 1, Gate 3, Gate 5, and Gate 6 invariants remain authoritative.
+
 ## Gate 1 — Automated repository readiness
 
 Required before live acceptance:

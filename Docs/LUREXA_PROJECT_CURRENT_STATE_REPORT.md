@@ -1,9 +1,11 @@
 # Lurexa Ecosystem: Project Current State Report
 
-**Document Date:** August 28, 2026  
-**Status:** Verified Operational Baseline & MVP Implementations  
+> **Superseded Historical Snapshot (2026-08-28):** Do **not** treat this document as current architecture, deployment, or maturity state. It predates the Cloudflare Workers migration (PRs `#125–#154`), standalone `apps/insight-web` and `apps/studio-web`, A1–C2/Career Track authoring, and Commercial v2.0. See root [`ROADMAP.md`](../ROADMAP.md) and [`Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`](./Engineering/REPOSITORY_MATURITY_STATUS.md) for current authoritative state.
+
+**Document Date:** August 28, 2026 *(historical)*  
+**Status:** Superseded Historical Snapshot  
 **Authoritative Architectural Standard:** Lurexa Core & Mind Architecture  
-**Repository Branch:** `changes` / `main`
+**Repository Branch:** `changes` / `main` *(historical snapshot around PR #104)*
 
 ---
 
@@ -56,7 +58,7 @@ Lurexa Learning Technologies
 
 ## 3. Product Maturity Matrix
 
-All products and capabilities adhere to the repository maturity model defined in [`Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`](file:///c:/Users/damia/lurexa/Docs/Engineering/REPOSITORY_MATURITY_STATUS.md):
+All products and capabilities adhere to the repository maturity model defined in [`Docs/Engineering/REPOSITORY_MATURITY_STATUS.md`](./Engineering/REPOSITORY_MATURITY_STATUS.md):
 
 | Surface / Product | Role | Current Maturity | Key Evidence & Current Capabilities |
 | :--- | :--- | :--- | :--- |

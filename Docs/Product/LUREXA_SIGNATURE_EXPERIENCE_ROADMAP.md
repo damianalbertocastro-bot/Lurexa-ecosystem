@@ -1,8 +1,10 @@
 # Lurexa Signature Experience Roadmap
 
-Status: Implementation hardening / pre-merge
-Last reconciled: 2026-08-25
-Active implementation: PR #61 — `design/signature-experience-system`
+> **Superseded Execution Record (2026-12-28):** Active execution sequencing and remaining Signature Experience work (unifying `NEXT_PUBLIC_SIGNATURE_EXPERIENCE_V1`, EN/ES/FR localization of all 6 primitives, dark-mode/a11y fixes, `0.8x` Coach replay, and `MindTrace` feedback) are governed exclusively by root [`ROADMAP.md`](../../ROADMAP.md) (Step 5). **PR #61 merged**; **Lurexa Coach** is now standalone at `apps/coach-web`; **Teach delegated student projections are prohibited** by `scripts/verify-signature-experience.mjs`. This document is retained in place as historical v1 vertical-slice architecture reference.
+
+Status: **Superseded — Historical PR #61 Record**
+Last reconciled: 2026-12-28 (originally 2026-08-25)
+Historical implementation: PR #61 — `design/signature-experience-system` (merged)
 
 ## Strategic objective
 
@@ -209,8 +211,8 @@ Implemented in this PR:
 - telemetry excludes actor, learner, tenant, evidence, utterance, recommendation text, and destination/context references;
 - learner-model/signature API responses explicitly use private/no-store caching policy;
 - Coach completion acts as a retention boundary: completed transcript storage is redacted and persisted turn evidence removes raw `learnerForm` while retaining structured linguistic signal;
-- first governed Teach Signature consumer boundary added;
-- Teach instructional-support access requires explicit organization scope, educator role, learner membership in the same organization, and matching organization projection;
+- *(historical PR #61 note — later superseded and prohibited by `scripts/verify-signature-experience.mjs`)* first governed Teach Signature consumer boundary added;
+- Teach delegated student projections are no longer permitted; `apps/teach-web` serves educator PD only and student operations stay inside `apps/learn-web/app/teacher`;
 - Teach API remains server-authenticated and is not exposed as an unsafe free-form learner-ID UI.
 
 ### S8 merge blockers
@@ -275,10 +277,10 @@ Teach consumes only explicitly authorized projections; it does not bypass Core o
 | shared visual primitives | `@lurexa/ui` |
 | shared foundations / semantic tokens | `@lurexa/tokens` |
 | Learn composition | `apps/learn-web` |
-| Coach composition | current Coach surface inside `apps/learn-web`, until product topology changes explicitly |
-| Teach instructional-support consumer | `apps/teach-web` + Core-authorized Teach adapter |
-| future aggregate analytics | Insight |
-| future semantic authoring/versioning | Studio |
+| Coach composition | standalone `apps/coach-web` (`coach.lurexa.org`) |
+| Teach instructional-support consumer | **Prohibited** for student projections (`scripts/verify-signature-experience.mjs`); `apps/teach-web` (`teach.lurexa.org`) serves educator PD only |
+| Aggregate analytics | `apps/insight-web` (`insight.lurexa.org`) |
+| Semantic authoring/versioning | `apps/studio-web` (`studio.lurexa.org`) |
 
 ---
 

@@ -50,7 +50,7 @@ The application needs:
 
 For Google Cloud Text-to-Speech, enable the **Cloud Text-to-Speech API** in the same Google Cloud project used by Firebase. Grant the existing Firebase service account stored in `FIREBASE_SERVICE_ACCOUNT_JSON` the least-privilege **Cloud Text-to-Speech User** role (`roles/texttospeech.user`). Do not create or commit a second service-account file for audio.
 
-For Vercel, configure server-only runtime values on the **lurexa-learn-web** project. Add them to Preview first, create a new Preview deployment, and complete the Learn runtime acceptance checks before promoting equivalent Production configuration. Changes require a new deployment before existing server functions see them.
+For Cloudflare Workers (`lurexa-learn` via `@opennextjs/cloudflare`), configure server-only runtime secrets on the Worker (`wrangler secret put` / Cloudflare dashboard or `scripts/cloudflare-secret-provisioner.mjs`). Test changes on Preview deployments before promoting Production configuration, and redeploy so Workers pick up updated bindings.
 
 ### Runtime capability behavior
 

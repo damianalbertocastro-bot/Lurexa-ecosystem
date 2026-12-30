@@ -1,6 +1,9 @@
 # Curriculum Product Implementation Roadmap
 
-Status: Execution authority for curriculum-consuming products
+> **Superseded Execution Sequence (2026-12-28):** Active implementation sequencing is governed exclusively by root [`ROADMAP.md`](../../ROADMAP.md) (Steps 1, 2, and 6). On `main`, authored content now includes **A1–C2 curricula (144+ lessons)**, **6 Career Tracks (36 modules)**, **84 Coach speaking packs (48 A1–C2 + 36 Career Track)**, **Teach T1–T5 interactive courses + AI Classroom Simulator**, and **Studio V2**. However, `curriculumComplete` remains **`false`**: empirical Wave 1–2 calibration, rubric-grounded capstone scoring, **`required: true` on ≥1 unscripted speaking/roleplay block per module** (with offline/mic-unavailable IndexedDB retry queue), **v2.1 Career Track workplace defense capstones & micro-credentials**, and **hybrid Studio scope** (canonical A1–C2/Tracks code-authored in TS through Wave 1–2; Studio scoped to custom institutional/B2B/teacher supplements) are tracked in `ROADMAP.md`. This document is retained in place for CI compatibility (`scripts/verify-curriculum-portfolio.mjs`) and pedagogical quality gates.
+
+Status: **Pedagogical Quality Reference (Execution Sequence Superseded by `ROADMAP.md`)**
+Last reconciled: 2026-12-28
 Depends on: `29-LANGUAGE-CURRICULUM-CORE-ARCHITECTURE.md`, `32-COACH-LANGUAGE-PRACTICE-CURRICULUM.md`, `33-CROSS-PRODUCT-CURRICULUM-CONSUMPTION-CONTRACT.md`, `42-INTEGRATED-LEVEL-AND-STAGE-CAPSTONE-ASSESSMENT-STANDARD.md`
 
 ## 1. Purpose

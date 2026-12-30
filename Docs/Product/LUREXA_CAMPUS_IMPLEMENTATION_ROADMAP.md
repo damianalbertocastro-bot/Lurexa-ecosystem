@@ -1,10 +1,13 @@
 # Lurexa Campus — Implementation Roadmap
 
-- Status: **Approved implementation sequence**
-- Depends on: Lurexa Core organization/authorization foundation
+> **Deferred Post-v2.0 Reference (2026-12-28):** Active execution sequencing is governed exclusively by root [`ROADMAP.md`](../../ROADMAP.md). **Lurexa Campus is strictly deferred out of v2.0 scope** — there is no standalone `apps/campus-web` Cloudflare Worker (`campus.lurexa.org`) planned. When activated post-Wave-2, the institutional shell is planned inside **`apps/admin-portal`** (whose institutional governance route `/institutions/[organizationId]` is currently **pending merge of draft PR #145**, not yet on `main`). Only a labeled non-live prototype currently exists at `apps/learn-web/app/campus/page.tsx`.
+
+- Status: **Deferred post-v2.0 institutional shell reference (Execution governed by `ROADMAP.md`)**
+- Last reconciled: 2026-12-28
+- Depends on: Lurexa Core organization/authorization foundation (draft PR #145)
 - Customer-facing name: **Lurexa Campus**
 - Technical tenant concept: **Institution Workspace**
-- Control plane: **Lurexa Admin**
+- Control plane: **Lurexa Admin** (`apps/admin-portal`)
 
 ## Objective
 
