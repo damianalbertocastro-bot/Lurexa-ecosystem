@@ -518,6 +518,7 @@ function calculateStreak(progress: StudentProgress[]): number {
 
 async function getMembership(actorId: string, orgId: string): Promise<{ role: string } | null> {
   const database = getServerFirestore();
+  const inactive = new Set(["suspended", "revoked", "inactive", "removed", "disabled"]);
   const memberSnapshot = await database
     .collection("organizations")
     .doc(orgId)
@@ -525,7 +526,10 @@ async function getMembership(actorId: string, orgId: string): Promise<{ role: st
     .doc(actorId)
     .get();
   if (memberSnapshot.exists) {
-    return memberSnapshot.data() as { role: string };
+    const data = memberSnapshot.data() as { role?: string; status?: string };
+    const status = typeof data.status === "string" ? data.status.trim().toLowerCase() : "active";
+    if (inactive.has(status)) return null;
+    return { role: typeof data.role === "string" ? data.role : "student" };
   }
   const indexSnapshot = await database
     .collection("user-memberships")
@@ -533,8 +537,12 @@ async function getMembership(actorId: string, orgId: string): Promise<{ role: st
     .collection("organizations")
     .doc(orgId)
     .get();
+  if (!indexSnapshot.exists) return null;
+  const idxData = indexSnapshot.data() as { status?: string };
+  const idxStatus = typeof idxData?.status === "string" ? idxData.status.trim().toLowerCase() : "active";
+  if (inactive.has(idxStatus)) return null;
   // Never trust an uncorroborated index document for elevated roles; treat as student-only fallback for legacy self-paced enrollments.
-  return indexSnapshot.exists ? { role: "student" } : null;
+  return { role: "student" };
 }
 
 async function requireMembership(actorId: string, orgId: string): Promise<void> {
@@ -1265,11 +1273,18 @@ export const CoursePlatformService = {
 
   async createCourse(actor: AuthenticatedActor, title: string, description: string, subject: Course["subject"]): Promise<Course> {
     const memberships = await getServerFirestore().collection("user-memberships").doc(actor.uid).collection("organizations").get();
-    const membership = memberships.docs.find((snapshot) => (["owner", "admin", "teacher"] as TeacherRole[]).includes((snapshot.data().role as TeacherRole)));
-    if (!membership) throw new Error("A teacher organization membership is required.");
+    let authorizedOrgId: string | null = null;
+    for (const snapshot of memberships.docs) {
+      const corroborated = await getMembership(actor.uid, snapshot.id);
+      if (corroborated && (["owner", "admin", "teacher"] as TeacherRole[]).includes(corroborated.role as TeacherRole)) {
+        authorizedOrgId = snapshot.id;
+        break;
+      }
+    }
+    if (!authorizedOrgId) throw new Error("A teacher organization membership is required.");
     const reference = getServerFirestore().collection("courses").doc();
     const now = new Date().toISOString();
-    const course: Course = { id: reference.id, orgId: membership.id, authorId: actor.uid, title, description, subject, status: "draft", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now };
+    const course: Course = { id: reference.id, orgId: authorizedOrgId, authorId: actor.uid, title, description, subject, status: "draft", isTemplate: false, moduleIds: [], createdAt: now, updatedAt: now };
     await reference.set(course);
     return course;
   },
@@ -1277,6 +1292,9 @@ export const CoursePlatformService = {
   async updateCourse(actor: AuthenticatedActor, courseId: string, title: string, description: string): Promise<Course> {
     const course = await getCourseOrThrow(courseId);
     await requireTeacher(actor.uid, course.orgId);
+    if (course.status === "pending_approval" || course.status === "published") {
+      throw new Error("Cannot edit a course while it is pending approval or already published.");
+    }
     const updatedCourse: Course = { ...course, title, description, updatedAt: new Date().toISOString() };
     await getServerFirestore().collection("courses").doc(courseId).set(updatedCourse);
     return updatedCourse;
@@ -1285,6 +1303,9 @@ export const CoursePlatformService = {
   async addModule(actor: AuthenticatedActor, courseId: string, title: string, order: number): Promise<Module> {
     const course = await getCourseOrThrow(courseId);
     await requireTeacher(actor.uid, course.orgId);
+    if (course.status === "pending_approval" || course.status === "published") {
+      throw new Error("Cannot add modules while this course is pending approval or already published.");
+    }
     const reference = getServerFirestore().collection("modules").doc();
     const module: Module = { id: reference.id, courseId, title, order, lessonIds: [] };
     await getServerFirestore().runTransaction(async (transaction) => {
@@ -1300,6 +1321,9 @@ export const CoursePlatformService = {
     const module = asModule(moduleSnapshot.data()!);
     const course = await getCourseOrThrow(module.courseId);
     await requireTeacher(actor.uid, course.orgId);
+    if (course.status === "pending_approval" || course.status === "published") {
+      throw new Error("Cannot modify lessons while this course is pending approval or already published.");
+    }
     const normalizedContentBlocks = normalizeLessonContentBlocks(contentBlocks);
     const reference = getServerFirestore().collection("lessons").doc();
     const lesson: Lesson = { id: reference.id, moduleId, title, contentBlocks: normalizedContentBlocks, order, estimatedMinutes };
@@ -1319,6 +1343,9 @@ export const CoursePlatformService = {
     const module = asModule(moduleSnapshot.data()!);
     const course = await getCourseOrThrow(module.courseId);
     await requireTeacher(actor.uid, course.orgId);
+    if (course.status === "pending_approval" || course.status === "published") {
+      throw new Error("Cannot edit lessons while this course is pending approval or already published.");
+    }
     const normalizedContentBlocks = normalizeLessonContentBlocks(contentBlocks);
     const updatedLesson: Lesson = { ...lesson, title, contentBlocks: normalizedContentBlocks };
     await getServerFirestore().runTransaction(async (transaction) => {
@@ -1337,6 +1364,9 @@ export const CoursePlatformService = {
     const module = asModule(moduleSnapshot.data()!);
     const course = await getCourseOrThrow(module.courseId);
     await requireTeacher(actor.uid, course.orgId);
+    if (course.status === "pending_approval" || course.status === "published") {
+      throw new Error("Cannot delete lessons while this course is pending approval or already published.");
+    }
     await getServerFirestore().runTransaction(async (transaction) => {
       transaction.delete(lessonSnapshot.ref);
       transaction.update(moduleSnapshot.ref, { lessonIds: FieldValue.arrayRemove(lessonId) });
@@ -1345,8 +1375,7 @@ export const CoursePlatformService = {
   },
 
   async publishCourse(actor: AuthenticatedActor, courseId: string): Promise<void> {
-    const course = await getCourseOrThrow(courseId);
-    await requireTeacher(actor.uid, course.orgId);
-    await getServerFirestore().collection("courses").doc(courseId).update({ status: "published", updatedAt: new Date().toISOString() });
+    const { CourseApprovalService } = await import("./core/course-approval.server");
+    await CourseApprovalService.reviewCourse(actor, courseId, "approve");
   },
 };

@@ -1606,7 +1606,12 @@ export class PlacementAssessmentService {
     dialect?: string;
     answers: Record<string, string>;
     microProbe?: PlacementMicroProbeSubmission;
+    sourceProduct?: "learn" | "teach";
+    skipLearnEnrollment?: boolean;
+    preserveExistingGoals?: boolean;
   }): Promise<PlacementDiagnosticResult> {
+    const sourceProduct = input.sourceProduct ?? "learn";
+    const evidenceOrgId = sourceProduct === "teach" ? "org-teach" : ORGANIZATION_ID;
     const diagnostic = evaluatePlacementResponses({
       answers: input.answers,
       microProbe: input.microProbe,
@@ -1627,23 +1632,25 @@ export class PlacementAssessmentService {
       transferHighlights,
     } = diagnostic;
 
-    // Provision target curriculum if needed
-    try {
-      if (estimatedLevel === "A1") {
-        await provisionA1ProductionCurriculum();
-      } else if (estimatedLevel === "A2") {
-        await ensureA2ProductionCurriculumInFirestore();
-      } else if (estimatedLevel === "B1") {
-        await ensureB1ProductionCurriculumInFirestore();
-      } else if (estimatedLevel === "B2") {
-        await ensureB2ProductionCurriculumInFirestore();
-      } else if (estimatedLevel === "C1") {
-        await ensureC1ProductionCurriculumInFirestore();
-      } else if (estimatedLevel === "C2") {
-        await ensureC2ProductionCurriculumInFirestore();
+    // Provision target curriculum if needed (skip for external Teach-only placement checks)
+    if (!input.skipLearnEnrollment) {
+      try {
+        if (estimatedLevel === "A1") {
+          await provisionA1ProductionCurriculum();
+        } else if (estimatedLevel === "A2") {
+          await ensureA2ProductionCurriculumInFirestore();
+        } else if (estimatedLevel === "B1") {
+          await ensureB1ProductionCurriculumInFirestore();
+        } else if (estimatedLevel === "B2") {
+          await ensureB2ProductionCurriculumInFirestore();
+        } else if (estimatedLevel === "C1") {
+          await ensureC1ProductionCurriculumInFirestore();
+        } else if (estimatedLevel === "C2") {
+          await ensureC2ProductionCurriculumInFirestore();
+        }
+      } catch (provisionErr) {
+        console.warn("Curriculum provisioning warning during placement:", provisionErr);
       }
-    } catch (provisionErr) {
-      console.warn("Curriculum provisioning warning during placement:", provisionErr);
     }
 
     const db = getServerFirestore();
@@ -1684,7 +1691,7 @@ export class PlacementAssessmentService {
     };
 
     const canonicalOnboardingRecord = {
-      path: "adaptive-placement",
+      path: sourceProduct === "teach" ? "teach-entry-placement" : "adaptive-placement",
       completedAt: now,
       recommendation: `${estimatedLevel} Diagnostic Placement`,
       recommendedCourseId,
@@ -1702,7 +1709,7 @@ export class PlacementAssessmentService {
     const canonicalProfileUpdate = {
       learnerId: input.actorId,
       email: input.email,
-      ...(input.goal ? { goals: [input.goal], primaryGoal: input.goal } : {}),
+      ...(input.goal && !input.preserveExistingGoals ? { goals: [input.goal], primaryGoal: input.goal } : {}),
       ...(input.dialect ? { nativeDialect: input.dialect } : {}),
       placement: canonicalPlacementRecord,
       onboarding: canonicalOnboardingRecord,
@@ -1711,37 +1718,6 @@ export class PlacementAssessmentService {
     };
 
     const persistenceTasks: Promise<unknown>[] = [
-      organizationReference.set(
-        {
-          id: ORGANIZATION_ID,
-          name: "Lurexa Self-Paced Learning",
-          slug: "lurexa-self-paced",
-          ownerId: "lurexa-system",
-          plan: "platform",
-          updatedAt: now,
-        },
-        { merge: true }
-      ),
-      membershipReference.set(
-        {
-          userId: input.actorId,
-          orgId: ORGANIZATION_ID,
-          role: "student",
-          joinedAt: now,
-          source: "adaptive-placement",
-        },
-        { merge: true }
-      ),
-      userMembershipReference.set(
-        {
-          userId: input.actorId,
-          orgId: ORGANIZATION_ID,
-          role: "student",
-          joinedAt: now,
-          source: "adaptive-placement",
-        },
-        { merge: true }
-      ),
       // Authoritative Core learner profile record
       db.collection("learner-profiles").doc(input.actorId).set(canonicalProfileUpdate, { merge: true }),
       // Identical read-compatibility projection for legacy dashboard readers (`course-platform.server.ts`)
@@ -1760,12 +1736,12 @@ export class PlacementAssessmentService {
         contractVersion: "1",
         id: placementEvidenceId,
         learnerId: input.actorId,
-        organizationId: ORGANIZATION_ID,
+        organizationId: evidenceOrgId,
         source: {
-          product: "learn",
+          product: sourceProduct,
           courseId: recommendedCourseId,
           lessonId: recommendedLessonId,
-          activityId: "adaptive-placement-test",
+          activityId: sourceProduct === "teach" ? "teach-entry-b1-v1" : "adaptive-placement-test",
         },
         type: "assessment_result",
         observedAt: now,
@@ -1781,7 +1757,7 @@ export class PlacementAssessmentService {
           priorityReinforcements,
           transferHighlights,
           itemsAnsweredCount: totalAnswered,
-          scope: "adaptive_cefr_diagnostic",
+          scope: sourceProduct === "teach" ? "teach_entry_b1_readiness" : "adaptive_cefr_diagnostic",
         },
         provenance: {
           method: "system_observed",
@@ -1791,18 +1767,54 @@ export class PlacementAssessmentService {
       }),
     ];
 
-    if (input.goal) {
+    if (!input.skipLearnEnrollment) {
+      persistenceTasks.push(
+        organizationReference.set(
+          {
+            id: ORGANIZATION_ID,
+            name: "Lurexa Self-Paced Learning",
+            slug: "lurexa-self-paced",
+            ownerId: "lurexa-system",
+            plan: "platform",
+            updatedAt: now,
+          },
+          { merge: true }
+        ),
+        membershipReference.set(
+          {
+            userId: input.actorId,
+            orgId: ORGANIZATION_ID,
+            role: "student",
+            joinedAt: now,
+            source: "adaptive-placement",
+          },
+          { merge: true }
+        ),
+        userMembershipReference.set(
+          {
+            userId: input.actorId,
+            orgId: ORGANIZATION_ID,
+            role: "student",
+            joinedAt: now,
+            source: "adaptive-placement",
+          },
+          { merge: true }
+        ),
+      );
+    }
+
+    if (input.goal && !input.preserveExistingGoals) {
       persistenceTasks.push(
         evidenceRepository.append({
           contractVersion: "1",
           id: goalEvidenceId,
           learnerId: input.actorId,
-          organizationId: ORGANIZATION_ID,
+          organizationId: evidenceOrgId,
           source: {
-            product: "learn",
+            product: sourceProduct,
             courseId: recommendedCourseId,
             lessonId: recommendedLessonId,
-            activityId: "adaptive-placement-test",
+            activityId: sourceProduct === "teach" ? "teach-entry-b1-v1" : "adaptive-placement-test",
           },
           type: "goal_update",
           observedAt: now,
@@ -1810,7 +1822,7 @@ export class PlacementAssessmentService {
           payload: {
             goal: input.goal,
             ...(input.dialect ? { nativeDialect: input.dialect } : {}),
-            startingPath: "adaptive-placement",
+            startingPath: sourceProduct === "teach" ? "teach-entry-placement" : "adaptive-placement",
           },
           provenance: {
             method: "learner_reported",
@@ -1827,7 +1839,7 @@ export class PlacementAssessmentService {
     try {
       await refreshLearnerIntelligence({
         learnerId: input.actorId,
-        organizationId: ORGANIZATION_ID,
+        organizationId: evidenceOrgId,
         requestedDomains: PLACEMENT_INTELLIGENCE_DOMAINS,
       });
     } catch (mindError) {

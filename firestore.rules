@@ -46,6 +46,9 @@ service cloud.firestore {
         "businessContract",
         "billing",
         "status",
+        "type",
+        "isInstitution",
+        "verifiedInstitution",
         "stripeCustomerId",
         "paddleCustomerId",
         "paddleSubscriptionId",
@@ -81,7 +84,7 @@ service cloud.firestore {
         && request.resource.data.ownerId == resource.data.ownerId
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedOrganizationFields())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["plan"]);
-      allow delete: if isOrganizationOwner(orgId);
+      allow delete: if false;
       match /members/{userId} {
         allow get: if isUser(userId) || isOrganizationOwner(orgId);
         allow create: if isUser(userId) && request.resource.data.userId == userId && request.resource.data.orgId == orgId && ((request.resource.data.role == "owner" && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid) || (request.resource.data.invitationId is string && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.orgId == orgId && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role && isInvitationRecipient(get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data)));
@@ -105,11 +108,35 @@ service cloud.firestore {
       allow update: if isInvitationRecipient(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["usedAt"]) && request.resource.data.usedAt != null;
       allow delete: if isOrganizationAdmin(resource.data.orgId) || (isOrganizationManager(resource.data.orgId) && resource.data.role == "student");
     }
+    function privilegedCourseApprovalFields() {
+      return [
+        "submittedForApprovalAt",
+        "submittedBy",
+        "submittedByEmail",
+        "submittedByName",
+        "submissionNotes",
+        "approvalTargetType",
+        "approvalTargetOrgName",
+        "approvalTargetLabel",
+        "reviewedBy",
+        "reviewedAt",
+        "reviewNotes",
+        "studioObjectIds"
+      ];
+    }
     match /courses/{courseId} {
-      allow read: if isOrganizationMember(resource.data.orgId);
-      allow create: if request.resource.data.orgId is string && isOrganizationManager(request.resource.data.orgId);
-      allow update: if isOrganizationManager(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
-      allow delete: if isOrganizationManager(resource.data.orgId);
+      allow read: if isOrganizationManager(resource.data.orgId) || (isOrganizationMember(resource.data.orgId) && resource.data.get('status', '') == 'published');
+      allow create: if request.resource.data.orgId is string
+        && isOrganizationManager(request.resource.data.orgId)
+        && (!request.resource.data.keys().hasAny(["authorId"]) || request.resource.data.authorId == request.auth.uid)
+        && (!request.resource.data.keys().hasAny(["status"]) || request.resource.data.status == "draft")
+        && !request.resource.data.keys().hasAny(privilegedCourseApprovalFields());
+      allow update: if isOrganizationManager(resource.data.orgId)
+        && resource.data.get('status', 'draft') != 'pending_approval'
+        && request.resource.data.orgId == resource.data.orgId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedCourseApprovalFields())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "authorId"]);
+      allow delete: if false;
     }
     match /progress/{progressId} { allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isOrganizationManager(courseOrgId(resource.data.courseId))); allow write: if false; }
     match /learning-evidence/{evidenceId} { allow read, write: if false; }
@@ -159,7 +186,12 @@ service cloud.firestore {
         "approvedAt",
         "rejectionReason",
         "communityContributionScore",
-        "diagnosticPlacement"
+        "diagnosticPlacement",
+        "entryPlacement",
+        "entryPathway",
+        "entryPlacementHistoryCount",
+        "requestSubmitted",
+        "accessRequest"
       ];
     }
 

@@ -41,6 +41,23 @@ export default function AdminDashboardPage() {
     setLoading(true);
     setError(null);
     try {
+      const sessionRes = await authenticatedFetch("/api/admin/session");
+      if (sessionRes.ok) {
+        const session = (await sessionRes.json()) as {
+          scope?: string;
+          canAccessPlatformOps?: boolean;
+          canAccessApprovals?: boolean;
+        };
+        if (!session.canAccessPlatformOps) {
+          if (session.canAccessApprovals) {
+            router.replace("/approvals");
+            return;
+          }
+          router.replace("/login");
+          return;
+        }
+      }
+
       const response = await authenticatedFetch("/api/admin/platform");
       const body: unknown = await response.json();
       if (!response.ok) throw new Error(readError(body, "Unable to load trusted platform operations data."));
@@ -51,7 +68,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     return AuthService.onUserChanged((user) => {
@@ -141,6 +158,12 @@ export default function AdminDashboardPage() {
                 className="rounded-xl bg-[var(--lx-primary)] px-3 py-1.5 text-xs font-black text-white"
               >
                 Overview
+              </Link>
+              <Link
+                href="/approvals"
+                className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--lx-primary)] transition hover:bg-[var(--lx-surface)]"
+              >
+                Approvals
               </Link>
               <Link
                 href="/users"

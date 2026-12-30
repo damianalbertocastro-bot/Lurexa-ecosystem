@@ -50,6 +50,14 @@ export default function EducatorApprovalsPage() {
         setPending(data.pending || []);
         setApproved(data.approved || []);
         setRejected(data.rejected || []);
+        setErrorMessage(null);
+      } else {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setErrorMessage(
+          res.status === 403
+            ? errData.error || "Forbidden: approver privileges are required to view educator requests."
+            : errData.error || "Unable to load approval requests.",
+        );
       }
     } catch (err) {
       console.error("Failed to load approval requests:", err);
@@ -67,7 +75,8 @@ export default function EducatorApprovalsPage() {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
-        if (res.ok && isMounted) {
+        if (!isMounted) return;
+        if (res.ok) {
           const data = (await res.json()) as {
             pending: EducatorProfile[];
             approved: EducatorProfile[];
@@ -76,9 +85,17 @@ export default function EducatorApprovalsPage() {
           setPending(data.pending || []);
           setApproved(data.approved || []);
           setRejected(data.rejected || []);
+        } else {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          setErrorMessage(
+            res.status === 403
+              ? errData.error || "Forbidden: approver privileges are required to view educator requests."
+              : errData.error || "Unable to load approval requests.",
+          );
         }
       }).catch((err) => {
         console.error("Failed to load approval requests:", err);
+        if (isMounted) setErrorMessage(err instanceof Error ? err.message : "Failed to load approval requests.");
       }).finally(() => {
         if (isMounted) setLoading(false);
       });
@@ -301,8 +318,36 @@ export default function EducatorApprovalsPage() {
                           </div>
 
                           <p className="text-xs text-[var(--lx-muted)]">
+                            {req.email ? <><strong className="text-[var(--lx-ink)]">{req.email}</strong> · </> : null}
                             User ID: <code className="text-[11px] font-mono">{req.userId}</code> · Registered: {new Date(req.createdAt).toLocaleDateString()}
                           </p>
+
+                          {req.accessRequest ? (
+                            <div className="mt-2 space-y-1.5 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-3 text-xs">
+                              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--lx-muted)]">
+                                <span>
+                                  Type: <strong className="text-[var(--lx-ink)] capitalize">{req.accessRequest.applicantType.replace(/_/g, " ")}</strong>
+                                </span>
+                                <span>
+                                  Institution: <strong className="text-[var(--lx-ink)]">{req.accessRequest.targetOrganizationName || "Independent"}</strong>
+                                </span>
+                                <span>
+                                  Routed to: <strong className="text-[var(--lx-ink)]">{req.accessRequest.targetApproverLabel}</strong>
+                                </span>
+                              </div>
+                              <p className="text-[var(--lx-ink)]">
+                                <strong className="text-[var(--lx-muted)]">Context:</strong> {req.accessRequest.teachingContext}
+                              </p>
+                              {req.accessRequest.classesSummary ? (
+                                <p className="text-[var(--lx-ink)]">
+                                  <strong className="text-[var(--lx-muted)]">Classes:</strong> {req.accessRequest.classesSummary}
+                                </p>
+                              ) : null}
+                              <p className="text-[var(--lx-ink)]">
+                                <strong className="text-[var(--lx-muted)]">Motivation:</strong> {req.accessRequest.motivation}
+                              </p>
+                            </div>
+                          ) : null}
 
                           {req.headline ? (
                             <p className="text-xs font-medium text-[var(--lx-ink)]">{req.headline}</p>
@@ -323,8 +368,8 @@ export default function EducatorApprovalsPage() {
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          {req.status !== "approved" && (
+                        {req.status === "pending_approval" ? (
+                          <div className="flex items-center gap-2 shrink-0">
                             <Button
                               type="button"
                               variant="unstyled"
@@ -334,9 +379,7 @@ export default function EducatorApprovalsPage() {
                             >
                               {processingId === req.userId ? "Saving…" : "✓ Approve Access"}
                             </Button>
-                          )}
 
-                          {req.status !== "rejected" && (
                             <Button
                               type="button"
                               variant="unstyled"
@@ -346,8 +389,8 @@ export default function EducatorApprovalsPage() {
                             >
                               Reject Request
                             </Button>
-                          )}
-                        </div>
+                          </div>
+                        ) : null}
                       </article>
                     ))}
                   </div>

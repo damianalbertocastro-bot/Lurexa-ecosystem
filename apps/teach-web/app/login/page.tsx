@@ -64,7 +64,7 @@ export default function LoginPage() {
         await persistEducatorOnboardingProfile();
       }
       if (mode === "register" || (isNewUser && accountType === "independent")) {
-        router.replace("/assessment/diagnostic?onboarding=1");
+        router.replace("/placement?onboarding=1");
       } else {
         router.replace("/dashboard");
       }
@@ -107,7 +107,7 @@ export default function LoginPage() {
         await AuthService.register(email, password);
         await persistEducatorOnboardingProfile();
         if (accountType === "independent") {
-          router.replace("/assessment/diagnostic?onboarding=1");
+          router.replace("/placement?onboarding=1");
         } else {
           router.replace("/dashboard");
         }
@@ -357,10 +357,10 @@ export default function LoginPage() {
                     : "Enter Lurexa Teach"
                 : accountType === "independent"
                   ? isEs
-                    ? "Crear perfil e iniciar diagnóstico →"
+                    ? "Crear perfil e iniciar examen B1+ →"
                     : isFr
-                      ? "Créer mon profil et démarrer le diagnostic →"
-                      : "Create Profile & Start Diagnostic Placement →"
+                      ? "Créer mon profil et passer le test B1+ →"
+                      : "Create Profile & Start B1+ Entry Exam →"
                   : isEs
                     ? "Crear perfil docente"
                     : isFr
