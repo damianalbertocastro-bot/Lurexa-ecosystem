@@ -35,7 +35,7 @@ function MemberDirectory(props: {
   organizationId: string;
   actorRole: "owner" | "admin";
   saving: boolean;
-  mutate: (action: string, fields: Record<string, unknown>) => Promise<void>;
+  mutate: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
   onTransfer: (member: Member) => void;
   refreshKey: number;
 }) {
