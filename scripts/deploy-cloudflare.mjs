@@ -249,8 +249,12 @@ async function main() {
       const buildEnv = {
         ...process.env,
         ...wranglerPublicEnv,
-        CLOUDFLARE_ENV: targetEnv,
       };
+      if (isPreview) {
+        buildEnv.CLOUDFLARE_ENV = "preview";
+      } else {
+        delete buildEnv.CLOUDFLARE_ENV;
+      }
 
       console.log(`\n📦 Building worker for ${activeWorker} (${t.workspace})...`);
       execSync(`pnpm --filter ${t.workspace} build:worker`, { stdio: "inherit", env: buildEnv });
