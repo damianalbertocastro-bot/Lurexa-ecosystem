@@ -255,6 +255,53 @@ async function main() {
     "between 1 and 100",
     "member directory enforces a bounded page size",
   );
+  const rosterPendingActor = await createActor("roster-pending");
+  await CoreInstitutionalManagementService.createInvitation(owner, organization.id, { email: rosterPendingActor.email, role: "student" });
+  const blockedRosterEmail = `blocked-roster-${suffix}@example.test`;
+  const blockedPreview = await CoreInstitutionalManagementService.previewOrganizationRosterImport(owner, organization.id, [
+    { email: learner.email, role: "student" },
+    { email: rosterPendingActor.email, role: "student" },
+    { email: `duplicate-${suffix}@example.test`, role: "student" },
+    { email: `duplicate-${suffix}@example.test`, role: "teacher" },
+    { email: blockedRosterEmail, role: "owner" },
+    { email: "not-an-email", role: "student" },
+  ]);
+  check(!blockedPreview.canCommit && blockedPreview.rows.some((row) => row.status === "already_member")
+    && blockedPreview.rows.some((row) => row.status === "pending_invitation")
+    && blockedPreview.rows.some((row) => row.status === "duplicate_in_file")
+    && blockedPreview.rows.some((row) => row.status === "invalid"),
+    "roster preview identifies existing members, pending invitations, duplicate rows and invalid email or role data");
+  await expectFailure(
+    () => CoreInstitutionalManagementService.commitOrganizationRosterImport(owner, organization.id, [
+      { email: blockedRosterEmail, role: "student" },
+      { email: learner.email, role: "student" },
+    ]),
+    "contains invalid or conflicting rows",
+    "roster commit rejects the entire batch when any row conflicts",
+  );
+  const blockedInvitationQuery = await database.collection("invitations").where("orgId", "==", organization.id).where("email", "==", blockedRosterEmail).get();
+  check(blockedInvitationQuery.empty, "blocked roster commit creates no partial invitations");
+  await expectFailure(
+    () => CoreInstitutionalManagementService.previewOrganizationRosterImport(outsider, organization.id, [{ email: `unauthorized-${suffix}@example.test` }]),
+    "active member",
+    "non-member cannot preview an institutional roster import",
+  );
+  await expectFailure(
+    () => CoreInstitutionalManagementService.previewOrganizationRosterImport(owner, organization.id, Array.from({ length: 101 }, (_, index) => ({ email: `row-${index}-${suffix}@example.test` }))),
+    "between 1 and 100",
+    "roster import enforces a maximum batch size of 100",
+  );
+  const validRosterRows = [
+    { email: `bulk-student-${suffix}@example.test`, role: "student" },
+    { email: `bulk-teacher-${suffix}@example.test`, role: "teacher" },
+  ];
+  const validRosterPreview = await CoreInstitutionalManagementService.previewOrganizationRosterImport(owner, organization.id, validRosterRows);
+  check(validRosterPreview.canCommit && validRosterPreview.readyCount === 2, "valid roster preview approves all clean rows without creating invitations");
+  const committedRoster = await CoreInstitutionalManagementService.commitOrganizationRosterImport(owner, organization.id, validRosterRows);
+  check(committedRoster.createdCount === 2 && committedRoster.invitations.length === 2, "roster commit creates all approved invitations as one batch");
+  const rosterAudit = await CoreInstitutionalManagementService.getOrganizationAuditEvents(owner, organization.id, { limit: 100 });
+  check(rosterAudit.events.some((event) => event.eventType === "organization.roster_imported" && (event.metadata as Record<string, unknown>).createdCount === 2),
+    "bulk roster import writes a single aggregate audit event with the committed count");
   check(snapshot.invitations.some((item) => item.id === teacherInvite.id && item.usedAt), "management snapshot includes redeemed invitation lifecycle state");
   check(snapshot.cohorts.some((item) => item.id === cohort.id && item.members.some((member) => member.userId === learner.uid)), "organization cohort membership is persisted and readable through Core");
 
