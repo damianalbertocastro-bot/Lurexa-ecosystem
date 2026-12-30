@@ -9,6 +9,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { loadWranglerPublicEnv } from "../packages/config/src/wrangler-public-env.mjs";
 
 const root = process.cwd();
 
@@ -23,6 +24,7 @@ export const CLOUDFLARE_SURFACES = [
     domain: "lurexa.org",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: false,
+    requiresFirebaseClient: false,
   },
   {
     id: "learn-web",
@@ -34,6 +36,7 @@ export const CLOUDFLARE_SURFACES = [
     previewRoute: "lurexa-learn-preview.damianalbertocastro.workers.dev",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: true,
+    requiresFirebaseClient: true,
   },
   {
     id: "coach-web",
@@ -45,6 +48,7 @@ export const CLOUDFLARE_SURFACES = [
     previewRoute: "lurexa-coach-preview.damianalbertocastro.workers.dev",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: true,
+    requiresFirebaseClient: true,
   },
   {
     id: "teach-web",
@@ -56,6 +60,7 @@ export const CLOUDFLARE_SURFACES = [
     previewRoute: "lurexa-teach-preview.damianalbertocastro.workers.dev",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: true,
+    requiresFirebaseClient: true,
   },
   {
     id: "admin-web",
@@ -65,6 +70,7 @@ export const CLOUDFLARE_SURFACES = [
     domain: "admin.lurexa.org",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: false,
+    requiresFirebaseClient: true,
   },
   {
     id: "docs-web",
@@ -74,6 +80,7 @@ export const CLOUDFLARE_SURFACES = [
     domain: "docs.lurexa.org",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: false,
+    requiresFirebaseClient: false,
   },
   {
     id: "insight-web",
@@ -83,6 +90,7 @@ export const CLOUDFLARE_SURFACES = [
     domain: "insight.lurexa.org",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: false,
+    requiresFirebaseClient: true,
   },
   {
     id: "studio-web",
@@ -92,6 +100,7 @@ export const CLOUDFLARE_SURFACES = [
     domain: "studio.lurexa.org",
     productionBranch: PRODUCTION_BRANCH,
     hasPreview: false,
+    requiresFirebaseClient: true,
   },
 ];
 
@@ -228,12 +237,25 @@ async function main() {
     for (const t of targets) {
       const activeWorker = isPreview ? t.previewWorkerName : t.workerName;
       const targetUrl = isPreview ? `https://${t.previewRoute}` : `https://${t.domain}`;
+      const targetEnv = isPreview ? "preview" : "production";
       const deployCmd = isPreview
         ? `pnpm --filter ${t.workspace} deploy:worker:preview`
         : `pnpm --filter ${t.workspace} deploy:worker`;
 
+      const wranglerPublicEnv = loadWranglerPublicEnv({
+        appDir: path.join(root, t.dir),
+        envName: targetEnv,
+      });
+      const buildEnv = {
+        ...process.env,
+        ...wranglerPublicEnv,
+        CLOUDFLARE_ENV: targetEnv,
+      };
+
       console.log(`\n📦 Building worker for ${activeWorker} (${t.workspace})...`);
-      execSync(`pnpm --filter ${t.workspace} build:worker`, { stdio: "inherit" });
+      execSync(`pnpm --filter ${t.workspace} build:worker`, { stdio: "inherit", env: buildEnv });
+
+      verifyBuiltClientBundle(t, activeWorker, wranglerPublicEnv);
 
       console.log(`\n⚡ Deploying ${activeWorker} to Cloudflare (${targetUrl})...`);
       try {
@@ -244,6 +266,80 @@ async function main() {
         process.exit(1);
       }
     }
+  }
+}
+
+function collectJsFiles(dirPath) {
+  if (!fs.existsSync(dirPath)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectJsFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith(".js")) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+function verifyBuiltClientBundle(surface, activeWorker, wranglerPublicEnv) {
+  const chunksDir = path.join(root, surface.dir, ".open-next/assets/_next/static/chunks");
+  const jsFiles = collectJsFiles(chunksDir);
+  if (jsFiles.length === 0) {
+    console.error(`❌ Error: No built client JS chunks found in ${chunksDir} for ${activeWorker}.`);
+    process.exit(1);
+  }
+
+  const forbiddenPlaceholders = [
+    "demo-api-key",
+    "demo.firebaseapp.com",
+    "demo.appspot.com",
+    "1:123456789:web:demo",
+  ];
+  const forbiddenDemoProjectPattern = /projectId\s*:\s*["']demo-project["']/;
+  const expectedApiKey = wranglerPublicEnv.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() ?? "";
+  let foundExpectedKey = false;
+
+  for (const filePath of jsFiles) {
+    const contents = fs.readFileSync(filePath, "utf8");
+    for (const placeholder of forbiddenPlaceholders) {
+      if (contents.includes(placeholder)) {
+        console.error(
+          `❌ Error: Refusing to deploy ${activeWorker} — client chunk ${path.relative(root, filePath)} contains forbidden placeholder '${placeholder}'.`
+        );
+        process.exit(1);
+      }
+    }
+    if (forbiddenDemoProjectPattern.test(contents)) {
+      console.error(
+        `❌ Error: Refusing to deploy ${activeWorker} — client chunk ${path.relative(root, filePath)} contains forbidden fallback projectId 'demo-project'.`
+      );
+      process.exit(1);
+    }
+    if (expectedApiKey && contents.includes(expectedApiKey)) {
+      foundExpectedKey = true;
+    }
+  }
+
+  if (surface.requiresFirebaseClient) {
+    if (!expectedApiKey || !expectedApiKey.startsWith("AIza")) {
+      console.error(
+        `❌ Error: ${surface.dir}/wrangler.toml is missing a valid NEXT_PUBLIC_FIREBASE_API_KEY for ${activeWorker}.`
+      );
+      process.exit(1);
+    }
+    if (!foundExpectedKey) {
+      console.error(
+        `❌ Error: Refusing to deploy ${activeWorker} — compiled client chunks do not contain the expected NEXT_PUBLIC_FIREBASE_API_KEY (${expectedApiKey.slice(0, 8)}...).`
+      );
+      process.exit(1);
+    }
+    console.log(
+      `  ✓ Verified client bundle Firebase config (${activeWorker}, key prefix ${expectedApiKey.slice(0, 8)}..., 0 demo fallbacks)`
+    );
+  } else {
+    console.log(`  ✓ Verified client bundle has 0 demo Firebase fallbacks (${activeWorker})`);
   }
 }
 

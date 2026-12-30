@@ -25,6 +25,16 @@ export const db: Firestore = initSafeFirestore(app);
 
 const useFirebaseEmulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true";
 
+if (
+  typeof window !== "undefined" &&
+  !useFirebaseEmulator &&
+  !firebaseConfig.apiKey.startsWith("AIza")
+) {
+  console.error(
+    "[Lurexa Auth] Invalid or missing NEXT_PUBLIC_FIREBASE_API_KEY in browser bundle. Verify wrangler.toml [vars] and Next.js build-time env injection."
+  );
+}
+
 if (useFirebaseEmulator && typeof window !== "undefined") {
   const emulatorHost = process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1";
   const authEmulatorPort = Number(process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_PORT || "9099");
