@@ -31,7 +31,7 @@ const actionBodySchema = z.object({
   invitationId: z.string().trim().min(1).max(128).optional(),
   description: z.string().max(1000).optional(),
   status: z.enum(["active", "archived"]).optional(),
-  rows: z.array(z.object({ email: z.string().max(254), role: z.enum(["student", "teacher"]).optional() }).strict()).min(1).max(100).optional(),
+  rows: z.array(z.object({ email: z.string().max(254), role: z.string().max(20).optional() }).strict()).min(1).max(100).optional(),
 }).strict();
 
 export async function GET(request: Request): Promise<Response> {
