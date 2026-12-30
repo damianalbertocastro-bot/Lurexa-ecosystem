@@ -22,6 +22,7 @@ type Snapshot = {
 type AuditEvent = { id: string; eventType: string; actorId: string; targetId: string; occurredAt: string; source: string; metadata: Record<string, unknown> };
 type AuditPage = { events: AuditEvent[]; hasMore: boolean; nextCursor: string | null };
 type ApiResponse<T> = { data?: T; error?: string };
+type RosterPreview = { rows: Array<{ rowNumber: number; email: string; role: string; status: string; message: string }>; canCommit: boolean; readyCount: number };
 
 function errorMessage(payload: unknown, fallback: string): string {
   if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
