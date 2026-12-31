@@ -12,6 +12,8 @@ import {
   type PlacementBypassFirestoreDocRef,
   type PlacementBypassFirestoreLike,
 } from "../../packages/backend/src/placement-assessment.server";
+import { buildLearnTutorSystemInstruction } from "../../packages/backend/src/learn-tutor.server";
+import type { AIRoleplayCapability, TeacherInterventionBrief } from "@lurexa/types";
 
 function createInMemoryFirestore(seed: Record<string, Record<string, unknown>> = {}): {
   db: PlacementBypassFirestoreLike;
@@ -211,5 +213,157 @@ describe("Core bypassZeroBeginnerPlacement", () => {
       }
       assert.equal(store.get(`organizations/org_custom/members/${uid}`)?.role, "student");
     }
+  });
+});
+
+function makeCapability(cefr: AIRoleplayCapability["cefr"]): AIRoleplayCapability {
+  return {
+    id: "cap_scaffold_test",
+    schemaVersion: "1",
+    kind: "ai_roleplay",
+    stage: "CONVERSATION",
+    title: "First Greeting",
+    instructions: "Greet and share your name.",
+    competencyIds: ["EN.A1.SPEAK.INTRODUCE_SELF"],
+    estimatedMinutes: 3,
+    required: true,
+    cefr,
+    language: "en-US",
+    correctionPolicy: "gentle_recast",
+    scenario: {
+      role: "Classmate",
+      situation: "Meeting before class.",
+      learnerGoal: "Say hello and share your name.",
+      openingLine: "Hi! What is your name?",
+      minimumTurns: 2,
+      maximumTurns: 5,
+    },
+  };
+}
+
+describe("Lurexa Mind progressive A1–C2 scaffolding prompt builder", () => {
+  it("enforces a1_early (Modules 1–4) with 100% Spanish guidance and Target Language Purity", () => {
+    for (const sourceLanguage of ["es-DO", "es-PR", "es-MX", "es-CO"]) {
+      const prompt = buildLearnTutorSystemInstruction({
+        capability: makeCapability("A1"),
+        contextSummary: "CEFR: A1",
+        turnIndex: 1,
+        moduleNumber: 2,
+        sourceLanguage,
+      });
+
+      assert.match(prompt, /Scaffolding stage: a1_early\./);
+      assert.match(prompt, /Active module: 2\./);
+      assert.ok(prompt.includes(`sourceLanguage: ${sourceLanguage}`));
+      assert.match(prompt, /100% Spanish/);
+      assert.match(prompt, /max 2 short sentences/);
+      assert.match(prompt, /no Spanglish/i);
+      assert.match(prompt, /100% natural English/);
+    }
+  });
+
+  it("enforces a1_late (Modules 5–8) starting in simple English first", () => {
+    const prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("A1"),
+      contextSummary: "CEFR: A1",
+      turnIndex: 2,
+      moduleNumber: 6,
+      sourceLanguage: "es-PR",
+    });
+
+    assert.match(prompt, /Scaffolding stage: a1_late\./);
+    assert.match(prompt, /Active module: 6\./);
+    assert.match(prompt, /simple English first/i);
+    assert.match(prompt, /switch to Spanish only when the learner stalls/i);
+    assert.match(prompt, /no Spanglish/i);
+  });
+
+  it("enforces a2 (85% English) and immersion (B1–C2 100% English)", () => {
+    const a2Prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("A2"),
+      contextSummary: "CEFR: A2",
+      turnIndex: 1,
+      sourceLanguage: "es-MX",
+    });
+    assert.match(a2Prompt, /Scaffolding stage: a2\./);
+    assert.match(a2Prompt, /85% English/);
+    assert.match(a2Prompt, /concise contrastive transfer clarifications/i);
+
+    const b1Prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("B1"),
+      contextSummary: "CEFR: B1",
+      turnIndex: 1,
+      sourceLanguage: "es-CO",
+    });
+    assert.match(b1Prompt, /Scaffolding stage: immersion\./);
+    assert.match(b1Prompt, /100% English unless explainInL1 is explicitly triggered/);
+  });
+
+  it("handles explainInL1: true with concise Spanish guidance + 1 clean English example", () => {
+    const prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("B1"),
+      contextSummary: "CEFR: B1",
+      turnIndex: 2,
+      sourceLanguage: "es-DO",
+      explainInL1: true,
+    });
+
+    assert.match(prompt, /EXPLAIN_IN_L1 ACTIVE/);
+    assert.match(prompt, /max 3 lines/);
+    assert.match(prompt, /1 clean English example/);
+    assert.match(prompt, /zero Spanish words/);
+  });
+
+  it("does not force 100% Spanish instructions for explicit non-Spanish L1 learners without explainInL1", () => {
+    const prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("A1"),
+      contextSummary: "CEFR: A1",
+      turnIndex: 1,
+      moduleNumber: 1,
+      sourceLanguage: "fr-FR",
+    });
+
+    assert.match(prompt, /NON-SPANISH L1 CALIBRATION/);
+    assert.equal(prompt.includes("Write all task instructions, contrastive grammar tips (max 2 short sentences), and error feedback in 100% Spanish"), false);
+  });
+
+  it("keeps AUTHORITATIVE HUMAN TEACHER OVERRIDE strictly at index 0 above scaffolding rules", () => {
+    const override: TeacherInterventionBrief = {
+      id: "int_1",
+      learnerId: "learner_1",
+      organizationId: "org_1",
+      teacherId: "teacher_1",
+      courseId: "english-a1-foundations",
+      status: "responded",
+      recentLessonId: null,
+      evidenceSummary: {
+        recentEvidenceTypes: ["spoken_evidence"],
+        recentActivityIds: [],
+        latestEvidenceAt: "2026-12-30T00:00:00.000Z",
+      },
+      learningSignals: {
+        recommendations: ["Reinforce final /s/"],
+        activeTargets: ["coda_weakening"],
+      },
+      createdAt: "2026-12-30T00:00:00.000Z",
+      authority: "human_teacher",
+      overrideStatus: "active",
+      expiresAfterSessions: 3,
+      sessionsElapsed: 0,
+      teacherInterventionNote: "Reinforce final /s/ gently.",
+      targetPhonemesOrPatterns: ["coda_weakening"],
+    };
+
+    const prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("A1"),
+      contextSummary: "CEFR: A1",
+      turnIndex: 1,
+      moduleNumber: 1,
+      sourceLanguage: "es-DO",
+      activeTeacherOverrides: [override],
+    });
+
+    assert.equal(prompt.startsWith("### AUTHORITATIVE HUMAN TEACHER OVERRIDE"), true);
+    assert.ok(prompt.indexOf("### AUTHORITATIVE HUMAN TEACHER OVERRIDE") < prompt.indexOf("### PROGRESSIVE L1-TO-L2 SCAFFOLDING LADDER"));
   });
 });

@@ -125,6 +125,8 @@ export interface LearnTutorTurnRequest {
   activityId: string;
   sessionId?: string;
   learnerMessage?: string;
+  explainInL1?: boolean;
+  moduleNumber?: number;
   audioBase64?: string;
   audioMimeType?: string;
   audioDurationMs?: number;

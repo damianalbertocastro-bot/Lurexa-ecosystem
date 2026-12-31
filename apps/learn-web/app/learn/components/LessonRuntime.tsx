@@ -1168,6 +1168,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     key={block.id}
                     courseId={courseId}
                     lessonId={lessonId}
+                    moduleId={lesson.moduleId}
                     capability={capability}
                     scaffoldMode={activeScaffoldMode}
                     onCompleted={() => handleCapabilityCompleted(block.id)}

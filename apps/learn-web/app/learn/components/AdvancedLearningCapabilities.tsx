@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type {
-  AIRoleplayCapability,
-  LearnTutorTurn,
-  LearnTutorTurnResult,
-  ModelListeningCapability,
-  RecordedSpeakingCapability,
-  SpokenEvidenceRecord,
+import {
+  extractA1ModuleNumber,
+  type AIRoleplayCapability,
+  type LearnTutorTurn,
+  type LearnTutorTurnResult,
+  type ModelListeningCapability,
+  type RecordedSpeakingCapability,
+  type SpokenEvidenceRecord,
 } from "@lurexa/types";
 
 import { AudioWaveform } from "@lurexa/ui/AudioWaveform";
@@ -18,6 +19,7 @@ import { Button } from "@lurexa/ui/button";
 import { Input } from "@lurexa/ui/Input";
 import { AudioPreflightModal } from "@lurexa/ui/AudioPreflightModal";
 import { selectSupportedAudioRecordingMimeType } from "@lurexa/ui/audio-codec";
+import { useTranslation } from "@lurexa/i18n";
 
 type CapabilityContext = {
   courseId: string;
@@ -884,18 +886,22 @@ function defaultScaffoldingChipsForCefr(cefr: AIRoleplayCapability["cefr"]): str
 export function AIRoleplayActivity({
   courseId,
   lessonId,
+  moduleId,
   capability,
   scaffoldMode = "guided",
   onCompleted,
 }: CapabilityContext & {
+  moduleId?: string;
   capability: AIRoleplayCapability;
   scaffoldMode?: "high_support" | "guided" | "independent_transfer";
   onCompleted?: (activityId: string) => void;
 }) {
+  const { t } = useTranslation();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<LearnTutorTurn[]>([]);
   const [learnerMessage, setLearnerMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [explainingInL1, setExplainingInL1] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [provider, setProvider] = useState<LearnTutorTurnResult["provider"] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1054,8 +1060,18 @@ export function AIRoleplayActivity({
     }
   }
 
-  async function sendTurn(customMessage?: string) {
-    const message = (customMessage ?? learnerMessage).trim();
+  const activeModuleNumber = extractA1ModuleNumber({
+    moduleId: moduleId ?? null,
+    lessonId,
+    activityId: capability.id,
+  });
+  const showExplainInL1Chip = capability.cefr === "A1" || capability.cefr === "A2";
+
+  async function sendTurn(customMessage?: string, options?: { explainInL1?: boolean }) {
+    const isExplainInL1 = options?.explainInL1 === true;
+    const message = isExplainInL1
+      ? (customMessage?.trim() || "Explicar en español")
+      : (customMessage ?? learnerMessage).trim();
     if (!message || sending) return;
 
     const optimisticTurn: LearnTutorTurn = {
@@ -1065,8 +1081,11 @@ export function AIRoleplayActivity({
     };
     const previousTranscript = transcript;
     setTranscript((prev) => [...prev, optimisticTurn]);
-    setLearnerMessage("");
+    if (!isExplainInL1) {
+      setLearnerMessage("");
+    }
     setSending(true);
+    if (isExplainInL1) setExplainingInL1(true);
     setError(null);
 
     try {
@@ -1078,6 +1097,8 @@ export function AIRoleplayActivity({
           lessonId,
           activityId: capability.id,
           ...(sessionId ? { sessionId } : {}),
+          ...(activeModuleNumber ? { moduleNumber: activeModuleNumber } : {}),
+          ...(isExplainInL1 ? { explainInL1: true } : {}),
           learnerMessage: message,
         }),
       });
@@ -1086,7 +1107,9 @@ export function AIRoleplayActivity({
       handleRoleplayResult(result);
     } catch (sendError) {
       setTranscript(previousTranscript);
-      setLearnerMessage(message);
+      if (!isExplainInL1) {
+        setLearnerMessage(message);
+      }
       const rawMsg = sendError instanceof Error ? sendError.message : "Unable to continue the roleplay.";
       const friendlyMsg =
         rawMsg.includes("extensible") ||
@@ -1100,6 +1123,7 @@ export function AIRoleplayActivity({
       setFallbackMode(true);
     } finally {
       setSending(false);
+      setExplainingInL1(false);
     }
   }
 
@@ -1291,7 +1315,7 @@ export function AIRoleplayActivity({
                 : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-muted)]"
             }`}
           >
-            {partnerVoiceEnabled ? "🔊 Partner Voice: ON" : "🔇 Partner Voice: OFF"}
+            {partnerVoiceEnabled ? t("learn.tutor.partnerVoiceOn") : t("learn.tutor.partnerVoiceOff")}
           </button>
           <button
             type="button"
@@ -1302,7 +1326,7 @@ export function AIRoleplayActivity({
                 : "border-[var(--lx-border)] bg-[var(--lx-canvas)] text-[var(--lx-muted)]"
             }`}
           >
-            {listeningChallengeMode ? "👂 Listening Mode (Text Hidden)" : "👁️ Show Partner Text"}
+            {listeningChallengeMode ? t("learn.tutor.listeningModeOn") : t("learn.tutor.showPartnerText")}
           </button>
           {provider ? (
             <span
@@ -1315,10 +1339,10 @@ export function AIRoleplayActivity({
               }`}
             >
               {provider === "gemini"
-                ? "✨ Lurexa Mind AI (Gemini)"
+                ? t("learn.tutor.providerGemini")
                 : provider === "openrouter"
-                  ? "🚀 Lurexa Mind AI (OpenRouter)"
-                  : "Practice Mode"}
+                  ? t("learn.tutor.providerOpenRouter")
+                  : t("learn.tutor.providerPractice")}
             </span>
           ) : null}
         </div>
@@ -1330,15 +1354,15 @@ export function AIRoleplayActivity({
       <div className="mt-4 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4 text-xs text-[var(--lx-muted)] space-y-2">
         <div className="flex flex-wrap gap-4">
           <span>
-            <strong className="text-[var(--lx-ink)]">Partner Role:</strong> {capability.scenario.role}
+            <strong className="text-[var(--lx-ink)]">{t("learn.tutor.partnerRoleLabel")}</strong> {capability.scenario.role}
           </span>
           <span>
-            <strong className="text-[var(--lx-ink)]">Your Communicative Goal:</strong> {capability.scenario.learnerGoal}
+            <strong className="text-[var(--lx-ink)]">{t("learn.tutor.yourGoalLabel")}</strong> {capability.scenario.learnerGoal}
           </span>
         </div>
         {capability.scenario.goalCriteria && capability.scenario.goalCriteria.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">Success Criteria:</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--lx-muted)]">{t("learn.tutor.successCriteriaLabel")}</span>
             {capability.scenario.goalCriteria.map((criterion) => (
               <span key={criterion} className="rounded-lg border border-[var(--lx-border)] bg-[var(--lx-surface)] px-2 py-0.5 text-[11px] text-[var(--lx-ink)]">
                 • {criterion}
@@ -1351,7 +1375,7 @@ export function AIRoleplayActivity({
       {/* Fallback Notice Banner only if explicit network/provider error occurred */}
       {fallbackMode && error ? (
         <div className="mt-4 rounded-2xl bg-[var(--lx-warning-surface)] border border-[var(--lx-warning-text)]/25 p-3.5 text-xs text-[var(--lx-ink)] flex items-center justify-between gap-3">
-          <span>⚠️ Offline practice mode active. Your conversational turns continue saving to your Learner Model.</span>
+          <span>{t("learn.tutor.offlineNotice")}</span>
         </div>
       ) : null}
 
@@ -1360,7 +1384,7 @@ export function AIRoleplayActivity({
         {initialLoading ? (
           <div className="flex items-center gap-3 p-4 text-xs text-[var(--lx-muted)] animate-pulse">
             <div className="h-2.5 w-2.5 rounded-full bg-teal-400 animate-ping" />
-            <span>Connecting to live conversational partner…</span>
+            <span>{t("learn.tutor.connectingPartner")}</span>
           </div>
         ) : (
           transcript.map((turn, index) => (
@@ -1374,7 +1398,7 @@ export function AIRoleplayActivity({
             >
               <div className="flex items-center justify-between gap-2 mb-1">
                 <p className="text-[10px] uppercase font-bold tracking-wider opacity-60">
-                  {turn.sender === "learner" ? "You" : capability.scenario.role}
+                  {turn.sender === "learner" ? t("learn.tutor.youLabel") : capability.scenario.role}
                 </p>
                 <div className="flex items-center gap-1.5">
                   {turn.sender === "tutor" ? (
@@ -1383,22 +1407,22 @@ export function AIRoleplayActivity({
                       onClick={() => void speakPartnerText(turn.text, index)}
                       className="rounded-md border border-[var(--lx-border)] bg-[var(--lx-surface-elevated)] px-2 py-0.5 text-[10px] font-bold text-[var(--lx-primary-text)] hover:bg-[var(--lx-surface-tint)] transition"
                     >
-                      {speakingTurnIndex === index ? "🔊 Playing…" : "🔊 Listen"}
+                      {speakingTurnIndex === index ? t("learn.tutor.playingButton") : t("learn.tutor.listenButton")}
                     </button>
                   ) : null}
                   {turn.isAudio ? (
                     <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
-                      🎙️ Spoken
+                      {t("learn.tutor.spokenBadge")}
                     </span>
                   ) : null}
                 </div>
               </div>
               {turn.sender === "tutor" && listeningChallengeMode ? (
                 <p className="italic text-xs text-[var(--lx-muted)]">
-                  [Listening Challenge active — tap 🔊 Listen above or toggle &ldquo;Show Partner Text&rdquo; to reveal.]
+                  {t("learn.tutor.listeningHiddenHint")}
                 </p>
               ) : (
-                <p>{turn.text}</p>
+                <p className="whitespace-pre-line">{turn.text}</p>
               )}
               {turn.audioFeedback?.feedback ? (
                 <div className="mt-2 text-[11px] rounded-lg border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] p-2 text-[var(--lx-ink)]">
@@ -1411,7 +1435,7 @@ export function AIRoleplayActivity({
         )}
         {sending ? (
           <div className="border border-[var(--lx-border)] bg-[var(--lx-surface)] text-[var(--lx-muted)] rounded-2xl px-4 py-3 max-w-[50%] text-xs italic animate-pulse">
-            Partner is thinking &amp; replying…
+            {t("learn.tutor.thinkingPartner")}
           </div>
         ) : null}
       </div>
@@ -1419,7 +1443,7 @@ export function AIRoleplayActivity({
       {/* Natural Communicative Recast Tip */}
       {communicativeRecast ? (
         <div className="mt-3 rounded-xl border border-[var(--lx-info-text)]/25 bg-[var(--lx-info-surface)] px-3.5 py-2.5 text-xs text-[var(--lx-ink)]">
-          <strong className="text-[var(--lx-info-text)]">Natural Phrasing Tip:</strong> {communicativeRecast}
+          <strong className="text-[var(--lx-info-text)]">{t("learn.tutor.recastTipLabel")}</strong> {communicativeRecast}
         </div>
       ) : null}
 
@@ -1427,7 +1451,7 @@ export function AIRoleplayActivity({
       {showScaffoldingChips ? (
         <div className="mt-4">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-1.5">
-            Useful {capability.cefr} Scenario Starters:
+            {t("learn.tutor.startersLabel")} ({capability.cefr})
           </p>
           <div className="flex flex-wrap gap-2">
             {quickScaffoldingChips.map((phrase) => (
@@ -1445,6 +1469,20 @@ export function AIRoleplayActivity({
         </div>
       ) : null}
 
+      {/* Single Quick-Action L1 Support Chip for A1 & A2 Lessons */}
+      {showExplainInL1Chip && !isRecordingVoice ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
+            onClick={() => void sendTurn(t("learn.tutor.explainInL1Chip"), { explainInL1: true })}
+            className="rounded-full border border-[var(--lx-primary)]/35 bg-[var(--lx-surface-tint)] px-3.5 py-1.5 text-xs font-bold text-[var(--lx-primary-text)] shadow-2xs transition hover:brightness-95 disabled:opacity-40"
+          >
+            {explainingInL1 ? t("learn.tutor.explainInL1Sending") : t("learn.tutor.explainInL1Chip")}
+          </button>
+        </div>
+      ) : null}
+
       {/* Fluid Text & Voice Input Section */}
       {isRecordingVoice ? (
         <div className="mt-4 rounded-2xl border border-rose-400/40 bg-rose-500/10 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in">
@@ -1452,7 +1490,7 @@ export function AIRoleplayActivity({
             <AudioWaveform active={true} variant="recording" barCount={16} />
             <div>
               <span className="text-xs font-black text-rose-300 animate-pulse block">
-                ● Recording your spoken turn ({voiceElapsedSeconds}s)
+                {t("learn.tutor.recordingLabel")} ({voiceElapsedSeconds}s)
               </span>
               {voiceTranscriptPreview ? (
                 <span className="text-xs text-slate-300 italic block mt-0.5 max-w-sm truncate">
@@ -1467,19 +1505,19 @@ export function AIRoleplayActivity({
               onClick={cancelVoiceRecording}
               className="rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] px-3 py-2 text-xs font-bold text-[var(--lx-muted)] hover:bg-[var(--lx-surface-elevated)] transition"
             >
-              Cancel
+              {t("learn.tutor.cancel")}
             </Button>
             <Button
               type="button"
               onClick={() => void stopVoiceRecordingAndSend()}
               className="rounded-xl bg-[var(--lx-success)] px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110 transition"
             >
-              ✓ Send Spoken Turn
+              {t("learn.tutor.sendSpokenTurn")}
             </Button>
           </div>
         </div>
       ) : (
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
           <Input
             value={learnerMessage}
             onChange={(event) => setLearnerMessage(event.target.value)}
@@ -1487,18 +1525,18 @@ export function AIRoleplayActivity({
               if (event.key === "Enter") void sendTurn();
             }}
             disabled={initialLoading || sending}
-            placeholder="Speak with mic or type your English response…"
+            placeholder={t("learn.tutor.inputPlaceholder")}
             className="min-w-0 flex-1 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-4 py-3 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] outline-none focus:border-[var(--lx-primary)] focus:ring-1 focus:ring-[var(--lx-primary)] disabled:opacity-50"
           />
           <Button
             type="button"
-            title="Speak your answer with microphone"
+            title={t("learn.tutor.speakTitle")}
             disabled={sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
             onClick={() => void startVoiceRecording()}
             className="rounded-2xl border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-4 py-3 text-sm font-bold text-[var(--lx-primary-text)] hover:brightness-95 transition disabled:opacity-40 flex items-center gap-1.5"
           >
             <span>🎙️</span>
-            <span className="hidden sm:inline">Speak</span>
+            <span className="hidden sm:inline">{t("learn.tutor.speakButton")}</span>
           </Button>
           <Button
             type="button"
@@ -1506,7 +1544,7 @@ export function AIRoleplayActivity({
             onClick={() => void sendTurn()}
             className="rounded-2xl bg-[var(--lx-primary)] px-6 py-3 text-sm font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-40 transition"
           >
-            {sending ? "…" : "Send"}
+            {sending ? "…" : t("learn.tutor.sendButton")}
           </Button>
         </div>
       )}
@@ -1514,14 +1552,14 @@ export function AIRoleplayActivity({
       {/* Goal Progress & Guidance */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--lx-muted)]">
         <span>
-          Turns: <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
+          {t("learn.tutor.turnsLabel")} <strong>{learnerTurns}</strong> / {capability.scenario.maximumTurns}
         </span>
         <span className={goalAchieved ? "text-teal-300 font-semibold" : "text-slate-300"}>
           {goalProgressSummary
             ? goalProgressSummary
             : goalAchieved
-              ? "✓ Communicative goal achieved! Ready to complete."
-              : `Work toward your goal (${capability.scenario.minimumTurns}+ substantive turns).`}
+              ? t("learn.tutor.goalAchievedDefault")
+              : `${t("learn.tutor.goalProgressDefault")} (${capability.scenario.minimumTurns}+)`}
         </span>
       </div>
 
@@ -1541,7 +1579,7 @@ export function AIRoleplayActivity({
             }}
             className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20 transition"
           >
-            Retry Turn
+            {t("learn.tutor.retryTurn")}
           </Button>
         </div>
       ) : null}
