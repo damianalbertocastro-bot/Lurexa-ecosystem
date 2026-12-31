@@ -1865,6 +1865,9 @@ export class PlacementAssessmentService {
     }
 
     const targetOrgId = input.organizationId?.trim() || ORGANIZATION_ID;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(targetOrgId)) {
+      throw new Error("Invalid organization identifier.");
+    }
     const normalizedSourceLanguage = input.sourceLanguage?.trim() || "es-DO";
     const now = new Date().toISOString();
     const recommendedCourseId = A1_PRODUCTION_COURSE_ID;
@@ -1887,6 +1890,7 @@ export class PlacementAssessmentService {
       input.databaseOverride ?? (getServerFirestore() as unknown as PlacementBypassFirestoreLike);
 
     const userRef = db.collection("users").doc(uid);
+    const entitlementRef = db.collection("billing_entitlements").doc(uid);
     const membershipRef = db.collection("organizations").doc(targetOrgId).collection("members").doc(uid);
     const userMembershipRef = db
       .collection("user-memberships")
@@ -1894,12 +1898,18 @@ export class PlacementAssessmentService {
       .collection("organizations")
       .doc(targetOrgId);
 
-    const [existingUserSnap, existingMembershipSnap] = await Promise.all([
+    const [existingUserSnap, existingEntitlementSnap, existingMembershipSnap] = await Promise.all([
       userRef.get(),
+      entitlementRef.get(),
       membershipRef.get(),
     ]);
 
+    if (targetOrgId !== ORGANIZATION_ID && !existingMembershipSnap.exists) {
+      throw new Error("Not authorized to enroll into the requested organization via placement bypass.");
+    }
+
     const existingUser = existingUserSnap.exists ? existingUserSnap.data() ?? {} : {};
+    const existingEntitlement = existingEntitlementSnap.exists ? existingEntitlementSnap.data() ?? {} : {};
     const existingTierRaw =
       typeof existingUser.subscriptionTier === "string" && existingUser.subscriptionTier.trim().length > 0
         ? existingUser.subscriptionTier.trim()
@@ -1910,10 +1920,20 @@ export class PlacementAssessmentService {
         : null;
     const existingTierLower = existingTierRaw?.toLowerCase() ?? "";
     const existingPlanKeyLower = existingPlanKeyRaw?.toLowerCase() ?? "";
+    const nonPaidPlanKeys = new Set<string>(["basic", "free", "teach_starter"]);
+
+    const entitlementStatus =
+      typeof existingEntitlement.status === "string" ? existingEntitlement.status.toLowerCase() : "";
+    const entitlementPlanKey =
+      typeof existingEntitlement.planKey === "string" ? existingEntitlement.planKey.toLowerCase() : "";
+    const hasActivePaidEntitlementDoc =
+      (entitlementStatus === "active" || entitlementStatus === "trialing")
+      && Boolean(entitlementPlanKey && !nonPaidPlanKeys.has(entitlementPlanKey));
 
     const isPaidTier = Boolean(
       (existingTierRaw && (SubscriptionService.hasTierAccess(existingTierRaw, "plus") || existingTierLower === "business"))
-      || (existingPlanKeyRaw && existingPlanKeyLower !== "basic" && existingPlanKeyLower !== "free")
+      || (existingPlanKeyRaw && !nonPaidPlanKeys.has(existingPlanKeyLower))
+      || hasActivePaidEntitlementDoc
     );
 
     const resolvedSubscriptionTier = existingTierRaw ?? "basic";

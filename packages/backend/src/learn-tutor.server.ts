@@ -221,11 +221,13 @@ export interface GeminiRoleplayTurnOutput {
   };
 }
 
-function evaluateRoleplayGoalProgress(input: {
+export function evaluateRoleplayGoalProgress(input: {
   capability: AIRoleplayCapability;
   transcript: LearnTutorTurn[];
 }): { goalAchieved: boolean; goalProgressSummary: string; communicativeRecast?: string } {
-  const learnerTurns = input.transcript.filter((turn) => turn.sender === "learner");
+  const learnerTurns = input.transcript.filter(
+    (turn) => turn.sender === "learner" && !turn.isSupportRequest,
+  );
   const substantiveTurns = learnerTurns.filter((turn) => {
     const words = turn.text.replace(/[^a-zA-Z0-9'\s-]/g, " ").trim().split(/\s+/).filter(Boolean);
     return input.capability.cefr === "A1" ? words.length >= 2 : words.length >= 4;
@@ -295,7 +297,7 @@ export interface ScaffoldingPromptInput {
 
 export function buildScaffoldingPromptBlock(input: ScaffoldingPromptInput): string {
   const normalizedLevel = input.cefrLevel.trim().toUpperCase() || "A1";
-  const normalizedSourceLanguage = input.sourceLanguage?.trim() || "es-DO";
+  const normalizedSourceLanguage = input.sourceLanguage?.trim() || "und";
   const spanishLearner = isSpanishL1(normalizedSourceLanguage);
   const effectiveModuleNumber =
     typeof input.moduleNumber === "number" && Number.isInteger(input.moduleNumber) && input.moduleNumber >= 1 && input.moduleNumber <= 8
@@ -305,7 +307,7 @@ export function buildScaffoldingPromptBlock(input: ScaffoldingPromptInput): stri
 
   const stageRules: Record<ScaffoldingStage, string> = {
     a1_early:
-      "SCAFFOLDING STAGE a1_early (A1 Modules 1–4): Write all task instructions, contrastive grammar tips (max 2 short sentences), and error feedback in 100% Spanish. Require short English production from the learner.",
+      "SCAFFOLDING STAGE a1_early (A1 Modules 1–4): Write all task instructions, contrastive grammar tips (max 2 short sentences), and error feedback in 100% Spanish. Keep the in-character dialogue model in natural English and require short English production from the learner.",
     a1_late:
       "SCAFFOLDING STAGE a1_late (A1 Modules 5–8): Prompt in simple English first; switch to Spanish only when the learner stalls, asks for help, or repeats an L1 transfer error.",
     a2:
@@ -568,10 +570,12 @@ async function recordRoleplayEvidence(input: {
   modelId?: string;
   turnIndex: number;
   learnerTurnText: string;
+  isSupportRequest?: boolean;
 }): Promise<void> {
   const repository = new FirestoreLearningEvidenceRepository();
   const now = new Date().toISOString();
-  const evidenceId = `learn_roleplay_${input.actor.uid}_${input.sessionId}_${input.turnIndex}_${Date.now()}`
+  const suffix = input.isSupportRequest ? "l1_scaffold" : `${input.turnIndex}`;
+  const evidenceId = `learn_roleplay_${input.actor.uid}_${input.sessionId}_${suffix}_${Date.now()}`
   .replace(/[^a-zA-Z0-9._-]/g, "_");
 
   await repository.append({
@@ -590,13 +594,14 @@ async function recordRoleplayEvidence(input: {
     observedAt: now,
     dataClassification: "sensitive",
     payload: {
-      event: "ai_roleplay.turn",
+      event: input.isSupportRequest ? "ai_roleplay.l1_scaffold" : "ai_roleplay.turn",
       turnIndex: input.turnIndex,
       scenarioPhase: scenarioPhase(input.capability, input.turnIndex),
       learnerMessageLength: input.learnerTurnText.trim().length,
       competencyIds: input.capability.competencyIds,
       provider: input.provider,
-      completedMinimumTurns: input.turnIndex >= input.capability.scenario.minimumTurns,
+      completedMinimumTurns: !input.isSupportRequest && input.turnIndex >= input.capability.scenario.minimumTurns,
+      isSupportRequest: Boolean(input.isSupportRequest),
       scenarioId: input.capability.id,
     },
     provenance: {
@@ -747,11 +752,13 @@ export const LearnTutorService = {
       courseId: course.id,
     };
 
-    const resolvedModuleNumber = extractA1ModuleNumber({
-      moduleNumber: request.moduleNumber ?? null,
+    const serverDerivedModuleNumber = extractA1ModuleNumber({
       lessonId: request.lessonId,
       activityId: request.activityId,
     });
+    const resolvedModuleNumber =
+      serverDerivedModuleNumber
+      ?? extractA1ModuleNumber({ moduleNumber: request.moduleNumber ?? null });
 
     const [{ session }, scoped, activeTeacherOverrides, sourceLanguage] = await Promise.all([
       loadOrCreateSession({ actor, organizationId, request: canonicalRequest }),
@@ -769,7 +776,10 @@ export const LearnTutorService = {
       resolveLearnerSourceLanguage(actor.uid),
     ]);
 
-    const turnIndex = session.transcript.filter((turn) => turn.sender === "learner").length + 1;
+    const completedLearnerTurns = session.transcript.filter(
+      (turn) => turn.sender === "learner" && !turn.isSupportRequest,
+    ).length;
+    const turnIndex = explainInL1 ? Math.max(1, completedLearnerTurns) : completedLearnerTurns + 1;
     const audioOverrideBlock = buildHumanTeacherOverridePromptBlock(activeTeacherOverrides);
     const audioScaffoldingBlock = buildScaffoldingPromptBlock({
       cefrLevel: capability.cefr,
@@ -851,6 +861,7 @@ export const LearnTutorService = {
       text: learnerTurnText,
       timestamp: now,
       isAudio: isAudioTurn,
+      ...(explainInL1 ? { isSupportRequest: true } : {}),
       ...(geminiOutput?.transcription ? { transcription: geminiOutput.transcription } : {}),
       ...(geminiOutput?.audioFeedback ? { audioFeedback: geminiOutput.audioFeedback } : {}),
     };
@@ -862,8 +873,9 @@ export const LearnTutorService = {
       sender: "tutor",
       text: tutorTurnText,
       timestamp: new Date().toISOString(),
+      ...(explainInL1 ? { isSupportRequest: true } : {}),
     };
-    const complete = turnIndex >= capability.scenario.maximumTurns;
+    const complete = !explainInL1 && turnIndex >= capability.scenario.maximumTurns;
     const savedSession = await saveSessionTurn({ session, learnerTurn, tutorTurn, provider, complete });
 
     if (complete && activeTeacherOverrides.length > 0) {
@@ -882,6 +894,7 @@ export const LearnTutorService = {
       modelId: geminiOutput?.model,
       turnIndex,
       learnerTurnText,
+      isSupportRequest: explainInL1,
     });
 
     const goalEvaluation = evaluateRoleplayGoalProgress({
@@ -889,7 +902,7 @@ export const LearnTutorService = {
       transcript: savedSession.transcript,
     });
 
-    if (goalEvaluation.goalAchieved || turnIndex >= capability.scenario.maximumTurns) {
+    if (!explainInL1 && (goalEvaluation.goalAchieved || turnIndex >= capability.scenario.maximumTurns)) {
       await CoursePlatformService.recordCapabilityCompletion(
         actor,
         course.id,

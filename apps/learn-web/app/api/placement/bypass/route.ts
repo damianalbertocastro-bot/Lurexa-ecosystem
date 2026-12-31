@@ -26,10 +26,6 @@ export async function POST(request: Request): Promise<Response> {
       // Allow empty POST body with sensible defaults
     }
 
-    const organizationId =
-      typeof body.organizationId === "string" && body.organizationId.trim().length > 0
-        ? body.organizationId.trim().slice(0, 128)
-        : undefined;
     const sourceLanguage =
       typeof body.sourceLanguage === "string" && body.sourceLanguage.trim().length > 0
         ? body.sourceLanguage.trim().slice(0, 16)
@@ -42,7 +38,6 @@ export async function POST(request: Request): Promise<Response> {
     const result = await PlacementAssessmentService.bypassZeroBeginnerPlacement({
       uid: actor.uid,
       email: actor.email,
-      organizationId,
       sourceLanguage,
       goal,
     });

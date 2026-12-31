@@ -26,9 +26,10 @@ const A1_MODULE_ONE_SLUGS: ReadonlySet<string> = new Set<string>([
 
 const A1_MODULE_ONE_LESSON_SLUGS: ReadonlySet<string> = new Set<string>([
   "a1-introduce-yourself",
-  "a1-countries-origins",
+  "a1-ask-your-name",
+  "a1-countries-identity",
   "a1-be-questions",
-  "a1-occupations",
+  "a1-student-worker",
   "a1-personal-profile",
   "a1-spell-your-name",
   "a1-ask-repeat",

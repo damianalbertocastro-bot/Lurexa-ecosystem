@@ -1078,6 +1078,7 @@ export function AIRoleplayActivity({
       sender: "learner",
       text: message,
       timestamp: new Date().toISOString(),
+      ...(isExplainInL1 ? { isSupportRequest: true } : {}),
     };
     const previousTranscript = transcript;
     setTranscript((prev) => [...prev, optimisticTurn]);
@@ -1255,6 +1256,7 @@ export function AIRoleplayActivity({
         formData.append("lessonId", lessonId);
         formData.append("activityId", capability.id);
         if (sessionId) formData.append("sessionId", sessionId);
+        if (activeModuleNumber) formData.append("moduleNumber", String(activeModuleNumber));
         formData.append("audio", audioBlob, "roleplay-spoken-turn.webm");
         if (voiceTranscriptPreview) formData.append("transcript", voiceTranscriptPreview);
 
@@ -1289,7 +1291,7 @@ export function AIRoleplayActivity({
     recorder.stop();
   }
 
-  const learnerTurns = transcript.filter((turn) => turn.sender === "learner").length;
+  const learnerTurns = transcript.filter((turn) => turn.sender === "learner" && !turn.isSupportRequest).length;
   const quickScaffoldingChips =
     capability.scenario.scaffoldingChips && capability.scenario.scaffoldingChips.length > 0
       ? capability.scenario.scaffoldingChips
@@ -1474,7 +1476,7 @@ export function AIRoleplayActivity({
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={sending || initialLoading || learnerTurns >= capability.scenario.maximumTurns}
+            disabled={sending || initialLoading}
             onClick={() => void sendTurn(t("learn.tutor.explainInL1Chip"), { explainInL1: true })}
             className="rounded-full border border-[var(--lx-primary)]/35 bg-[var(--lx-surface-tint)] px-3.5 py-1.5 text-xs font-bold text-[var(--lx-primary-text)] shadow-2xs transition hover:brightness-95 disabled:opacity-40"
           >

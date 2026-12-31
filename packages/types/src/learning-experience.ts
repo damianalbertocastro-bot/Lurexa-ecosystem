@@ -91,6 +91,7 @@ export interface LearnTutorTurn {
   text: string;
   timestamp: string;
   isAudio?: boolean;
+  isSupportRequest?: boolean;
   transcription?: string;
   audioFeedback?: {
     intelligibilityScore?: number;

@@ -12,7 +12,10 @@ import {
   type PlacementBypassFirestoreDocRef,
   type PlacementBypassFirestoreLike,
 } from "../../packages/backend/src/placement-assessment.server";
-import { buildLearnTutorSystemInstruction } from "../../packages/backend/src/learn-tutor.server";
+import {
+  buildLearnTutorSystemInstruction,
+  evaluateRoleplayGoalProgress,
+} from "../../packages/backend/src/learn-tutor.server";
 import type { AIRoleplayCapability, TeacherInterventionBrief } from "@lurexa/types";
 
 function createInMemoryFirestore(seed: Record<string, Record<string, unknown>> = {}): {
@@ -82,6 +85,18 @@ describe("A1 Spanish scaffolding helpers", () => {
     );
     assert.equal(
       extractA1ModuleNumber({ lessonId: "a1-introduce-yourself", moduleOrder: 5 }),
+      1,
+    );
+    assert.equal(
+      extractA1ModuleNumber({ lessonId: "a1-ask-your-name", moduleOrder: 5 }),
+      1,
+    );
+    assert.equal(
+      extractA1ModuleNumber({ lessonId: "a1-countries-identity", moduleOrder: 5 }),
+      1,
+    );
+    assert.equal(
+      extractA1ModuleNumber({ lessonId: "a1-student-worker", moduleOrder: 5 }),
       1,
     );
     assert.equal(
@@ -189,6 +204,11 @@ describe("Core bypassZeroBeginnerPlacement", () => {
           ...paidSeed,
           paddleCustomerId: "ctm_keep_me",
         },
+        [`organizations/org_custom/members/${uid}`]: {
+          userId: uid,
+          orgId: "org_custom",
+          role: "student",
+        },
       });
 
       const result = await bypassZeroBeginnerPlacement(uid, "org_custom", "es-CO", {
@@ -213,6 +233,59 @@ describe("Core bypassZeroBeginnerPlacement", () => {
       }
       assert.equal(store.get(`organizations/org_custom/members/${uid}`)?.role, "student");
     }
+  });
+
+  it("blocks arbitrary self-enrollment into non-default organizations without existing membership", async () => {
+    const { db, store } = createInMemoryFirestore();
+    await assert.rejects(
+      () =>
+        bypassZeroBeginnerPlacement("learner_attacker", "org_business_victim", "es-DO", {
+          databaseOverride: db,
+          skipCurriculumProvision: true,
+          skipIntelligenceRefresh: true,
+        }),
+      /Not authorized to enroll into the requested organization/i,
+    );
+    assert.equal(store.get("organizations/org_business_victim/members/learner_attacker"), undefined);
+
+    await assert.rejects(
+      () =>
+        bypassZeroBeginnerPlacement("learner_attacker", "bad/org", "es-DO", {
+          databaseOverride: db,
+          skipCurriculumProvision: true,
+          skipIntelligenceRefresh: true,
+        }),
+      /Invalid organization identifier/i,
+    );
+  });
+
+  it("respects active billing_entitlements even when users.subscriptionTier is missing, and treats teach_starter as non-paid", async () => {
+    const paidEnt = createInMemoryFirestore({
+      "billing_entitlements/learner_ent": {
+        status: "active",
+        planKey: "learn_plus",
+      },
+    });
+    const entResult = await bypassZeroBeginnerPlacement("learner_ent", null, "es-DO", {
+      databaseOverride: paidEnt.db,
+      skipCurriculumProvision: true,
+      skipIntelligenceRefresh: true,
+    });
+    assert.equal(entResult.trialUsageLimits, undefined);
+    assert.equal(paidEnt.store.get("users/learner_ent")?.trialUsageLimits, undefined);
+
+    const starter = createInMemoryFirestore({
+      "users/learner_starter": {
+        planKey: "teach_starter",
+      },
+    });
+    const starterResult = await bypassZeroBeginnerPlacement("learner_starter", null, "es-DO", {
+      databaseOverride: starter.db,
+      skipCurriculumProvision: true,
+      skipIntelligenceRefresh: true,
+    });
+    assert.deepEqual(starterResult.trialUsageLimits, { maxAiTurns: 40, maxVoiceMinutes: 15 });
+    assert.equal(starter.store.get("users/learner_starter")?.planKey, "teach_starter");
   });
 });
 
@@ -365,5 +438,35 @@ describe("Lurexa Mind progressive A1–C2 scaffolding prompt builder", () => {
 
     assert.equal(prompt.startsWith("### AUTHORITATIVE HUMAN TEACHER OVERRIDE"), true);
     assert.ok(prompt.indexOf("### AUTHORITATIVE HUMAN TEACHER OVERRIDE") < prompt.indexOf("### PROGRESSIVE L1-TO-L2 SCAFFOLDING LADDER"));
+  });
+
+  it("defaults unset sourceLanguage to neutral und instead of forcing Spanish", () => {
+    const prompt = buildLearnTutorSystemInstruction({
+      capability: makeCapability("A1"),
+      contextSummary: "CEFR: A1",
+      turnIndex: 1,
+      moduleNumber: 1,
+      sourceLanguage: null,
+    });
+
+    assert.match(prompt, /sourceLanguage: und\./);
+    assert.match(prompt, /NON-SPANISH L1 CALIBRATION/);
+    assert.equal(prompt.includes("100% Spanish"), false);
+  });
+
+  it("excludes explainInL1 support requests from substantive turns and roleplay goal achievement", () => {
+    const evaluation = evaluateRoleplayGoalProgress({
+      capability: makeCapability("A1"),
+      transcript: [
+        { sender: "tutor", text: "Hi! What is your name?", timestamp: "t0" },
+        { sender: "learner", text: "Explicar en español", timestamp: "t1", isSupportRequest: true },
+        { sender: "tutor", text: "Responde con tu nombre.", timestamp: "t2", isSupportRequest: true },
+        { sender: "learner", text: "Explicar en español", timestamp: "t3", isSupportRequest: true },
+        { sender: "tutor", text: "Ejemplo: My name is Ana.", timestamp: "t4", isSupportRequest: true },
+      ],
+    });
+
+    assert.equal(evaluation.goalAchieved, false);
+    assert.match(evaluation.goalProgressSummary, /0\/2 substantive turns/);
   });
 });
