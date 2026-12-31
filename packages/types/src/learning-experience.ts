@@ -91,6 +91,7 @@ export interface LearnTutorTurn {
   text: string;
   timestamp: string;
   isAudio?: boolean;
+  isSupportRequest?: boolean;
   transcription?: string;
   audioFeedback?: {
     intelligibilityScore?: number;
@@ -125,6 +126,8 @@ export interface LearnTutorTurnRequest {
   activityId: string;
   sessionId?: string;
   learnerMessage?: string;
+  explainInL1?: boolean;
+  moduleNumber?: number;
   audioBase64?: string;
   audioMimeType?: string;
   audioDurationMs?: number;

@@ -76,6 +76,10 @@ export async function POST(request: Request): Promise<Response> {
       const sessionId = formData.get("sessionId");
       const action = formData.get("action");
       const learnerMessage = formData.get("learnerMessage") || formData.get("transcript");
+      const explainInL1Raw = formData.get("explainInL1");
+      const moduleNumberRaw = formData.get("moduleNumber");
+      const parsedModuleNumber =
+        typeof moduleNumberRaw === "string" ? Number.parseInt(moduleNumberRaw, 10) : Number.NaN;
       const audioFile = formData.get("audio");
 
       let audioBase64: string | undefined;
@@ -109,6 +113,10 @@ export async function POST(request: Request): Promise<Response> {
         sessionId: typeof sessionId === "string" ? sessionId : undefined,
         action: typeof action === "string" ? action : undefined,
         learnerMessage: typeof learnerMessage === "string" ? learnerMessage : undefined,
+        ...(explainInL1Raw === "true" ? { explainInL1: true } : {}),
+        ...(Number.isInteger(parsedModuleNumber) && parsedModuleNumber >= 1 && parsedModuleNumber <= 8
+          ? { moduleNumber: parsedModuleNumber }
+          : {}),
         audioBase64,
         audioMimeType,
       };
@@ -118,6 +126,15 @@ export async function POST(request: Request): Promise<Response> {
         throw new Error("Invalid tutor request.");
       }
       payload = body as Partial<LearnTutorTurnRequest> & { action?: string };
+      payload.explainInL1 = payload.explainInL1 === true;
+      if (
+        typeof payload.moduleNumber !== "number"
+        || !Number.isInteger(payload.moduleNumber)
+        || payload.moduleNumber < 1
+        || payload.moduleNumber > 8
+      ) {
+        delete payload.moduleNumber;
+      }
 
       if (typeof payload.audioBase64 === "string" && payload.audioBase64.length > 0) {
         if (payload.audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
@@ -156,7 +173,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    if (!payload.learnerMessage && !payload.audioBase64) {
+    if (!payload.learnerMessage && !payload.audioBase64 && !payload.explainInL1) {
       throw new Error("Write or speak a response to continue the roleplay.");
     }
 

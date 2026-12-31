@@ -17,6 +17,7 @@ export interface LanguageSelectorProps extends HTMLAttributes<HTMLDivElement> {
   variant?: "standalone" | "segmented" | "pill";
   compact?: boolean;
   refresh?: boolean;
+  locales?: readonly SupportedLocale[];
   onLocaleChange?: (locale: SupportedLocale) => void;
   className?: string;
 }
@@ -27,6 +28,7 @@ export function LanguageSelector({
   variant = "standalone",
   compact = false,
   refresh,
+  locales,
   onLocaleChange,
   className = "",
   ...props
@@ -87,13 +89,16 @@ export function LanguageSelector({
     [setLocale, onLocaleChange, shouldRefresh],
   );
 
-  // Tactical segmented pill toggle supporting all active ecosystem locales (ES, EN, FR)
+  // Tactical segmented pill toggle supporting all active ecosystem locales (ES, EN, FR) or a filtered subset
   if (variant === "segmented") {
-    const segmentedLocales: Array<{ code: SupportedLocale; short: string; label: string }> = [
+    const allSegmentedLocales: Array<{ code: SupportedLocale; short: string; label: string }> = [
       { code: "es", short: "ES", label: "Español" },
       { code: "en", short: "EN", label: "English" },
       { code: "fr", short: "FR", label: "Français" },
     ];
+    const segmentedLocales = locales?.length
+      ? allSegmentedLocales.filter((item) => locales.includes(item.code))
+      : allSegmentedLocales;
     const currentIndex = Math.max(0, segmentedLocales.findIndex((item) => item.code === locale));
     return (
       <div
@@ -266,7 +271,10 @@ export function LanguageSelector({
             aria-label={t("languages.interfaceLanguage")}
             className="space-y-1"
           >
-            {SUPPORTED_LOCALES.map((item: LocaleInfo) => {
+            {(locales?.length
+              ? SUPPORTED_LOCALES.filter((item: LocaleInfo) => locales.includes(item.code))
+              : SUPPORTED_LOCALES
+            ).map((item: LocaleInfo) => {
               const isSelected = item.code === locale;
 
               const itemBgClass = inverse

@@ -143,6 +143,29 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json(result);
     }
 
+    if (action === "bypassZeroBeginner") {
+      const sourceLanguage =
+        typeof body.sourceLanguage === "string" && body.sourceLanguage.trim().length > 0
+          ? body.sourceLanguage.trim().slice(0, 16)
+          : "es-DO";
+      const goal =
+        typeof body.goal === "string" && body.goal.trim().length > 0
+          ? body.goal.trim().slice(0, 64)
+          : undefined;
+
+      const result = await PlacementAssessmentService.bypassZeroBeginnerPlacement({
+        uid: actor.uid,
+        email: actor.email,
+        sourceLanguage,
+        goal,
+      });
+      return Response.json(result, {
+        headers: {
+          "Cache-Control": "private, no-store, max-age=0",
+        },
+      });
+    }
+
     return Response.json({ error: "Invalid placement action." }, { status: 400 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to process placement assessment.";

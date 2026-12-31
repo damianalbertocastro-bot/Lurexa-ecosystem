@@ -15,6 +15,9 @@ import type {
 } from "@lurexa/types";
 import { authenticatedFetch } from "../../lib/authenticated-fetch";
 import { Button } from "@lurexa/ui/button";
+import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { useTranslation } from "@lurexa/i18n";
+import { persistLearnerUiLocale } from "../components/LearnerLocaleSync";
 
 interface PlacementProbeItem {
   id: string;
@@ -107,6 +110,7 @@ function PlacementContent() {
   const autostart = searchParams.get("autostart");
 
   const { playClick } = useSoundEffects();
+  const { t, setLocale } = useTranslation();
   const [authReady, setAuthReady] = useState(false);
   const [stage, setStage] = useState<"intro" | "testing" | "micro_probe" | "evaluating" | "results">("intro");
   const [goal, setGoal] = useState<string>(initialGoal || "daily_life");
@@ -117,6 +121,7 @@ function PlacementContent() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [bypassLoading, setBypassLoading] = useState(false);
   const [result, setResult] = useState<PlacementDiagnosticResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -445,11 +450,52 @@ function PlacementContent() {
     }
   }
 
+  async function handleZeroBeginnerBypass() {
+    if (loading || bypassLoading) return;
+    playClick();
+    setBypassLoading(true);
+    setError(null);
+    try {
+      const response = await authenticatedFetch("/api/placement/bypass", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceLanguage: dialect || "es-DO",
+          goal,
+        }),
+      });
+      const data = (await response.json()) as {
+        assessedLevel?: string;
+        placementMode?: string;
+        recommendedCourseId?: string;
+        recommendedLessonId?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.recommendedCourseId || !data.recommendedLessonId) {
+        throw new Error(data.error ?? t("learn.placement.zeroBeginnerError"));
+      }
+      setLocale("es", { refresh: false });
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("lurexa_placement_completed", "true");
+          localStorage.setItem("lurexa_placement_level", data.assessedLevel ?? "A1");
+          localStorage.setItem("lurexa_placement_mode", data.placementMode ?? "zero_beginner_bypass");
+        }
+      } catch {
+        // safe ignore storage quota or sandbox errors
+      }
+      router.push(`/learn/${data.recommendedCourseId}/${data.recommendedLessonId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("learn.placement.zeroBeginnerError"));
+      setBypassLoading(false);
+    }
+  }
+
   if (!authReady) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-        <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">Verifying session…</p>
+        <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">{t("learn.placement.verifyingSession")}</p>
       </div>
     );
   }
@@ -461,43 +507,53 @@ function PlacementContent() {
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--learn-canvas)] pb-16 pt-8">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         {/* Navigation Bar */}
-        <div className="flex items-center justify-between gap-4 mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <Link
             href="/dashboard"
             className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] hover:text-indigo-600 transition flex items-center gap-1"
           >
             <span>←</span>
-            <span>Dashboard</span>
+            <span>{t("learn.placement.backToDashboard")}</span>
           </Link>
-          <span className="rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3.5 py-1 text-xs font-bold text-[var(--lx-primary-text)]">
-            Lurexa Diagnostic Engine (A1–C2)
-          </span>
+          <div className="flex items-center gap-2">
+            <LanguageSelector
+              variant="segmented"
+              compact
+              locales={["es", "en"]}
+              onLocaleChange={(next) => {
+                void persistLearnerUiLocale(next, { uiLocaleOverride: true });
+              }}
+            />
+            <span className="hidden sm:inline-flex rounded-full border border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)] px-3.5 py-1 text-xs font-bold text-[var(--lx-primary-text)]">
+              {t("learn.placement.engineBadge")}
+            </span>
+          </div>
         </div>
 
         {/* STAGE 1: INTRO */}
         {stage === "intro" ? (
           <section className="rounded-3xl border border-[var(--lx-border)]/80 bg-[var(--lx-surface)] p-6 shadow-sm sm:p-10">
             <span className="rounded-full border border-[var(--lx-success)]/30 bg-[var(--lx-success-surface)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--lx-success-text)]">
-              Adaptive Placement
+              {t("learn.placement.adaptiveBadge")}
             </span>
             <h1 className="mt-4 text-3xl font-black tracking-tight text-[var(--lx-ink)] sm:text-4xl">
-              Find Your Optimal Starting Level
+              {t("learn.placement.title")}
             </h1>
             <p className="mt-3 text-base leading-relaxed text-[var(--lx-muted)]">
-              Lurexa adapts to what you already know across A1–C2. This multi-skill diagnostic evaluates listening, grammar, vocabulary, reading, and phonetics—plus an optional 30-second speaking &amp; writing micro-probe—so advanced learners are never trapped in beginner content.
+              {t("learn.placement.subtitle")}
             </p>
 
             {/* Communicative Goal Selection */}
             <div className="mt-8">
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-3">
-                Select Your Primary English Goal:
+                {t("learn.placement.goalLabel")}
               </label>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  { id: "work", label: "Work & Career", icon: "💼" },
-                  { id: "daily_life", label: "Travel & Life", icon: "✈️" },
-                  { id: "study", label: "Academic / Exam", icon: "🎓" },
-                  { id: "teaching", label: "Teaching English", icon: "🧑‍🏫" },
+                  { id: "work", label: t("learn.placement.goalWork"), icon: "💼" },
+                  { id: "daily_life", label: t("learn.placement.goalDailyLife"), icon: "✈️" },
+                  { id: "study", label: t("learn.placement.goalStudy"), icon: "🎓" },
+                  { id: "teaching", label: t("learn.placement.goalTeaching"), icon: "🧑‍🏫" },
                 ].map((item) => (
                   <Button
                     key={item.id}
@@ -520,18 +576,18 @@ function PlacementContent() {
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4">
                 <span className="text-lg">⚡</span>
-                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">Adaptive Routing</h3>
-                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">Probes escalate or descend based on your answers.</p>
+                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">{t("learn.placement.featureAdaptiveTitle")}</h3>
+                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">{t("learn.placement.featureAdaptiveDesc")}</p>
               </div>
               <div className="rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4">
                 <span className="text-lg">🎧</span>
-                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">Multi-Skill Check</h3>
-                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">Evaluates listening, grammar, and phonetics in context.</p>
+                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">{t("learn.placement.featureMultiSkillTitle")}</h3>
+                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">{t("learn.placement.featureMultiSkillDesc")}</p>
               </div>
               <div className="rounded-2xl bg-[var(--lx-canvas)] border border-[var(--lx-border)] p-4">
                 <span className="text-lg">📈</span>
-                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">Learner Model Synced</h3>
-                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">Immediately saves your CEFR baseline to Lurexa Core.</p>
+                <h3 className="mt-1 text-xs font-bold text-[var(--lx-ink)]">{t("learn.placement.featureModelTitle")}</h3>
+                <p className="mt-1 text-[11px] text-[var(--lx-muted)]">{t("learn.placement.featureModelDesc")}</p>
               </div>
             </div>
 
@@ -544,13 +600,28 @@ function PlacementContent() {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button
                 type="button"
-                disabled={loading}
+                disabled={loading || bypassLoading}
                 onClick={() => void startPlacement()}
                 className="rounded-2xl bg-indigo-600 px-8 py-4 text-base font-bold text-white shadow-md hover:bg-indigo-500 disabled:opacity-50 transition"
               >
-                {loading ? "Starting Assessment…" : "Begin Diagnostic Test →"}
+                {loading ? t("learn.placement.startingCta") : t("learn.placement.beginCta")}
               </Button>
-              <span className="text-xs text-[var(--lx-muted)]">Takes ~4–6 minutes • No penalty for errors</span>
+              <span className="text-xs text-[var(--lx-muted)]">{t("learn.placement.durationNote")}</span>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={loading || bypassLoading}
+                onClick={() => void handleZeroBeginnerBypass()}
+                className="w-full sm:w-auto rounded-2xl border border-[var(--lx-primary)]/35 bg-[var(--lx-surface)] px-6 py-3 text-sm font-bold text-[var(--lx-primary-text)] shadow-xs hover:bg-[var(--lx-surface-tint)] disabled:opacity-50 transition"
+              >
+                {bypassLoading ? t("learn.placement.zeroBeginnerLoading") : t("learn.placement.zeroBeginnerCta")}
+              </Button>
+              <p className="mt-2 text-xs text-[var(--lx-muted)]">
+                {t("learn.placement.zeroBeginnerSubtext")}
+              </p>
             </div>
           </section>
         ) : null}

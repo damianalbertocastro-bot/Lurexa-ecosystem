@@ -1,11 +1,14 @@
-import type {
-  CefrLevel,
-  LearnerContextPurpose,
-  LearnerDomain,
-  LearnerPulseDimensionId,
-  LearningEvidence,
-  StudentProgress,
-  SubscriptionTier,
+import {
+  resolveDefaultLearnerUiLocale,
+  type CefrLevel,
+  type LearnerContextPurpose,
+  type LearnerDomain,
+  type LearnerPulseDimensionId,
+  type LearnerUiLocale,
+  type LearningEvidence,
+  type PlacementMode,
+  type StudentProgress,
+  type SubscriptionTier,
 } from "@lurexa/types";
 import { CoursePlatformService } from "@lurexa/backend/course-platform.server";
 import { getServerFirestore } from "@lurexa/backend/firebase-admin.server";
@@ -99,6 +102,10 @@ interface LearnerSummaryPayload {
   practiceActivityDates: string[];
   totalEvidenceCount: number;
   placementCompleted: boolean;
+  placementMode: PlacementMode | null;
+  uiLocale: LearnerUiLocale | null;
+  uiLocaleOverride: boolean;
+  recommendedUiLocale: LearnerUiLocale;
   proficiencyEstimate: {
     cefr: CefrLevel;
     source: "mind_insight" | "placement";
@@ -445,6 +452,24 @@ async function buildSelfServiceSummary(
     const placementCompleted = Boolean(
       placement && (placement.completedAt || placement.estimatedLevel),
     );
+    const rawPlacementMode = placement?.placementMode ?? user?.placementMode ?? null;
+    const placementMode: PlacementMode | null =
+      rawPlacementMode === "diagnostic" || rawPlacementMode === "zero_beginner_bypass"
+        ? rawPlacementMode
+        : null;
+    const rawUiLocale = preferences?.uiLocale ?? profile?.uiLocale ?? user?.uiLocale ?? null;
+    const uiLocale: LearnerUiLocale | null =
+      rawUiLocale === "es" || rawUiLocale === "en" ? rawUiLocale : null;
+    const uiLocaleOverride =
+      preferences?.uiLocaleOverride === true
+      || profile?.uiLocaleOverride === true
+      || user?.uiLocaleOverride === true;
+    const recommendedUiLocale = resolveDefaultLearnerUiLocale({
+      cefrLevel: proficiencyEstimate?.cefr ?? null,
+      sourceLanguage: l1Profile.variety ?? l1Profile.language ?? null,
+      uiLocale,
+      uiLocaleOverride,
+    });
 
     return {
       activeGoals,
@@ -457,6 +482,10 @@ async function buildSelfServiceSummary(
       practiceActivityDates,
       totalEvidenceCount: scopedEvidence.filter((e) => PRACTICE_EVIDENCE_TYPES.has(e.type)).length,
       placementCompleted,
+      placementMode,
+      uiLocale,
+      uiLocaleOverride,
+      recommendedUiLocale,
       proficiencyEstimate,
     };
   } catch {
@@ -503,6 +532,61 @@ export async function GET(request: Request): Promise<Response> {
         : message.includes("only request") || message.toLowerCase().includes("not authorized")
           ? 403
           : 400;
+    return privateJson({ error: message }, status);
+  }
+}
+
+export async function PATCH(request: Request): Promise<Response> {
+  try {
+    const actor = await CoursePlatformService.authenticate(request.headers.get("authorization"));
+    const rawBody: unknown = await request.json();
+    if (!isRecord(rawBody)) {
+      return privateJson({ error: "Invalid learner preference payload." }, 400);
+    }
+
+    const uiLocale = rawBody.uiLocale;
+    if (uiLocale !== "es" && uiLocale !== "en") {
+      return privateJson({ error: 'uiLocale must be "es" or "en".' }, 400);
+    }
+
+    const uiLocaleOverride =
+      typeof rawBody.uiLocaleOverride === "boolean" ? rawBody.uiLocaleOverride : true;
+    const now = new Date().toISOString();
+    const database = getServerFirestore();
+
+    await Promise.all([
+      database.collection("learner-profiles").doc(actor.uid).set(
+        {
+          uiLocale,
+          uiLocaleOverride,
+          preferredLocale: uiLocale,
+          preferences: {
+            uiLocale,
+            uiLocaleOverride,
+          },
+          updatedAt: now,
+        },
+        { merge: true },
+      ),
+      database.collection("users").doc(actor.uid).set(
+        {
+          uiLocale,
+          uiLocaleOverride,
+          preferredLocale: uiLocale,
+          updatedAt: now,
+        },
+        { merge: true },
+      ),
+    ]);
+
+    return privateJson({
+      uiLocale,
+      uiLocaleOverride,
+      updatedAt: now,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to update learner preferences.";
+    const status = message === "Authentication is required." ? 401 : 400;
     return privateJson({ error: message }, status);
   }
 }
