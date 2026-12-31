@@ -110,7 +110,7 @@ function PlacementContent() {
   const autostart = searchParams.get("autostart");
 
   const { playClick } = useSoundEffects();
-  const { t } = useTranslation();
+  const { t, setLocale } = useTranslation();
   const [authReady, setAuthReady] = useState(false);
   const [stage, setStage] = useState<"intro" | "testing" | "micro_probe" | "evaluating" | "results">("intro");
   const [goal, setGoal] = useState<string>(initialGoal || "daily_life");
@@ -121,6 +121,7 @@ function PlacementContent() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [bypassLoading, setBypassLoading] = useState(false);
   const [result, setResult] = useState<PlacementDiagnosticResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -449,6 +450,47 @@ function PlacementContent() {
     }
   }
 
+  async function handleZeroBeginnerBypass() {
+    if (loading || bypassLoading) return;
+    playClick();
+    setBypassLoading(true);
+    setError(null);
+    try {
+      const response = await authenticatedFetch("/api/placement/bypass", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceLanguage: dialect || "es-DO",
+          goal,
+        }),
+      });
+      const data = (await response.json()) as {
+        assessedLevel?: string;
+        placementMode?: string;
+        recommendedCourseId?: string;
+        recommendedLessonId?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.recommendedCourseId || !data.recommendedLessonId) {
+        throw new Error(data.error ?? t("learn.placement.zeroBeginnerError"));
+      }
+      setLocale("es", { refresh: false });
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("lurexa_placement_completed", "true");
+          localStorage.setItem("lurexa_placement_level", data.assessedLevel ?? "A1");
+          localStorage.setItem("lurexa_placement_mode", data.placementMode ?? "zero_beginner_bypass");
+        }
+      } catch {
+        // safe ignore storage quota or sandbox errors
+      }
+      router.push(`/learn/${data.recommendedCourseId}/${data.recommendedLessonId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("learn.placement.zeroBeginnerError"));
+      setBypassLoading(false);
+    }
+  }
+
   if (!authReady) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
@@ -558,13 +600,28 @@ function PlacementContent() {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button
                 type="button"
-                disabled={loading}
+                disabled={loading || bypassLoading}
                 onClick={() => void startPlacement()}
                 className="rounded-2xl bg-indigo-600 px-8 py-4 text-base font-bold text-white shadow-md hover:bg-indigo-500 disabled:opacity-50 transition"
               >
                 {loading ? t("learn.placement.startingCta") : t("learn.placement.beginCta")}
               </Button>
               <span className="text-xs text-[var(--lx-muted)]">{t("learn.placement.durationNote")}</span>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={loading || bypassLoading}
+                onClick={() => void handleZeroBeginnerBypass()}
+                className="w-full sm:w-auto rounded-2xl border border-[var(--lx-primary)]/35 bg-[var(--lx-surface)] px-6 py-3 text-sm font-bold text-[var(--lx-primary-text)] shadow-xs hover:bg-[var(--lx-surface-tint)] disabled:opacity-50 transition"
+              >
+                {bypassLoading ? t("learn.placement.zeroBeginnerLoading") : t("learn.placement.zeroBeginnerCta")}
+              </Button>
+              <p className="mt-2 text-xs text-[var(--lx-muted)]">
+                {t("learn.placement.zeroBeginnerSubtext")}
+              </p>
             </div>
           </section>
         ) : null}

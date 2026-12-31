@@ -2,6 +2,7 @@ import type {
   CefrLevel,
   DiagnosticTransferHighlight,
   PlacementSkill,
+  ZeroBeginnerBypassResult,
 } from "@lurexa/types";
 import { getServerFirestore } from "./firebase-admin.server";
 import { FirestoreLearningEvidenceRepository } from "./learner-firestore.server";
@@ -9,6 +10,7 @@ import {
   refreshLearnerIntelligence,
   type RefreshRequestedDomain,
 } from "./core/learner-intelligence.server";
+import { SubscriptionService } from "./subscription.service";
 import { A1_PRODUCTION_COURSE_ID, provisionA1ProductionCurriculum } from "./a1-production-curriculum.server";
 import { ensureA2ProductionCurriculumInFirestore } from "./a2-production-curriculum.server";
 import { ensureB1ProductionCurriculumInFirestore } from "./b1-production-curriculum.server";
@@ -1848,4 +1850,326 @@ export class PlacementAssessmentService {
 
     return diagnostic;
   }
+
+  /**
+   * Core-owned zero-beginner placement bypass for Spanish-L1 learners (`es-DO`, `es-PR`, `es-MX`, `es-CO`).
+   * Writes A1 provisional placement state, `uiLocale: "es"`, and Basic trial unlocks (`A1.M1`–`A1.M3`)
+   * without ever downgrading or overwriting paid subscription entitlements.
+   */
+  static async bypassZeroBeginnerPlacement(
+    input: ZeroBeginnerBypassInput
+  ): Promise<ZeroBeginnerBypassResult> {
+    const uid = input.uid.trim();
+    if (!uid) {
+      throw new Error("A valid learner uid is required for zero-beginner placement bypass.");
+    }
+
+    const targetOrgId = input.organizationId?.trim() || ORGANIZATION_ID;
+    const normalizedSourceLanguage = input.sourceLanguage?.trim() || "es-DO";
+    const now = new Date().toISOString();
+    const recommendedCourseId = A1_PRODUCTION_COURSE_ID;
+    const recommendedLessonId = "a1-introduce-yourself";
+    const defaultTrialModules = ["A1.M1", "A1.M2", "A1.M3"] as const;
+    const defaultBasicLimits = {
+      maxAiTurns: 40,
+      maxVoiceMinutes: 15,
+    };
+
+    if (!input.skipCurriculumProvision) {
+      try {
+        await provisionA1ProductionCurriculum();
+      } catch (provisionErr) {
+        console.warn("Curriculum provisioning warning during zero-beginner bypass:", provisionErr);
+      }
+    }
+
+    const db: PlacementBypassFirestoreLike =
+      input.databaseOverride ?? (getServerFirestore() as unknown as PlacementBypassFirestoreLike);
+
+    const userRef = db.collection("users").doc(uid);
+    const membershipRef = db.collection("organizations").doc(targetOrgId).collection("members").doc(uid);
+    const userMembershipRef = db
+      .collection("user-memberships")
+      .doc(uid)
+      .collection("organizations")
+      .doc(targetOrgId);
+
+    const [existingUserSnap, existingMembershipSnap] = await Promise.all([
+      userRef.get(),
+      membershipRef.get(),
+    ]);
+
+    const existingUser = existingUserSnap.exists ? existingUserSnap.data() ?? {} : {};
+    const existingTierRaw =
+      typeof existingUser.subscriptionTier === "string" && existingUser.subscriptionTier.trim().length > 0
+        ? existingUser.subscriptionTier.trim()
+        : null;
+    const existingPlanKeyRaw =
+      typeof existingUser.planKey === "string" && existingUser.planKey.trim().length > 0
+        ? existingUser.planKey.trim()
+        : null;
+    const existingTierLower = existingTierRaw?.toLowerCase() ?? "";
+    const existingPlanKeyLower = existingPlanKeyRaw?.toLowerCase() ?? "";
+
+    const isPaidTier = Boolean(
+      (existingTierRaw && (SubscriptionService.hasTierAccess(existingTierRaw, "plus") || existingTierLower === "business"))
+      || (existingPlanKeyRaw && existingPlanKeyLower !== "basic" && existingPlanKeyLower !== "free")
+    );
+
+    const resolvedSubscriptionTier = existingTierRaw ?? "basic";
+    const existingUnlocked = Array.isArray(existingUser.unlockedModules)
+      ? existingUser.unlockedModules.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+      : [];
+    const mergedUnlockedModules = Array.from(new Set([...existingUnlocked, ...defaultTrialModules]));
+
+    const rawExistingLimits =
+      typeof existingUser.trialUsageLimits === "object"
+      && existingUser.trialUsageLimits !== null
+      && !Array.isArray(existingUser.trialUsageLimits)
+        ? (existingUser.trialUsageLimits as { maxAiTurns?: unknown; maxVoiceMinutes?: unknown })
+        : null;
+    const preservedPaidLimits =
+      rawExistingLimits
+      && typeof rawExistingLimits.maxAiTurns === "number"
+      && typeof rawExistingLimits.maxVoiceMinutes === "number"
+        ? {
+            maxAiTurns: rawExistingLimits.maxAiTurns,
+            maxVoiceMinutes: rawExistingLimits.maxVoiceMinutes,
+          }
+        : undefined;
+
+    const resolvedTrialUsageLimits = isPaidTier ? preservedPaidLimits : defaultBasicLimits;
+
+    const userUpdatePayload: Record<string, unknown> = {
+      ...(input.email ? { email: input.email } : {}),
+      assessedLevel: "A1",
+      placementMode: "zero_beginner_bypass",
+      uiLocale: "es",
+      uiLocaleOverride: false,
+      preferredLocale: "es",
+      nativeLanguage: normalizedSourceLanguage,
+      subscriptionTier: resolvedSubscriptionTier,
+      unlockedModules: mergedUnlockedModules,
+      ...(resolvedTrialUsageLimits ? { trialUsageLimits: resolvedTrialUsageLimits } : {}),
+      updatedAt: now,
+    };
+
+    const canonicalPlacementRecord = {
+      completed: true,
+      estimatedLevel: "A1" as CefrLevel,
+      placementMode: "zero_beginner_bypass" as const,
+      confidence: "low" as const,
+      isProvisional: true,
+      overallScorePercent: 0,
+      recommendedCourseId,
+      recommendedLessonId,
+      recommendedStartingPoint: "A1 Module 1: First Greetings & Introductions",
+      completedAt: now,
+    };
+
+    const canonicalOnboardingRecord = {
+      path: "zero-beginner-bypass",
+      completedAt: now,
+      recommendation: "A1 Zero-Beginner Start (Spanish UI Chrome)",
+      recommendedCourseId,
+      confidence: "low" as const,
+    };
+
+    const canonicalProficiencyRecord = {
+      cefr: "A1" as CefrLevel,
+      confidence: "low" as const,
+      isProvisional: true,
+      overallScorePercent: 0,
+      updatedAt: now,
+    };
+
+    const canonicalPreferencesRecord = {
+      uiLocale: "es" as const,
+      uiLocaleOverride: false,
+    };
+
+    const evidenceId = `placement-bypass-${uid}-${Date.now()}`;
+    const evidencePayload = {
+      contractVersion: "1" as const,
+      id: evidenceId,
+      learnerId: uid,
+      organizationId: targetOrgId,
+      source: {
+        product: "learn" as const,
+        courseId: recommendedCourseId,
+        lessonId: recommendedLessonId,
+        activityId: "zero-beginner-bypass",
+      },
+      type: "assessment_result" as const,
+      observedAt: now,
+      dataClassification: "sensitive" as const,
+      payload: {
+        estimatedLevel: "A1",
+        placementMode: "zero_beginner_bypass",
+        sourceLanguage: normalizedSourceLanguage,
+        overallScorePercent: 0,
+        confidence: "low",
+        isProvisional: true,
+        scope: "zero_beginner_a1_bypass",
+      },
+      provenance: {
+        method: "learner_reported" as const,
+        actorId: uid,
+        confidence: 0.45,
+      },
+    };
+
+    const persistenceTasks: Promise<unknown>[] = [
+      userRef.set(userUpdatePayload, { merge: true }),
+      db.collection("learner-profiles").doc(uid).set(
+        {
+          learnerId: uid,
+          ...(input.email ? { email: input.email } : {}),
+          ...(input.goal ? { goals: [input.goal], primaryGoal: input.goal } : {}),
+          nativeLanguage: normalizedSourceLanguage,
+          nativeDialect: normalizedSourceLanguage,
+          uiLocale: "es",
+          uiLocaleOverride: false,
+          preferredLocale: "es",
+          preferences: canonicalPreferencesRecord,
+          placement: canonicalPlacementRecord,
+          onboarding: canonicalOnboardingRecord,
+          proficiency: canonicalProficiencyRecord,
+          updatedAt: now,
+        },
+        { merge: true }
+      ),
+      db.collection("learners").doc(uid).set(
+        {
+          learnerId: uid,
+          ...(input.email ? { email: input.email } : {}),
+          uiLocale: "es",
+          uiLocaleOverride: false,
+          placement: canonicalPlacementRecord,
+          onboarding: canonicalOnboardingRecord,
+          proficiency: canonicalProficiencyRecord,
+          updatedAt: now,
+        },
+        { merge: true }
+      ),
+      input.databaseOverride
+        ? db.collection("learning-evidence").doc(evidenceId).set(evidencePayload, { merge: true })
+        : new FirestoreLearningEvidenceRepository().append(evidencePayload),
+    ];
+
+    if (targetOrgId === ORGANIZATION_ID) {
+      persistenceTasks.push(
+        db.collection("organizations").doc(ORGANIZATION_ID).set(
+          {
+            id: ORGANIZATION_ID,
+            name: "Lurexa Self-Paced Learning",
+            slug: "lurexa-self-paced",
+            ownerId: "lurexa-system",
+            plan: "platform",
+            updatedAt: now,
+          },
+          { merge: true }
+        )
+      );
+    }
+
+    if (!existingMembershipSnap.exists) {
+      persistenceTasks.push(
+        membershipRef.set(
+          {
+            userId: uid,
+            orgId: targetOrgId,
+            role: "student",
+            joinedAt: now,
+            source: "zero-beginner-bypass",
+          },
+          { merge: true }
+        ),
+        userMembershipRef.set(
+          {
+            userId: uid,
+            orgId: targetOrgId,
+            role: "student",
+            joinedAt: now,
+            source: "zero-beginner-bypass",
+          },
+          { merge: true }
+        )
+      );
+    }
+
+    await Promise.all(persistenceTasks);
+
+    if (!input.skipIntelligenceRefresh) {
+      try {
+        await refreshLearnerIntelligence({
+          learnerId: uid,
+          organizationId: targetOrgId,
+          requestedDomains: PLACEMENT_INTELLIGENCE_DOMAINS,
+        });
+      } catch (mindError) {
+        console.warn("Learner intelligence refresh after zero-beginner bypass encountered a minor warning.", mindError);
+      }
+    }
+
+    return {
+      learnerId: uid,
+      organizationId: targetOrgId,
+      assessedLevel: "A1",
+      placementMode: "zero_beginner_bypass",
+      uiLocale: "es",
+      uiLocaleOverride: false,
+      sourceLanguage: normalizedSourceLanguage,
+      subscriptionTier: resolvedSubscriptionTier,
+      unlockedModules: mergedUnlockedModules,
+      ...(resolvedTrialUsageLimits ? { trialUsageLimits: resolvedTrialUsageLimits } : {}),
+      recommendedCourseId,
+      recommendedLessonId,
+      completedAt: now,
+    };
+  }
+}
+
+export interface PlacementBypassFirestoreSnapshot {
+  exists: boolean;
+  data(): Record<string, unknown> | undefined;
+}
+
+export interface PlacementBypassFirestoreDocRef {
+  get(): Promise<PlacementBypassFirestoreSnapshot>;
+  set(data: Record<string, unknown>, options?: { merge?: boolean }): Promise<unknown>;
+  collection(name: string): PlacementBypassFirestoreCollectionRef;
+}
+
+export interface PlacementBypassFirestoreCollectionRef {
+  doc(id: string): PlacementBypassFirestoreDocRef;
+}
+
+export interface PlacementBypassFirestoreLike {
+  collection(name: string): PlacementBypassFirestoreCollectionRef;
+}
+
+export interface ZeroBeginnerBypassInput {
+  uid: string;
+  email?: string | null;
+  organizationId?: string | null;
+  sourceLanguage?: string | null;
+  goal?: string;
+  databaseOverride?: PlacementBypassFirestoreLike;
+  skipCurriculumProvision?: boolean;
+  skipIntelligenceRefresh?: boolean;
+}
+
+export async function bypassZeroBeginnerPlacement(
+  uid: string,
+  organizationId?: string | null,
+  sourceLanguage?: string | null,
+  options?: Omit<ZeroBeginnerBypassInput, "uid" | "organizationId" | "sourceLanguage">
+): Promise<ZeroBeginnerBypassResult> {
+  return PlacementAssessmentService.bypassZeroBeginnerPlacement({
+    uid,
+    organizationId,
+    sourceLanguage,
+    ...options,
+  });
 }
