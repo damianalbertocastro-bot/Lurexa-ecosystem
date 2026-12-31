@@ -25,6 +25,9 @@ import {
 } from "./InteractiveVocabularyBuilder";
 import { ModernActivityBlock } from "./ModernActivityBlocks";
 import { Button } from "@lurexa/ui/button";
+import { LanguageSelector } from "@lurexa/ui/LanguageSelector";
+import { useTranslation } from "@lurexa/i18n";
+import { persistLearnerUiLocale } from "../../components/LearnerLocaleSync";
 
 type ScaffoldMode = "high_support" | "guided" | "independent_transfer";
 
@@ -116,27 +119,28 @@ function readCapability(data: Record<string, unknown>): LearningCapability | nul
   return candidate as LearningCapability;
 }
 
-function getStageBadge(stage?: string): { label: string; color: string; icon: string } {
+function getStageBadge(stage: string | undefined, t: (path: string) => string): { label: string; color: string; icon: string } {
   switch (stage) {
     case "CONTEXTUAL_INPUT":
-      return { label: "Contextual Input", color: "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)] border-[var(--lx-info-text)]/25", icon: "🎧" };
+      return { label: t("learn.player.stageContextualInput"), color: "bg-[var(--lx-info-surface)] text-[var(--lx-info-text)] border-[var(--lx-info-text)]/25", icon: "🎧" };
     case "COMPREHENSION":
-      return { label: "Comprehension Check", color: "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)] border-[var(--lx-surface-tint-border)]", icon: "🎯" };
+      return { label: t("learn.player.stageComprehension"), color: "bg-[var(--lx-surface-tint)] text-[var(--lx-primary-text)] border-[var(--lx-surface-tint-border)]", icon: "🎯" };
     case "GUIDED_PRACTICE":
-      return { label: "Guided Practice", color: "bg-[var(--lx-surface-elevated)] text-[var(--lx-secondary)] border-[var(--lx-border)]", icon: "🧩" };
+      return { label: t("learn.player.stageGuidedPractice"), color: "bg-[var(--lx-surface-elevated)] text-[var(--lx-secondary)] border-[var(--lx-border)]", icon: "🧩" };
     case "PHONETICS_FOCUS":
-      return { label: "Phonetics & Pronunciation", color: "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)] border-[var(--lx-warning-text)]/25", icon: "🗣️" };
+      return { label: t("learn.player.stagePhonetics"), color: "bg-[var(--lx-warning-surface)] text-[var(--lx-warning-text)] border-[var(--lx-warning-text)]/25", icon: "🗣️" };
     case "CONVERSATION":
-      return { label: "AI Conversation", color: "bg-[var(--lx-surface-tint)] text-[var(--lx-accent)] border-[var(--lx-accent)]/30", icon: "💬" };
+      return { label: t("learn.player.stageConversation"), color: "bg-[var(--lx-surface-tint)] text-[var(--lx-accent)] border-[var(--lx-accent)]/30", icon: "💬" };
     case "CREATE_APPLY":
-      return { label: "Create & Apply", color: "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)] border-[var(--lx-success-text)]/25", icon: "✍️" };
+      return { label: t("learn.player.stageCreateApply"), color: "bg-[var(--lx-success-surface)] text-[var(--lx-success-text)] border-[var(--lx-success-text)]/25", icon: "✍️" };
     default:
-      return { label: "Interactive Practice", color: "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]", icon: "⚡" };
+      return { label: t("learn.player.stageInteractive"), color: "bg-[var(--lx-canvas)] text-[var(--lx-muted)] border-[var(--lx-border)]", icon: "⚡" };
   }
 }
 
 export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: LessonRuntimeProps) {
   const router = useRouter();
+  const { t } = useTranslation();
   const openedAt = useRef<number | null>(null);
   const [payload, setPayload] = useState<LessonPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -677,7 +681,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center" role="status" aria-live="polite" aria-busy="true">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-        <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">Loading interactive lesson…</p>
+        <p className="mt-4 text-sm font-semibold text-[var(--lx-muted)]">{t("learn.player.loading")}</p>
       </div>
     );
   }
@@ -687,11 +691,11 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       <div className="mx-auto max-w-3xl px-6 py-16">
         <div className="rounded-3xl border border-[var(--lx-border)] bg-[var(--lx-surface)] p-8 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-600">Lurexa Learn</p>
-          <h1 className="mt-3 text-3xl font-bold text-[var(--lx-ink)]">This lesson is not available.</h1>
-          <p className="mt-3 text-[var(--lx-muted)]">{error ?? "We could not find this lesson in your learning path."}</p>
+          <h1 className="mt-3 text-3xl font-bold text-[var(--lx-ink)]">{t("learn.player.unavailableTitle")}</h1>
+          <p className="mt-3 text-[var(--lx-muted)]">{error ?? t("learn.player.unavailableFallback")}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button variant="unstyled" className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500" onClick={() => router.refresh()}>Try again</Button>
-            <Button variant="secondary" className="rounded-xl px-5 py-3 font-semibold" onClick={() => router.push("/dashboard")}>Back to dashboard</Button>
+            <Button variant="unstyled" className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500" onClick={() => router.refresh()}>{t("learn.player.tryAgain")}</Button>
+            <Button variant="secondary" className="rounded-xl px-5 py-3 font-semibold" onClick={() => router.push("/dashboard")}>{t("learn.player.backToDashboard")}</Button>
           </div>
         </div>
       </div>
@@ -733,7 +737,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
       {/* Sticky Top Header & Progress */}
       <header className="sticky top-0 z-30 border-b border-[var(--lx-border)]/80 bg-[var(--lx-surface)]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-8">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
               variant="ghost"
@@ -742,14 +746,22 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] hover:text-[var(--lx-primary)] transition"
             >
               <span>←</span>
-              <span>Dashboard</span>
+              <span>{t("learn.player.dashboard")}</span>
             </Button>
             <div className="flex items-center gap-2">
+              <LanguageSelector
+                variant="segmented"
+                compact
+                locales={["es", "en"]}
+                onLocaleChange={(next) => {
+                  void persistLearnerUiLocale(next, { uiLocaleOverride: true });
+                }}
+              />
               <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-700">
                 {courseLevel}
               </span>
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${isLessonCompleted ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:ring-emerald-700" : "bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-700"}`}>
-                {inRetrievalMode ? "Retrieval Review" : isLessonCompleted ? "✓ Completed" : "In Progress"}
+                {inRetrievalMode ? t("learn.player.retrievalReview") : isLessonCompleted ? t("learn.player.completed") : t("learn.player.inProgress")}
               </span>
             </div>
           </div>
@@ -772,7 +784,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               />
             </div>
             <span className="text-xs font-bold text-[var(--lx-muted)]">
-              {completedInteractiveBlocks}/{totalInteractiveBlocks} done ({progressPercent}%)
+              {completedInteractiveBlocks}/{totalInteractiveBlocks} {t("learn.player.doneSuffix")} ({progressPercent}%)
             </span>
           </div>
         </div>
@@ -789,7 +801,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           {lesson.summary ? <p className="mt-3 max-w-2xl text-base text-[var(--lx-muted)] leading-relaxed">{lesson.summary}</p> : null}
           {lesson.canDoStatement ? (
             <div className="mt-4 rounded-2xl border border-[var(--lx-primary)]/20 bg-[var(--lx-canvas)] px-4 py-3 text-xs font-semibold text-[var(--lx-ink)]">
-              <span className="font-black uppercase tracking-wider text-[var(--lx-primary)] mr-1.5">CEFR Can-Do Goal:</span>
+              <span className="font-black uppercase tracking-wider text-[var(--lx-primary)] mr-1.5">{t("learn.player.canDoLabel")}</span>
               {lesson.canDoStatement}
             </div>
           ) : null}
@@ -799,17 +811,17 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 <span>⏱️</span>
                 <span>
                   {lesson.pacingMode === "hybrid_micro" && lesson.coreEstimatedMinutes
-                    ? `Core Micro-Lesson: ~${lesson.coreEstimatedMinutes} min (Full: ~${lesson.estimatedMinutes} min)`
-                    : `~${lesson.estimatedMinutes} minutes`}
+                    ? `${t("learn.player.coreMicroLabel")}: ~${lesson.coreEstimatedMinutes} min (~${lesson.estimatedMinutes} min)`
+                    : `~${lesson.estimatedMinutes} ${t("learn.player.minutesLabel")}`}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span>✨</span>
-                <span>+25 XP upon completion</span>
+                <span>{t("learn.player.xpReward")}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span>💾</span>
-                <span>Progress saves automatically</span>
+                <span>{t("learn.player.autoSaveNote")}</span>
               </span>
             </div>
             {(lesson.extensionBlockIds?.length ?? 0) > 0 ? (
@@ -819,7 +831,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 size="sm"
                 onClick={() => setShowExtensions((prev) => !prev)}
               >
-                {showExtensions ? "Focus Mode: Core Micro-Lesson Only (5–8 min)" : "Show Deep Dive & Create/Apply Extensions"}
+                {showExtensions ? t("learn.player.focusCoreOnly") : t("learn.player.showExtensions")}
               </Button>
             ) : null}
           </div>
@@ -833,12 +845,12 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <span className="rounded-full bg-[var(--lx-surface-tint)] px-3 py-1 font-bold uppercase tracking-wider text-[var(--lx-primary-text)]">
-                Adaptive Mode:{" "}
+                {t("learn.player.adaptiveModeLabel")}{" "}
                 {activeScaffoldMode === "high_support"
-                  ? "Extra Support Active"
+                  ? t("learn.player.extraSupport")
                   : activeScaffoldMode === "independent_transfer"
-                    ? "Independent Mode"
-                    : "Guided Practice"}
+                    ? t("learn.player.independentMode")
+                    : t("learn.player.guidedPractice")}
               </span>
               {adaptation?.cefrLevel ? (
                 <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[var(--lx-muted)]">
@@ -847,7 +859,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
               ) : null}
               {adaptation?.primaryGoal ? (
                 <span className="rounded-full bg-[var(--lx-canvas)] px-2.5 py-1 text-[var(--lx-muted)]">
-                  Goal: {adaptation.primaryGoal.replace(/_/g, " ")}
+                  {t("learn.player.goalLabel")} {adaptation.primaryGoal.replace(/_/g, " ")}
                 </span>
               ) : null}
               {adaptation?.dailyTimeBudgetMinutes ? (
@@ -1169,7 +1181,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
             const selected = selections[block.id] ?? [];
             const blockFeedback = feedback[block.id];
             const isSubmitted = Boolean(blockFeedback);
-            const stageBadge = getStageBadge(activity.stage);
+            const stageBadge = getStageBadge(activity.stage, t);
             const isModernInteractiveType =
               activity.type === "minimal_pair_discrimination"
               || activity.type === "cloze_dialogue"
@@ -1190,15 +1202,18 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   </span>
                   {isExtensionBlock ? (
                     <span className="rounded-full bg-[var(--lx-canvas)] border border-[var(--lx-border)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--lx-primary)]">
-                      ✨ Optional Deep Dive Extension
+                      ✨ {t("learn.player.optionalExtension")}
                     </span>
                   ) : activity.required ? (
-                    <span className="text-xs font-bold text-[var(--lx-muted)]">Required Core Activity</span>
+                    <span className="text-xs font-bold text-[var(--lx-muted)]">{t("learn.player.requiredActivity")}</span>
                   ) : null}
                 </div>
 
                 <h2 className="mt-4 text-xl font-bold text-[var(--lx-ink)]">{activity.title}</h2>
-                <p className="mt-2 text-sm text-[var(--lx-muted)] leading-relaxed">{activity.instructions}</p>
+                <p className="mt-2 text-sm text-[var(--lx-muted)] leading-relaxed">
+                  <span className="font-semibold text-[var(--lx-ink)]">{t("learn.player.taskInstructionPrefix")} </span>
+                  {activity.instructions}
+                </p>
 
                 {isModernInteractiveType ? (
                   <div className="mt-4">
@@ -1239,11 +1254,11 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                         setResponses((current) => ({ ...current, [block.id]: event.target.value }))
                       }
                       className="min-h-32 w-full rounded-2xl border border-[var(--lx-border)] p-4 text-sm text-[var(--lx-ink)] placeholder:text-[var(--lx-muted)] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                      placeholder="Write your response in English…"
+                      placeholder={t("learn.player.writePlaceholder")}
                     />
                     <div className="flex items-center justify-between text-xs text-[var(--lx-muted)]">
-                      <span>{(responses[block.id] ?? "").length} characters written</span>
-                      <span>Target: Clear CEFR {lesson.cefrLevel ?? levelBadge} sentences</span>
+                      <span>{(responses[block.id] ?? "").length} {t("learn.player.charactersWritten")}</span>
+                      <span>{t("learn.player.targetSentenceNote")} ({lesson.cefrLevel ?? levelBadge})</span>
                     </div>
                     <Button
                       variant="unstyled"
@@ -1251,7 +1266,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       onClick={() => void submitShortResponse(block.id)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
                     >
-                      {submittingId === block.id ? "Saving…" : "Save Response"}
+                      {submittingId === block.id ? t("learn.player.saving") : t("learn.player.saveResponse")}
                     </Button>
                   </div>
                 ) : null}
@@ -1262,10 +1277,10 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     {/* Active Assembly Slot */}
                     <div className="min-h-16 rounded-2xl border-2 border-dashed border-[var(--lx-surface-tint-border)] bg-[var(--lx-surface-tint)]/60 p-4">
                       <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2">
-                        Your Built Sentence (Tap a word to remove):
+                        {t("learn.player.builtSentenceLabel")}
                       </p>
                       {selected.length === 0 ? (
-                        <p className="text-sm italic text-[var(--lx-muted)]">Tap the word chips below to build your sentence in order.</p>
+                        <p className="text-sm italic text-[var(--lx-muted)]">{t("learn.player.builtSentenceEmpty")}</p>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           {selected.map((token, index) => (
@@ -1286,7 +1301,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
                     {/* Word Bank */}
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-2">Available Words:</p>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--lx-muted)] mb-2">{t("learn.player.availableWordsLabel")}</p>
                       <div className="flex flex-wrap gap-2">
                         {(activity.options ?? []).map((token, index) => (
                           <Button
@@ -1306,7 +1321,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                             onClick={() => clearSentenceBuilder(block.id)}
                             className="rounded-xl border border-[var(--lx-border)] px-3 py-2 text-xs font-bold text-[var(--lx-muted)] hover:bg-[var(--lx-canvas)] transition"
                           >
-                            Reset
+                            {t("learn.player.reset")}
                           </Button>
                         ) : null}
                       </div>
@@ -1318,7 +1333,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       onClick={() => void submitBlock(block.id, "activity", activity)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
                     >
-                      {submittingId === block.id ? "Checking…" : "Submit Sentence"}
+                      {submittingId === block.id ? t("learn.player.checking") : t("learn.player.submitSentence")}
                     </Button>
                   </div>
                 ) : null}
@@ -1364,7 +1379,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                       onClick={() => void submitBlock(block.id, "activity", activity)}
                       className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-40 transition"
                     >
-                      {submittingId === block.id ? "Checking…" : "Submit Answer"}
+                      {submittingId === block.id ? t("learn.player.checking") : t("learn.player.submitAnswer")}
                     </Button>
                   </div>
                 ) : null}
@@ -1379,7 +1394,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     }`}
                     role={blockFeedback.kind === "error" ? "alert" : "status"}
                   >
-                    <p className="font-semibold">{blockFeedback.passed ? "✓ Great work" : "Almost there"}</p>
+                    <p className="font-semibold">{blockFeedback.passed ? t("learn.player.greatWork") : t("learn.player.almostThere")}</p>
                     <p className="mt-1">{blockFeedback.message}</p>
                   </div>
                 ) : null}
@@ -1395,10 +1410,10 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--lx-success-text)]">
-                {inRetrievalMode ? "Finish Retrieval Review" : "Lesson Milestone"}
+                {inRetrievalMode ? t("learn.player.milestoneRetrieval") : t("learn.player.milestoneLesson")}
               </p>
               <h2 className="mt-2 text-2xl font-extrabold text-[var(--lx-ink)] sm:text-3xl">
-                {isLessonCompleted ? "Lesson Completed!" : "Ready to Save Your Progress?"}
+                {isLessonCompleted ? t("learn.player.lessonCompletedTitle") : t("learn.player.readyToSaveTitle")}
               </h2>
             </div>
             {isLessonCompleted ? (
@@ -1410,10 +1425,10 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
 
           <p className="mt-3 text-sm leading-relaxed text-[var(--lx-muted)]">
             {isLessonCompleted
-              ? "Your learning evidence is safely recorded in your Learner Model. Continue your journey below."
+              ? t("learn.player.lessonCompletedBody")
               : inRetrievalMode
-              ? "Retrieval completion requires fresh evidence from this review session."
-              : "Completing this lesson records authentic progress across listening, speaking, grammar, and applied communication."}
+              ? t("learn.player.retrievalBody")
+              : t("learn.player.readyToSaveBody")}
           </p>
 
           {/* Action CTAs */}
@@ -1426,7 +1441,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                   onClick={() => void finish()}
                   className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-primary)] px-6 py-3 font-bold text-white hover:brightness-110 disabled:opacity-50 transition"
                 >
-                  {completing ? "Saving Evidence…" : "Complete Retrieval Check"}
+                  {completing ? t("learn.player.savingEvidence") : t("learn.player.completeRetrievalCta")}
                 </Button>
               ) : null
             ) : !isLessonCompleted ? (
@@ -1436,7 +1451,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 onClick={() => void finish()}
                 className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--lx-success)] px-6 py-3 font-bold text-white shadow-md hover:brightness-110 disabled:opacity-50 transition"
               >
-                {completing ? "Saving Progress…" : "Complete Lesson & Save Progress"}
+                {completing ? t("learn.player.savingProgress") : t("learn.player.completeLessonCta")}
               </Button>
             ) : null}
 
@@ -1452,7 +1467,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 }}
                 className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[var(--lx-primary)] px-7 py-3.5 font-bold text-white shadow-md hover:brightness-110 transition"
               >
-                <span>{nextLesson ? "Continue to Next Lesson" : "Continue Learning Journey"}</span>
+                <span>{nextLesson ? t("learn.player.continueNextLesson") : t("learn.player.continueJourney")}</span>
                 <span>→</span>
               </Button>
             ) : null}
@@ -1462,7 +1477,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 href="/coach"
                 className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-[var(--lx-border)] bg-[var(--lx-surface)] px-5 py-3 text-sm font-bold text-[var(--lx-ink)] hover:bg-[var(--lx-surface-elevated)] transition"
               >
-                Practice Spoken English in Coach →
+                {t("learn.player.practiceInCoach")}
               </Link>
             ) : null}
 
@@ -1472,7 +1487,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 onClick={() => router.push("/dashboard")}
                 className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl border border-[var(--lx-border)] bg-transparent px-5 py-3 text-sm font-bold text-[var(--lx-muted)] hover:text-[var(--lx-ink)] hover:bg-[var(--lx-surface)] transition"
               >
-                Return to Dashboard
+                {t("learn.player.returnToDashboard")}
               </Button>
             ) : null}
           </div>
@@ -1491,7 +1506,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                 <div className="flex-1">
                   {!feedback.completion.passed ? (
                     <p className="font-bold text-[var(--lx-warning-text)] flex items-center gap-2 mb-1">
-                      <span>Required Learning Step Incomplete</span>
+                      <span>{t("learn.player.requiredIncomplete")}</span>
                     </p>
                   ) : null}
                   <p className="text-sm leading-relaxed">{feedback.completion.message}</p>
@@ -1503,7 +1518,7 @@ export function LessonRuntime({ courseId, lessonId, retrievalScheduleId }: Lesso
                     onClick={() => scrollToBlock(incompleteTargetBlockId)}
                     className="shrink-0 rounded-xl bg-[var(--lx-warning)] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:brightness-110 transition flex items-center gap-1.5"
                   >
-                    <span>Jump to {incompleteTargetTitle ?? "Activity"}</span>
+                    <span>{t("learn.player.jumpToActivity")} {incompleteTargetTitle ?? "Activity"}</span>
                     <span>↑</span>
                   </Button>
                 ) : null}

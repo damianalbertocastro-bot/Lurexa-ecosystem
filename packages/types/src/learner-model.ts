@@ -5,6 +5,128 @@ import type {
   LearnerDomain,
   LearnerRecommendationAction,
 } from "./learner";
+import type { PlacementMode } from "./placement";
+
+export type LearnerUiLocale = "es" | "en";
+
+export interface LearnerUiPreferences {
+  uiLocale?: LearnerUiLocale;
+  uiLocaleOverride?: boolean;
+}
+
+export type ScaffoldingStage = "a1_early" | "a1_late" | "a2" | "immersion";
+
+const A1_MODULE_ONE_SLUGS: ReadonlySet<string> = new Set<string>([
+  "english-a1-introductions",
+  "english-a1-who-am-i",
+  "english-a1-people-around-me",
+  "english-a1-spell-it",
+  "english-a1-real-introductions",
+]);
+
+const A1_MODULE_ONE_LESSON_SLUGS: ReadonlySet<string> = new Set<string>([
+  "a1-introduce-yourself",
+  "a1-countries-origins",
+  "a1-be-questions",
+  "a1-occupations",
+  "a1-personal-profile",
+  "a1-spell-your-name",
+  "a1-ask-repeat",
+  "a1-build-introduction",
+  "a1-introduction-conversation",
+  "a1-module-one-create-apply",
+]);
+
+export function isSpanishL1(sourceLanguage?: string | null): boolean {
+  if (!sourceLanguage) return false;
+  return /^es(?:$|[-_])/i.test(sourceLanguage.trim());
+}
+
+export function extractA1ModuleNumber(input: {
+  moduleId?: string | null;
+  lessonId?: string | null;
+  activityId?: string | null;
+  moduleNumber?: number | null;
+  moduleOrder?: number | null;
+}): number | null {
+  if (
+    typeof input.moduleNumber === "number" &&
+    Number.isInteger(input.moduleNumber) &&
+    input.moduleNumber >= 1 &&
+    input.moduleNumber <= 8
+  ) {
+    return input.moduleNumber;
+  }
+
+  const normalizedModuleId = input.moduleId?.trim().toLowerCase() ?? "";
+  if (normalizedModuleId && A1_MODULE_ONE_SLUGS.has(normalizedModuleId)) {
+    return 1;
+  }
+
+  const normalizedLessonId = input.lessonId?.trim().toLowerCase() ?? "";
+  if (normalizedLessonId && A1_MODULE_ONE_LESSON_SLUGS.has(normalizedLessonId)) {
+    return 1;
+  }
+
+  const candidates = [input.moduleId, input.lessonId, input.activityId];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const match = raw.match(/(?:^|[-_.])m([1-8])(?:$|[-_.])/i);
+    if (match?.[1]) {
+      return Number.parseInt(match[1], 10);
+    }
+  }
+
+  if (
+    typeof input.moduleOrder === "number" &&
+    Number.isInteger(input.moduleOrder) &&
+    input.moduleOrder >= 1 &&
+    input.moduleOrder <= 8
+  ) {
+    return input.moduleOrder;
+  }
+
+  return null;
+}
+
+export function resolveScaffoldingStage(
+  cefrLevel?: CefrLevel | string | null,
+  a1ModuleNumber?: number | null,
+): ScaffoldingStage {
+  const normalized = cefrLevel?.trim().toUpperCase() ?? "";
+  if (normalized === "PRE_A1" || normalized === "A1") {
+    if (typeof a1ModuleNumber === "number" && a1ModuleNumber >= 5) {
+      return "a1_late";
+    }
+    return "a1_early";
+  }
+  if (normalized === "A2") {
+    return "a2";
+  }
+  return "immersion";
+}
+
+export function resolveDefaultLearnerUiLocale(input: {
+  cefrLevel?: CefrLevel | string | null;
+  sourceLanguage?: string | null;
+  uiLocale?: LearnerUiLocale | null;
+  uiLocaleOverride?: boolean | null;
+}): LearnerUiLocale {
+  if (input.uiLocaleOverride === true && (input.uiLocale === "es" || input.uiLocale === "en")) {
+    return input.uiLocale;
+  }
+  const normalizedCefr = input.cefrLevel?.trim().toUpperCase() ?? "";
+  if ((normalizedCefr === "PRE_A1" || normalizedCefr === "A1") && isSpanishL1(input.sourceLanguage)) {
+    return "es";
+  }
+  if (normalizedCefr && normalizedCefr !== "PRE_A1" && normalizedCefr !== "A1") {
+    return "en";
+  }
+  if (input.uiLocale === "es" || input.uiLocale === "en") {
+    return input.uiLocale;
+  }
+  return "en";
+}
 
 export type SevenEnglishSkill =
   | "listening"
@@ -150,6 +272,10 @@ export interface LearnerModel {
   activeGoals: string[];
   recentStrengths: string[];
   priorityInterventions: LearnerRecommendationAction[];
+  uiLocale?: LearnerUiLocale;
+  uiLocaleOverride?: boolean;
+  preferences?: LearnerUiPreferences;
+  placementMode?: PlacementMode;
   createdAt: string;
   updatedAt: string;
 }

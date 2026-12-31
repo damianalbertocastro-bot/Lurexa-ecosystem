@@ -68,9 +68,12 @@ export interface PlacementSubScores {
   phonologicalIntelligibility?: number;
 }
 
+export type PlacementMode = "diagnostic" | "zero_beginner_bypass";
+
 export interface PlacementResult {
   learnerId: string;
   assessedCefrLevel: CefrLevel;
+  placementMode?: PlacementMode;
   confidenceScore: number;
   confidence: "low" | "medium" | "high";
   overallScorePercentage: number;
@@ -82,6 +85,25 @@ export interface PlacementResult {
   trialUnlockedModules: string[];
   recommendation: PlanRecommendation;
   createdAt: string;
+}
+
+export interface ZeroBeginnerBypassResult {
+  learnerId: string;
+  organizationId: string;
+  assessedLevel: "A1";
+  placementMode: "zero_beginner_bypass";
+  uiLocale: "es";
+  uiLocaleOverride: false;
+  sourceLanguage: string;
+  subscriptionTier: string;
+  unlockedModules: string[];
+  trialUsageLimits?: {
+    maxAiTurns: number;
+    maxVoiceMinutes: number;
+  };
+  recommendedCourseId: string;
+  recommendedLessonId: string;
+  completedAt: string;
 }
 
 // -------------------------------------------------------------

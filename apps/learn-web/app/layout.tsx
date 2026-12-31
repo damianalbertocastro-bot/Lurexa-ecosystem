@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import { TeacherGuidanceBanner } from "./components/TeacherGuidanceBanner";
 import { LearnPwaSyncProvider } from "./components/LearnPwaSyncProvider";
+import { LearnerLocaleSync } from "./components/LearnerLocaleSync";
 import { ToastProvider } from "@lurexa/ui/Toast";
 import { SkipToContent } from "@lurexa/ui/SkipToContent";
 import { EcosystemSupportWidget } from "@lurexa/ui/EcosystemSupportWidget";
@@ -67,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="antialiased bg-[var(--lx-canvas)] text-[var(--lx-ink)] overflow-x-clip w-full max-w-full">
         <I18nProvider initialLocale={locale}>
+          <LearnerLocaleSync />
           <SkipToContent targetId="main-content" />
           <WebVitalsReporter surface="learn-web" endpoint="/api/telemetry/web-vitals" />
           <LearnPwaSyncProvider>

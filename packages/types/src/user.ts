@@ -71,6 +71,10 @@ export interface UserProfileDetails {
   interests?: string[];
   nativeLanguage?: string;
   preferredLocale?: SupportedLocale;
+  uiLocale?: "es" | "en";
+  uiLocaleOverride?: boolean;
+  assessedLevel?: string;
+  placementMode?: "diagnostic" | "zero_beginner_bypass";
   dailyTargetMinutes?: number;
   role?: UserRole;
   subscriptionTier?: SubscriptionTier;

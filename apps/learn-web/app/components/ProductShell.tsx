@@ -15,6 +15,7 @@ import { Button } from "@lurexa/ui/button";
 import { LearnerMobileBottomBar } from "@lurexa/ui/navigation";
 import { LegalFooter } from "@lurexa/ui/LegalFooter";
 import { useLocale, useTranslation } from "@lurexa/i18n";
+import { persistLearnerUiLocale } from "./LearnerLocaleSync";
 
 interface ProductShellProps {
   children: ReactNode;
@@ -144,7 +145,14 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
 
             {/* Proposal 1 Approved: Unified Utility Capsule (Language + Theme + Ecosystem) */}
             <div className="hidden sm:flex items-center gap-1 rounded-xl border border-[var(--lx-border)] bg-[var(--lx-canvas)] p-1 shadow-2xs">
-              <LanguageSelector variant="segmented" compact />
+              <LanguageSelector
+                variant="segmented"
+                compact
+                locales={["es", "en"]}
+                onLocaleChange={(next) => {
+                  void persistLearnerUiLocale(next, { uiLocaleOverride: true });
+                }}
+              />
               <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
               <ThemeToggle className="h-8 w-8 rounded-lg border-0 bg-transparent shadow-none hover:bg-[var(--lx-surface)]" />
               <div className="h-4 w-px bg-[var(--lx-border)]" aria-hidden="true" />
@@ -195,7 +203,14 @@ export function ProductShell({ children, area, homeHref, product = "learn" }: Pr
                       <span className="text-[11px] font-bold text-[var(--lx-muted)]">
                         {locale === "es" ? "Idioma" : locale === "fr" ? "Langue" : "Language"}
                       </span>
-                      <LanguageSelector variant="segmented" compact />
+                      <LanguageSelector
+                        variant="segmented"
+                        compact
+                        locales={["es", "en"]}
+                        onLocaleChange={(next) => {
+                          void persistLearnerUiLocale(next, { uiLocaleOverride: true });
+                        }}
+                      />
                     </div>
                     <div className="flex items-center justify-between gap-1 px-1 py-1">
                       <span className="text-[11px] font-bold text-[var(--lx-muted)]">
